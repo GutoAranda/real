@@ -54,10 +54,15 @@ conferido na conta de verdade) está em [INTEGRACAO.md](INTEGRACAO.md).
   ou o aparelho, o item ruim é deixado de lado e o app segue.
 - **Valores e datas não são adivinhados.** `1,234.56`, `1e3` e data que não existe (31/02) são recusados com a
   mensagem embaixo do campo; no extrato, a linha aparece como "com problema" e não vira lançamento.
-- **A cópia do aparelho é da conta que a gravou.** Sair apaga a cópia e a memória; outra conta que entrar no mesmo
-  navegador não herda nada. Do Manga ficam só a data da ida, se foi comprado e quanto custou.
-- **Grupos lembrados do extrato** guardam uma chave curta (até 40 caracteres) e nunca aprendem com PIX ou
-  transferência para pessoa.
+- **A cópia do aparelho é da conta que a gravou.** Sair pelo botão apaga a cópia e a memória; outra conta que entrar
+  no mesmo navegador não herda nada. Se a sessão for encerrada por fora (outra aba, Aranda ou Manga no mesmo endereço)
+  com algo ainda por enviar, a cópia espera a mesma conta voltar, sem aparecer na tela de entrada (INTEGRACAO.md,
+  seção 3). Do Manga ficam só a data da ida, se foi comprado e quanto custou.
+- **Grupos lembrados do extrato** guardam uma chave curta (até 40 caracteres) e não aprendem com PIX, TED,
+  transferência ou "Pagamento Fulano" sem sinal claro de empresa. Esquecer apaga o texto: fica só uma marca
+  embaralhada, limpa em 90 dias.
+- **Extrato**: data fora de 5 anos para trás ou para a frente, linha sem valor ou ilegível e arquivo acima de 10 MB
+  não entram, e a tela diz por quê.
 - **Sem internet**, o app abre depois de uma única visita (`web/public/sw.js`).
 
 ## Dois aparelhos
