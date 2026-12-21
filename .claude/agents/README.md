@@ -1,6 +1,6 @@
 # Equipe de agentes
 
-Sete agentes reutilizáveis em qualquer projeto. Cada arquivo é a definição de um agente (papel, método, critério
+Oito agentes reutilizáveis em qualquer projeto. Cada arquivo é a definição de um agente (papel, método, critério
 de pronto e limites), sem nada específico deste app.
 
 | Agente | Papel |
@@ -12,6 +12,7 @@ de pronto e limites), sem nada específico deste app.
 | `backend` (Rafa) | regras, dados, sincronização, banco e integrações |
 | `qa` (Bia) | usa o app como usuário e tenta quebrá-lo |
 | `seguranca-privacidade` (Léo) | acesso a dados, dados pessoais e integrações |
+| `sabrine` (Sabrine) | coach pessoal: decisões, treino, saúde mental, finanças pessoais e carreira; não faz parte da equipe de produto |
 
 ## Usar em outro projeto
 
