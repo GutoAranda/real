@@ -1,5 +1,7 @@
 # Real
 
+*Seu dinheiro, uma semana de cada vez.*
+
 App pessoal de finanças, irmão do [Aranda](https://github.com/GutoAranda/treinos) (rotina, treino e saúde) e do
 [Manga](https://github.com/GutoAranda/manga) (nutrição). Você planeja por **semana**; o Real mostra quanto está
 **livre nesta semana** depois do que é fixo, do que vai para as metas e do que já está planejado.
@@ -16,10 +18,16 @@ com o **Supabase** (mesmo projeto e mesma conta do Aranda e do Manga), na tabela
 
 ## O que faz
 
-- **Semana**: o livre da semana, quanto dá por dia, gasto por dia e por grupo, e o que está reservado.
+- **Semana**: o livre da semana, quanto dá por dia, gasto por dia e por grupo, o que está reservado e o que
+  **vence nesta semana** (marque pago ali mesmo ou crie a tarefa "Pagar X" na Rotina do Aranda).
 - **Planos**: atividades com custo planejado. O valor fica reservado na semana em que a atividade cai; ao marcar
-  "Feito", o app pergunta quanto saiu de verdade.
-- **Lançar**: gasto em dois toques (valor e grupo) ou entrada extra.
+  "Feito", o app pergunta quanto custou.
+- **Lançar**: gasto em dois toques (valor e grupo) ou entrada extra. Com **Parcelar em N vezes**, só a primeira
+  parcela sai da semana; as outras entram em Fixas. Se o gasto parece ser uma fixa do mês, o Real pergunta antes,
+  para não contar o mesmo dinheiro duas vezes.
+- **Desfazer**: apagar lançamento, fixa, meta ou grupo pede confirmação na própria folha e pode ser desfeito.
+- **Cópia de segurança** (em Mês e ajustes): exportar tudo num arquivo, restaurar de um arquivo (com confirmação)
+  e baixar os lançamentos em CSV.
 - **Extrato**: importa CSV ou OFX do banco para conferir o que faltou. O arquivo é lido no aparelho; só o que você
   confirma vira lançamento, e o que parece já lançado vem desmarcado. O grupo escolhido é lembrado.
 - **Fixas**: contas, assinaturas e parcelas (parcela N de M, quando termina, quanto falta), com "pago" por mês.
@@ -29,7 +37,8 @@ com o **Supabase** (mesmo projeto e mesma conta do Aranda e do Manga), na tabela
 
 - **Aranda**: "Nova atividade com custo" cria a tarefa na Rotina do Aranda (tabela `todos`) e guarda o custo aqui.
   Tarefas abertas do Aranda aparecem em Planos para receber custo. Se a tarefa muda de data ou de nome lá, o
-  planejado acompanha; concluída lá, o Real pede o valor real. Marcar "Feito" aqui conclui a tarefa lá.
+  planejado acompanha; concluída lá, o Real pede o valor real. "Feito" e "Não gastei" aqui concluem a tarefa lá,
+  mas só depois de salvar: abrir a folha e desistir não mexe na rotina.
 - **Manga**: cada data da lista de compras (documento `shop` em `manga_docs`) vira uma **ida ao mercado** com valor
   estimado (a mediana das suas últimas idas, ou o valor típico que você informar). Só leitura.
 
@@ -60,6 +69,17 @@ npm test
 ```
 
 Abra com `?demo` no endereço para ver o app com dados fictícios, sem entrar na conta e sem salvar nada.
+`?demo=vazio` mostra o primeiro uso, sem nada cadastrado.
+
+Conferência da interface (com o site gerado e servido em outra aba do terminal):
+
+```bash
+npm run build && npx vite preview web --port 4517
+node scripts/conferir-tela.cjs 4517   # texto mínimo, área de toque, foco, desfazer, extrato, parcelas, cópia
+node scripts/gerar-icones.cjs         # refaz os PNG do ícone a partir de scripts/icone-app.svg
+```
+
+O sistema visual (fontes, cores, componentes, textos) está em `DESIGN.md`; o símbolo, em `web/src/assets/`.
 
 ## Estrutura
 
@@ -68,6 +88,7 @@ Abra com `?demo` no endereço para ver o app com dados fictícios, sem entrar na
 - `web/src/extrato.js`: leitura de CSV e OFX, grupo sugerido, linha já lançada e linha que paga uma fixa.
 - `web/src/backup.js`: cópia de segurança (exportar, conferir e restaurar) e CSV dos lançamentos.
 - `web/src/app.js`: telas, folhas e sincronização.
+- `web/src/styles.css`: o sistema visual (variáveis por papel, dois temas, celular, tablet e PC).
 - `supabase/`: SQL da tabela e das regras de segurança.
 
 ## Privacidade
