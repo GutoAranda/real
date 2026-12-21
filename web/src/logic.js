@@ -1,4 +1,4 @@
-// Regras e contas do Tostão, sem tela e sem rede (testadas em logic.test.js).
+// Regras e contas do Real, sem tela e sem rede (testadas em logic.test.js).
 //
 // O método: a renda do mês paga primeiro o que é fixo (contas, assinaturas, parcelas) e o que vai para as metas.
 // O que sobra é o dinheiro livre do mês, repartido por dia; cada semana recebe a soma dos seus dias.

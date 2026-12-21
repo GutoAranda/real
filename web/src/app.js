@@ -1,4 +1,4 @@
-// Tostão: o dinheiro da semana, as contas fixas, as parcelas e as metas.
+// Real: o dinheiro da semana, as contas fixas, as parcelas e as metas.
 // Irmão do Aranda (rotina) e do Manga (nutrição): mesma conta, e o que tem custo lá aparece reservado aqui.
 import { supabase } from './supabase.js';
 import {
@@ -26,7 +26,7 @@ const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 /* ---------- estado ---------- */
 const DEMO = new URLSearchParams(location.search).has('demo');
-const LS = 'tostao:v1';
+const LS = 'real:v1';
 const newCfg = () => ({ income: [], ws: 1, groups: clone(DEFAULT_GROUPS), rules: {}, market: 0 });
 const S = { cfg: null, fixed: { items: [] }, goals: { items: [] }, plan: { items: [] }, months: {}, view: 'semana', week: today(), fmonth: mkey(today()), ext: { todos: null, shop: null }, online: false };
 const C = () => S.cfg || newCfg();
@@ -37,7 +37,7 @@ const allEntries = () => Object.values(S.months).flatMap((m) => m.entries || [])
 const ctx = () => ({ cfg: C(), fixed: S.fixed.items, goals: S.goals.items, plan: S.plan.items, entries: allEntries() });
 const ready = () => (C().income || []).length > 0;
 
-/* ---------- guardar: cópia no aparelho + conta (um documento por assunto em tostao_docs) ---------- */
+/* ---------- guardar: cópia no aparelho + conta (um documento por assunto em real_docs) ---------- */
 let col = null; const dirty = new Set(), touched = new Set(); let flushing = false, ftimer = null;
 const DOCS = ['cfg', 'fixed', 'goals', 'plan'];
 function cacheLocal() { if (DEMO) return; try { localStorage.setItem(LS, JSON.stringify({ cfg: S.cfg, fixed: S.fixed, goals: S.goals, plan: S.plan, months: S.months, ext: S.ext })); } catch (e) { /* sem espaço: segue só na conta */ } }
@@ -65,21 +65,21 @@ async function flush() {
     try { if (b == null) await col.del(id); else await col.set(id, clone(b)); } catch (e) {
       dirty.add(id);
       if (e?.code === 'unavailable') setTimeout(flush, 5000);
-      else toast(e?.code === 'PGRST205' || e?.code === '42P01' ? 'Falta criar a tabela do Tostão no Supabase (veja o README).' : 'Não deu para salvar na conta agora. Os dados seguem neste aparelho.');
+      else toast(e?.code === 'PGRST205' || e?.code === '42P01' ? 'Falta criar a tabela do Real no Supabase (veja o README).' : 'Não deu para salvar na conta agora. Os dados seguem neste aparelho.');
       break;
     }
   }
   flushing = false;
 }
 const remote = (user) => ({
-  get: async () => { const { data, error } = await supabase.from('tostao_docs').select('id,data'); if (error) throw error; return data; },
-  set: async (id, b) => { const { error } = await supabase.from('tostao_docs').upsert({ user_id: user, id, data: b, updated_at: new Date().toISOString() }); if (error) throw netErr(error); },
-  del: async (id) => { const { error } = await supabase.from('tostao_docs').delete().eq('id', id); if (error) throw netErr(error); },
+  get: async () => { const { data, error } = await supabase.from('real_docs').select('id,data'); if (error) throw error; return data; },
+  set: async (id, b) => { const { error } = await supabase.from('real_docs').upsert({ user_id: user, id, data: b, updated_at: new Date().toISOString() }); if (error) throw netErr(error); },
+  del: async (id) => { const { error } = await supabase.from('real_docs').delete().eq('id', id); if (error) throw netErr(error); },
 });
 async function initRemote(user) {
   const c = remote(user); let docs;
   try { docs = await Promise.race([c.get(), new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout' }), 10000))]); } catch (e) {
-    if (e?.code === 'PGRST205' || e?.code === '42P01') toast('Falta criar a tabela do Tostão no Supabase (veja o README).');
+    if (e?.code === 'PGRST205' || e?.code === '42P01') toast('Falta criar a tabela do Real no Supabase (veja o README).');
     return;
   }
   S.online = true;
@@ -146,10 +146,10 @@ const mesBtn = `<button class="ico" data-a="go" data-v="mes" aria-label="Conta d
 /* ---------- telas ---------- */
 function vSemana() {
   const t = today(), w = weekInfo(ctx(), S.week, t), cur = t >= w.start && t <= w.end;
-  const head = `<div class="row between"><div class="brand">${LOGO}Tostão</div>${mesBtn}</div>`;
+  const head = `<div class="row between"><div class="brand">${LOGO}Real</div>${mesBtn}</div>`;
   if (!ready()) {
     return `${head}<section class="card hero"><div class="lbl">Comece por aqui</div><div class="j" style="font:600 26px/1.15 var(--disp)">Quanto entra por mês?</div>
-      <p class="sub">Com a renda, as contas fixas e as metas, o Tostão calcula quanto você tem livre em cada semana.</p><button class="btn" style="background:var(--coin);color:#1D2A3A;align-self:flex-start" data-a="income">Informar a renda</button></section>
+      <p class="sub">Com a renda, as contas fixas e as metas, o Real calcula quanto você tem livre em cada semana.</p><button class="btn" style="background:var(--coin);color:#1D2A3A;align-self:flex-start" data-a="income">Informar a renda</button></section>
       <section class="card"><h2>Como funciona</h2><p class="mut sm">1. A renda do mês paga primeiro o que é fixo: contas, assinaturas e parcelas.</p><p class="mut sm">2. Depois, o que vai para as metas.</p><p class="mut sm">3. O que sobra é repartido por semana. É esse número que você acompanha no dia a dia.</p><p class="mut sm">4. Tarefas do Aranda com custo e idas ao mercado do Manga já entram como reservado na semana em que caem.</p></section>`;
   }
   const pend = pending(S.plan.items, t);
@@ -224,13 +224,13 @@ function vMes() {
     <div class="eq tot"><span>Livre no mês</span><span class="val">${brl(p.free)}</span></div><div class="eq"><span>Em média, por semana</span><span class="val">${brl((p.free / new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate()) * 7)}</span></div></section>
   ${ready() ? `<section class="card"><h2>Ritmo de ${MON[+ym.slice(5) - 1]}</h2><div class="row between"><span class="mut sm">Gasto do livre até hoje</span><span class="val">${brl(p.spent)}</span></div><div class="bar" style="height:8px"><i style="width:${Math.min(100, p.free > 0 ? (p.spent / p.free) * 100 : 100)}%;background:var(${p.ahead >= 0 ? '--ok' : '--bad'})"></i></div>
     <p class="sm">${p.ahead >= 0 ? `${brl(p.ahead)} abaixo do ritmo do calendário.` : `${brl(-p.ahead)} acima do ritmo do calendário.`} <span class="mut">Restam ${brl(p.left)} do livre do mês.</span></p></section>` : ''}
-  <section class="card" style="gap:0"><div class="row between" style="padding-bottom:8px"><h2>Renda</h2><button class="btn sm ghost" data-a="income">Editar</button></div>${(c.income || []).length ? c.income.map((i) => `<div class="it"><span class="nm">${esc(i.name)}<small>${i.day ? `cai dia ${i.day}` : ''}</small></span><span class="val">${brl(i.v)}</span></div>`).join('') : `<p class="emp">Informe quanto entra por mês para o Tostão calcular a semana.</p>`}</section>
+  <section class="card" style="gap:0"><div class="row between" style="padding-bottom:8px"><h2>Renda</h2><button class="btn sm ghost" data-a="income">Editar</button></div>${(c.income || []).length ? c.income.map((i) => `<div class="it"><span class="nm">${esc(i.name)}<small>${i.day ? `cai dia ${i.day}` : ''}</small></span><span class="val">${brl(i.v)}</span></div>`).join('') : `<p class="emp">Informe quanto entra por mês para o Real calcular a semana.</p>`}</section>
   <section class="card"><h2>Extrato do banco</h2><p class="mut sm">Importe o arquivo que o banco exporta (CSV ou OFX) para conferir o que faltou lançar. O arquivo é lido neste aparelho; só o que você confirmar vira lançamento.</p><label class="btn ghost" style="align-self:flex-start">Escolher arquivo<input type="file" id="stmt" accept=".csv,.ofx,.txt,text/csv" hidden></label></section>
   <section class="card"><h2>Grupos de gasto</h2><div class="chips wrapc">${groups().map((g) => `<button class="chip" data-a="editgroup" data-id="${g.id}"><i class="dot" style="--c:var(${g.c})"></i>${esc(g.name)}</button>`).join('')}<button class="chip" data-a="editgroup" data-id="">+ Novo</button></div></section>
   <section class="card"><h2>Semana</h2><p class="mut sm">Dia em que a sua semana começa.</p><div class="chips">${WD.map((w, i) => `<button class="chip ${c.ws === i ? 'on' : ''}" data-a="ws" data-i="${i}" aria-pressed="${c.ws === i}">${w}</button>`).join('')}</div></section>
   <section class="card"><h2>Aparência</h2><div class="chips">${[['auto', 'Automática'], ['light', 'Clara'], ['dark', 'Escura']].map(([k, l]) => `<button class="chip ${theme === k ? 'on' : ''}" data-a="theme" data-t="${k}">${l}</button>`).join('')}</div></section>
   <section class="card"><h2>Conta</h2><p class="mut sm">${DEMO ? 'Modo de demonstração: dados fictícios, nada é salvo.' : S.online ? 'Mesma conta do Aranda e do Manga. Dados sincronizados.' : 'Sem conexão com a conta agora. Os dados seguem neste aparelho.'}</p>${DEMO ? '' : '<button class="btn ghost" style="align-self:flex-start" data-a="logout">Sair</button>'}</section>
-  <p class="mut xs">O Tostão organiza o seu dinheiro; não é consultoria financeira nem de investimentos.</p>`;
+  <p class="mut xs">O Real organiza o seu dinheiro; não é consultoria financeira nem de investimentos.</p>`;
 }
 
 const VIEWS = { semana: vSemana, planos: vPlanos, fixas: vFixas, metas: vMetas, mes: vMes };
@@ -281,7 +281,7 @@ function drawPlan() {
     <label class="f">O que é<input class="inp" id="p-n" value="${esc(p.name)}" maxlength="200" placeholder="ex.: cinema com a turma" ${p.src !== 'livre' && !isNew ? 'readonly' : ''} required></label>
     <div class="grid2"><label class="f">Custo planejado<input class="inp" id="p-v" inputmode="decimal" placeholder="0,00" value="${inVal(p.v)}" autocomplete="off"></label><label class="f">Quando<input class="inp" id="p-d" type="date" value="${p.d}" ${p.src !== 'livre' && !isNew ? 'readonly' : ''} required></label></div>
     ${gChips(p.g)}
-    ${isNew ? `<button type="button" class="ck ${p.toAranda ? 'done' : ''}" data-a="toaranda" role="checkbox" aria-checked="${p.toAranda}"><i>${p.toAranda ? '✓' : ''}</i><span class="nm" style="text-decoration:none;color:var(--ink)">Criar também como tarefa na Rotina do Aranda</span></button>` : p.src === 'aranda' ? '<p class="mut sm">O nome e a data vêm da tarefa no Aranda: mude por lá e o Tostão acompanha.</p>' : p.src === 'manga' ? '<p class="mut sm">A data vem da lista de compras do Manga. O valor é uma estimativa que você pode ajustar.</p>' : ''}
+    ${isNew ? `<button type="button" class="ck ${p.toAranda ? 'done' : ''}" data-a="toaranda" role="checkbox" aria-checked="${p.toAranda}"><i>${p.toAranda ? '✓' : ''}</i><span class="nm" style="text-decoration:none;color:var(--ink)">Criar também como tarefa na Rotina do Aranda</span></button>` : p.src === 'aranda' ? '<p class="mut sm">O nome e a data vêm da tarefa no Aranda: mude por lá e o Real acompanha.</p>' : p.src === 'manga' ? '<p class="mut sm">A data vem da lista de compras do Manga. O valor é uma estimativa que você pode ajustar.</p>' : ''}
     <button class="btn" type="submit">Salvar</button>${p.id ? delBtn('delplan', p.src === 'livre' ? 'Excluir' : 'Tirar o custo') : ''}</form>`);
 }
 async function commitPlan() {
@@ -292,7 +292,7 @@ async function commitPlan() {
     const item = { id: uid(), src: 'livre', name: p.name, d: p.d, v: p.v, g: p.g };
     if (p.ref) Object.assign(item, { src: 'aranda', ref: p.ref });
     else if (p.toAranda) {
-      try { const t = await createTodo(p.name, p.d); Object.assign(item, { src: 'aranda', ref: t.id }); } catch (e) { toast('Sem conexão com o Aranda agora: ficou só aqui no Tostão.'); }
+      try { const t = await createTodo(p.name, p.d); Object.assign(item, { src: 'aranda', ref: t.id }); } catch (e) { toast('Sem conexão com o Aranda agora: ficou só aqui no Real.'); }
     }
     S.plan.items.push(item);
   }
@@ -326,7 +326,7 @@ function openGoal(g = {}) { SH = { kind: 'goal', g: { id: null, name: '', target
     <label class="f">Nome<input class="inp" id="g-n" value="${esc(x.name)}" maxlength="60" placeholder="ex.: reserva de emergência" required></label>
     <div class="grid2"><label class="f">Valor da meta<input class="inp" id="g-t" inputmode="decimal" value="${inVal(x.target)}" placeholder="0,00" required></label><label class="f">Já guardado<input class="inp" id="g-s" inputmode="decimal" value="${inVal(x.saved)}" placeholder="0,00"></label></div>
     <div class="grid2"><label class="f">Prazo<input class="inp" id="g-d" type="date" value="${x.due || ''}"></label><label class="f">Ou guardar por mês<input class="inp" id="g-p" inputmode="decimal" value="${inVal(x.pm)}" placeholder="0,00"></label></div>
-    <p class="mut sm">Com prazo, o Tostão divide o que falta pelos meses até lá. Com valor por mês, usa esse valor.</p>
+    <p class="mut sm">Com prazo, o Real divide o que falta pelos meses até lá. Com valor por mês, usa esse valor.</p>
     <button class="btn" type="submit">Salvar</button>${x.id ? `<button type="button" class="link" data-a="goaloff" style="align-self:center">${x.off ? 'Retomar a meta' : 'Pausar a meta'}</button>${delBtn('delgoal')}` : ''}</form>`); }
 function commitGoal() {
   const g = SH.g, row = { ...g, id: g.id || uid(), name: $('#g-n').value.trim(), target: money($('#g-t').value), saved: money($('#g-s').value), due: $('#g-d').value || '', pm: money($('#g-p').value) };
@@ -351,7 +351,7 @@ function openGroup(id) { const g = groups().find((x) => x.id === id) || { id: ''
 function openImport(rows, name) { SH = { kind: 'imp', rows, name }; drawImport(); }
 function drawImport() {
   const rows = SH.rows, on = rows.filter((r) => r.on), dup = rows.filter((r) => r.dup).length;
-  openSheet(`${shHead('Conferir extrato')}<p class="mut sm">${rows.length} linhas lidas${dup ? ` · ${dup} já ${dup > 1 ? 'lançadas' : 'lançada'}` : ''}. Marque o que entra e acerte o grupo; o Tostão lembra a escolha na próxima vez.</p>
+  openSheet(`${shHead('Conferir extrato')}<p class="mut sm">${rows.length} linhas lidas${dup ? ` · ${dup} já ${dup > 1 ? 'lançadas' : 'lançada'}` : ''}. Marque o que entra e acerte o grupo; o Real lembra a escolha na próxima vez.</p>
     <div class="sh-b">${rows.map((r, i) => `<div class="imp ${r.on ? '' : 'off'}"><button class="ckb ${r.on ? 'on' : ''}" data-a="impck" data-i="${i}" role="checkbox" aria-checked="${r.on}" aria-label="Incluir">${r.on ? '✓' : ''}</button><span class="nm">${esc(r.desc || 'Sem descrição')}<small class="mut xs" style="display:block">${dm(r.d)}${r.dup ? ' · já lançado' : ''}${r.dir === 'in' ? ' · entrada' : ''}</small></span><span class="val ${r.dir === 'in' ? 'in' : ''}">${r.dir === 'in' ? '+ ' : ''}${brl(r.v)}</span>${r.on && r.dir === 'out' ? `<select data-imp="${i}" aria-label="Grupo">${groups().map((g) => `<option value="${g.id}" ${g.id === r.g ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>` : ''}</div>`).join('')}</div>
     <button class="btn" data-a="impgo" ${on.length ? '' : 'disabled'}>Lançar ${on.length} ${on.length === 1 ? 'linha' : 'linhas'} · ${brl(on.filter((r) => r.dir === 'out').reduce((a, r) => a + r.v, 0))}</button>`, true);
 }
@@ -399,7 +399,7 @@ const ACT = {
   editgroup: (d) => openGroup(d.id), gcolor: (d, el) => { SH.g.c = d.c; document.querySelectorAll('#gr-c .chip').forEach((c) => c.classList.toggle('on', c === el)); },
   delgroup: () => { const c = S.cfg || (S.cfg = newCfg()); c.groups = c.groups.filter((g) => g.id !== SH.g.id); save('cfg'); closeSheet(); },
   ws: (d) => { (S.cfg || (S.cfg = newCfg())).ws = +d.i; save('cfg'); render(); },
-  theme: (d) => { try { if (d.t === 'auto') { localStorage.removeItem('tostao.theme'); document.documentElement.removeAttribute('data-theme'); } else { localStorage.setItem('tostao.theme', d.t); document.documentElement.setAttribute('data-theme', d.t); } } catch (e) { /* sem armazenamento */ } render(); },
+  theme: (d) => { try { if (d.t === 'auto') { localStorage.removeItem('real.theme'); document.documentElement.removeAttribute('data-theme'); } else { localStorage.setItem('real.theme', d.t); document.documentElement.setAttribute('data-theme', d.t); } } catch (e) { /* sem armazenamento */ } render(); },
   impck: (d) => { const r = SH.rows[+d.i]; r.on = !r.on; drawImport(); }, impgo: () => commitImport(),
   logout: async () => { await supabase.auth.signOut(); try { localStorage.removeItem(LS); } catch (e) { /* nada */ } location.reload(); },
 };
@@ -454,7 +454,7 @@ function buildDemo() {
 /* ---------- entrada ---------- */
 function showLogin(msg) {
   $('#nav').hidden = true;
-  $('#scroll').innerHTML = `<form class="login" data-f="login"><div class="brand">${LOGO}Tostão</div><p class="mut">O dinheiro da semana, as contas fixas, as parcelas e as metas.</p>
+  $('#scroll').innerHTML = `<form class="login" data-f="login"><div class="brand">${LOGO}Real</div><p class="mut">O dinheiro da semana, as contas fixas, as parcelas e as metas.</p>
   <label class="f">E-mail<input class="inp" id="lg-e" type="email" autocomplete="username" required></label><label class="f">Senha<input class="inp" id="lg-p" type="password" autocomplete="current-password" required></label>
   ${msg ? `<p class="sm" style="color:var(--bad)" role="alert">${esc(msg)}</p>` : ''}<button class="btn" type="submit">Entrar</button><p class="xs mut">É a mesma conta do Aranda e do Manga.</p></form>`;
 }

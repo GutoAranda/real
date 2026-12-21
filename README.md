@@ -1,11 +1,11 @@
-# Tostão
+# Real
 
 App pessoal de finanças, irmão do [Aranda](https://github.com/GutoAranda/treinos) (rotina, treino e saúde) e do
-[Manga](https://github.com/GutoAranda/manga) (nutrição). Você planeja por **semana**; o Tostão mostra quanto está
+[Manga](https://github.com/GutoAranda/manga) (nutrição). Você planeja por **semana**; o Real mostra quanto está
 **livre nesta semana** depois do que é fixo, do que vai para as metas e do que já está planejado.
 
 É um site estático (Vite) publicado no **GitHub Pages**. Os dados ficam primeiro no aparelho e são sincronizados
-com o **Supabase** (mesmo projeto e mesma conta do Aranda e do Manga), na tabela `tostao_docs`, protegida por linha.
+com o **Supabase** (mesmo projeto e mesma conta do Aranda e do Manga), na tabela `real_docs`, protegida por linha.
 
 ## O método
 
@@ -29,15 +29,15 @@ com o **Supabase** (mesmo projeto e mesma conta do Aranda e do Manga), na tabela
 
 - **Aranda**: "Nova atividade com custo" cria a tarefa na Rotina do Aranda (tabela `todos`) e guarda o custo aqui.
   Tarefas abertas do Aranda aparecem em Planos para receber custo. Se a tarefa muda de data ou de nome lá, o
-  planejado acompanha; concluída lá, o Tostão pede o valor real. Marcar "Feito" aqui conclui a tarefa lá.
+  planejado acompanha; concluída lá, o Real pede o valor real. Marcar "Feito" aqui conclui a tarefa lá.
 - **Manga**: cada data da lista de compras (documento `shop` em `manga_docs`) vira uma **ida ao mercado** com valor
   estimado (a mediana das suas últimas idas, ou o valor típico que você informar). Só leitura.
 
-O Tostão não altera nada no Manga; no Aranda, só cria e conclui tarefas.
+O Real não altera nada no Manga; no Aranda, só cria e conclui tarefas.
 
 ## Configuração (uma vez)
 
-1. **Supabase**: no SQL Editor do projeto do Aranda, rode `supabase/2026-12-21-tostao.sql`.
+1. **Supabase**: no SQL Editor do projeto do Aranda, rode `supabase/2026-12-21-real.sql`.
 2. **GitHub Pages**: em Settings > Pages, escolha **GitHub Actions** como fonte. A cada push em `main`, o workflow
    roda os testes, gera o site e publica.
 
@@ -66,4 +66,4 @@ Os lançamentos ficam na sua conta, visíveis só para você. A descrição impo
 recebeu um PIX; ela vira a anotação do lançamento e pode ser apagada ou editada. Não coloque extratos nem dados
 financeiros reais no repositório.
 
-O Tostão organiza o seu dinheiro; não é consultoria financeira nem de investimentos.
+O Real organiza o seu dinheiro; não é consultoria financeira nem de investimentos.
