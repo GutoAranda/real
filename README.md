@@ -35,6 +35,14 @@ com o **Supabase** (mesmo projeto e mesma conta do Aranda e do Manga), na tabela
 
 O Real não altera nada no Manga; no Aranda, só cria e conclui tarefas.
 
+## Dois aparelhos
+
+Cada gravação lê o documento que está na conta, mescla **por item** e só então grava; nada é sobrescrito inteiro.
+A exclusão viaja como marca (`del`), então um lançamento apagado no celular não volta pelo PC. Vale a edição mais
+recente de cada item, pelo relógio do aparelho. Os carimbos (`u`, `fu`, `del`) ficam dentro do JSON de cada
+documento: não há mudança de tabela. As regras estão em `mergeDoc` e `stampDoc` (`web/src/logic.js`);
+`scripts/sync-dois-aparelhos.cjs` simula dois aparelhos contra um servidor de mentira.
+
 ## Configuração (uma vez)
 
 1. **Supabase**: no SQL Editor do projeto do Aranda, rode `supabase/2026-12-21-real.sql`.

@@ -195,3 +195,112 @@ export function marketEstimate(entries, fallback = 0) {
   const mid = vs.length >> 1;
   return r2(vs.length % 2 ? vs[mid] : (vs[mid - 1] + vs[mid]) / 2);
 }
+
+/* ---------- sincronização entre aparelhos: mescla por item ---------- */
+//
+// Cada documento de real_docs (cfg, fixed, goals, plan, m-AAAA-MM) carrega, dentro do próprio JSON, o que a mescla
+// precisa. Não há mudança de esquema no banco.
+//   item.u   quando o item de uma lista (lançamento, fixa, meta, planejado, renda, grupo) mudou pela última vez (ms)
+//   doc.del  { id: ms } itens excluídos. A exclusão é uma marca, não uma ausência: sem ela, o outro aparelho,
+//            que ainda tem o item, o devolveria na mescla
+//   doc.fu   { campo: ms } quando cada campo que não é lista mudou (ex.: cfg.ws, cfg.market, cfg.rules)
+//   doc.u    quando o documento mudou pela última vez
+// Vale o mais recente POR ITEM. Limites conhecidos: o relógio é o de cada aparelho (relógio errado pode fazer uma
+// edição antiga vencer); duas edições do MESMO item em aparelhos diferentes não são combinadas campo a campo, fica
+// a mais recente inteira; item gravado antes desta versão (sem `u`) vale como o mais antigo possível.
+
+const isObj = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
+const isList = (v) => Array.isArray(v) && v.every((x) => isObj(x) && x.id != null);
+const SYNC_META = new Set(['u', 'fu', 'del']);
+const maxMap = (a = {}, b = {}) => { const o = { ...a }; for (const [k, v] of Object.entries(b)) o[k] = Math.max(o[k] || 0, v || 0); return o; };
+const noU = (it) => { const { u, ...rest } = it; return rest; };
+
+/** Texto canônico (chaves em ordem) para comparar dois valores sem depender da ordem das chaves. */
+export function canon(v) {
+  if (Array.isArray(v)) return `[${v.map((x) => canon(x ?? null)).join(',')}]`;
+  if (isObj(v)) return `{${Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${canon(v[k])}`).join(',')}}`;
+  return JSON.stringify(v ?? null);
+}
+export const sameDoc = (a, b) => canon(a) === canon(b);
+
+/**
+ * Carimba o que mudou entre `prev` (o documento como estava no último carimbo; pode faltar) e `cur` (como está agora):
+ * item novo ou alterado ganha `u = now`, item que sumiu vira marca em `del`, campo alterado ganha `fu[campo] = now`.
+ * Item que voltou (desfazer, restaurar cópia) ganha `u` novo e deixa de estar em `del`. Não altera `cur`; devolve outro.
+ */
+export function stampDoc(prev, cur, now) {
+  if (!isObj(cur)) return cur;
+  const p = isObj(prev) ? prev : {};
+  const out = { ...cur }, del = maxMap(p.del, cur.del), fu = maxMap(p.fu, cur.fu);
+  let changed = false;
+  for (const key of new Set([...Object.keys(p), ...Object.keys(cur)])) {
+    if (SYNC_META.has(key)) continue;
+    const a = p[key], b = cur[key];
+    if ((a === undefined || isList(a)) && (b === undefined || isList(b))) {
+      const before = new Map((a || []).map((it) => [String(it.id), it]));
+      const seen = new Set();
+      const items = (b || []).map((it) => {
+        const id = String(it.id), old = before.get(id), ou = old?.u || 0;
+        seen.add(id);
+        let u = Math.max(it.u || 0, ou);
+        if (!old || !sameDoc(noU(old), noU(it))) { u = Math.max(now, ou + 1, del[id] ? del[id] + 1 : 0); changed = true; }
+        if (del[id] != null && del[id] < u) delete del[id];
+        return u ? { ...it, u } : { ...it };
+      });
+      for (const [id, old] of before) if (!seen.has(id)) { del[id] = Math.max(now, (old.u || 0) + 1, del[id] || 0); changed = true; }
+      if (b !== undefined) out[key] = items;
+      if (b === undefined) changed = true;
+    } else if (!sameDoc(a, b)) { fu[key] = Math.max(now, (fu[key] || 0) + 1); changed = true; }
+  }
+  if (changed) out.u = Math.max(now, (p.u || 0) + 1, cur.u || 0); else if (cur.u == null && p.u != null) out.u = p.u;
+  if (Object.keys(del).length) out.del = del; else delete out.del;
+  if (Object.keys(fu).length) out.fu = fu; else delete out.fu;
+  return out;
+}
+
+/**
+ * Mescla duas versões do mesmo documento (a deste aparelho e a da conta, em qualquer ordem: o resultado é o mesmo).
+ * Listas: por id, vence o item de `u` maior; marca de exclusão com tempo igual ou maior que o `u` do item o remove,
+ * e nenhum item excluído volta só por existir do outro lado. Mapas (ex.: regras aprendidas): união das chaves.
+ * Demais campos: vence o lado em que o campo mudou por último (`fu`).
+ */
+export function mergeDoc(a, b) {
+  if (!isObj(a)) return isObj(b) ? b : null;
+  if (!isObj(b)) return a;
+  // "Principal": o documento mexido por último. Decide a ordem das listas e os empates.
+  const first = (a.u || 0) !== (b.u || 0) ? (a.u || 0) > (b.u || 0) : canon(a) <= canon(b);
+  const [x, y] = first ? [a, b] : [b, a];
+  const del = maxMap(a.del, b.del), fu = maxMap(a.fu, b.fu), out = {};
+  const newer = (key) => ((y.fu?.[key] || 0) > (x.fu?.[key] || 0) ? y : x);
+  for (const key of new Set([...Object.keys(x), ...Object.keys(y)])) {
+    if (SYNC_META.has(key)) continue;
+    const vx = x[key], vy = y[key];
+    if ((vx === undefined || isList(vx)) && (vy === undefined || isList(vy))) {
+      const best = new Map(), order = [];
+      for (const it of [...(vx || []), ...(vy || [])]) {
+        const id = String(it.id), cur = best.get(id);
+        if (!cur) { best.set(id, it); order.push(id); continue; }
+        const [ui, uc] = [it.u || 0, cur.u || 0];
+        if (ui > uc || (ui === uc && canon(it) < canon(cur))) best.set(id, it);
+      }
+      out[key] = [];
+      for (const id of order) {
+        const it = best.get(id);
+        if (del[id] != null && del[id] >= (it.u || 0)) continue;
+        if (del[id] != null) delete del[id];
+        out[key].push(it);
+      }
+    } else if (isObj(vx) && isObj(vy)) {
+      const [win, lose] = newer(key) === x ? [vx, vy] : [vy, vx];
+      out[key] = { ...lose, ...win };
+    } else {
+      const v = newer(key)[key];
+      if (v !== undefined) out[key] = v;
+    }
+  }
+  const u = Math.max(a.u || 0, b.u || 0);
+  if (u) out.u = u;
+  if (Object.keys(del).length) out.del = del;
+  if (Object.keys(fu).length) out.fu = fu;
+  return out;
+}

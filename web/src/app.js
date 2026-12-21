@@ -3,7 +3,7 @@
 import { supabase } from './supabase.js';
 import {
   dkey, pkey, addDays, mkey, r2, addMonths, monthsBetween, money, DEFAULT_GROUPS, fixedIn, installmentNo, installmentLeft,
-  goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, holds, weekStart, payFixed,
+  goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, holds, weekStart, payFixed, stampDoc, mergeDoc, sameDoc,
 } from './logic.js';
 import { parseStatement, prepare, importPlan } from './extrato.js';
 
@@ -38,7 +38,10 @@ const ctx = () => ({ cfg: C(), fixed: S.fixed.items, goals: S.goals.items, plan:
 const ready = () => (C().income || []).length > 0;
 
 /* ---------- guardar: cópia no aparelho + conta (um documento por assunto em real_docs) ---------- */
-let col = null; const dirty = new Set(), touched = new Set(); let flushing = false, ftimer = null;
+// Dois aparelhos podem mexer no mesmo documento. Por isso nada é sobrescrito inteiro: cada gravação lê o que está na
+// conta, mescla por item (mergeDoc, em logic.js) e só então grava; a exclusão viaja como marca. Ver logic.js.
+let col = null; const dirty = new Set(); let flushing = false, ftimer = null;
+const SNAP = {}; // cada documento como estava no último carimbo, para saber o que mudou desde então
 const DOCS = ['cfg', 'fixed', 'goals', 'plan'];
 function cacheLocal() { if (DEMO) return; try { localStorage.setItem(LS, JSON.stringify({ cfg: S.cfg, fixed: S.fixed, goals: S.goals, plan: S.plan, months: S.months, ext: S.ext })); } catch (e) { /* sem espaço: segue só na conta */ } }
 function loadLocal() {
@@ -46,23 +49,45 @@ function loadLocal() {
     const o = JSON.parse(localStorage.getItem(LS) || 'null'); if (!o) return;
     S.cfg = o.cfg || null; S.fixed = o.fixed || { items: [] }; S.goals = o.goals || { items: [] }; S.plan = o.plan || { items: [] }; S.months = o.months || {}; S.ext = o.ext || S.ext;
   } catch (e) { /* cópia ilegível: começa da conta */ }
+  localIds().forEach(snap);
 }
+/** O documento como está na memória. Mês sem lançamento e nunca gravado não conta (a tela cria meses vazios ao ler). */
 function body(id) {
   if (id === 'cfg') return S.cfg; if (id === 'fixed') return S.fixed; if (id === 'goals') return S.goals; if (id === 'plan') return S.plan;
-  const m = S.months[id.slice(2)]; return m && m.entries.length ? m : null;
+  const m = S.months[id.slice(2)]; return m && ((m.entries || []).length || m.u || SNAP[id]) ? m : null;
 }
 function put(id, b) {
   if (id === 'cfg') S.cfg = b ? { ...newCfg(), ...b } : null; else if (id === 'fixed') S.fixed = b || { items: [] }; else if (id === 'goals') S.goals = b || { items: [] };
   else if (id === 'plan') S.plan = b || { items: [] }; else if (id.startsWith('m-')) { if (b) S.months[id.slice(2)] = { entries: [], ...b }; else delete S.months[id.slice(2)]; }
 }
-function save(...ids) { if (DEMO) return; cacheLocal(); ids.forEach((id) => (col ? dirty : touched).add(id)); if (col) { clearTimeout(ftimer); ftimer = setTimeout(flush, 500); } }
+const localIds = () => [...DOCS, ...Object.keys(S.months).map((k) => `m-${k}`)].filter((id) => body(id));
+const snap = (id) => { const b = body(id); if (b) SNAP[id] = clone(b); else delete SNAP[id]; };
+/** Guarda: carimba o que mudou (item novo ou alterado, exclusão, campo), copia no aparelho e agenda o envio. */
+function save(...ids) {
+  if (DEMO) return; const now = Date.now();
+  ids.forEach((id) => { const b = body(id); if (!b) return; put(id, stampDoc(SNAP[id] ?? (id === 'cfg' ? newCfg() : undefined), b, now)); snap(id); dirty.add(id); });
+  cacheLocal(); if (col) { clearTimeout(ftimer); ftimer = setTimeout(flush, 500); }
+}
 const saveMonth = (ym) => save(`m-${ym}`);
 const netErr = (e) => (!navigator.onLine || !e.code || /fetch/i.test(e.message || '') ? { code: 'unavailable' } : e);
+/** Põe na memória o resultado de uma mescla, se for diferente do que já está. Devolve se mudou. */
+function adopt(id, merged) { const cur = body(id); if (cur && sameDoc(cur, merged)) return false; put(id, clone(merged)); snap(id); return true; }
 async function flush() {
-  if (flushing || !col) return; flushing = true;
+  if (flushing || !col) return; flushing = true; let redraw = false;
   while (dirty.size && col) {
-    const id = dirty.values().next().value; dirty.delete(id); const b = body(id);
-    try { if (b == null) await col.del(id); else await col.set(id, clone(b)); } catch (e) {
+    const id = dirty.values().next().value; dirty.delete(id);
+    try {
+      // Lê, mescla, grava só se ninguém gravou no meio (confere updated_at). Se gravaram, repete com o que está lá.
+      for (let tries = 0; body(id); tries++) {
+        const r = await col.read(id), merged = mergeDoc(clone(body(id)), r ? r.data : null);
+        if (!(r && sameDoc(merged, r.data)) && !(await col.write(id, merged, r ? r.updated_at : null, tries >= 3))) continue;
+        // Enquanto a rede respondia, a pessoa pode ter mexido de novo: o que está na memória entra na conta seguinte.
+        const fin = mergeDoc(clone(body(id)), merged);
+        if (adopt(id, fin)) redraw = true;
+        if (!sameDoc(fin, merged)) dirty.add(id);
+        break;
+      }
+    } catch (e) {
       dirty.add(id);
       if (e?.code === 'unavailable') setTimeout(flush, 5000);
       else toast(e?.code === 'PGRST205' || e?.code === '42P01' ? 'Falta criar a tabela do Real no Supabase (veja o README).' : 'Não deu para salvar na conta agora. Os dados seguem neste aparelho.');
@@ -70,31 +95,42 @@ async function flush() {
     }
   }
   flushing = false;
+  if (redraw) { cacheLocal(); if (!SH) render(); }
 }
-const remote = (user) => ({
-  get: async () => { const { data, error } = await supabase.from('real_docs').select('id,data'); if (error) throw error; return data; },
-  set: async (id, b) => { const { error } = await supabase.from('real_docs').upsert({ user_id: user, id, data: b, updated_at: new Date().toISOString() }); if (error) throw netErr(error); },
-  del: async (id) => { const { error } = await supabase.from('real_docs').delete().eq('id', id); if (error) throw netErr(error); },
-});
+const remote = (user) => {
+  const t = () => supabase.from('real_docs');
+  return {
+    all: async () => { const { data, error } = await t().select('id,data,updated_at'); if (error) throw error; return data; },
+    read: async (id) => { const { data, error } = await t().select('data,updated_at').eq('id', id).maybeSingle(); if (error) throw netErr(error); return data; },
+    /** Grava `b` se a conta ainda está como foi lida (`seen` = updated_at lido; null = não existia). Devolve false se mudou. */
+    write: async (id, b, seen, force) => {
+      const row = { user_id: user, id, data: b, updated_at: new Date().toISOString() };
+      if (force) { const { error } = await t().upsert(row); if (error) throw netErr(error); return true; }
+      if (seen == null) { const { error } = await t().insert(row); if (error?.code === '23505') return false; if (error) throw netErr(error); return true; }
+      const { data, error } = await t().update({ data: b, updated_at: row.updated_at }).eq('id', id).eq('updated_at', seen).select('id');
+      if (error) throw netErr(error); return data.length > 0;
+    },
+  };
+};
+/** Lê tudo da conta e mescla com o que está no aparelho. O que o aparelho tem a mais (ou mais novo) fica para enviar. */
+async function pull(c) {
+  const docs = await c.all(); const there = new Map(docs.map((d) => [d.id, d.data])); let changed = false;
+  for (const id of new Set([...there.keys(), ...localIds()])) {
+    const l = body(id), r = there.get(id), m = mergeDoc(l ? clone(l) : null, r ?? null);
+    if (!m) continue;
+    if (adopt(id, m)) changed = true;
+    if (!r || !sameDoc(m, r)) dirty.add(id);
+  }
+  return changed;
+}
 async function initRemote(user) {
-  const c = remote(user); let docs;
-  try { docs = await Promise.race([c.get(), new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout' }), 10000))]); } catch (e) {
+  const c = remote(user);
+  try { await Promise.race([pull(c), new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout' }), 10000))]); } catch (e) {
     if (e?.code === 'PGRST205' || e?.code === '42P01') toast('Falta criar a tabela do Real no Supabase (veja o README).');
     return;
   }
-  S.online = true;
-  if (docs.length) {
-    // O que foi mexido neste aparelho antes de a conta responder vale sobre a cópia de lá.
-    const keep = {}; touched.forEach((t) => { keep[t] = body(t) ? clone(body(t)) : null; });
-    S.cfg = null; S.fixed = { items: [] }; S.goals = { items: [] }; S.plan = { items: [] }; S.months = {};
-    docs.forEach((d) => put(d.id, clone(d.data)));
-    Object.entries(keep).forEach(([t, b]) => put(t, b));
-    col = c; touched.forEach((t) => dirty.add(t));
-  } else {
-    col = c; DOCS.forEach((x) => body(x) && dirty.add(x)); Object.keys(S.months).forEach((k) => dirty.add(`m-${k}`));
-  }
-  touched.clear(); cacheLocal(); flush(); render();
-  await loadExt(); render();
+  S.online = true; col = c; cacheLocal(); flush(); if (!SH) render();
+  await loadExt(); if (!SH) render();
 }
 addEventListener('online', () => { if (col && dirty.size) flush(); });
 
@@ -431,7 +467,8 @@ document.addEventListener('change', async (ev) => {
   el.value = '';
 });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && col) loadExt().then(() => { if (!SH) render(); }); });
+// Ao voltar para o app: busca o que outro aparelho gravou e relê Aranda e Manga.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && col) pull(col).catch(() => false).then(() => { cacheLocal(); flush(); return loadExt(); }).then(() => { if (!SH) render(); }); });
 
 /* ---------- demonstração (dados fictícios, ?demo) ---------- */
 function buildDemo() {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { money, weekStart, weekDays, fixedIn, installmentNo, installmentLeft, goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, payFixed } from './logic.js';
+import { money, weekStart, weekDays, fixedIn, installmentNo, installmentLeft, goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, payFixed, stampDoc, mergeDoc, sameDoc } from './logic.js';
 import { parseCsv, parseOfx, parseDate, classify, ruleKey, prepare, matchFixed, fixOptions, importPlan } from './extrato.js';
 
 const ctx = {
@@ -255,4 +255,69 @@ test('extrato x fixas: tolerâncias de valor, dia e nome', () => {
   const aprendido = importPlan([{ ...conta, on: true, fix: fixOptions(conta, luz)[0], fixTouched: true }], { newId: () => 'z' });
   assert.deepEqual([aprendido.entries.length, aprendido.pay.length], [0, 1]);
   assert.equal(matchFixed({ ...conta, d: '2027-01-11', desc: 'DISTRIBUIDORA NORTE 11/01' }, luz, new Set(), { alias: aprendido.alias }).ym, '2027-01');
+});
+
+/* ---------- B2: sincronização entre aparelhos ---------- */
+
+test('sincronização: dois aparelhos no mesmo mês não perdem lançamento nem ressuscitam o apagado', () => {
+  const e = (id, v) => ({ id, d: '2026-12-10', v, g: 'outros', t: 'out' });
+  const servidor0 = stampDoc(undefined, { entries: [e('a', 10), e('b', 20), e('c', 30)] }, 1000);
+  // Os dois aparelhos partem do mesmo mês.
+  let cel = servidor0, pc = servidor0;
+  // Celular: acrescenta "x" e apaga "b". PC: acrescenta "y" e apaga "c". Nenhum viu o outro ainda.
+  cel = stampDoc(cel, { ...cel, entries: [...cel.entries.filter((i) => i.id !== 'b'), e('x', 5)] }, 2000);
+  pc = stampDoc(pc, { ...pc, entries: [...pc.entries.filter((i) => i.id !== 'c'), e('y', 7)] }, 2500);
+  assert.deepEqual(Object.keys(cel.del), ['b']);
+  // Cada um lê a conta, mescla e grava (o celular primeiro).
+  let servidor = mergeDoc(cel, servidor0);
+  servidor = mergeDoc(pc, servidor);
+  assert.deepEqual(servidor.entries.map((i) => i.id).sort(), ['a', 'x', 'y']);
+  // O celular, que ainda tem "c", lê a conta de novo: "c" continua apagado, e os dois ficam iguais.
+  cel = mergeDoc(cel, servidor); pc = mergeDoc(pc, servidor);
+  assert.deepEqual(cel.entries.map((i) => i.id).sort(), ['a', 'x', 'y']);
+  assert.ok(sameDoc(cel, pc) && sameDoc(cel, servidor));
+  // Hoje (documento inteiro sobrescrito) o último a gravar apagaria "x" e devolveria "b".
+  assert.deepEqual(pc.entries.map((i) => i.v).reduce((s, v) => s + v, 0), 22);
+});
+
+test('sincronização: a ordem da mescla não muda o resultado, e mesclar de novo não muda nada', () => {
+  const base = stampDoc(undefined, { items: [{ id: 1, name: 'Aluguel', v: 1500 }, { id: 2, name: 'Luz', v: 200 }] }, 1000);
+  const a = stampDoc(base, { ...base, items: [{ ...base.items[0], v: 1600 }, base.items[1], { id: 3, name: 'Internet', v: 100 }] }, 2000);
+  const b = stampDoc(base, { ...base, items: [{ ...base.items[0], v: 1550 }] }, 3000); // edita o 1 depois e apaga o 2
+  const ab = mergeDoc(a, b), ba = mergeDoc(b, a);
+  assert.ok(sameDoc(ab, ba));
+  assert.ok(sameDoc(mergeDoc(ab, a), ab) && sameDoc(mergeDoc(ab, b), ab) && sameDoc(mergeDoc(ab, ab), ab));
+  assert.deepEqual(ab.items.map((i) => [i.id, i.v]), [[1, 1550], [3, 100]]); // o mais recente vence por item
+  assert.equal(mergeDoc(null, a), a);
+  assert.equal(mergeDoc(a, undefined), a);
+});
+
+test('sincronização: carimbo só no que mudou; item que volta deixa de estar excluído', () => {
+  const d0 = stampDoc(undefined, { entries: [{ id: 'a', v: 1 }, { id: 'b', v: 2 }] }, 1000);
+  assert.deepEqual(d0.entries.map((i) => i.u), [1000, 1000]);
+  // Mesma coisa regravada sem `u` (a tela recria a linha): nada muda.
+  const d1 = stampDoc(d0, { entries: [{ id: 'a', v: 1 }, { id: 'b', v: 2 }] }, 2000);
+  assert.ok(sameDoc(d1, d0));
+  const d2 = stampDoc(d1, { ...d1, entries: [{ id: 'a', v: 1, u: 1000 }] }, 3000); // apaga b
+  assert.equal(d2.del.b, 3000);
+  const d3 = stampDoc(d2, { ...d2, entries: [...d2.entries, { id: 'b', v: 2 }] }, 4000); // desfaz
+  assert.equal(d3.del, undefined);
+  assert.deepEqual(mergeDoc(d3, d2).entries.map((i) => i.id), ['a', 'b']); // a volta vence a exclusão antiga
+  // Relógio atrasado: o carimbo nunca anda para trás no mesmo aparelho.
+  assert.equal(stampDoc(d3, { ...d3, entries: [{ ...d3.entries[0], v: 9 }, d3.entries[1]] }, 500).entries[0].u, 1001);
+  // Item gravado antes desta versão (sem `u`) apagado em outro aparelho continua apagado.
+  assert.deepEqual(mergeDoc({ entries: [{ id: 'z', v: 1 }] }, { entries: [], del: { z: 10 }, u: 10 }).entries, []);
+});
+
+test('sincronização: configuração mescla campo a campo, listas por id e regras por união', () => {
+  const cfg0 = stampDoc(undefined, { ws: 1, market: 0, income: [{ id: 'i1', name: 'Salário', v: 3100 }], groups: [{ id: 'mercado', name: 'Mercado' }, { id: 'lazer', name: 'Lazer' }], rules: { padaria: 'comida' } }, 1000);
+  const cel = stampDoc(cfg0, { ...cfg0, ws: 0, rules: { ...cfg0.rules, 'loja xyz': 'casa' }, groups: [cfg0.groups[0]] }, 2000); // muda a semana, aprende regra, apaga grupo
+  const pc = stampDoc(cfg0, { ...cfg0, market: 260, income: [{ ...cfg0.income[0], v: 3200 }], rules: { ...cfg0.rules, 'posto abc': 'transporte' } }, 3000);
+  const m = mergeDoc(cel, pc);
+  assert.deepEqual([m.ws, m.market, m.income[0].v], [0, 260, 3200]);
+  assert.deepEqual(m.groups.map((g) => g.id), ['mercado']);
+  assert.deepEqual(m.rules, { padaria: 'comida', 'loja xyz': 'casa', 'posto abc': 'transporte' });
+  assert.ok(sameDoc(m, mergeDoc(pc, cel)));
+  // Documentos de versões diferentes do app: campo que só existe de um lado é mantido.
+  assert.equal(mergeDoc({ ws: 1 }, { ws: 1, novo: 'x' }).novo, 'x');
 });
