@@ -4,7 +4,7 @@ import { supabase } from './supabase.js';
 import {
   dkey, pkey, addDays, mkey, r2, addMonths, monthsBetween, money, DEFAULT_GROUPS, isDate, isYm, monthDocId, MAX_MONEY, fixedIn, installmentNo, installmentLeft,
   goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, holds, weekStart, payFixed, stampDoc, mergeDoc, sameDoc,
-  weekDues, dueDate, installmentPurchase, installmentProblem, moneyField, parseIntIn, parseDay, parseTimes,
+  weekDues, dueDate, installmentPurchase, installmentProblem, purchasePair, purchaseLocked, editPurchase, moneyField, parseIntIn, parseDay, parseTimes,
 } from './logic.js';
 import { parseStatement, prepare, importPlan, matchFixed } from './extrato.js';
 import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv, conferirDoc, idTarefa } from './backup.js';
@@ -420,19 +420,32 @@ const checkRow = (a, on, label) => `<button type="button" class="check-row" data
 function openEntry(e = {}) { SH = { kind: 'entry', e: { id: null, d: today(), v: 0, g: groups()[0].id, n: '', t: 'out', parc: false, q: 2, ...e } }; drawEntry('#e-v'); }
 const parcHint = (tot, n, d) => { if (!(tot > 0) || !(n > 1)) return 'Informe o valor total da compra e o número de parcelas.'; const each = Math.floor((tot * 100) / n) / 100, first = r2(tot - each * (n - 1)); return `Desta semana sai só a 1ª parcela, de ${brl(first)}. As outras ${n - 1}, de ${brl(each)}, entram em Fixas a partir de ${ymTxt(addMonths(mkey(d), 1))}.`; };
 function drawEntry(focus = '') {
-  const e = SH.e, ask = SH.ask, canParc = !e.id && !e.pid && e.t !== 'in';
+  const e = SH.e, ask = SH.ask, canParc = !e.id && !e.pid && e.t !== 'in', lock = entryLocked(e); // compra parcelada: só anotação e grupo mudam
   sheet({ title: e.id ? 'Editar lançamento' : e.pid ? 'Quanto custou?' : 'Lançar', form: 'entry', focus, body: `
     <div class="seg" role="radiogroup" aria-label="Tipo"><button type="button" class="${e.t !== 'in' ? 'on' : ''}" data-a="etype" data-t="out" role="radio" aria-checked="${e.t !== 'in'}">Gasto</button><button type="button" class="${e.t === 'in' ? 'on' : ''}" data-a="etype" data-t="in" role="radio" aria-checked="${e.t === 'in'}">Entrada extra</button></div>
-    <label class="field">${canParc && e.parc ? 'Valor total da compra' : 'Valor'}<input class="inp amt" id="e-v" inputmode="decimal" placeholder="0,00" value="${inVal(e.v)}" autocomplete="off"></label>
+    <label class="field">${canParc && e.parc ? 'Valor total da compra' : 'Valor'}<input class="inp amt" id="e-v" inputmode="decimal" placeholder="0,00" value="${inVal(e.v)}" autocomplete="off" ${lock ? 'readonly' : ''}></label>
     ${e.t === 'in' ? '<p class="small muted">Dinheiro fora da renda do mês (um reembolso, uma venda). Soma ao valor da semana.</p>' : gChips(e.g)}
-    <div class="grid2"><label class="field">Data<input class="inp" id="e-d" type="date" value="${e.d}"></label><label class="field">${canParc && e.parc ? 'O que é' : 'Anotação'}<input class="inp" id="e-n" value="${esc(e.n)}" maxlength="80" placeholder="${canParc && e.parc ? 'ex.: geladeira' : 'opcional'}"></label></div>
+    <div class="grid2"><label class="field">Data<input class="inp" id="e-d" type="date" value="${e.d}" ${lock ? 'readonly' : ''}></label><label class="field">${canParc && e.parc ? 'O que é' : 'Anotação'}<input class="inp" id="e-n" value="${esc(e.n)}" maxlength="80" placeholder="${canParc && e.parc ? 'ex.: geladeira' : 'opcional'}"></label></div>
+    ${lock ? '<p class="small muted">Compra parcelada: aqui dá para mudar a anotação e o grupo. Para mudar o valor, a data ou as parcelas, apague a compra e lance de novo.</p>' : ''}
     ${canParc ? `${checkRow('eparc', e.parc, 'Parcelar em N vezes')}${e.parc ? `<label class="field">Número de parcelas<input class="inp" id="e-q" type="number" inputmode="numeric" min="2" max="420" value="${e.q}"></label><p class="small muted" id="e-ph">${parcHint(e.v, e.q, e.d)}</p>` : ''}` : ''}`,
   foot: ask ? `<div class="banner warn" role="alert"><span>Parece ser a fixa <b>${esc(ask.name)}</b>, que vence ${relDate(ask.due)}. Ela já saiu da renda do mês: lançar de novo conta o mesmo dinheiro duas vezes.</span></div><button type="button" class="btn primary block" data-a="fixpay">Marcar ${esc(ask.name)} como paga</button><button type="button" class="btn block" data-a="fixno">Lançar mesmo assim</button>`
-    : saveFoot(e.id ? { a: 'delentry', q: 'Apagar este lançamento?', note: e.inst ? 'As parcelas desta compra em Fixas também saem.' : '' } : null) });
+    : saveFoot(e.id ? { a: 'delentry', q: 'Apagar este lançamento?', note: lock ? 'As parcelas desta compra em Fixas também saem.' : '' } : null) });
+}
+const entryLocked = (e) => !!e.id && purchaseLocked(allEntries(), S.fixed.items, e);
+/** Grava os dois lados de uma compra parcelada depois de editPurchase (logic.js). */
+function putPurchase(r) {
+  const m = month(mkey(r.entry.d)), i = m.entries.findIndex((x) => x.id === r.entry.id), j = S.fixed.items.findIndex((x) => x.id === r.fixed.id);
+  if (i >= 0) m.entries[i] = r.entry; if (j >= 0) S.fixed.items[j] = r.fixed;
+  save(`m-${mkey(r.entry.d)}`, 'fixed');
 }
 // Valor e inteiros são lidos pelas funções únicas de logic.js (moneyField, parseTimes, parseDay): nada de adivinhar.
 function readEntry() { const e = SH.e; e.v = money($('#e-v').value); e.d = $('#e-d').value || today(); e.n = $('#e-n').value.trim(); if ($('#e-q')) e.q = parseTimes($('#e-q').value) ?? 0; }
 function commitEntry() {
+  if (entryLocked(SH.e)) { // compra parcelada: valor, data e parcelas não mudam por aqui
+    const r = editPurchase(allEntries(), S.fixed.items, SH.e, { name: $('#e-n').value, g: SH.e.g });
+    if (!valid([['#e-n', $('#e-n').value.replace(/\(1 de \d+\)\s*$/, '').trim(), 'Informe o nome.']]) || !r) return;
+    putPurchase(r); closeSheet(); toast('Compra atualizada.'); return;
+  }
   readEntry(); const e = SH.e, parc = !e.id && !e.pid && e.t !== 'in' && e.parc;
   const a = moneyField($('#e-v').value), bad = parc && !a.err ? installmentProblem({ total: a.v, n: e.q, d: e.d }) : null, at = (f) => (bad?.field === f ? bad.msg : '');
   if (!valid([['#e-v', !a.err && !at('v'), a.err || at('v')], ['#e-d', isDate(e.d) && !at('d'), 'Informe uma data que exista.'], ['#e-n', !parc || e.n, 'Informe o nome.'], ['#e-q', !at('n'), at('n')]])) return;
@@ -446,7 +459,7 @@ function commitEntry() {
     if (hit && !hit.paid) { SH.ask = hit; drawEntry(); $('#sheet [data-a="fixpay"]')?.focus(); return; }
   }
   const row = { id: e.id || uid(), d: e.d, v: e.v, g: e.t === 'in' ? '' : e.g, n: e.n, t: e.t === 'in' ? 'in' : 'out' };
-  if (e.plan) row.plan = e.plan; if (e.x) row.x = 1; if (e.inst) row.inst = e.inst;
+  if (e.plan) row.plan = e.plan; if (e.x) row.x = 1; if (e.inst) row.inst = e.inst; if (e.buy) row.buy = e.buy;
   if (e.id && e.ym && e.ym !== mkey(e.d)) { month(e.ym).entries = month(e.ym).entries.filter((x) => x.id !== e.id); saveMonth(e.ym); }
   const m = month(mkey(row.d)), i = m.entries.findIndex((x) => x.id === row.id);
   if (i >= 0) m.entries[i] = row; else m.entries.push(row);
@@ -485,23 +498,31 @@ async function commitPlan() {
 
 /* fixas */
 function openFixed(f = {}) { SH = { kind: 'fixed', f: { id: null, kind: 'conta', name: '', v: 0, day: 5, first: mkey(today()), n: 2, off: false, ...f } }; drawFixed(); }
+const fixedLocked = (f) => !!f.id && purchaseLocked(allEntries(), S.fixed.items, f);
 function drawFixed() {
-  const f = SH.f;
+  const f = SH.f, lock = fixedLocked(f), ro = lock ? 'readonly' : ''; // compra parcelada: só nome e dia do vencimento mudam
   sheet({ title: f.id ? 'Editar fixa' : 'Nova fixa', form: 'fixed', body: `
     <div class="chips" role="radiogroup" aria-label="Tipo">${[['conta', 'Conta'], ['assinatura', 'Assinatura'], ['parcela', 'Parcela ou dívida']].map(([k, l]) => `<button type="button" class="chip ${f.kind === k ? 'on' : ''}" data-a="fkind" data-k="${k}" role="radio" aria-checked="${f.kind === k}">${l}</button>`).join('')}</div>
     <label class="field">Nome<input class="inp" id="f-n" value="${esc(f.name)}" maxlength="60"></label>
-    <div class="grid2"><label class="field">${f.kind === 'parcela' ? 'Valor da parcela' : 'Valor por mês'}<input class="inp" id="f-v" inputmode="decimal" value="${inVal(f.v)}" placeholder="0,00" autocomplete="off"></label><label class="field">Dia do vencimento<input class="inp" id="f-d" type="number" inputmode="numeric" min="1" max="31" value="${f.day || ''}"></label></div>
-    ${f.kind === 'parcela' ? `<div class="grid2"><label class="field">Primeira parcela em<input class="inp" id="f-f" type="month" value="${f.first}"></label><label class="field">Número de parcelas<input class="inp" id="f-q" type="number" inputmode="numeric" min="1" max="420" value="${f.n || ''}"></label></div>` : `<label class="field">Vale a partir de<input class="inp" id="f-f" type="month" value="${f.first || ''}"></label>`}
+    <div class="grid2"><label class="field">${f.kind === 'parcela' ? 'Valor da parcela' : 'Valor por mês'}<input class="inp" id="f-v" inputmode="decimal" value="${inVal(f.v)}" placeholder="0,00" autocomplete="off" ${ro}></label><label class="field">Dia do vencimento<input class="inp" id="f-d" type="number" inputmode="numeric" min="1" max="31" value="${f.day || ''}"></label></div>
+    ${f.kind === 'parcela' ? `<div class="grid2"><label class="field">Primeira parcela em<input class="inp" id="f-f" type="month" value="${f.first}" ${ro}></label><label class="field">Número de parcelas<input class="inp" id="f-q" type="number" inputmode="numeric" min="1" max="420" value="${f.n || ''}" ${ro}></label></div>` : `<label class="field">Vale a partir de<input class="inp" id="f-f" type="month" value="${f.first || ''}"></label>`}
+    ${lock ? '<p class="small muted">Compra parcelada: aqui dá para mudar o nome e o dia do vencimento. Para mudar o valor ou as parcelas, apague a compra e lance de novo.</p>' : ''}
     ${f.id && f.kind !== 'parcela' ? checkRow('foff', f.off, 'Pausada (não entra na conta do mês)') : ''}`,
-  foot: saveFoot(f.id ? { a: 'delfixed', q: 'Apagar esta fixa?' } : null) });
+  foot: saveFoot(f.id ? { a: 'delfixed', q: lock ? 'Apagar esta compra parcelada?' : 'Apagar esta fixa?', note: lock ? 'O lançamento da 1ª parcela também sai.' : '' } : null) });
 }
 function readFixed() { const f = SH.f; f.name = $('#f-n').value.trim(); f.v = money($('#f-v').value); f.day = parseDay($('#f-d').value) ?? 0; f.first = $('#f-f').value || ''; if ($('#f-q')) f.n = parseIntIn($('#f-q').value, 1, 420) ?? 0; }
 function commitFixed() {
+  if (fixedLocked(SH.f)) { // compra parcelada: valor, primeira parcela e número de parcelas não mudam por aqui
+    const day = parseDay($('#f-d').value), name = $('#f-n').value.trim();
+    if (!valid([['#f-n', name, 'Informe o nome.'], ['#f-d', day != null, 'Informe um dia de 1 a 31, em número inteiro.']])) return;
+    const r = editPurchase(allEntries(), S.fixed.items, SH.f, { name, day }); if (!r) return;
+    putPurchase(r); closeSheet(); toast('Compra atualizada.'); return;
+  }
   readFixed(); const f = SH.f, fv = moneyField($('#f-v').value);
   if (!valid([['#f-n', f.name, 'Informe o nome.'], ['#f-v', !fv.err, fv.err], ['#f-d', f.day >= 1, 'Informe um dia de 1 a 31, em número inteiro.'], ['#f-q', f.kind !== 'parcela' || f.n >= 1, 'Informe de 1 a 420 parcelas, em número inteiro.'], ['#f-f', f.kind === 'parcela' ? isYm(f.first) : !f.first || isYm(f.first), f.kind === 'parcela' ? 'Informe o mês da primeira parcela.' : 'Informe um mês que exista (AAAA-MM).']])) return;
   const row = { id: f.id || uid(), kind: f.kind, name: f.name, v: f.v, day: f.day, first: f.first, off: !!f.off, paid: f.paid || {} }; if (f.kind === 'parcela') row.n = f.n; if (f.task) row.task = f.task;
   // Parcela criada por compra parcelada (installmentPurchase): mantém o que a conta precisa; mudou o valor, a primeira deixa de ser diferente.
-  const was = S.fixed.items.find((x) => x.id === row.id); if (was && row.kind === 'parcela') { if (was.inWeek) row.inWeek = true; if (was.total != null && was.v === row.v && was.n === row.n) { row.total = was.total; if (was.v1 != null) row.v1 = was.v1; } }
+  const was = S.fixed.items.find((x) => x.id === row.id); if (was && row.kind === 'parcela') { if (was.inWeek) row.inWeek = true; if (was.buy) row.buy = was.buy; if (was.total != null && was.v === row.v && was.n === row.n) { row.total = was.total; if (was.v1 != null) row.v1 = was.v1; } }
   const i = S.fixed.items.findIndex((x) => x.id === row.id); if (i >= 0) S.fixed.items[i] = row; else S.fixed.items.push(row);
   save('fixed'); closeSheet();
 }
@@ -581,15 +602,16 @@ const ACT = {
   fm: (d) => { S.fmonth = addMonths(S.fmonth, +d.n); render(); },
   add: () => openEntry({ d: (() => { const w = weekInfo(ctx(), S.week, today()); return today() >= w.start && today() <= w.end ? today() : w.start; })() }),
   editentry: (d) => { const e = allEntries().find((x) => x.id === d.id); if (e) openEntry({ ...e, ym: mkey(e.d) }); },
-  etype: (d) => { readEntry(); SH.e.t = d.t; SH.ask = null; drawEntry(); },
+  etype: (d) => { if (entryLocked(SH.e)) return; readEntry(); SH.e.t = d.t; SH.ask = null; drawEntry(); },
   eparc: () => { readEntry(); SH.e.parc = !SH.e.parc; drawEntry(); },
   fixpay: () => { const h = SH.ask, d = SH.e.d; S.fixed.items = payFixed(S.fixed.items, [{ id: h.id, ym: h.ym, d }]); save('fixed'); closeSheet(); toast(`${h.name} marcada como paga. Nada foi lançado.`); },
   fixno: () => { SH.e.asked = true; SH.ask = null; commitEntry(); },
-  pickg: (d) => { if (SH.kind === 'entry') { readEntry(); SH.e.g = d.id; drawEntry(); } else { readPlan(); SH.p.g = d.id; drawPlan(); } },
+  pickg: (d) => { if (SH.kind === 'entry') { if (entryLocked(SH.e)) SH.e.n = $('#e-n').value.trim(); else readEntry(); SH.e.g = d.id; drawEntry(); } else { readPlan(); SH.p.g = d.id; drawPlan(); } },
   delentry: () => {
     const e = SH.e, ym = e.ym || mkey(e.d), r = takeOut(month(ym).entries, e.id), links = S.plan.items.filter((p) => p.entry === e.id).map((p) => p.id);
     S.plan.items.forEach((p) => { if (p.entry === e.id) delete p.entry; });
-    const fx = r?.item.inst ? takeOut(S.fixed.items, r.item.inst) : null, ids = [`m-${ym}`, 'plan', ...(fx ? ['fixed'] : [])];
+    const pair = r ? purchasePair([r.item], S.fixed.items, r.item).fixed : null; // compra parcelada: a parcela em Fixas sai junto
+    const fx = pair ? takeOut(S.fixed.items, pair.id) : null, ids = [`m-${ym}`, 'plan', ...(fx ? ['fixed'] : [])];
     applyExt(!!S.ext.todos, !!S.ext.shop); // o planejado volta a valer: confere se a tarefa já foi feita no Aranda
     save(...ids); closeSheet();
     toast(fx ? 'Lançamento e parcelas apagados.' : 'Lançamento apagado.', undo(() => { putBack(month(ym).entries, r); S.plan.items.forEach((p) => { if (links.includes(p.id)) p.entry = e.id; }); if (fx) putBack(S.fixed.items, fx); save(...ids); }));
@@ -607,9 +629,16 @@ const ACT = {
   pdone: (d) => { const p = planOf(d.id); if (p) openEntry({ v: p.v, g: p.g, n: p.name, d: p.d > today() ? today() : p.d, pid: p.id, plan: p.src }); },
   pskip: (d) => { const p = planOf(d.id); if (!p) return; p.skip = true; save('plan'); if (p.src === 'aranda' && !p.done && !p.gone) finishTodo(p.ref); render(); toast('Certo: nada foi lançado.'); },
   newfixed: () => openFixed(), editfixed: (d) => openFixed(clone(fixedById(d.id))),
-  fkind: (d) => { readFixed(); SH.f.kind = d.k; if (d.k === 'parcela' && !SH.f.first) SH.f.first = mkey(today()); drawFixed(); },
+  fkind: (d) => { if (fixedLocked(SH.f)) return; readFixed(); SH.f.kind = d.k; if (d.k === 'parcela' && !SH.f.first) SH.f.first = mkey(today()); drawFixed(); },
   foff: () => { readFixed(); SH.f.off = !SH.f.off; drawFixed(); },
-  delfixed: () => { const r = takeOut(S.fixed.items, SH.f.id); save('fixed'); closeSheet(); toast('Fixa apagada.', undo(() => { putBack(S.fixed.items, r); save('fixed'); })); },
+  delfixed: () => {
+    // Compra parcelada: o lançamento da 1ª parcela sai junto (uma confirmação só) e o desfazer devolve os dois.
+    const en = purchasePair(allEntries(), S.fixed.items, SH.f).entry, ym = en ? mkey(en.d) : null;
+    const r = takeOut(S.fixed.items, SH.f.id), re = en ? takeOut(month(ym).entries, en.id) : null, ids = ['fixed', ...(re ? [`m-${ym}`] : [])];
+    const links = re ? S.plan.items.filter((p) => p.entry === en.id).map((p) => p.id) : []; S.plan.items.forEach((p) => { if (links.includes(p.id)) delete p.entry; }); if (links.length) ids.push('plan');
+    save(...ids); closeSheet();
+    toast(re ? 'Compra parcelada apagada: lançamento e parcelas.' : 'Fixa apagada.', undo(() => { putBack(S.fixed.items, r); if (re) putBack(month(ym).entries, re); S.plan.items.forEach((p) => { if (links.includes(p.id)) p.entry = en.id; }); save(...ids); }));
+  },
   pay: (d) => { const f = fixedById(d.id), ym = d.ym || S.fmonth; f.paid ||= {}; if (f.paid[ym]) delete f.paid[ym]; else { f.paid[ym] = today(); if (f.task?.[ym]) finishTodo(f.task[ym]); } save('fixed'); render(); },
   duetask: async (d) => {
     const f = fixedById(d.id), due = dueDate(f, d.ym);

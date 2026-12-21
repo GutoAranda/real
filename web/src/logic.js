@@ -160,7 +160,55 @@ export function installmentPurchase({ total, n, d, name = '', g = '', day, newId
   const fixed = { id: newId(), kind: 'parcela', name, v: each / 100, n, first: mkey(d), day: Math.min(31, Math.max(1, Math.trunc(day) || pkey(d).getDate())), inWeek: true, total: cents / 100, paid: { [mkey(d)]: d }, off: false };
   if (firstCents !== each) fixed.v1 = firstCents / 100;
   entry.v = firstCents / 100; entry.n = `${name} (1 de ${n})`.trim(); entry.inst = fixed.id;
+  entry.buy = fixed.buy = newId(); // id comum da compra: liga os dois lados (ver purchasePair)
   return { entry, fixed };
+}
+
+/* ---------- compra parcelada: o lançamento "(1 de N)" e a parcela em Fixas são uma coisa só ---------- */
+// Regra: os dois lados nascem juntos (installmentPurchase) e seguem juntos. No lançamento só a anotação e o grupo
+// mudam; na parcela, só o nome e o dia do vencimento. Valor, data e número de parcelas não se editam: apaga-se a
+// compra e lança-se de novo, porque mudar um lado só faria a soma deixar de fechar o total. Apagar um lado apaga o outro.
+// Compra lançada antes de existir o id comum (`buy`) é reconhecida pela ligação antiga (entry.inst = id da parcela).
+
+const PURCHASE_TAG = /\s*\(1 de \d+\)\s*$/;
+/**
+ * Os dois lados da compra parcelada a que `item` pertence (um lançamento ou uma fixa): { entry, fixed }.
+ * Quem não é compra parcelada, ou perdeu o par, recebe null no lado que falta.
+ */
+export function purchasePair(entries = [], fixed = [], item) {
+  if (!item) return { entry: null, fixed: null };
+  if (item.kind != null) { // é uma fixa (lançamento não tem `kind`)
+    const entry = item.kind === 'parcela' ? entries.find((e) => (item.buy && e.buy === item.buy) || (e.inst != null && e.inst === item.id)) ?? null : null;
+    return { entry, fixed: fixed.find((f) => f.id === item.id) ?? item };
+  }
+  const fx = item.buy || item.inst ? fixed.find((f) => f.kind === 'parcela' && ((item.buy && f.buy === item.buy) || (item.inst != null && f.id === item.inst))) ?? null : null;
+  return { entry: entries.find((e) => e.id === item.id) ?? item, fixed: fx };
+}
+/** `item` (lançamento ou fixa) é um lado de compra parcelada com os dois lados presentes? Então só edita por editPurchase. */
+export const purchaseLocked = (entries, fixed, item) => { const p = purchasePair(entries, fixed, item); return !!(p.entry && p.fixed); };
+/**
+ * Edita a compra parcelada pelo lado que for. Só passam: `name` (a anotação do lançamento e o nome da parcela andam
+ * juntos; o "(1 de N)" é recolocado), `g` (grupo do lançamento) e `day` (dia do vencimento das próximas, inteiro de 1 a 31).
+ * Qualquer outra coisa no pedido (valor, data, parcelas) é ignorada. Não altera nada: devolve { entry, fixed } novos
+ * para gravar no lugar dos antigos, ou null se `item` não é uma compra com os dois lados.
+ */
+export function editPurchase(entries, fixed, item, { name, g, day } = {}) {
+  const p = purchasePair(entries, fixed, item);
+  if (!p.entry || !p.fixed) return null;
+  const nm = name == null ? null : String(name).replace(PURCHASE_TAG, '').trim().slice(0, 80);
+  const fx = { ...p.fixed }, entry = { ...p.entry };
+  if (nm) { fx.name = nm; entry.n = `${nm} (1 de ${fx.n})`; }
+  if (typeof g === 'string' && g) entry.g = g;
+  if (Number.isInteger(day) && day >= 1 && day <= 31) fx.day = day;
+  return { entry, fixed: fx };
+}
+/**
+ * Apaga `item` (lançamento ou fixa) e, se for compra parcelada, o outro lado junto. Não altera as listas: devolve
+ * { entries, fixed, removed: { entry, fixed } } (em `removed`, o que saiu de cada lado, ou null), para poder desfazer.
+ */
+export function removePurchase(entries = [], fixed = [], item) {
+  const p = purchasePair(entries, fixed, item), removed = { entry: entries.includes(p.entry) ? p.entry : null, fixed: fixed.includes(p.fixed) ? p.fixed : null };
+  return { entries: entries.filter((e) => e !== removed.entry), fixed: fixed.filter((f) => f !== removed.fixed), removed };
 }
 
 /**

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { money, parseMoney, moneyField, parseIntIn, parseDay, parseTimes, installmentProblem, MAX_MONEY, isDate, isYm, monthDocId, weekStart, weekDays, fixedIn, installmentNo, installmentLeft, goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, payFixed, stampDoc, mergeDoc, sameDoc, weekDues, installmentPurchase, installmentValue, closeWeek, reopenWeek } from './logic.js';
+import { purchasePair, purchaseLocked, editPurchase, removePurchase, money, parseMoney, moneyField, parseIntIn, parseDay, parseTimes, installmentProblem, MAX_MONEY, isDate, isYm, monthDocId, weekStart, weekDays, fixedIn, installmentNo, installmentLeft, goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, payFixed, stampDoc, mergeDoc, sameDoc, weekDues, installmentPurchase, installmentValue, closeWeek, reopenWeek } from './logic.js';
 import { parseCsv, parseOfx, parseDate, readDate, classify, ruleKey, prepare, matchFixed, fixOptions, importPlan } from './extrato.js';
 import { exportarTudo, restaurar } from './backup.js';
 
@@ -552,4 +552,56 @@ test('compra parcelada: cada recusa tem o seu motivo, e parcela menor que um cen
   // O que installmentProblem deixa passar, installmentPurchase lança; o que recusa, não.
   let i = 0; const newId = () => `i${++i}`;
   assert.ok(installmentPurchase({ total: 0.06, n: 6, d: ok.d, name: 'x', newId })); assert.equal(installmentPurchase({ total: 0.05, n: 6, d: ok.d, name: 'x', newId }), null);
+});
+
+/* ---------- compra parcelada: os dois lados andam juntos ---------- */
+
+test('compra parcelada: R$ 100,00 em 3 vezes segue somando 100,00 depois de editar a anotação, e apagar por qualquer lado não deixa órfão', () => {
+  let i = 0; const newId = () => `i${++i}`;
+  const soma = (entry, fx) => Math.round((entry.v + [2, 3].reduce((a, k) => a + installmentValue(fx, k), 0)) * 100) / 100;
+  const outro = { id: 'e0', d: '2026-12-20', v: 9, g: 'lazer', n: 'Cinema', t: 'out' }, conta = { id: 'f0', kind: 'conta', name: 'Aluguel', v: 1200, day: 5 };
+  const c = installmentPurchase({ total: 100, n: 3, d: '2026-12-21', name: 'Geladeira', g: 'casa', newId });
+  assert.ok(c.entry.buy && c.entry.buy === c.fixed.buy); // id comum da compra nos dois lados
+  let entries = [outro, c.entry], fixed = [conta, c.fixed];
+  assert.equal(soma(c.entry, c.fixed), 100);
+  assert.deepEqual(purchasePair(entries, fixed, c.entry), { entry: c.entry, fixed: c.fixed });
+  assert.deepEqual(purchasePair(entries, fixed, { ...c.fixed }), { entry: c.entry, fixed: c.fixed }); // serve uma cópia do item (a folha edita uma cópia)
+  assert.equal(purchaseLocked(entries, fixed, c.entry), true); assert.equal(purchaseLocked(entries, fixed, c.fixed), true);
+  assert.equal(purchaseLocked(entries, fixed, outro), false); assert.equal(purchaseLocked(entries, fixed, conta), false);
+
+  // Editar pelo lançamento: só anotação e grupo passam; valor, data e parcelas pedidos junto são ignorados.
+  const antes = JSON.stringify([entries, fixed]);
+  const e1 = editPurchase(entries, fixed, c.entry, { name: 'Geladeira nova (1 de 3)', g: 'compras', v: 999, d: '2027-01-01', n: 12, total: 5 });
+  assert.equal(JSON.stringify([entries, fixed]), antes); // não altera o que recebeu
+  assert.equal(e1.entry.n, 'Geladeira nova (1 de 3)'); assert.equal(e1.entry.g, 'compras'); assert.equal(e1.fixed.name, 'Geladeira nova');
+  assert.deepEqual([e1.entry.v, e1.entry.d, e1.fixed.v, e1.fixed.v1, e1.fixed.n, e1.fixed.first, e1.fixed.total], [33.34, '2026-12-21', 33.33, 33.34, 3, '2026-12', 100]);
+  assert.equal(soma(e1.entry, e1.fixed), 100);
+  entries = entries.map((e) => (e.id === e1.entry.id ? e1.entry : e)); fixed = fixed.map((f) => (f.id === e1.fixed.id ? e1.fixed : f));
+  // Editar pela parcela: só nome e dia do vencimento. A soma continua 100,00 e o mês de dezembro continua sem contar a 1ª de novo.
+  const e2 = editPurchase(entries, fixed, e1.fixed, { name: 'Geladeira da cozinha', day: 10, v: 1, n: 2, first: '2027-05' });
+  assert.equal(e2.entry.n, 'Geladeira da cozinha (1 de 3)'); assert.equal(e2.fixed.day, 10); assert.equal(e2.entry.g, 'compras');
+  assert.equal(soma(e2.entry, e2.fixed), 100); assert.equal(fixedIn(e2.fixed, '2026-12'), 0); assert.equal(fixedIn(e2.fixed, '2027-02'), 33.33);
+  assert.equal(editPurchase(entries, fixed, e1.fixed, { day: 5.5 }).fixed.day, c.fixed.day); assert.equal(editPurchase(entries, fixed, e1.entry, { name: '  ' }).entry.n, e1.entry.n); // dia quebrado e nome vazio não entram
+  assert.equal(editPurchase(entries, fixed, outro, { name: 'x' }), null); assert.equal(editPurchase(entries, fixed, conta, { name: 'x' }), null); // quem não é compra não passa por aqui
+
+  // Apagar por qualquer lado leva o outro; o resto fica; o que saiu volta em `removed` para o desfazer.
+  for (const lado of [e1.entry, e1.fixed, { ...e1.fixed }]) {
+    const r = removePurchase(entries, fixed, lado);
+    assert.deepEqual(r.entries, [outro]); assert.deepEqual(r.fixed, [conta]);
+    assert.deepEqual(r.removed, { entry: e1.entry, fixed: e1.fixed });
+    assert.deepEqual([[...r.entries, r.removed.entry].length, [...r.fixed, r.removed.fixed].length], [2, 2]); // desfazer devolve os dois
+  }
+  assert.deepEqual(removePurchase(entries, fixed, outro).removed, { entry: outro, fixed: null }); assert.equal(removePurchase(entries, fixed, outro).fixed.length, 2);
+  assert.deepEqual(removePurchase(entries, fixed, conta).removed, { entry: null, fixed: conta }); assert.equal(removePurchase(entries, fixed, conta).entries.length, 2);
+
+  // Compra antiga, sem o id comum: a ligação entry.inst = id da parcela continua valendo.
+  const { buy: _b, ...ve } = c.entry, { buy: _f, ...vf } = c.fixed;
+  assert.deepEqual(purchasePair([ve], [vf], ve), { entry: ve, fixed: vf }); assert.deepEqual(purchasePair([ve], [vf], vf), { entry: ve, fixed: vf });
+  assert.equal(editPurchase([ve], [vf], ve, { name: 'Fogão' }).fixed.name, 'Fogão');
+  assert.deepEqual(removePurchase([outro, ve], [conta, vf], vf).removed, { entry: ve, fixed: vf });
+  // Lado sozinho (o par já não existe): não trava, vira item comum. Parcela cadastrada à mão em Fixas nunca teve lançamento.
+  assert.equal(purchaseLocked([], [vf], vf), false); assert.equal(purchaseLocked([ve], [], ve), false);
+  assert.equal(purchaseLocked(entries, [...fixed, { id: 'm1', kind: 'parcela', name: 'Empréstimo', v: 200, n: 10, first: '2026-10' }], { id: 'm1', kind: 'parcela' }), false);
+  // Compra à vista (1 vez) não tem parcela nem id de compra.
+  const av = installmentPurchase({ total: 50, n: 1, d: '2026-12-21', name: 'Livro', newId }); assert.equal(av.fixed, null); assert.equal(av.entry.buy, undefined);
 });
