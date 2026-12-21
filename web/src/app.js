@@ -242,11 +242,11 @@ function vPlanos() {
 
 function vFixas() {
   const ym = S.fmonth, its = S.fixed.items.filter((f) => fixedIn(f, ym) > 0).sort((a, b) => (a.day || 0) - (b.day || 0));
-  const total = its.reduce((a, f) => a + f.v, 0), paid = its.filter((f) => f.paid?.[ym]).reduce((a, f) => a + f.v, 0);
+  const total = its.reduce((a, f) => a + fixedIn(f, ym), 0), paid = its.filter((f) => f.paid?.[ym]).reduce((a, f) => a + fixedIn(f, ym), 0);
   const sec = (kind, title, emp) => { const l = its.filter((f) => f.kind === kind);
-    return `<section class="card" style="gap:0"><div class="row between" style="padding-bottom:8px"><h2>${title}</h2><span class="val">${brl(l.reduce((a, f) => a + f.v, 0))}</span></div>${l.length ? l.map((f) => { const ok = !!f.paid?.[ym]; let sm = `vence dia ${f.day || 1}`;
+    return `<section class="card" style="gap:0"><div class="row between" style="padding-bottom:8px"><h2>${title}</h2><span class="val">${brl(l.reduce((a, f) => a + fixedIn(f, ym), 0))}</span></div>${l.length ? l.map((f) => { const ok = !!f.paid?.[ym]; let sm = `vence dia ${f.day || 1}`;
       if (kind === 'parcela') { const x = installmentLeft(f, ym); sm = `${installmentNo(f, ym)} de ${f.n} · termina em ${ymTxt(x.end)} · faltam ${brl(x.left)}`; }
-      return `<div class="it"><button class="ckb ${ok ? 'on' : ''}" data-a="pay" data-id="${f.id}" role="checkbox" aria-checked="${ok}" aria-label="Pago: ${esc(f.name)}">${ok ? '✓' : ''}</button><button class="nm" data-a="editfixed" data-id="${f.id}" style="text-align:left">${esc(f.name)}<small>${sm}</small></button><span class="val">${brl(f.v)}</span></div>`; }).join('') : `<p class="emp">${emp}</p>`}</section>`; };
+      return `<div class="it"><button class="ckb ${ok ? 'on' : ''}" data-a="pay" data-id="${f.id}" role="checkbox" aria-checked="${ok}" aria-label="Pago: ${esc(f.name)}">${ok ? '✓' : ''}</button><button class="nm" data-a="editfixed" data-id="${f.id}" style="text-align:left">${esc(f.name)}<small>${sm}</small></button><span class="val">${brl(fixedIn(f, ym))}</span></div>`; }).join('') : `<p class="emp">${emp}</p>`}</section>`; };
   const later = S.fixed.items.filter((f) => !fixedIn(f, ym)).length;
   return `${top('Fixas', mesBtn)}
   <div class="wknav"><button class="ico" data-a="fm" data-n="-1" aria-label="Mês anterior">${IC.prev}</button><b>${cap(pkey(`${ym}-01`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }))}</b><button class="ico" data-a="fm" data-n="1" aria-label="Próximo mês">${IC.next}</button></div>
@@ -367,6 +367,8 @@ function commitFixed() {
   readFixed(); const f = SH.f; if (!f.name || !(f.v > 0)) { toast('Informe nome e valor.'); return; }
   if (f.kind === 'parcela' && !f.first) { toast('Informe o mês da primeira parcela.'); return; }
   const row = { id: f.id || uid(), kind: f.kind, name: f.name, v: f.v, day: f.day, first: f.first, off: !!f.off, paid: f.paid || {} }; if (f.kind === 'parcela') row.n = f.n;
+  // Parcela criada por compra parcelada (installmentPurchase): mantém o que a conta precisa; mudou o valor, a primeira deixa de ser diferente.
+  const was = S.fixed.items.find((x) => x.id === row.id); if (was && row.kind === 'parcela') { if (was.inWeek) row.inWeek = true; if (was.total != null && was.v === row.v && was.n === row.n) { row.total = was.total; if (was.v1 != null) row.v1 = was.v1; } }
   const i = S.fixed.items.findIndex((x) => x.id === row.id); if (i >= 0) S.fixed.items[i] = row; else S.fixed.items.push(row);
   save('fixed'); closeSheet();
 }

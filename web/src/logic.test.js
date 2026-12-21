@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { money, weekStart, weekDays, fixedIn, installmentNo, installmentLeft, goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, payFixed, stampDoc, mergeDoc, sameDoc } from './logic.js';
+import { money, weekStart, weekDays, fixedIn, installmentNo, installmentLeft, goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, payFixed, stampDoc, mergeDoc, sameDoc, weekDues, installmentPurchase, installmentValue, closeWeek, reopenWeek } from './logic.js';
 import { parseCsv, parseOfx, parseDate, classify, ruleKey, prepare, matchFixed, fixOptions, importPlan } from './extrato.js';
 
 const ctx = {
@@ -320,4 +320,134 @@ test('sincronização: configuração mescla campo a campo, listas por id e regr
   assert.ok(sameDoc(m, mergeDoc(pc, cel)));
   // Documentos de versões diferentes do app: campo que só existe de um lado é mantido.
   assert.equal(mergeDoc({ ws: 1 }, { ws: 1, novo: 'x' }).novo, 'x');
+});
+
+/* ---------- B4: vencimentos da semana ---------- */
+
+test('vencimentos da semana: mês curto, semana que cruza dois meses e fixa já paga', () => {
+  const fixed = [
+    { id: 'a', kind: 'conta', name: 'Aluguel', v: 1500, day: 31, paid: {} },
+    { id: 'b', kind: 'assinatura', name: 'Música', v: 22, day: 2, paid: { '2026-12': '2026-12-01' } },
+    { id: 'c', kind: 'parcela', name: 'Notebook', v: 310, day: 28, first: '2026-10', n: 3, paid: {} },
+    { id: 'd', kind: 'conta', name: 'Pausada', v: 99, day: 30, off: true },
+    { id: 'e', kind: 'conta', name: 'Sem dia', v: 10, paid: {} },
+  ];
+  // Semana de 30/11 a 06/12 (segunda a domingo): novembro tem 30 dias, então o "dia 31" vence em 30/11.
+  const w = weekDues(fixed, '2026-12-02', 1);
+  assert.deepEqual(w.map((x) => [x.id, x.d, x.ym, x.paid]), [
+    ['a', '2026-11-30', '2026-11', false],
+    ['e', '2026-12-01', '2026-12', false],
+    ['b', '2026-12-02', '2026-12', true],
+  ]);
+  assert.equal(w[0].v, 1500);
+  // Fevereiro de 2027 tem 28 dias: dia 31 vence em 28/02. Em 2028 (bissexto), em 29/02.
+  assert.deepEqual(weekDues(fixed, '2027-02-28', 1).map((x) => [x.id, x.d]), [['a', '2027-02-28']]);
+  assert.equal(weekDues([fixed[0]], '2028-02-29', 1)[0].d, '2028-02-29');
+  // Parcela: só dentro do prazo, com o número dela. Semana de 28/12: a parcela acabou em dezembro (10, 11, 12).
+  assert.deepEqual(weekDues(fixed, '2026-11-28', 1).map((x) => [x.id, x.no, x.n]), [['c', 2, 3]]);
+  assert.deepEqual(weekDues(fixed, '2027-01-28', 1).map((x) => x.id), ['a']); // 25 a 31/01: parcela encerrada
+  // Virada de ano: 28/12 a 03/01 pega o dia 31 de dezembro e os dias 1 e 2 de janeiro.
+  assert.deepEqual(weekDues(fixed, '2026-12-30', 1).map((x) => [x.id, x.d, x.paid]), [['c', '2026-12-28', false], ['a', '2026-12-31', false], ['e', '2027-01-01', false], ['b', '2027-01-02', false]]);
+  assert.deepEqual(weekDues([], '2026-12-30', 1), []);
+  // Semana começando no domingo.
+  assert.deepEqual(weekDues(fixed, '2026-11-29', 0).map((x) => x.id), ['a', 'e', 'b']);
+});
+
+/* ---------- B5: compra parcelada ---------- */
+
+test('compra parcelada: R$ 100,00 em 3 vezes soma exatamente R$ 100,00 e termina no mês certo', () => {
+  let n = 0;
+  const { entry, fixed } = installmentPurchase({ total: 100, n: 3, d: '2026-12-21', name: 'Fone', g: 'compras', newId: () => `i${++n}` });
+  const valores = [1, 2, 3].map((i) => installmentValue(fixed, i));
+  assert.deepEqual(valores, [33.34, 33.33, 33.33]);
+  assert.equal(valores.reduce((a, v) => a + Math.round(v * 100), 0), 10000);
+  assert.deepEqual([fixed.kind, fixed.n, fixed.first, fixed.day, installmentNo(fixed, '2026-12')], ['parcela', 3, '2026-12', 21, 1]);
+  assert.deepEqual(installmentLeft(fixed, '2026-12'), { end: '2027-02', left: 66.66 });
+  assert.deepEqual([entry.v, entry.d, entry.g, entry.n, entry.inst], [33.34, '2026-12-21', 'compras', 'Fone (1 de 3)', fixed.id]);
+  // Só a primeira parcela conta na semana da compra; ela não pesa de novo nas fixas do mês.
+  const base = { cfg: { ws: 1, income: [{ v: 3100 }] }, goals: [] };
+  const antes = weekInfo({ ...base, fixed: [], entries: [] }, '2026-12-21', '2026-12-21');
+  const depois = weekInfo({ ...base, fixed: [fixed], entries: [entry] }, '2026-12-21', '2026-12-21');
+  assert.equal(depois.spent, 33.34);
+  assert.equal(depois.allow, antes.allow);
+  assert.deepEqual([fixedIn(fixed, '2026-12'), fixedIn(fixed, '2027-01'), fixedIn(fixed, '2027-02'), fixedIn(fixed, '2027-03')], [0, 33.33, 33.33, 0]);
+  assert.equal(monthPlan({ ...base, fixed: [fixed] }, '2027-01').fixed, 33.33);
+  assert.deepEqual(weekDues([fixed], '2026-12-21', 1), []); // a primeira não aparece como conta a vencer
+  assert.equal(weekDues([fixed], '2027-01-21', 1)[0].no, 2);
+});
+
+test('compra parcelada: centavos, virada de ano, uma vez só e entradas inválidas', () => {
+  const mk = (o) => installmentPurchase({ d: '2026-11-30', name: 'X', newId: () => 'id', ...o });
+  const soma = (f) => Array.from({ length: f.n }, (_, i) => Math.round(installmentValue(f, i + 1) * 100)).reduce((a, v) => a + v, 0);
+  for (const [total, n] of [[100, 3], [0.1, 3], [999.99, 12], [1000, 7], [59.9, 2], [10, 10], [1234.56, 24]]) {
+    const { fixed, entry } = mk({ total, n });
+    assert.equal(soma(fixed), Math.round(total * 100), `${total} em ${n}`);
+    assert.equal(entry.v, installmentValue(fixed, 1));
+    assert.ok(installmentValue(fixed, 1) >= fixed.v);
+  }
+  assert.equal(mk({ total: 90, n: 3 }).fixed.v1, undefined); // divisão exata: todas iguais
+  assert.equal(installmentLeft(mk({ total: 100, n: 3 }).fixed, '2026-11').end, '2027-01'); // novembro, dezembro, janeiro
+  assert.equal(mk({ total: 100, n: 3, day: 31 }).fixed.day, 31);
+  assert.deepEqual(mk({ total: 50, n: 1 }), { entry: { id: 'id', d: '2026-11-30', v: 50, g: '', n: 'X', t: 'out' }, fixed: null });
+  for (const bad of [{ total: 0, n: 3 }, { total: -5, n: 2 }, { total: 100, n: 0 }, { total: 100, n: 2.5 }, { total: 0.02, n: 3 }, { total: NaN, n: 2 }]) assert.equal(mk(bad), null);
+  // Fixa antiga, sem v1 nem inWeek, segue igual.
+  assert.equal(fixedIn({ kind: 'parcela', v: 200, first: '2026-11', n: 3 }, '2026-11'), 200);
+});
+
+/* ---------- B6: sobra e estouro da semana ---------- */
+
+test('fechamento da semana: levar para a próxima, guardar numa meta, zerar e estouro', () => {
+  // Renda 3100 em dezembro de 2026 (31 dias): R$ 100 por dia, R$ 700 por semana.
+  const goals = [{ id: 'g1', name: 'Reserva', target: 100000, saved: 0, off: true }];
+  const base = { cfg: { ws: 1, income: [{ v: 3100 }] }, fixed: [], goals };
+  const gasto = (d, v) => ({ id: d + v, d, v, g: 'outros', t: 'out' });
+  const sobra = { ...base, entries: [gasto('2026-12-08', 500)] }; // semana de 07 a 13: sobram 200
+  const hoje = '2026-12-15';
+  const semFechar = weekInfo(sobra, '2026-12-15', hoje);
+  assert.deepEqual([semFechar.allow, semFechar.carry, semFechar.free, semFechar.closed], [700, 0, 700, null]);
+  assert.equal(weekInfo(sobra, '2026-12-08', hoje).free, 200);
+
+  // 1) Levar para a próxima.
+  const levar = closeWeek(sobra, '2026-12-08', { to: 'next', today: hoje });
+  assert.deepEqual(levar.closes, { '2026-12-07': { to: 'next', v: 200, at: hoje } });
+  const w1 = weekInfo({ ...sobra, cfg: { ...sobra.cfg, closes: levar.closes } }, '2026-12-15', hoje);
+  assert.deepEqual([w1.carry, w1.free, w1.allow], [200, 900, 700]);
+  assert.equal(w1.perDay, 150); // 900 pelos 6 dias que restam (terça a domingo)
+  assert.equal(weekInfo({ ...sobra, cfg: { ...sobra.cfg, closes: levar.closes } }, '2026-12-08', hoje).closed.to, 'next');
+
+  // 2) Guardar numa meta: entra na meta e não passa adiante.
+  const guardar = closeWeek(sobra, '2026-12-08', { to: 'goal', goal: 'g1', today: hoje });
+  assert.equal(guardar.goals[0].saved, 200);
+  assert.deepEqual(guardar.goals[0].log, [{ d: hoje, v: 200, wk: '2026-12-07' }]);
+  assert.equal(goals[0].saved, 0); // a lista original não muda
+  const ctxG = { ...sobra, goals: guardar.goals, cfg: { ...sobra.cfg, closes: guardar.closes } };
+  assert.deepEqual([weekInfo(ctxG, '2026-12-15', hoje).carry, weekInfo(ctxG, '2026-12-15', hoje).free], [0, 700]);
+  const reaberta = reopenWeek(ctxG, '2026-12-08');
+  assert.deepEqual([reaberta.goals[0].saved, reaberta.goals[0].log, reaberta.closes['2026-12-07']], [0, [], null]);
+  assert.equal(weekInfo({ ...ctxG, goals: reaberta.goals, cfg: { ...ctxG.cfg, closes: reaberta.closes } }, '2026-12-08', hoje).closed, null);
+
+  // 3) Zerar: igual a não fechar.
+  const zerar = closeWeek(sobra, '2026-12-08', { to: 'zero', today: hoje });
+  assert.equal(weekInfo({ ...sobra, cfg: { ...sobra.cfg, closes: zerar.closes } }, '2026-12-15', hoje).free, 700);
+
+  // 4) Estouro: semana de 07 a 13 gastou 950 (250 acima); levado, desconta da seguinte.
+  const estouro = { ...base, entries: [gasto('2026-12-08', 950), gasto('2026-12-16', 100)] };
+  assert.equal(weekInfo(estouro, '2026-12-15', hoje).free, 600); // sem fechamento: nada muda
+  const e = closeWeek(estouro, '2026-12-08', { to: 'next', today: hoje });
+  assert.equal(e.v, -250);
+  const w2 = weekInfo({ ...estouro, cfg: { ...estouro.cfg, closes: e.closes } }, '2026-12-15', hoje);
+  assert.deepEqual([w2.carry, w2.free], [-250, 350]);
+  assert.equal(closeWeek(estouro, '2026-12-08', { to: 'goal', goal: 'g1', today: hoje }), null); // estouro não vai para meta
+
+  // Duas semanas seguidas levando: a segunda passa adiante também o que recebeu.
+  const cadeia = { ...sobra, cfg: { ...sobra.cfg, closes: { '2026-12-07': { to: 'next' }, '2026-12-14': { to: 'next' } } } };
+  assert.equal(weekInfo(cadeia, '2026-12-22', '2026-12-22').carry, 900); // 200 + 700 da semana sem gasto
+  assert.equal(weekInfo(cadeia, '2026-12-22', '2026-12-22').free, 1600);
+
+  // Recusas: semana em andamento, já fechada, destino desconhecido, meta inexistente.
+  assert.equal(closeWeek(sobra, '2026-12-15', { to: 'next', today: hoje }), null);
+  assert.equal(closeWeek({ ...sobra, cfg: { ...sobra.cfg, closes: levar.closes } }, '2026-12-08', { to: 'zero', today: hoje }), null);
+  assert.equal(closeWeek(sobra, '2026-12-08', { to: 'outro', today: hoje }), null);
+  assert.equal(closeWeek(sobra, '2026-12-08', { to: 'goal', goal: 'nao-existe', today: hoje }), null);
+  assert.equal(reopenWeek(sobra, '2026-12-08'), null);
 });

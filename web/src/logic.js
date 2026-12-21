@@ -48,10 +48,15 @@ export function installmentNo(item, ym) {
   const i = monthsBetween(item.first, ym) + 1;
   return i >= 1 && i <= (item.n || 0) ? i : 0;
 }
-/** Quanto esta fixa pesa em `ym`. */
+/** Valor da parcela número `i`. A primeira pode ser diferente (`v1`) para a soma fechar o total da compra nos centavos. */
+export const installmentValue = (item, i) => (i === 1 && item.v1 != null ? item.v1 : item.v);
+/**
+ * Quanto esta fixa pesa em `ym`. Em compra parcelada lançada na hora (`inWeek`), a primeira parcela já saiu do
+ * dinheiro da semana da compra, como lançamento; por isso não pesa de novo na conta do mês.
+ */
 export function fixedIn(item, ym) {
   if (item.off) return 0;
-  if (item.kind === 'parcela') return installmentNo(item, ym) ? item.v : 0;
+  if (item.kind === 'parcela') { const i = installmentNo(item, ym); return !i || (i === 1 && item.inWeek) ? 0 : installmentValue(item, i); }
   if (item.first && ym < item.first) return 0;
   if (item.end && ym > item.end) return 0;
   return item.v;
@@ -60,8 +65,51 @@ export function fixedIn(item, ym) {
 export function installmentLeft(item, ym) {
   const end = addMonths(item.first, (item.n || 1) - 1);
   let left = 0;
-  for (let m = ym < item.first ? item.first : ym; m <= end; m = addMonths(m, 1)) if (!item.paid?.[m]) left += item.v;
+  for (let m = ym < item.first ? item.first : ym; m <= end; m = addMonths(m, 1)) {
+    const i = installmentNo(item, m);
+    if (!item.paid?.[m] && !(i === 1 && item.inWeek)) left += installmentValue(item, i);
+  }
   return { end, left: r2(left) };
+}
+
+/**
+ * Compra em `n` vezes feita em `d`. Devolve { entry, fixed }:
+ * - entry: o lançamento da semana da compra, só com o valor da PRIMEIRA parcela (é o que sai agora);
+ * - fixed: a parcela para Fixas (valor, 1 de n, termina em first + n - 1), marcada `inWeek` para a primeira não
+ *   contar duas vezes. As parcelas 2..n entram na conta dos meses seguintes como qualquer fixa.
+ * Centavos: todas as parcelas valem o total dividido e truncado; a diferença vai na primeira (`v1`), de modo que
+ * a soma é exatamente o total. Com n = 1 não há fixa: é um lançamento comum. Entrada inválida devolve null.
+ * day: dia do vencimento das próximas (padrão: o dia da compra). newId: gerador de id.
+ */
+export function installmentPurchase({ total, n, d, name = '', g = '', day, newId }) {
+  const cents = Math.round(total * 100);
+  if (!Number.isFinite(cents) || cents <= 0 || !Number.isInteger(n) || n < 1 || n > 420 || cents < n || !d) return null;
+  const entry = { id: newId(), d, v: cents / 100, g, n: name, t: 'out' };
+  if (n === 1) return { entry, fixed: null };
+  const each = Math.floor(cents / n), firstCents = cents - each * (n - 1);
+  const fixed = { id: newId(), kind: 'parcela', name, v: each / 100, n, first: mkey(d), day: Math.min(31, Math.max(1, Math.trunc(day) || pkey(d).getDate())), inWeek: true, total: cents / 100, paid: { [mkey(d)]: d }, off: false };
+  if (firstCents !== each) fixed.v1 = firstCents / 100;
+  entry.v = firstCents / 100; entry.n = `${name} (1 de ${n})`.trim(); entry.inst = fixed.id;
+  return { entry, fixed };
+}
+
+/**
+ * Fixas que vencem na semana que contém `k`: [{ id, name, kind, v, d (data do vencimento), ym, paid, no, n }],
+ * em ordem de data. Semana que cruza dois meses olha os dois; dia que não existe no mês (31 em mês de 30, 29 a 31 em
+ * fevereiro) vence no último dia. Fixa pausada, parcela fora do prazo e primeira parcela já lançada na semana não entram.
+ */
+export function weekDues(fixed = [], k, ws = 1) {
+  const days = weekDays(k, ws), [start, end] = [days[0], days[6]], out = [];
+  for (const ym of new Set([mkey(start), mkey(end)])) {
+    for (const f of fixed) {
+      const v = fixedIn(f, ym), d = dueDate(f, ym);
+      if (!(v > 0) || d < start || d > end) continue;
+      const row = { id: f.id, name: f.name, kind: f.kind, v, d, ym, paid: !!f.paid?.[ym] };
+      if (f.kind === 'parcela') Object.assign(row, { no: installmentNo(f, ym), n: f.n });
+      out.push(row);
+    }
+  }
+  return out.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : String(a.name) < String(b.name) ? -1 : 1));
 }
 
 /** Dia em que a fixa vence em `ym` (AAAA-MM-DD). Dia 31 em mês de 30 (ou 29, 30 e 31 em fevereiro) cai no último dia do mês. */
@@ -103,8 +151,13 @@ export const holds = (p) => !p.entry && !p.skip && p.v > 0;
 /**
  * Retrato da semana que contém `k`.
  * ctx: { cfg, fixed, goals, plan (itens planejados), entries (lançamentos: { d, v, g, t }) }; t = 'in' é entrada extra.
+ *
+ * O que veio da semana anterior (`carry`): só existe se a semana anterior foi FECHADA com destino "levar para a
+ * próxima" (cfg.closes[início da semana] = { to: 'next' }). Aí a sobra soma e o estouro desconta. Com destino
+ * "guardar numa meta" ('goal') ou "zerar" ('zero'), ou sem fechamento registrado, nada passa adiante: cada semana
+ * começa do seu valor, como sempre foi. Ver closeWeek.
  */
-export function weekInfo(ctx, k, today) {
+export function weekInfo(ctx, k, today, depth = 0) {
   const ws = ctx.cfg?.ws ?? 1;
   const days = weekDays(k, ws);
   const [start, end] = [days[0], days[6]];
@@ -119,13 +172,47 @@ export function weekInfo(ctx, k, today) {
   }
   const held = (ctx.plan || []).filter((p) => holds(p) && p.d >= start && p.d <= end);
   const reserved = held.reduce((a, p) => a + p.v, 0);
-  const free = r2(allow + extra - spent - reserved);
+  // A semana anterior fechada com "levar" passa o que sobrou (ou faltou) nela, que por sua vez inclui o que ela recebeu.
+  const closes = ctx.cfg?.closes || {};
+  const carry = closes[addDays(start, -7)]?.to === 'next' && depth < 520 ? weekInfo(ctx, addDays(start, -7), today, depth + 1).free : 0;
+  const free = r2(allow + extra + carry - spent - reserved);
   // Dias que ainda contam para "por dia": de hoje ao fim da semana (semana futura: todos; passada: nenhum).
   const daysLeft = today > end ? 0 : today < start ? 7 : dayDiff(today, end) + 1;
   return {
-    start, end, days, allow, extra: r2(extra), spent: r2(spent), reserved: r2(reserved), free, daysLeft,
+    start, end, days, allow, extra: r2(extra), spent: r2(spent), reserved: r2(reserved), free, daysLeft, carry, closed: closes[start]?.to ? closes[start] : null,
     perDay: daysLeft ? r2(free / daysLeft) : 0, byDay, byGroup, held,
   };
+}
+
+/**
+ * Fecha a semana que contém `k` (já encerrada) e registra o destino do que sobrou ou faltou:
+ *   'next' leva para a semana seguinte: sobra soma, estouro desconta;
+ *   'goal' guarda a sobra na meta `goal` (id): entra em `saved` e no histórico da meta; nada passa adiante;
+ *   'zero' não leva nada: a sobra fica na conta e o estouro é absorvido (o comportamento de quem não fecha).
+ * Não altera nada: devolve { closes, goals, v } para gravar (closes vai em cfg.closes; goals só muda no destino 'goal'),
+ * onde v é o livre da semana no fechamento. Devolve null se a semana ainda não acabou, se já está fechada, se o
+ * destino é inválido, ou se pedirem para guardar em meta um estouro ou uma meta que não existe.
+ */
+export function closeWeek(ctx, k, { to, goal, today }) {
+  const w = weekInfo(ctx, k, today);
+  if (!(today > w.end) || w.closed || !['next', 'goal', 'zero'].includes(to)) return null;
+  const rec = { to, v: w.free, at: today };
+  let goals = ctx.goals || [];
+  if (to === 'goal') {
+    if (!(w.free > 0) || !goals.some((g) => g.id === goal)) return null;
+    rec.goal = goal;
+    goals = goals.map((g) => (g.id === goal ? { ...g, saved: r2((g.saved || 0) + w.free), log: [...(g.log || []), { d: today, v: w.free, wk: w.start }].slice(-60) } : g));
+  }
+  return { closes: { ...(ctx.cfg?.closes || {}), [w.start]: rec }, goals, v: w.free };
+}
+
+/** Desfaz o fechamento da semana que contém `k`. Se a sobra tinha ido para uma meta, sai de lá (sem ficar negativa). */
+export function reopenWeek(ctx, k) {
+  const start = weekStart(k, ctx.cfg?.ws ?? 1), rec = ctx.cfg?.closes?.[start];
+  if (!rec?.to) return null;
+  let goals = ctx.goals || [];
+  if (rec.to === 'goal') goals = goals.map((g) => (g.id === rec.goal ? { ...g, saved: r2(Math.max(0, (g.saved || 0) - rec.v)), log: (g.log || []).filter((l) => l.wk !== start) } : g));
+  return { closes: { ...ctx.cfg.closes, [start]: null }, goals };
 }
 
 /** Ritmo do mês até `today`: quanto do livre do mês já foi gasto contra o que o calendário previa. */

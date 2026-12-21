@@ -63,8 +63,10 @@ Abra com `?demo` no endereço para ver o app com dados fictícios, sem entrar na
 
 ## Estrutura
 
-- `web/src/logic.js`: as contas (mês, semana, fixas, metas) e o acerto com Aranda e Manga.
-- `web/src/extrato.js`: leitura de CSV e OFX, grupo sugerido e detecção de linha já lançada.
+- `web/src/logic.js`: as contas (mês, semana, fixas, vencimentos, compra parcelada, fechamento da semana, metas), o acerto
+  com Aranda e Manga e a mescla entre aparelhos.
+- `web/src/extrato.js`: leitura de CSV e OFX, grupo sugerido, linha já lançada e linha que paga uma fixa.
+- `web/src/backup.js`: cópia de segurança (exportar, conferir e restaurar) e CSV dos lançamentos.
 - `web/src/app.js`: telas, folhas e sincronização.
 - `supabase/`: SQL da tabela e das regras de segurança.
 
