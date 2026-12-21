@@ -1,0 +1,104 @@
+// Uso: npm run build && npx vite preview web --port 4871 &  depois  node scripts/troca-de-conta.cjs 4871
+// Duas contas fictícias (A e B) no MESMO navegador, contra um Supabase de mentira, em memória.
+// Prova: a cópia do aparelho é da conta que a gravou; sair limpa tudo; nada de A é gravado em B; do Manga não fica nome de item.
+// Nenhuma requisição sai para a internet: o que não é localhost é respondido aqui ou abortado.
+const { chromium } = require('playwright');
+const assert = require('assert');
+const PORT = process.argv[2] || 4871;
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const CONTAS = { 'a@exemplo.test': 'u-a', 'b@exemplo.test': 'u-b' };
+const sessao = (uid) => ({ access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: uid, role: 'authenticated', exp: 4102444800, aud: 'authenticated' })}.x`, token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, refresh_token: `r-${uid}`, user: { id: uid, aud: 'authenticated', role: 'authenticated', email: Object.keys(CONTAS).find((e) => CONTAS[e] === uid) } });
+const quem = (req) => { try { return JSON.parse(Buffer.from((req.headers().authorization || '').split('.')[1], 'base64url').toString()).sub; } catch (e) { return null; } };
+const docs = { 'u-a': new Map(), 'u-b': new Map() }; // real_docs de cada conta
+// Lista de compras fictícia do Manga da conta A: tem nome de item, que o Real não pode guardar.
+const SHOP = { 'u-a': [{ data: { items: [{ id: 's1', name: 'Arroz fictício 5 kg', qty: '1', cat: 'mercearia', when: '2026-12-28', done: false }, { id: 's2', name: 'Feijão inventado', when: '2026-12-28', done: true, spent: 12.5 }] } }], 'u-b': [] };
+const semDono = [];
+async function handler(route) {
+  const req = route.request(), url = new URL(req.url());
+  if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') return route.continue();
+  const json = (status, body) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+  if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+  if (url.pathname.startsWith('/auth/v1/token')) { const b = req.postDataJSON() || {}; const uid = CONTAS[b.email] || String(b.refresh_token || '').slice(2); return docs[uid] ? json(200, sessao(uid)) : json(400, { code: 'invalid_credentials', error_code: 'invalid_credentials', msg: 'x' }); }
+  if (url.pathname.startsWith('/auth/v1/logout')) return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' }, body: '' });
+  const uid = quem(req);
+  if (url.pathname.startsWith('/auth/v1/')) return json(200, sessao(uid).user);
+  if (!docs[uid]) { semDono.push(`${req.method()} ${url.pathname}`); return json(401, { message: 'sem sessão' }); }
+  if (url.pathname === '/rest/v1/todos') return json(200, []);
+  if (url.pathname === '/rest/v1/manga_docs') return json(200, SHOP[uid]);
+  if (url.pathname !== '/rest/v1/real_docs') return route.abort();
+  const table = docs[uid], q = url.searchParams, eq = (k) => ((q.get(k) || '').startsWith('eq.') ? q.get(k).slice(3) : null), id = eq('id'), seen = eq('updated_at');
+  if (req.method() === 'GET') return json(200, id ? (table.has(id) ? [table.get(id)] : []) : [...table.values()]);
+  const body = req.postDataJSON();
+  if (req.method() === 'POST') {
+    if (table.has(body.id) && !(req.headers().prefer || '').includes('merge-duplicates')) return json(409, { code: '23505', message: 'duplicate key' });
+    table.set(body.id, { id: body.id, data: body.data, updated_at: body.updated_at.replace('Z', '+00:00') }); return json(201, []);
+  }
+  if (req.method() === 'PATCH') { const row = table.get(id); if (!row || row.updated_at !== seen) return json(200, []); table.set(id, { id, data: body.data, updated_at: body.updated_at.replace('Z', '+00:00') }); return json(200, [{ id }]); }
+  return route.abort();
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('m-')).flatMap(([, r]) => r.data.entries.map((e) => e.v)).sort((a, b) => a - b);
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 } });
+  await ctx.route('**/*', handler);
+  const page = await ctx.newPage(); const errs = []; page.on('pageerror', (e) => errs.push(String(e)));
+  const entrar = async (p, email) => { await p.fill('#lg-e', email); await p.fill('#lg-p', 'senha-ficticia'); await p.click('form[data-f=login] button[type=submit]'); await p.waitForSelector('#side .brand'); await sleep(700); };
+  const renda = async (v) => { await page.click('[data-a=income]'); await page.fill('input[data-k=v]', String(v)); await page.click('form[data-f=income] button[type=submit]'); };
+  const lancar = async (v) => { await page.click('#side [data-a=add]'); await page.fill('#e-v', String(v)); await page.click('form[data-f=entry] button[type=submit]'); };
+  const sair = async (p) => { await p.click('#side [data-a=go][data-v=mes]'); await p.click('[data-a=logout]'); await p.waitForSelector('#lg-e'); };
+  const copia = () => page.evaluate(() => localStorage.getItem('real:v1'));
+
+  // 1) Conta A usa o app. A cópia do aparelho leva o id de A; do Manga, só data, comprado e valor pago.
+  await page.goto(`http://localhost:${PORT}/`); await page.evaluate(() => { window.__mesmaAba = true; });
+  await entrar(page, 'a@exemplo.test'); await renda(3100); await lancar(10); await lancar(20); await sleep(1500);
+  assert.deepEqual(valores('u-a'), [10, 20], 'A gravou na conta A');
+  const deA = await copia(), oA = JSON.parse(deA);
+  assert.equal(oA.uid, 'u-a', 'a cópia do aparelho guarda de quem é');
+  assert.deepEqual(oA.ext.shop, [{ when: '2026-12-28', done: false }, { when: '2026-12-28', done: true, spent: 12.5 }], 'do Manga: só when, done e spent');
+  assert.ok(!/Arroz|Feij|mercearia|qty/.test(deA), 'nenhum nome de item do Manga no aparelho');
+
+  // 2) Sair pelo botão: limpa a chave, volta para a entrada, sem recarregar a página.
+  await sair(page);
+  assert.equal(await copia(), null, 'sair apagou real:v1');
+  assert.equal(await page.evaluate(() => window.__mesmaAba), true, 'a página não foi recarregada');
+
+  // 3) Pior caso: uma cópia de A ficou no aparelho (com um lançamento que nunca subiu). B entra na mesma aba.
+  const sobra = JSON.parse(deA); sobra.months[Object.keys(sobra.months)[0]].entries.push({ id: 'nuncasubiu', d: sobra.months[Object.keys(sobra.months)[0]].entries[0].d, v: 99, g: 'outros', n: 'só no aparelho de A', t: 'out', u: Date.now() + 5000 });
+  await page.evaluate((t) => localStorage.setItem('real:v1', t), JSON.stringify(sobra));
+  await entrar(page, 'b@exemplo.test'); await sleep(1500);
+  assert.equal(await page.evaluate(() => window.__mesmaAba), true, 'B entrou na mesma aba, sem recarregar');
+  // Conta nova grava as próprias listas vazias (fixed, goals, plan). De A não pode haver nada: nem renda, nem mês, nem item.
+  const emB = JSON.stringify([...docs['u-b'].values()]);
+  assert.deepEqual([...docs['u-b'].keys()].sort(), ['fixed', 'goals', 'plan'], 'B não ganhou configuração nem mês de A');
+  assert.ok([...docs['u-b'].values()].every((r) => r.data.items.length === 0) && !/nuncasubiu|3100|"v":10|"v":20|"v":99/.test(emB), `nada de A foi gravado em B: ${emB}`);
+  await page.click('#side [data-a=go][data-v=semana]');
+  assert.match(await page.textContent('#main'), /Quanto entra por mês\?/, 'B vê o primeiro uso, não os dados de A');
+  const oB = JSON.parse((await copia()) || '{}');
+  assert.ok(!(await copia()) || (oB.uid === 'u-b' && !JSON.stringify(oB).includes('nuncasubiu') && !oB.cfg?.income?.length), 'a cópia do aparelho agora é de B e não tem nada de A');
+  await renda(2000); await lancar(7); await sleep(1500);
+  assert.deepEqual(valores('u-b'), [7], 'B grava só o que é de B');
+  assert.deepEqual(valores('u-a'), [10, 20], 'a conta A segue como estava');
+  assert.equal(JSON.parse(await copia()).uid, 'u-b');
+  assert.deepEqual(JSON.parse(await copia()).ext.shop, [], 'a lista do Manga de A não ficou para B');
+
+  // 4) SIGNED_OUT que não veio do botão desta aba (a sessão foi encerrada em outra aba): limpa a chave e a memória aqui também.
+  const outra = await ctx.newPage(); await outra.goto(`http://localhost:${PORT}/`); await outra.waitForSelector('#side .brand'); await sleep(500);
+  await sair(outra); await page.waitForSelector('#lg-e'); await sleep(300);
+  assert.equal(await copia(), null, 'SIGNED_OUT apagou real:v1');
+  assert.ok(!(await page.textContent('body')).includes('2.000'), 'nada da conta ficou na tela');
+  await outra.close();
+  // 5) Entrar de novo na mesma aba, sem recarregar: B recebe os dados da conta; A, ao voltar, recebe os dela.
+  await entrar(page, 'b@exemplo.test'); await sleep(800);
+  assert.equal(await page.evaluate(() => window.__mesmaAba), true);
+  await page.click('#side [data-a=go][data-v=semana]');
+  assert.ok((await page.textContent('#main')).includes('7,00'), 'B reencontrou o lançamento dela');
+  await sair(page); await entrar(page, 'a@exemplo.test'); await sleep(800);
+  const fim = JSON.parse(await copia());
+  assert.equal(fim.uid, 'u-a'); assert.deepEqual(Object.values(fim.months).flatMap((m) => m.entries.map((e) => e.v)).sort((a, b) => a - b), [10, 20]);
+  assert.deepEqual(valores('u-a'), [10, 20]); assert.deepEqual(valores('u-b'), [7]);
+  assert.deepEqual(semDono, [], 'nenhum pedido de dados saiu sem sessão');
+  assert.deepEqual(errs, [], 'sem erro de página');
+  console.log('ok: troca de conta', JSON.stringify({ contaA: valores('u-a'), contaB: valores('u-b'), documentosB: [...docs['u-b'].keys()] }));
+  await browser.close();
+})().catch((e) => { console.error('FALHOU', e); process.exit(1); });

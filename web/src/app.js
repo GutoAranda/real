@@ -34,7 +34,11 @@ const DEMO = new URLSearchParams(location.search).has('demo');
 const DEMO_EMPTY = new URLSearchParams(location.search).get('demo') === 'vazio'; // ?demo=vazio: demonstração de primeiro uso, sem nada cadastrado
 const LS = 'real:v1';
 const newCfg = () => ({ income: [], ws: 1, groups: clone(DEFAULT_GROUPS), rules: {}, market: 0 });
-const S = { cfg: null, fixed: { items: [] }, goals: { items: [] }, plan: { items: [] }, months: {}, view: 'semana', week: today(), fmonth: mkey(today()), ext: { todos: null, shop: null }, online: false };
+const blank = () => ({ cfg: null, fixed: { items: [] }, goals: { items: [] }, plan: { items: [] }, months: {}, view: 'semana', week: today(), fmonth: mkey(today()), ext: { todos: null, shop: null }, online: false });
+const S = blank();
+// A conta que está usando o app. A cópia do aparelho (real:v1) leva o id dela: outra conta que entrar não a aproveita.
+// EPOCH muda a cada entrada e saída: resposta de rede que chega depois de trocar de conta é jogada fora.
+let USER = null, EPOCH = 0;
 const C = () => S.cfg || newCfg();
 const groups = () => C().groups;
 const grp = (id) => groups().find((g) => g.id === id) || { id, name: 'Outros', c: '--g8' };
@@ -51,7 +55,7 @@ const ready = () => (C().income || []).length > 0;
 let col = null; const dirty = new Set(); let flushing = false, ftimer = null;
 const SNAP = {}; // cada documento como estava no último carimbo, para saber o que mudou desde então
 const DOCS = ['cfg', 'fixed', 'goals', 'plan'];
-function cacheLocal() { if (DEMO) return; try { localStorage.setItem(LS, JSON.stringify({ cfg: S.cfg, fixed: S.fixed, goals: S.goals, plan: S.plan, months: S.months, ext: S.ext })); } catch (e) { /* sem espaço: segue só na conta */ } }
+function cacheLocal() { if (DEMO || !USER) return; try { localStorage.setItem(LS, JSON.stringify({ uid: USER, cfg: S.cfg, fixed: S.fixed, goals: S.goals, plan: S.plan, months: S.months, ext: S.ext })); } catch (e) { /* sem espaço: segue só na conta */ } }
 /**
  * Tudo que vem de fora (a conta e a cópia guardada no aparelho) passa pelo mesmo validador da cópia de segurança
  * (conferirDoc, em backup.js). O que está fora do formato é descartado e anotado em REJ; o app segue com o resto.
@@ -79,6 +83,8 @@ const shopItem = (i) => ({ when: i.when || '', done: !!i.done, ...(typeof i.spen
 function loadLocal() {
   try {
     const o = JSON.parse(localStorage.getItem(LS) || 'null'); if (!o || typeof o !== 'object') return;
+    // Cópia de outra conta: apaga e começa do zero. (Cópia antiga, de antes de o id ser guardado, é adotada por quem entrar.)
+    if (o.uid && o.uid !== USER) { localStorage.removeItem(LS); return; }
     for (const id of DOCS) put(id, vet(id, o[id], 'aparelho'));
     S.months = {}; for (const [k, m] of Object.entries(o.months && typeof o.months === 'object' ? o.months : {})) put(`m-${k}`, vet(`m-${k}`, m, 'aparelho'));
     S.ext = cleanExt(o.ext);
@@ -109,14 +115,15 @@ const netErr = (e) => (!navigator.onLine || !e.code || /fetch/i.test(e.message |
 /** Põe na memória o resultado de uma mescla, se for diferente do que já está. Devolve se mudou. */
 function adopt(id, merged) { const cur = body(id); if (cur && sameDoc(cur, merged)) return false; put(id, clone(merged)); snap(id); return true; }
 async function flush() {
-  if (flushing || !col) return; flushing = true; let redraw = false;
+  if (flushing || !col) return; flushing = true; let redraw = false; const ep = EPOCH; // trocou de conta no meio: para sem tocar em nada
   while (dirty.size && col) {
     const id = dirty.values().next().value; dirty.delete(id);
     try {
       // Lê, mescla, grava só se ninguém gravou no meio (confere updated_at). Se gravaram, repete com o que está lá.
       for (let tries = 0; body(id); tries++) {
-        const r = await col.read(id), there = r ? vet(id, r.data, 'conta') : null, merged = mergeDoc(clone(body(id)), there);
-        if (!(there && sameDoc(merged, there)) && !(await col.write(id, merged, r ? r.updated_at : null, tries >= 3))) continue;
+        const c = col, r = await c.read(id); if (ep !== EPOCH) return;
+        const there = r ? vet(id, r.data, 'conta') : null, merged = mergeDoc(clone(body(id)), there);
+        if (!(there && sameDoc(merged, there))) { const ok = await c.write(id, merged, r ? r.updated_at : null, tries >= 3); if (ep !== EPOCH) return; if (!ok) continue; }
         // Enquanto a rede respondia, a pessoa pode ter mexido de novo: o que está na memória entra na conta seguinte.
         const fin = mergeDoc(clone(body(id)), merged);
         if (adopt(id, fin)) redraw = true;
@@ -124,6 +131,7 @@ async function flush() {
         break;
       }
     } catch (e) {
+      if (ep !== EPOCH) return;
       dirty.add(id);
       if (e?.code === 'unavailable') setTimeout(flush, 5000);
       else toast(e?.code === 'PGRST205' || e?.code === '42P01' ? 'O Real ainda não foi configurado nesta conta. Veja o README.' : 'Não deu para salvar na conta agora. Os dados seguem neste aparelho.');
@@ -151,7 +159,8 @@ const remote = (user) => {
 };
 /** Lê tudo da conta e mescla com o que está no aparelho. O que o aparelho tem a mais (ou mais novo) fica para enviar. */
 async function pull(c) {
-  const docs = await c.all(); let changed = false;
+  const ep = EPOCH, docs = await c.all(); let changed = false;
+  if (ep !== EPOCH) throw { code: 'stale' }; // a conta mudou enquanto a rede respondia
   // Documento ou item fora do formato não entra (vet). Só o conteúdo limpo é comparado: a conta não é reescrita por isso.
   const there = new Map(docs.map((d) => [d.id, vet(d.id, d.data, 'conta')]).filter(([, d]) => d));
   for (const id of new Set([...there.keys(), ...localIds()])) {
@@ -163,13 +172,14 @@ async function pull(c) {
   return changed;
 }
 async function initRemote(user) {
-  const c = remote(user);
+  const c = remote(user), ep = EPOCH;
   try { await Promise.race([pull(c), new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout' }), 10000))]); } catch (e) {
-    if (e?.code === 'PGRST205' || e?.code === '42P01') toast('O Real ainda não foi configurado nesta conta. Veja o README.');
+    if (ep === EPOCH && (e?.code === 'PGRST205' || e?.code === '42P01')) toast('O Real ainda não foi configurado nesta conta. Veja o README.');
     return;
   }
+  if (ep !== EPOCH) return;
   S.online = true; col = c; cacheLocal(); flush(); if (!SH) render(); warnRejected();
-  await loadExt(); if (!SH) render();
+  await loadExt(); if (ep === EPOCH && !SH) render();
 }
 addEventListener('online', () => { if (col && dirty.size) flush(); });
 
@@ -191,12 +201,15 @@ function entriesCsv(de, ate) { return lancamentosCsv(allEntries(), { de, ate, gr
 /** Lê as tarefas do Aranda e a lista de compras do Manga e acerta o que está planejado aqui. */
 async function loadExt() {
   if (DEMO || !supabase) return;
-  const since = addDays(today(), -45);
+  const since = addDays(today(), -45), ep = EPOCH;
   const [t, m] = await Promise.all([
     supabase.from('todos').select('id,date,text,done').gte('date', since).order('date'),
     supabase.from('manga_docs').select('data').eq('id', 'shop').maybeSingle(),
   ]).catch(() => [{ error: true }, { error: true }]);
-  if (!t.error) S.ext.todos = t.data; if (!m.error) S.ext.shop = m.data?.data?.items || [];
+  if (ep !== EPOCH) return;
+  // Do Manga fica só a data da ida, se foi comprado e quanto custou (shopItem): o nome do item nunca é guardado aqui.
+  const x = cleanExt({ todos: t.error ? null : t.data || [], shop: m.error ? null : m.data?.data?.items || [] });
+  if (!t.error) S.ext.todos = x.todos; if (!m.error) S.ext.shop = x.shop;
   applyExt(!t.error, !m.error);
 }
 function applyExt(hasTodos = true, hasShop = true) {
@@ -207,8 +220,8 @@ function applyExt(hasTodos = true, hasShop = true) {
 /** Cria a tarefa no Aranda (na data escolhida) e devolve a linha criada. Precisa de internet. */
 async function createTodo(text, date) {
   if (DEMO) { const t = { id: uid(), text, date, done: false }; (S.ext.todos ||= []).push(t); return t; }
-  const { data, error } = await supabase.from('todos').insert({ text: text.slice(0, 200), date, done: false }).select('id,date,text,done').single();
-  if (error) throw error; (S.ext.todos ||= []).push(data); return data;
+  const ep = EPOCH, { data, error } = await supabase.from('todos').insert({ text: text.slice(0, 200), date, done: false }).select('id,date,text,done').single();
+  if (error) throw error; if (ep !== EPOCH) throw { code: 'stale' }; (S.ext.todos ||= []).push(data); return data;
 }
 async function finishTodo(id) {
   const t = (S.ext.todos || []).find((x) => String(x.id) === String(id)); if (t) t.done = true;
@@ -626,7 +639,7 @@ const ACT = {
     toast(p.src === 'livre' ? 'Planejado apagado.' : 'Custo retirado.', undo(() => { if (manga) delete p.skip; else putBack(S.plan.items, r); save('plan'); }));
   },
   // "Feito" só abre a folha do valor: a tarefa do Aranda é concluída quando o lançamento é salvo (commitEntry).
-  pdone: (d) => { const p = planOf(d.id); if (p) openEntry({ v: p.v, g: p.g, n: p.name, d: p.d > today() ? today() : p.d, pid: p.id, plan: p.src }); },
+  pdone: (d) => { const p = planOf(d.id); if (p) openEntry({ v: p.spent > 0 ? p.spent : p.v, g: p.g, n: p.name, d: p.d > today() ? today() : p.d, pid: p.id, plan: p.src }); },
   pskip: (d) => { const p = planOf(d.id); if (!p) return; p.skip = true; save('plan'); if (p.src === 'aranda' && !p.done && !p.gone) finishTodo(p.ref); render(); toast('Certo: nada foi lançado.'); },
   newfixed: () => openFixed(), editfixed: (d) => openFixed(clone(fixedById(d.id))),
   fkind: (d) => { if (fixedLocked(SH.f)) return; readFixed(); SH.f.kind = d.k; if (d.k === 'parcela' && !SH.f.first) SH.f.first = mkey(today()); drawFixed(); },
@@ -659,7 +672,12 @@ const ACT = {
   export: () => { download(`real-copia-${today()}.json`, backupText(), 'application/json'); toast('Cópia baixada. Guarde o arquivo em lugar seguro.'); },
   exportcsv: () => { download(`real-lancamentos-${today()}.csv`, entriesCsv('', ''), 'text/csv;charset=utf-8'); toast('Planilha baixada.'); },
   restorego: () => { const r = restoreBackup(SH.text); closeSheet(); if (r.ok) { applyExt(!!S.ext.todos, !!S.ext.shop); render(); } toast(r.ok ? 'Cópia restaurada.' : r.erro); },
-  logout: async () => { await supabase.auth.signOut(); try { localStorage.removeItem(LS); } catch (e) { /* nada */ } location.reload(); },
+  // Sair: tenta enviar o que falta; se ainda houver algo só neste aparelho, avisa antes (sair apaga a cópia do aparelho).
+  logout: async () => {
+    if (col && dirty.size) await flush().catch(() => {});
+    if (dirty.size) { toast('Há alterações que ainda não foram para a conta. Se sair agora, elas se perdem.', { label: 'Sair mesmo assim', fn: signOut }); return; }
+    signOut();
+  },
 };
 const FORMS = {
   entry: commitEntry, plan: commitPlan, fixed: commitFixed, goal: commitGoal,
@@ -708,7 +726,7 @@ addEventListener('keydown', (e) => {
   if (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
 });
 // Ao voltar para o app: busca o que outro aparelho gravou e relê Aranda e Manga.
-document.addEventListener('visibilitychange', () => { if (!document.hidden && col) pull(col).catch(() => false).then(() => { cacheLocal(); flush(); return loadExt(); }).then(() => { if (!SH) render(); }); });
+document.addEventListener('visibilitychange', () => { const ep = EPOCH; if (!document.hidden && col) pull(col).catch(() => false).then(() => { if (ep !== EPOCH) return null; cacheLocal(); flush(); return loadExt(); }).then(() => { if (ep === EPOCH && !SH) render(); }); });
 
 /* ---------- demonstração (dados fictícios, ?demo) ---------- */
 function buildDemo() {
@@ -744,12 +762,23 @@ async function doLogin() {
   if (error) showLogin(error.code === 'invalid_credentials' ? 'E-mail ou senha incorretos.' : error.status ? 'Não foi possível entrar. Tente de novo.' : 'Sem conexão com o servidor. Verifique a internet.');
 }
 let started = false;
+/** Zera tudo o que está na memória: dados, fila de envio, carimbos, folha aberta. Não mexe no aparelho. */
+function reset() {
+  EPOCH++; clearTimeout(ftimer); col = null; flushing = false; dirty.clear(); Object.keys(SNAP).forEach((k) => delete SNAP[k]); REJ.length = 0; rejSeen = 0;
+  Object.assign(S, blank()); SH = null; OPENER = null; TACT = null; USER = null; started = false;
+  const sh = $('#sheet'); if (sh && !sh.hidden) { sh.hidden = true; sh.innerHTML = ''; $('#app').inert = false; document.body.classList.remove('locked'); }
+}
+/** Saiu da conta (pelo botão, por outro aparelho ou porque a sessão acabou): apaga a cópia do aparelho, zera a memória e volta para a entrada. */
+function leave(msg) { reset(); try { localStorage.removeItem(LS); } catch (e) { /* sem armazenamento */ } showLogin(msg); }
+/** Encerra a sessão neste aparelho. Não depende de internet: a sessão local sai antes do pedido ao servidor. */
+async function signOut() { await supabase.auth.signOut({ scope: 'local' }).catch(() => {}); if (started) leave(); }
 function start(user) {
-  if (started) return; started = true; shell(true); $('#fab').innerHTML = '<span aria-hidden="true">+</span> Lançar';
-  if (DEMO) buildDemo(); else { loadLocal(); applyExt(!!S.ext.todos, !!S.ext.shop); }
+  if (started && !DEMO && user !== USER) reset(); // entrou outra conta sem passar pela saída: nada da anterior fica na memória
+  if (started) return; reset(); started = true; USER = user; shell(true); $('#fab').innerHTML = '<span aria-hidden="true">+</span> Lançar';
+  if (DEMO) buildDemo(); else { loadLocal(); applyExt(!!S.ext.todos, !!S.ext.shop); warnRejected(); }
   const h = location.hash.slice(1); S.view = VIEWS[h] ? h : 'semana'; render(); window.__hideSplash?.();
   if (!DEMO) initRemote(user).catch(() => {});
 }
 if (DEMO) { window.__realDemo = { tarefas: () => clone(S.ext.todos || []) }; start(null); } // só na demonstração: deixa o roteiro de conferência ver o Aranda simulado
 else if (!supabase) { shell(false); $('#main').innerHTML = `<div class="login-wrap"><div class="card login"><div class="brand">${mark(64)}<h1>Configuração pendente</h1></div><p class="muted">Falta informar o projeto Supabase em web/.env. Veja o README.</p></div></div>`; window.__hideSplash?.(); }
-else supabase.auth.onAuthStateChange((ev, s) => { if (s) start(s.user.id); else if (ev === 'SIGNED_OUT' || ev === 'INITIAL_SESSION') showLogin(); });
+else supabase.auth.onAuthStateChange((ev, s) => { if (s) start(s.user.id); else if (ev === 'SIGNED_OUT') leave(); else if (ev === 'INITIAL_SESSION') showLogin(); });

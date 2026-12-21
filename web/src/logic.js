@@ -365,7 +365,9 @@ export function monthPace(ctx, ym, today) {
  * Acerta os itens planejados com o que está nos outros apps. Não apaga nada: o que sumiu de lá fica marcado
  * para a pessoa decidir (lançar o gasto ou descartar).
  * todos: tarefas do Aranda [{ id, date, text, done }] ou null se não deu para ler.
- * shop: itens da lista de compras do Manga [{ when, done }] ou null. est: valor estimado de uma ida ao mercado.
+ * shop: itens da lista de compras do Manga [{ when, done, spent? }] ou null. est: valor estimado de uma ida ao mercado.
+ * `spent` (quanto custou, em reais; o Manga passa a gravar no item comprado) é somado por data e vai para o planejado
+ * como `spent`, para a tela já sugerir o valor pago em "Quanto custou?". Sem `spent`, nada muda.
  */
 export function reconcile(items, { todos, shop, today, est = 0, newId }) {
   let changed = false;
@@ -386,15 +388,16 @@ export function reconcile(items, { todos, shop, today, est = 0, newId }) {
     const trips = new Map();
     for (const i of shop) {
       if (!i.when) continue;
-      const t = trips.get(i.when) || { n: 0, open: 0 };
+      const t = trips.get(i.when) || { n: 0, open: 0, spent: null };
       t.n++; if (!i.done) t.open++;
+      if (typeof i.spent === 'number' && Number.isFinite(i.spent) && i.spent >= 0) t.spent = r2((t.spent || 0) + i.spent);
       trips.set(i.when, t);
     }
     for (const p of out) {
       if (p.src !== 'manga' || p.entry || p.skip) continue;
       const t = trips.get(p.ref);
       if (!t) set(p, { done: true });
-      else set(p, { n: t.n, done: t.open === 0, d: t.open && p.ref < today ? today : p.ref });
+      else set(p, { n: t.n, done: t.open === 0, d: t.open && p.ref < today ? today : p.ref, ...(t.spent != null ? { spent: Math.min(t.spent, MAX_MONEY) } : {}) });
     }
     for (const [when, t] of trips) {
       if (!t.open || out.some((p) => p.src === 'manga' && p.ref === when)) continue;

@@ -605,3 +605,13 @@ test('compra parcelada: R$ 100,00 em 3 vezes segue somando 100,00 depois de edit
   // Compra à vista (1 vez) não tem parcela nem id de compra.
   const av = installmentPurchase({ total: 50, n: 1, d: '2026-12-21', name: 'Livro', newId }); assert.equal(av.fixed, null); assert.equal(av.entry.buy, undefined);
 });
+
+test('Manga: o valor pago (`spent`) dos itens de uma ida é somado e chega ao planejado; sem ele, nada muda', () => {
+  let i = 0; const newId = () => `m${++i}`;
+  const a = reconcile([], { todos: null, shop: [{ when: '2026-12-23', done: false }, { when: '2026-12-23', done: false }], today: '2026-12-21', est: 260, newId });
+  assert.equal(a.items.length, 1); assert.equal('spent' in a.items[0], false);
+  const b = reconcile(a.items, { todos: null, shop: [{ when: '2026-12-23', done: true, spent: 0.1 }, { when: '2026-12-23', done: true, spent: 0.2 }, { when: '2026-12-30', done: false, spent: 'x' }], today: '2026-12-23', est: 260, newId });
+  const ida = b.items.find((p) => p.ref === '2026-12-23');
+  assert.deepEqual([ida.done, ida.spent, ida.v], [true, 0.3, 260]); // soma em centavos; a estimativa continua guardada
+  assert.equal('spent' in b.items.find((p) => p.ref === '2026-12-30'), false); // valor que não é número não entra
+});
