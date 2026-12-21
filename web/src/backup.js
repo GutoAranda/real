@@ -1,12 +1,151 @@
 // Cópia de segurança do Real, sem tela e sem rede (testada em backup.test.js).
 // A cópia é um JSON com a versão do formato e todos os documentos de real_docs, exatamente como estão guardados.
-import { mkey, canon } from './logic.js';
+import { mkey, canon, isDate, isYm, MAX_MONEY } from './logic.js';
 
 export const FORMATO = 1;
+
+/* ---------- validador de documentos ---------- */
+// Tudo que entra no Real vindo de fora passa por aqui: a cópia que a pessoa restaura (restaurar, abaixo), o que
+// chega da conta e o que estava guardado no aparelho (app.js). Dado de fora vai parar na tela e nas contas; por isso
+// cada campo conhecido tem formato fechado. Campo que o Real não conhece é mantido como veio e nunca é mostrado.
+
 const DOC_ID = /^(cfg|fixed|goals|plan|m-\d{4}-(0[1-9]|1[0-2]))$/;
-const DIA = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const ID = /^[A-Za-z0-9_-]{1,40}$/;
+const KINDS = ['conta', 'assinatura', 'parcela'];
+const CORES = ['--g1', '--g2', '--g3', '--g4', '--g5', '--g6', '--g7', '--g8'];
+const ORIGENS = ['aranda', 'manga', 'livre'];
+const DESTINOS = ['next', 'goal', 'zero'];
+const NOME = 200; // tamanho máximo de nome e anotação
 const isObj = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
-const comId = (l) => Array.isArray(l) && l.every((x) => isObj(x) && x.id != null && x.id !== '');
+const falta = (v) => v === undefined || v === null;
+
+/** Id de item ou de grupo: letras, números, _ e -, até 40 caracteres. */
+export const idValido = (v) => typeof v === 'string' && ID.test(v);
+/** Id de tarefa do Aranda: número inteiro positivo (a tabela `todos` usa bigint) ou texto no formato de id. */
+export const idTarefa = (v) => idValido(v) || (Number.isSafeInteger(v) && v > 0);
+const num = (v, min, max) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
+const valor = (v) => num(v, 0, MAX_MONEY);
+const texto = (v, max = NOME) => typeof v === 'string' && v.length <= max;
+const ou = (v, ok) => falta(v) || ok(v); // campo opcional: ausente serve; presente, precisa estar certo
+/** Mapa { chave: valor } em que toda chave e todo valor passam no teste. Devolve o motivo ou ''. */
+const mapa = (m, chaveOk, valorOk, nome) => {
+  if (falta(m)) return '';
+  if (!isObj(m)) return `${nome} fora do formato`;
+  for (const [k, v] of Object.entries(m)) if (!chaveOk(k) || !valorOk(v)) return `${nome} com registro fora do formato`;
+  return '';
+};
+const primeiro = (...motivos) => motivos.find(Boolean) || '';
+
+/* Um conferente por tipo de item. Cada um devolve o motivo da recusa, ou '' se o item serve. */
+const ITEM = {
+  renda: (i) => primeiro(
+    !ou(i.id, idValido) && 'renda com id fora do formato', !ou(i.name, texto) && 'renda com nome longo demais ou que não é texto',
+    !ou(i.v, valor) && 'renda com valor que não é número ou fora da faixa', !ou(i.day, (d) => num(d, 0, 31)) && 'renda com dia fora de 1 a 31'),
+  grupo: (g) => primeiro(
+    !idValido(g.id) && 'grupo com id fora do formato', !texto(g.name, 60) && 'grupo com nome longo demais ou que não é texto',
+    !ou(g.c, (c) => CORES.includes(c)) && 'grupo com cor desconhecida'),
+  fixa: (f) => primeiro(
+    !idValido(f.id) && 'fixa com id fora do formato', !KINDS.includes(f.kind) && 'fixa de tipo desconhecido',
+    !ou(f.name, texto) && 'fixa com nome longo demais ou que não é texto', !valor(f.v) && 'fixa com valor que não é número ou fora da faixa',
+    !ou(f.day, (d) => num(d, 1, 31)) && 'fixa com dia de vencimento fora de 1 a 31',
+    !ou(f.first, (m) => m === '' || isYm(m)) && 'fixa com mês de início que não é AAAA-MM', !ou(f.end, (m) => m === '' || isYm(m)) && 'fixa com mês de fim que não é AAAA-MM',
+    f.kind === 'parcela' && !ou(f.n, (n) => num(n, 1, 420)) && 'parcela com número de parcelas fora de 1 a 420',
+    f.kind !== 'parcela' && !ou(f.n, (n) => num(n, 0, 420)) && 'fixa com número de parcelas fora da faixa',
+    !ou(f.total, valor) && 'parcela com total que não é número', !ou(f.v1, valor) && 'parcela com primeira parcela que não é número',
+    !ou(f.buy, idValido) && 'parcela com id de compra fora do formato',
+    mapa(f.paid, isYm, isDate, 'fixa com "pago"'), mapa(f.task, isYm, idTarefa, 'fixa com tarefa')),
+  meta: (g) => primeiro(
+    !idValido(g.id) && 'meta com id fora do formato', !ou(g.name, texto) && 'meta com nome longo demais ou que não é texto',
+    !valor(g.target) && 'meta com valor que não é número ou fora da faixa', !ou(g.saved, valor) && 'meta com "já guardado" que não é número ou é negativo',
+    !ou(g.pm, valor) && 'meta com valor por mês que não é número ou é negativo', !ou(g.due, (d) => d === '' || isDate(d)) && 'meta com prazo que não é uma data',
+    !ou(g.log, (l) => Array.isArray(l) && l.length <= 500 && l.every((x) => isObj(x) && isDate(x.d) && num(x.v, -MAX_MONEY, MAX_MONEY) && ou(x.wk, isDate))) && 'meta com histórico fora do formato'),
+  plano: (p) => primeiro(
+    !idValido(p.id) && 'planejado com id fora do formato', !ou(p.src, (s) => ORIGENS.includes(s)) && 'planejado de origem desconhecida',
+    !ou(p.name, texto) && 'planejado com nome longo demais ou que não é texto', !isDate(p.d) && 'planejado com data que não existe',
+    !ou(p.v, valor) && 'planejado com custo que não é número ou é negativo', !ou(p.spent, valor) && 'planejado com valor pago que não é número',
+    !ou(p.g, (g) => g === '' || idValido(g)) && 'planejado com grupo fora do formato', !ou(p.n, (n) => num(n, 0, 9999)) && 'planejado com contagem fora da faixa',
+    !ou(p.ref, p.src === 'manga' ? isDate : idTarefa) && 'planejado ligado a uma tarefa ou data fora do formato', !ou(p.entry, idValido) && 'planejado ligado a um lançamento fora do formato'),
+  lancamento: (e, ym) => primeiro(
+    !idValido(e.id) && 'lançamento com id fora do formato', (!isDate(e.d) || mkey(e.d) !== ym) && 'lançamento com data que não existe ou fora do mês',
+    !valor(e.v) && 'lançamento com valor que não é número ou fora da faixa', !ou(e.t, (t) => t === 'in' || t === 'out') && 'lançamento que não é gasto nem entrada',
+    !ou(e.g, (g) => g === '' || idValido(g)) && 'lançamento com grupo fora do formato', !ou(e.n, texto) && 'lançamento com anotação longa demais ou que não é texto',
+    !ou(e.plan, (s) => ORIGENS.includes(s)) && 'lançamento de origem desconhecida', !ou(e.inst, idValido) && 'lançamento ligado a uma parcela fora do formato',
+    !ou(e.buy, idValido) && 'lançamento com id de compra fora do formato'),
+};
+const LISTAS = { cfg: { income: 'renda', groups: 'grupo' }, fixed: { items: 'fixa' }, goals: { items: 'meta' }, plan: { items: 'plano' } };
+const OBRIGATORIA = { fixed: 'items', goals: 'items', plan: 'items' };
+const fechamento = (c) => c === null || (isObj(c) && DESTINOS.includes(c.to) && ou(c.v, (v) => num(v, -1e9, 1e9)) && ou(c.at, isDate) && ou(c.goal, idValido));
+const chaveRegra = (k) => typeof k === 'string' && k.length <= 200;
+/* Campos de cfg que não são lista: [campo, serve?, motivo]. */
+const CAMPOS_CFG = [
+  ['ws', (v) => Number.isInteger(v) && v >= 0 && v <= 6, 'o dia em que a semana começa está fora de 0 a 6'],
+  ['market', valor, 'o valor típico do mercado não é número ou está fora da faixa'],
+];
+const MAPAS_CFG = [
+  ['rules', chaveRegra, (v) => v === null || idValido(v), 'a lista de grupos lembrados'],
+  ['fixAlias', chaveRegra, (v) => v === null || idValido(v), 'a lista de fixas lembradas'],
+  ['closes', isDate, fechamento, 'a lista de semanas fechadas'],
+];
+const carimbo = (v) => num(v, 0, 1e15);
+
+/**
+ * Confere um documento (id e conteúdo) vindo de fora. Não altera `d`. Devolve { erro, doc, fora }:
+ * - erro: por que o documento inteiro não serve ('' = serve). Com erro, `doc` é null.
+ * - doc: o documento sem o que estava fora do formato (itens de lista, registros de mapa, campos soltos).
+ *        Se nada estava errado, é o próprio `d`.
+ * - fora: [{ onde, id, motivo }] com cada coisa retirada. Vazio = documento inteiro certo.
+ * Quem restaura uma cópia recusa a cópia toda se houver erro ou algo em `fora` (restaurar). Quem lê a conta ou o
+ * aparelho usa `doc`, descarta o que está em `fora` e segue (app.js): um item ruim não derruba o app.
+ * Regra à parte: cfg precisa de pelo menos um grupo. Lista de grupos vazia (ou toda inválida) entra em `fora` e o
+ * campo sai de `doc`; quem lê usa os grupos de fábrica.
+ */
+export function conferirDoc(id, d) {
+  const nao = (erro) => ({ erro, doc: null, fora: [] });
+  if (typeof id !== 'string' || !DOC_ID.test(id)) return nao('documento que o Real não conhece');
+  if (!isObj(d)) return nao('não é um objeto');
+  const fora = [], doc = { ...d }, tira = (onde, motivo, quem = '') => fora.push({ onde, id: idValido(quem) ? quem : '', motivo });
+  const ym = id.startsWith('m-') ? id.slice(2) : null;
+  const listas = ym ? { entries: 'lancamento' } : LISTAS[id];
+  const obrig = ym ? 'entries' : OBRIGATORIA[id];
+  if (obrig && !Array.isArray(d[obrig])) return nao(ym ? 'a lista de lançamentos está fora do formato' : 'a lista de itens está fora do formato');
+  for (const [campo, tipo] of Object.entries(listas)) {
+    const l = d[campo];
+    if (l === undefined) continue;
+    if (!Array.isArray(l)) { if (id !== 'cfg') return nao('a lista de itens está fora do formato'); tira(campo, `a lista de ${campo === 'groups' ? 'grupos' : 'rendas'} está fora do formato`); delete doc[campo]; continue; }
+    const vistos = new Set();
+    doc[campo] = l.filter((it) => {
+      const motivo = !isObj(it) ? 'item que não é um objeto' : primeiro(ITEM[tipo](it, ym), !ou(it.u, carimbo) && 'item com carimbo de sincronização fora do formato', it.id != null && vistos.has(it.id) && 'dois itens com o mesmo id');
+      if (motivo) { tira(campo, `há ${motivo}`, it?.id); return false; }
+      if (it.id != null) vistos.add(it.id);
+      return true;
+    });
+    if (doc[campo].length === l.length) doc[campo] = l;
+  }
+  if (id === 'cfg') {
+    if (d.groups !== undefined && !(doc.groups || []).length) { if (Array.isArray(d.groups) && !d.groups.length) tira('groups', 'a lista de grupos está vazia: precisa de pelo menos um grupo'); delete doc.groups; }
+    for (const [campo, ok, motivo] of CAMPOS_CFG) if (!ou(d[campo], ok)) { tira(campo, motivo); delete doc[campo]; }
+    for (const [campo, chaveOk, valorOk, nome] of MAPAS_CFG) {
+      const m = d[campo];
+      if (falta(m)) continue;
+      if (!isObj(m)) { tira(campo, `${nome} está fora do formato`); delete doc[campo]; continue; }
+      const ruins = Object.keys(m).filter((k) => !chaveOk(k) || !valorOk(m[k]));
+      if (!ruins.length) continue;
+      tira(campo, `${nome} tem ${ruins.length === 1 ? 'um registro' : `${ruins.length} registros`} fora do formato`);
+      doc[campo] = Object.fromEntries(Object.entries(m).filter(([k]) => !ruins.includes(k)));
+    }
+  }
+  // Carimbos da sincronização (ver logic.js): u, del { id: ms }, fu { campo: ms }.
+  if (!ou(d.u, carimbo)) { tira('u', 'o carimbo de sincronização está fora do formato'); delete doc.u; }
+  for (const [campo, chaveOk] of [['del', (k) => ID.test(k)], ['fu', (k) => /^[A-Za-z]{1,40}$/.test(k)]]) {
+    const m = d[campo];
+    if (falta(m)) continue;
+    if (!isObj(m) || Object.entries(m).some(([k, v]) => !chaveOk(k) || !carimbo(v))) {
+      tira(campo, 'as marcas de sincronização estão fora do formato');
+      if (isObj(m)) doc[campo] = Object.fromEntries(Object.entries(m).filter(([k, v]) => chaveOk(k) && carimbo(v))); else delete doc[campo];
+    }
+  }
+  return { erro: '', doc: fora.length ? doc : d, fora };
+}
 
 /**
  * Texto da cópia. docs: { id do documento: conteúdo } (cfg, fixed, goals, plan e um m-AAAA-MM por mês).
@@ -18,32 +157,10 @@ export function exportarTudo(docs, { quando = '' } = {}) {
   return JSON.stringify({ app: 'real', formato: FORMATO, feito: quando, docs: out }, null, 1);
 }
 
-/** Por que um documento não serve, ou '' se está certo. */
-function defeito(id, d) {
-  if (!isObj(d)) return 'não é um objeto';
-  if (id === 'cfg') {
-    if (d.income !== undefined && !comId(d.income) && !(Array.isArray(d.income) && d.income.every(isObj))) return 'a lista de rendas está fora do formato';
-    if (d.groups !== undefined && !comId(d.groups)) return 'a lista de grupos está fora do formato';
-    if ((d.income || []).some((i) => i.v != null && !Number.isFinite(i.v))) return 'há renda com valor que não é número';
-    return '';
-  }
-  if (id.startsWith('m-')) {
-    if (!comId(d.entries)) return 'a lista de lançamentos está fora do formato';
-    for (const e of d.entries) {
-      if (typeof e.d !== 'string' || !DIA.test(e.d) || mkey(e.d) !== id.slice(2)) return `há lançamento com data fora do mês (${String(e.d).slice(0, 12)})`;
-      if (!Number.isFinite(e.v) || e.v < 0) return 'há lançamento com valor que não é número';
-      if (e.t != null && e.t !== 'in' && e.t !== 'out') return 'há lançamento que não é gasto nem entrada';
-    }
-    return '';
-  }
-  if (!comId(d.items)) return 'a lista de itens está fora do formato';
-  if (d.items.some((i) => (i.v != null && !Number.isFinite(i.v)) || (i.target != null && !Number.isFinite(i.target)))) return 'há item com valor que não é número';
-  return '';
-}
-
 /**
  * Lê e confere o texto de uma cópia. Não altera nada: devolve { ok: true, docs, feito } para quem chamou aplicar,
- * ou { ok: false, erro } com a mensagem para a pessoa. Tudo é conferido antes de qualquer coisa ser trocada.
+ * ou { ok: false, erro } com a mensagem para a pessoa. Tudo é conferido antes de qualquer coisa ser trocada:
+ * um único item fora do formato (ver conferirDoc) recusa a cópia inteira.
  */
 export function restaurar(texto) {
   const nao = (erro) => ({ ok: false, erro });
@@ -55,8 +172,8 @@ export function restaurar(texto) {
   if (!isObj(o.docs)) return nao('A cópia está incompleta: faltam os documentos. Nada foi alterado.');
   const docs = {};
   for (const id of Object.keys(o.docs)) {
-    if (!DOC_ID.test(id)) return nao(`A cópia tem um documento que o Real não conhece ("${id.slice(0, 24)}"). Nada foi alterado.`);
-    const d = defeito(id, o.docs[id]);
+    if (!DOC_ID.test(id)) return nao(`A cópia tem um documento que o Real não conhece ("${id.slice(0, 24).replace(/[^A-Za-z0-9_-]/g, '?')}"). Nada foi alterado.`);
+    const c = conferirDoc(id, o.docs[id]), d = c.erro || c.fora[0]?.motivo;
     if (d) return nao(`A cópia está danificada em "${id}": ${d}. Nada foi alterado.`);
     docs[id] = o.docs[id];
   }

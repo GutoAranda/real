@@ -2,12 +2,12 @@
 // Irmão do Aranda (rotina) e do Manga (nutrição): mesma conta, e o que tem custo lá aparece reservado aqui.
 import { supabase } from './supabase.js';
 import {
-  dkey, pkey, addDays, mkey, r2, addMonths, monthsBetween, money, DEFAULT_GROUPS, fixedIn, installmentNo, installmentLeft,
+  dkey, pkey, addDays, mkey, r2, addMonths, monthsBetween, money, DEFAULT_GROUPS, isDate, isYm, monthDocId, MAX_MONEY, fixedIn, installmentNo, installmentLeft,
   goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, holds, weekStart, payFixed, stampDoc, mergeDoc, sameDoc,
   weekDues, dueDate, installmentPurchase,
 } from './logic.js';
 import { parseStatement, prepare, importPlan, matchFixed } from './extrato.js';
-import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv } from './backup.js';
+import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv, conferirDoc, idTarefa } from './backup.js';
 import MARK from './assets/real-mark.svg?raw';
 import MARK_S from './assets/real-mark-small.svg?raw';
 
@@ -51,10 +51,36 @@ let col = null; const dirty = new Set(); let flushing = false, ftimer = null;
 const SNAP = {}; // cada documento como estava no último carimbo, para saber o que mudou desde então
 const DOCS = ['cfg', 'fixed', 'goals', 'plan'];
 function cacheLocal() { if (DEMO) return; try { localStorage.setItem(LS, JSON.stringify({ cfg: S.cfg, fixed: S.fixed, goals: S.goals, plan: S.plan, months: S.months, ext: S.ext })); } catch (e) { /* sem espaço: segue só na conta */ } }
+/**
+ * Tudo que vem de fora (a conta e a cópia guardada no aparelho) passa pelo mesmo validador da cópia de segurança
+ * (conferirDoc, em backup.js). O que está fora do formato é descartado e anotado em REJ; o app segue com o resto.
+ * Devolve o documento limpo, ou null se ele inteiro não serve.
+ */
+const REJ = []; let rejSeen = 0;
+function vet(id, d, de) {
+  if (d == null) return null;
+  const c = conferirDoc(id, d);
+  if (c.erro) REJ.push({ doc: String(id).slice(0, 24), de, motivo: c.erro }); else c.fora.forEach((f) => REJ.push({ doc: id, de, ...f }));
+  return c.erro ? null : c.doc;
+}
+/** Avisa uma vez, em palavras simples, que algo foi deixado de lado. O front-end pode listar com rejected(). */
+function warnRejected() { if (REJ.length > rejSeen) { const n = REJ.length - rejSeen; rejSeen = REJ.length; toast(`${n} ${n === 1 ? 'registro estava' : 'registros estavam'} fora do formato e ${n === 1 ? 'foi ignorado' : 'foram ignorados'}. O restante segue normal.`); } }
+const rejected = () => clone(REJ);
+/** Do Aranda e do Manga só fica o que tem o formato esperado (o que está guardado no aparelho também é dado de fora). */
+function cleanExt(x) {
+  const out = { todos: null, shop: null };
+  if (Array.isArray(x?.todos)) out.todos = x.todos.filter((t) => t && idTarefa(t.id) && isDate(t.date) && typeof t.text === 'string').map((t) => ({ id: t.id, date: t.date, text: t.text.slice(0, 200), done: !!t.done }));
+  if (Array.isArray(x?.shop)) out.shop = x.shop.filter((i) => i && (i.when == null || i.when === '' || isDate(i.when))).map(shopItem);
+  return out;
+}
+/** Da lista de compras do Manga o Real guarda só a data da ida, se o item foi comprado e, quando houver, quanto custou. Nunca o nome do item. */
+const shopItem = (i) => ({ when: i.when || '', done: !!i.done, ...(typeof i.spent === 'number' && Number.isFinite(i.spent) && i.spent >= 0 && i.spent <= MAX_MONEY ? { spent: r2(i.spent) } : {}) });
 function loadLocal() {
   try {
-    const o = JSON.parse(localStorage.getItem(LS) || 'null'); if (!o) return;
-    S.cfg = o.cfg || null; S.fixed = o.fixed || { items: [] }; S.goals = o.goals || { items: [] }; S.plan = o.plan || { items: [] }; S.months = o.months || {}; S.ext = o.ext || S.ext;
+    const o = JSON.parse(localStorage.getItem(LS) || 'null'); if (!o || typeof o !== 'object') return;
+    for (const id of DOCS) put(id, vet(id, o[id], 'aparelho'));
+    S.months = {}; for (const [k, m] of Object.entries(o.months && typeof o.months === 'object' ? o.months : {})) put(`m-${k}`, vet(`m-${k}`, m, 'aparelho'));
+    S.ext = cleanExt(o.ext);
   } catch (e) { /* cópia ilegível: começa da conta */ }
   localIds().forEach(snap);
 }
@@ -64,7 +90,9 @@ function body(id) {
   const m = S.months[id.slice(2)]; return m && ((m.entries || []).length || m.u || SNAP[id]) ? m : null;
 }
 function put(id, b) {
-  if (id === 'cfg') S.cfg = b ? { ...newCfg(), ...b } : null; else if (id === 'fixed') S.fixed = b || { items: [] }; else if (id === 'goals') S.goals = b || { items: [] };
+  if (id.startsWith('m-') && !isYm(id.slice(2))) return; // mês que não existe nunca vira documento
+  if (id === 'cfg') { S.cfg = b ? { ...newCfg(), ...b } : null; if (S.cfg && !S.cfg.groups?.length) S.cfg.groups = clone(DEFAULT_GROUPS); } // sempre há pelo menos um grupo
+  else if (id === 'fixed') S.fixed = b || { items: [] }; else if (id === 'goals') S.goals = b || { items: [] };
   else if (id === 'plan') S.plan = b || { items: [] }; else if (id.startsWith('m-')) { if (b) S.months[id.slice(2)] = { entries: [], ...b }; else delete S.months[id.slice(2)]; }
 }
 const localIds = () => [...DOCS, ...Object.keys(S.months).map((k) => `m-${k}`)].filter((id) => body(id));
@@ -86,8 +114,8 @@ async function flush() {
     try {
       // Lê, mescla, grava só se ninguém gravou no meio (confere updated_at). Se gravaram, repete com o que está lá.
       for (let tries = 0; body(id); tries++) {
-        const r = await col.read(id), merged = mergeDoc(clone(body(id)), r ? r.data : null);
-        if (!(r && sameDoc(merged, r.data)) && !(await col.write(id, merged, r ? r.updated_at : null, tries >= 3))) continue;
+        const r = await col.read(id), there = r ? vet(id, r.data, 'conta') : null, merged = mergeDoc(clone(body(id)), there);
+        if (!(there && sameDoc(merged, there)) && !(await col.write(id, merged, r ? r.updated_at : null, tries >= 3))) continue;
         // Enquanto a rede respondia, a pessoa pode ter mexido de novo: o que está na memória entra na conta seguinte.
         const fin = mergeDoc(clone(body(id)), merged);
         if (adopt(id, fin)) redraw = true;
@@ -122,7 +150,9 @@ const remote = (user) => {
 };
 /** Lê tudo da conta e mescla com o que está no aparelho. O que o aparelho tem a mais (ou mais novo) fica para enviar. */
 async function pull(c) {
-  const docs = await c.all(); const there = new Map(docs.map((d) => [d.id, d.data])); let changed = false;
+  const docs = await c.all(); let changed = false;
+  // Documento ou item fora do formato não entra (vet). Só o conteúdo limpo é comparado: a conta não é reescrita por isso.
+  const there = new Map(docs.map((d) => [d.id, vet(d.id, d.data, 'conta')]).filter(([, d]) => d));
   for (const id of new Set([...there.keys(), ...localIds()])) {
     const l = body(id), r = there.get(id), m = mergeDoc(l ? clone(l) : null, r ?? null);
     if (!m) continue;
@@ -137,7 +167,7 @@ async function initRemote(user) {
     if (e?.code === 'PGRST205' || e?.code === '42P01') toast('O Real ainda não foi configurado nesta conta. Veja o README.');
     return;
   }
-  S.online = true; col = c; cacheLocal(); flush(); if (!SH) render();
+  S.online = true; col = c; cacheLocal(); flush(); if (!SH) render(); warnRejected();
   await loadExt(); if (!SH) render();
 }
 addEventListener('online', () => { if (col && dirty.size) flush(); });

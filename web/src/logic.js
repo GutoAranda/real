@@ -20,14 +20,83 @@ export const addMonths = (ym, n) => { const [y, m] = ym.split('-').map(Number); 
 export const weekStart = (k, ws = 1) => addDays(k, -((pkey(k).getDay() - ws + 7) % 7));
 export const weekDays = (k, ws = 1) => { const s = weekStart(k, ws); return Array.from({ length: 7 }, (_, i) => addDays(s, i)); };
 
-/** Lê um valor digitado em reais: "1.234,56", "1234.56", "12,5", "R$ 40". */
-export function money(s) {
-  let t = String(s ?? '').replace(/[^\d.,-]/g, '');
-  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
-  else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
-  const v = parseFloat(t);
-  return Number.isFinite(v) ? r2(v) : 0;
+/* ---------- datas de verdade ---------- */
+
+/** `k` é uma data que existe no calendário, escrita AAAA-MM-DD? (31/02 não existe; "2026-21-12" também não.) */
+export function isDate(k) {
+  if (typeof k !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(k)) return false;
+  const [y, m, d] = k.split('-').map(Number);
+  return y >= 1 && m >= 1 && m <= 12 && d >= 1 && d <= new Date(y, m, 0).getDate();
 }
+/** `ym` é um mês que existe, escrito AAAA-MM? */
+export const isYm = (ym) => typeof ym === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(ym);
+/**
+ * Id do documento do mês (m-AAAA-MM) em que cai a data `k`, ou null se `k` não é uma data de verdade.
+ * Todo lugar que grava um lançamento passa por aqui: data impossível nunca vira documento.
+ */
+export const monthDocId = (k) => (isDate(k) ? `m-${k.slice(0, 7)}` : null);
+
+/* ---------- leitura do que a pessoa digita: uma função só para valor e uma só para inteiro ---------- */
+
+/** O maior valor que o Real aceita num campo. */
+export const MAX_MONEY = 9999999.99;
+
+/**
+ * Lê um valor em reais. Devolve o número (duas casas) ou null se o texto não é um valor.
+ * Aceita: "12,5", "12.5", "1.234,56", "1.234" (mil duzentos e trinta e quatro), "R$ 40", "-12,50", "− 12,50", "+5".
+ * Recusa (null): vazio, "1,234.56" (formato americano), "1e3", "0.1+0.2", três casas depois da vírgula, letras ou
+ * qualquer caractere estranho, e valor acima de R$ 9.999.999,99. Nunca adivinha: na dúvida, devolve null.
+ */
+export const parseMoney = (s) => readMoney(s).v;
+/** { v } com o valor, ou { v: null, why: 'formato' | 'teto' } dizendo por que não serve. */
+function readMoney(s) {
+  const no = (why) => ({ v: null, why });
+  if (typeof s === 'number') return Number.isFinite(s) ? (Math.abs(s) <= MAX_MONEY ? { v: r2(s) } : no('teto')) : no('formato');
+  const m = String(s ?? '').replace(/\u2212/g, '-').trim().match(/^([+-])?\s*(?:R\$)?\s*([+-])?\s*(\d[\d.,]*)$/i);
+  if (!m || (m[1] && m[2])) return no('formato');
+  let t = m[3];
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(t)) t = t.replace(/\./g, '').replace(',', '.'); // 1.234 e 1.234,56
+  else if (/^\d+,\d{1,2}$/.test(t)) t = t.replace(',', '.'); // 12,5
+  else if (!/^\d+(\.\d{1,2})?$/.test(t)) return no('formato'); // 12 e 12.5; o resto não é valor
+  const v = r2(Number(t));
+  if (!Number.isFinite(v) || v > MAX_MONEY) return no('teto');
+  return { v: (m[1] || m[2]) === '-' && v !== 0 ? -v : v };
+}
+/** Como parseMoney, mas devolve 0 quando o texto não é um valor. Só para contas de apoio; campo de folha usa moneyField. */
+export const money = (s) => parseMoney(s) ?? 0;
+
+/**
+ * Lê o campo de valor de uma folha. Devolve { v, err }: `err` é a mensagem para pôr embaixo do campo ('' = certo).
+ * opts.min: menor valor aceito (padrão 0,01: precisa ser maior que zero; 0 = aceita zero, nunca negativo;
+ *           -MAX_MONEY = aceita negativo, como a retirada de uma meta).
+ * opts.empty: o que vale o campo vazio (padrão: erro "Informe o valor."; passe 0 em campo opcional).
+ * opts.zero: false recusa o zero mesmo com min negativo (guardar ou retirar R$ 0,00 não é nada).
+ */
+export function moneyField(s, { min = 0.01, empty, zero = true } = {}) {
+  const txt = String(s ?? '').trim();
+  if (!txt) return empty === undefined ? { v: null, err: 'Informe o valor.' } : { v: empty, err: '' };
+  const { v, why } = readMoney(txt);
+  if (v == null) return { v: null, err: why === 'teto' ? 'O maior valor aceito é R$ 9.999.999,99.' : 'Não entendi esse valor. Escreva como 1.234,56.' };
+  if (v < 0 && min >= 0) return { v: null, err: 'O valor não pode ser negativo.' };
+  if (v === 0 && (min > 0 || !zero)) return { v: null, err: 'Informe um valor maior que zero.' };
+  if (v < min) return { v: null, err: 'Valor baixo demais.' };
+  return { v, err: '' };
+}
+
+/**
+ * Lê um número inteiro entre `min` e `max`. Devolve o inteiro ou null.
+ * Recusa número quebrado ("2,5", "2.5"), notação científica ("1e2"), sinal, espaço no meio e qualquer letra.
+ */
+export function parseIntIn(s, min, max) {
+  const t = typeof s === 'number' ? String(s) : String(s ?? '').trim();
+  if (!/^\d{1,6}$/.test(t)) return null;
+  const n = Number(t);
+  return n >= min && n <= max ? n : null;
+}
+/** Dia do mês, de 1 a 31, ou null. */
+export const parseDay = (s) => parseIntIn(s, 1, 31);
+/** Número de parcelas de uma compra, de 2 a 420, ou null. */
+export const parseTimes = (s) => parseIntIn(s, 2, 420);
 
 export const DEFAULT_GROUPS = [
   { id: 'mercado', name: 'Mercado', c: '--g1' },
