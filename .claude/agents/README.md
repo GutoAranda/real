@@ -5,13 +5,13 @@ de pronto e limites), sem nada específico deste app.
 
 | Agente | Papel |
 | --- | --- |
-| `ceo` (Helena) | decide, pesquisa o mercado, ordena o trabalho e reporta ao dono |
-| `projetos` (Otávio) | escopo, backlog, riscos e auditoria da entrega |
-| `marketing-design` (Clarice) | marca, sistema visual, tom de voz e revisão das telas |
-| `frontend` (Caio) | telas, estilos, acessibilidade e responsividade |
-| `backend` (Dora) | regras, dados, sincronização, banco e integrações |
-| `qa` (Tomás) | usa o app como usuário e tenta quebrá-lo |
-| `seguranca-privacidade` (Íris) | acesso a dados, dados pessoais e integrações |
+| `ceo` (Claudia) | decide, pesquisa o mercado, ordena o trabalho e reporta ao dono |
+| `projetos` (Kaká) | escopo, backlog, riscos e auditoria da entrega |
+| `marketing-design` (Theus) | marca, sistema visual, tom de voz e revisão das telas |
+| `frontend` (Duda) | telas, estilos, acessibilidade e responsividade |
+| `backend` (Rafa) | regras, dados, sincronização, banco e integrações |
+| `qa` (Bia) | usa o app como usuário e tenta quebrá-lo |
+| `seguranca-privacidade` (Léo) | acesso a dados, dados pessoais e integrações |
 
 ## Usar em outro projeto
 
