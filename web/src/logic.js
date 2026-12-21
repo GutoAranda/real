@@ -36,6 +36,29 @@ export const isYm = (ym) => typeof ym === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.
  */
 export const monthDocId = (k) => (isDate(k) ? `m-${k.slice(0, 7)}` : null);
 
+/**
+ * A faixa de datas que o Real aceita em qualquer entrada (folha de lançamento, planejado, extrato): de 1º de janeiro de
+ * 5 anos atrás a 31 de dezembro de `far` anos à frente (5; prazo de meta usa 30). Fora disso é quase sempre erro de
+ * digitação ou arquivo errado, e criaria um documento de mês que ninguém vai abrir. `today`: AAAA-MM-DD.
+ */
+export const dateRange = (today, far = 5) => ({ min: `${+today.slice(0, 4) - 5}-01-01`, max: `${+today.slice(0, 4) + far}-12-31` });
+export const dateInRange = (d, today, far = 5) => { const r = dateRange(today, far); return isDate(d) && d >= r.min && d <= r.max; };
+/**
+ * Mês de início de uma fixa (primeira parcela, "vale a partir de"): de 35 anos atrás (um financiamento de 420 parcelas
+ * pode ter começado há muito tempo) a 5 anos à frente.
+ */
+export const ymInRange = (ym, today, back = 35, far = 5) => isYm(ym) && ym >= `${+today.slice(0, 4) - back}-01` && ym <= `${+today.slice(0, 4) + far}-12`;
+
+/** Maior arquivo que o Real lê (extrato ou cópia de segurança): 10 MB. Um ano de extrato tem bem menos de 1 MB. */
+export const MAX_FILE = 10 * 1024 * 1024;
+/** Por que um arquivo de `size` bytes não pode ser lido ('' = pode). kind: 'extrato' ou 'copia'. */
+export function fileProblem(size, kind = 'extrato') {
+  if (!Number.isFinite(size) || size < 0) return 'Não deu para ler o tamanho do arquivo.';
+  if (size <= MAX_FILE) return '';
+  const mb = (Math.ceil((size / 1048576) * 10) / 10).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+  return kind === 'copia' ? `Esse arquivo tem ${mb} MB e uma cópia do Real não passa de 10 MB. Confira se é o arquivo certo.` : `Esse arquivo tem ${mb} MB e o Real lê extrato de até 10 MB. Exporte do banco um período menor.`;
+}
+
 /* ---------- leitura do que a pessoa digita: uma função só para valor e uma só para inteiro ---------- */
 
 /** O maior valor que o Real aceita num campo. */
@@ -267,6 +290,44 @@ export function goalMonthly(goal, ym) {
   return r2(left / Math.max(1, monthsBetween(ym, mkey(goal.due)) + 1));
 }
 
+/** Maior previsão que vira data na tela: 50 anos. Além disso a conta não diz nada de útil. */
+export const ETA_MAX_MONTHS = 600;
+/**
+ * Quando a meta fecha, no ritmo de `ym` (ver goalMonthly). Devolve sempre um estado, nunca vazio:
+ * { state: 'done' } já alcançada; { state: 'none' } sem ritmo (pausada, sem valor por mês nem prazo, ou valor que
+ * arredonda para zero); { state: 'ym', ym, months } fecha em `ym`, daqui a `months` meses contando este;
+ * { state: 'far', years: 50 } levaria mais de 50 anos (a tela diz "mais de 50 anos" em vez de uma data que não existe).
+ */
+export function goalEta(goal, ym) {
+  const left = r2((goal.target || 0) - (goal.saved || 0));
+  if (left <= 0) return { state: 'done' };
+  const pm = goalMonthly(goal, ym);
+  if (!(pm > 0)) return { state: 'none' };
+  const months = Math.ceil(left / pm - 1e-9);
+  if (!(months <= ETA_MAX_MONTHS)) return { state: 'far', years: ETA_MAX_MONTHS / 12 };
+  return { state: 'ym', ym: addMonths(ym, months - 1), months };
+}
+const reais = (n) => `R$ ${Number(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+/**
+ * Guarda (`v` positivo) ou retira (`v` negativo) de uma meta em `today`. Não altera `goal`: devolve { goal, err: '' }
+ * com a meta nova (guardado e histórico), ou { err } com a mensagem para a pessoa. Nada é cortado em silêncio:
+ * depósito que faria o guardado passar de R$ 9.999.999,99 é recusado, e retirada maior que o guardado também.
+ */
+export function goalDeposit(goal, v, today) {
+  const have = r2(Number(goal?.saved) || 0);
+  if (typeof v !== 'number' || !Number.isFinite(v) || r2(v) === 0) return { err: 'Informe um valor maior que zero.' };
+  v = r2(v);
+  if (v < 0) {
+    if (have <= 0) return { err: 'Não há valor guardado nesta meta.' };
+    if (-v > have) return { err: `Só há ${reais(have)} guardados nesta meta.` };
+  } else {
+    const room = r2(MAX_MONEY - have);
+    if (room <= 0) return { err: 'O guardado desta meta já está no maior valor aceito (R$ 9.999.999,99).' };
+    if (v > room) return { err: `Com esse valor o guardado passaria de R$ 9.999.999,99, o maior valor aceito. Cabem mais ${reais(room)}.` };
+  }
+  return { err: '', goal: { ...goal, saved: r2(have + v), log: [...(goal.log || []), { d: today, v }].slice(-60) } };
+}
+
 /* ---------- mês e semana ---------- */
 
 /** A conta do mês: renda - fixas - metas = livre. */
@@ -324,7 +385,8 @@ export function weekInfo(ctx, k, today, depth = 0) {
  *   'zero' não leva nada: a sobra fica na conta e o estouro é absorvido (o comportamento de quem não fecha).
  * Não altera nada: devolve { closes, goals, v } para gravar (closes vai em cfg.closes; goals só muda no destino 'goal'),
  * onde v é o livre da semana no fechamento. Devolve null se a semana ainda não acabou, se já está fechada, se o
- * destino é inválido, ou se pedirem para guardar em meta um estouro ou uma meta que não existe.
+ * destino é inválido, ou se pedirem para guardar em meta um estouro, uma meta que não existe ou uma sobra que faria
+ * o guardado da meta passar do maior valor aceito (ver goalDeposit).
  */
 export function closeWeek(ctx, k, { to, goal, today }) {
   const w = weekInfo(ctx, k, today);
@@ -332,7 +394,8 @@ export function closeWeek(ctx, k, { to, goal, today }) {
   const rec = { to, v: w.free, at: today };
   let goals = ctx.goals || [];
   if (to === 'goal') {
-    if (!(w.free > 0) || !goals.some((g) => g.id === goal)) return null;
+    const alvo = goals.find((g) => g.id === goal);
+    if (!(w.free > 0) || !alvo || r2((alvo.saved || 0) + w.free) > MAX_MONEY) return null; // passaria do teto: não guarda (nem corta)
     rec.goal = goal;
     goals = goals.map((g) => (g.id === goal ? { ...g, saved: r2((g.saved || 0) + w.free), log: [...(g.log || []), { d: today, v: w.free, wk: w.start }].slice(-60) } : g));
   }
@@ -438,6 +501,40 @@ const SYNC_META = new Set(['u', 'fu', 'del']);
 const maxMap = (a = {}, b = {}) => { const o = { ...a }; for (const [k, v] of Object.entries(b)) o[k] = Math.max(o[k] || 0, v || 0); return o; };
 const noU = (it) => { const { u, ...rest } = it; return rest; };
 
+/* Mapas de texto (cfg.rules e cfg.fixAlias): a chave é um pedaço de descrição de extrato. Esquecer uma chave não pode
+   deixar o texto guardado; por isso a exclusão vira uma MARCA sem texto: "#" + hash curto da chave, com a data
+   (AAAA-MM-DD) como valor. A marca impede a chave de voltar pelo outro aparelho na mescla e é limpa depois de 90 dias.
+   Marca com valor null = cancelada (a pessoa ensinou a mesma chave de novo). */
+const TEXT_MAPS = new Set(['rules', 'fixAlias']);
+const RESERVED = new Set(['__proto__', 'constructor', 'prototype']);
+const TOMB = /^#[0-9a-f]{8}$/;
+export const TOMB_DAYS = 90;
+/** Nome interno do JavaScript, que nunca pode ser chave de mapa guardado. */
+export const reservedKey = (k) => RESERVED.has(k);
+export const isTomb = (k) => TOMB.test(k);
+/** A marca de exclusão de uma chave: "#" e 8 dígitos hexadecimais (FNV-1a de 32 bits). Não dá para ler a chave de volta. */
+export function mapTomb(key) {
+  let h = 0x811c9dc5; const t = String(key);
+  for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return `#${(h >>> 0).toString(16).padStart(8, '0')}`;
+}
+/**
+ * Limpa um mapa de texto. Sempre: tira chave reservada. Com `day` (AAAA-MM-DD, o "hoje" de quem chama): marca com
+ * mais de 90 dias ou com valor estranho sai; chave apagada no formato antigo (valor null, texto à vista) vira marca
+ * sem texto; chave que tem marca valendo sai. Não altera `m`; devolve outro objeto.
+ */
+export function sweepTextMap(m, day) {
+  if (!isObj(m)) return m;
+  const out = {};
+  for (const k of Object.keys(m)) if (!RESERVED.has(k)) out[k] = m[k];
+  if (!isDate(day)) return out;
+  for (const k of Object.keys(out)) if (isTomb(k) && out[k] !== null && !(isDate(out[k]) && dayDiff(out[k], day) <= TOMB_DAYS)) delete out[k];
+  for (const k of Object.keys(out)) if (!isTomb(k) && out[k] === null) { delete out[k]; if (!Object.hasOwn(out, mapTomb(k))) out[mapTomb(k)] = day; }
+  for (const k of Object.keys(out)) if (!isTomb(k) && isDate(out[mapTomb(k)])) delete out[k];
+  return out;
+}
+const utcDay = (ms) => { try { return ms > 0 ? new Date(ms).toISOString().slice(0, 10) : null; } catch (e) { return null; } };
+
 /** Texto canônico (chaves em ordem) para comparar dois valores sem depender da ordem das chaves. */
 export function canon(v) {
   if (Array.isArray(v)) return `[${v.map((x) => canon(x ?? null)).join(',')}]`;
@@ -484,7 +581,8 @@ export function stampDoc(prev, cur, now) {
 /**
  * Mescla duas versões do mesmo documento (a deste aparelho e a da conta, em qualquer ordem: o resultado é o mesmo).
  * Listas: por id, vence o item de `u` maior; marca de exclusão com tempo igual ou maior que o `u` do item o remove,
- * e nenhum item excluído volta só por existir do outro lado. Mapas (ex.: regras aprendidas): união das chaves.
+ * e nenhum item excluído volta só por existir do outro lado. Mapas (ex.: semanas fechadas): união das chaves.
+ * Mapas de texto (regras e fixas lembradas): união e depois a limpeza das marcas de exclusão (sweepTextMap).
  * Demais campos: vence o lado em que o campo mudou por último (`fu`).
  */
 export function mergeDoc(a, b) {
@@ -494,6 +592,7 @@ export function mergeDoc(a, b) {
   const first = (a.u || 0) !== (b.u || 0) ? (a.u || 0) > (b.u || 0) : canon(a) <= canon(b);
   const [x, y] = first ? [a, b] : [b, a];
   const del = maxMap(a.del, b.del), fu = maxMap(a.fu, b.fu), out = {};
+  const day = utcDay(Math.max(a.u || 0, b.u || 0)); // o "hoje" da mescla é o dia da última alteração (igual nos dois lados)
   const newer = (key) => ((y.fu?.[key] || 0) > (x.fu?.[key] || 0) ? y : x);
   for (const key of new Set([...Object.keys(x), ...Object.keys(y)])) {
     if (SYNC_META.has(key)) continue;
@@ -515,10 +614,10 @@ export function mergeDoc(a, b) {
       }
     } else if (isObj(vx) && isObj(vy)) {
       const [win, lose] = newer(key) === x ? [vx, vy] : [vy, vx];
-      out[key] = { ...lose, ...win };
+      out[key] = TEXT_MAPS.has(key) ? sweepTextMap({ ...lose, ...win }, day) : { ...lose, ...win };
     } else {
       const v = newer(key)[key];
-      if (v !== undefined) out[key] = v;
+      if (v !== undefined) out[key] = TEXT_MAPS.has(key) ? sweepTextMap(v, day) : v;
     }
   }
   const u = Math.max(a.u || 0, b.u || 0);

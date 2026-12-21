@@ -1,6 +1,6 @@
 // Cópia de segurança do Real, sem tela e sem rede (testada em backup.test.js).
 // A cópia é um JSON com a versão do formato e todos os documentos de real_docs, exatamente como estão guardados.
-import { mkey, canon, isDate, isYm, MAX_MONEY } from './logic.js';
+import { mkey, canon, isDate, isYm, MAX_MONEY, MAX_FILE, reservedKey } from './logic.js';
 
 export const FORMATO = 1;
 
@@ -75,7 +75,7 @@ const ITEM = {
 const LISTAS = { cfg: { income: 'renda', groups: 'grupo' }, fixed: { items: 'fixa' }, goals: { items: 'meta' }, plan: { items: 'plano' } };
 const OBRIGATORIA = { fixed: 'items', goals: 'items', plan: 'items' };
 const fechamento = (c) => c === null || (isObj(c) && DESTINOS.includes(c.to) && ou(c.v, (v) => num(v, -1e9, 1e9)) && ou(c.at, isDate) && ou(c.goal, idValido));
-const chaveRegra = (k) => typeof k === 'string' && k.length <= 200;
+const chaveRegra = (k) => typeof k === 'string' && k.length <= 200 && !reservedKey(k); // nunca um nome interno do JavaScript
 /* Campos de cfg que não são lista: [campo, serve?, motivo]. */
 const CAMPOS_CFG = [
   ['ws', (v) => Number.isInteger(v) && v >= 0 && v <= 6, 'o dia em que a semana começa está fora de 0 a 6'],
@@ -164,6 +164,7 @@ export function exportarTudo(docs, { quando = '' } = {}) {
  */
 export function restaurar(texto) {
   const nao = (erro) => ({ ok: false, erro });
+  if (String(texto ?? '').length > MAX_FILE) return nao('Esse arquivo é grande demais para ser uma cópia do Real (o limite é 10 MB). Nada foi alterado.');
   let o;
   try { o = JSON.parse(String(texto ?? '').replace(/^\uFEFF/, '')); } catch (e) { return nao('Este arquivo não é uma cópia do Real: não dá para ler o conteúdo.'); }
   if (!isObj(o) || o.app !== 'real') return nao('Este arquivo não é uma cópia de segurança do Real.');

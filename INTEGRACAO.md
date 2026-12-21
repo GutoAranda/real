@@ -128,9 +128,14 @@ Nada disto foi alterado nesta rodada. São decisões para o CEO.
    E tarefa criada no Aranda sem rede só chega ao Real quando o Aranda enviar.
 5. **Manga não limpa a cópia em saída que não seja pelo botão**, e a cópia não guarda de que conta é: é a mesma
    falha que o Real tinha (ordens M1 e M2 da segurança). Vale a mesma correção lá.
-6. **Regras apagadas e mapas.** Na mescla entre aparelhos, mapas (`cfg.rules`, `cfg.fixAlias`, `cfg.closes`) são
-   unidos; apagar é gravar `null` na chave. Se o outro aparelho aprender regras depois de você apagar uma e
-   sincronizar por último, a regra apagada pode voltar (vale o mapa mexido por último). Conhecido, não corrigido.
+6. **Regras apagadas e mapas.** Na mescla entre aparelhos, mapas são unidos. Em `cfg.closes`, apagar é gravar `null`
+   na chave. Em `cfg.rules` e `cfg.fixAlias` (rodada 3), esquecer **tira a chave** e grava uma marca sem texto:
+   `"#" + hash curto da chave` com a data (`web/src/extrato.js`, `removeRule`; `web/src/logic.js`, `mapTomb`). A mescla
+   aplica as marcas (`sweepTextMap`, chamada por `mergeDoc`): a regra esquecida não volta pelo outro aparelho, mesmo
+   que ele mexa nas regras depois. Marcas com mais de 90 dias são limpas; um aparelho que ficar mais de 90 dias sem
+   sincronizar pode devolver uma regra esquecida. Ensinar de novo a mesma descrição cancela a marca (`setRule`); se
+   outro aparelho mexer nas regras por último sem ter visto isso, vale a marca dele. Quem lê `real_docs` deve ignorar
+   as chaves que começam com `#`.
 
 ## 5. O que não foi verificado na conta real
 
