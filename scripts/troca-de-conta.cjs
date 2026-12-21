@@ -1,6 +1,8 @@
 // Uso: npm run build && npx vite preview web --port 4871 &  depois  node scripts/troca-de-conta.cjs 4871
 // Duas contas fictícias (A e B) no MESMO navegador, contra um Supabase de mentira, em memória.
 // Prova: a cópia do aparelho é da conta que a gravou; sair limpa tudo; nada de A é gravado em B; do Manga não fica nome de item.
+// Também prova o que acontece com a cópia do aparelho quando os três apps dividem o endereço: (a) abrir sem sessão,
+// (b) sessão encerrada por fora com alteração por enviar e (c) cópia sem dono. E que toda consulta leva o id da conta.
 // Nenhuma requisição sai para a internet: o que não é localhost é respondido aqui ou abortado.
 const { chromium } = require('playwright');
 const assert = require('assert');
@@ -12,7 +14,7 @@ const quem = (req) => { try { return JSON.parse(Buffer.from((req.headers().autho
 const docs = { 'u-a': new Map(), 'u-b': new Map() }; // real_docs de cada conta
 // Lista de compras fictícia do Manga da conta A: tem nome de item, que o Real não pode guardar.
 const SHOP = { 'u-a': [{ data: { items: [{ id: 's1', name: 'Arroz fictício 5 kg', qty: '1', cat: 'mercearia', when: '2026-12-28', done: false }, { id: 's2', name: 'Feijão inventado', when: '2026-12-28', done: true, spent: 12.5 }] } }], 'u-b': [] };
-const semDono = [];
+const semDono = [], semTrava = []; let semRede = false; // semRede: a gravação em real_docs falha como rede caída
 async function handler(route) {
   const req = route.request(), url = new URL(req.url());
   if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') return route.continue();
@@ -27,10 +29,14 @@ async function handler(route) {
   if (url.pathname === '/rest/v1/manga_docs') return json(200, SHOP[uid]);
   if (url.pathname !== '/rest/v1/real_docs') return route.abort();
   const table = docs[uid], q = url.searchParams, eq = (k) => ((q.get(k) || '').startsWith('eq.') ? q.get(k).slice(3) : null), id = eq('id'), seen = eq('updated_at');
+  // Segunda trava: toda leitura e toda alteração de linha existente tem de vir com user_id = dono da sessão.
+  if ((req.method() === 'GET' || req.method() === 'PATCH') && eq('user_id') !== uid) semTrava.push(`${req.method()} ${url.search}`);
+  if (semRede && req.method() !== 'GET') return route.abort('internetdisconnected');
   if (req.method() === 'GET') return json(200, id ? (table.has(id) ? [table.get(id)] : []) : [...table.values()]);
   const body = req.postDataJSON();
   if (req.method() === 'POST') {
     if (table.has(body.id) && !(req.headers().prefer || '').includes('merge-duplicates')) return json(409, { code: '23505', message: 'duplicate key' });
+    if (body.user_id !== uid) semTrava.push(`POST ${body.id} com user_id ${body.user_id}`);
     table.set(body.id, { id: body.id, data: body.data, updated_at: body.updated_at.replace('Z', '+00:00') }); return json(201, []);
   }
   if (req.method() === 'PATCH') { const row = table.get(id); if (!row || row.updated_at !== seen) return json(200, []); table.set(id, { id, data: body.data, updated_at: body.updated_at.replace('Z', '+00:00') }); return json(200, [{ id }]); }
@@ -97,6 +103,57 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   const fim = JSON.parse(await copia());
   assert.equal(fim.uid, 'u-a'); assert.deepEqual(Object.values(fim.months).flatMap((m) => m.entries.map((e) => e.v)).sort((a, b) => a - b), [10, 20]);
   assert.deepEqual(valores('u-a'), [10, 20]); assert.deepEqual(valores('u-b'), [7]);
+
+  // Outro app do mesmo endereço (Aranda ou Manga) encerra a sessão: some a chave da sessão e chega o aviso entre abas.
+  const sairPorFora = async () => {
+    const o = await ctx.newPage(); await o.goto(`http://localhost:${PORT}/manifest.webmanifest`);
+    await o.evaluate(() => { const k = Object.keys(localStorage).find((x) => /^sb-.*-auth-token$/.test(x)); localStorage.removeItem(k); const c = new BroadcastChannel(k); c.postMessage({ event: 'SIGNED_OUT', session: null }); c.close(); });
+    await page.waitForSelector('#lg-e'); await sleep(300); await o.close();
+  };
+  // 6) Caso (b): A lança sem conseguir enviar e a sessão é encerrada por fora. A cópia fica, marcada com o id de A,
+  //    a tela de entrada não mostra dado nenhum, e a alteração sobe quando A volta.
+  semRede = true; await lancar(33); await sleep(1200);
+  assert.deepEqual(valores('u-a'), [10, 20], 'o 33 não subiu (rede caída)');
+  await sairPorFora();
+  let c = JSON.parse(await copia());
+  assert.equal(c.uid, 'u-a', '(b) a cópia com pendência ficou, com o id de A'); assert.ok(c.pend.some((id) => id.startsWith('m-')), '(b) a cópia diz o que falta enviar');
+  assert.ok(Object.values(c.months).some((m) => m.entries.some((e) => e.v === 33)), '(b) o lançamento não enviado está na cópia');
+  assert.ok(!/33,00|3\.100|10,00|20,00/.test(await page.textContent('body')), '(b) a tela de entrada não mostra dado nenhum');
+  // Caso (a), com pendência: abrir sem sessão NÃO apaga a cópia que ainda tem algo por enviar, e segue sem mostrar nada.
+  await page.reload(); await page.waitForSelector('#lg-e'); await sleep(300);
+  assert.equal(JSON.parse(await copia()).uid, 'u-a', '(a) abrir sem sessão manteve a cópia com pendência');
+  assert.ok(!/33,00|3\.100/.test(await page.textContent('body')), '(a) nada na tela de entrada');
+  semRede = false; await entrar(page, 'a@exemplo.test'); await sleep(1500);
+  assert.deepEqual(valores('u-a'), [10, 20, 33], '(b) a mesma conta voltou e a alteração foi enviada');
+  assert.deepEqual(JSON.parse(await copia()).pend, [], '(b) depois de enviar, nada pendente na cópia');
+  // 7) Caso (b), outra conta: a cópia pendente de A é descartada quando B entra. Nada de A vai para B.
+  semRede = true; await lancar(44); await sleep(1200); await sairPorFora();
+  assert.ok((await copia()).includes('"v":44'), 'a cópia de A com o 44 por enviar ficou no aparelho');
+  semRede = false; await entrar(page, 'b@exemplo.test'); await sleep(1500);
+  c = JSON.parse(await copia());
+  assert.ok(c.uid === 'u-b' && !JSON.stringify(c).includes('"v":44'), '(b) entrou outra conta: a cópia de A foi descartada');
+  assert.deepEqual(valores('u-b'), [7], '(b) nada de A foi gravado em B'); assert.deepEqual(valores('u-a'), [10, 20, 33]);
+  // 8) Caso (a): abrir sem sessão e sem nada por enviar apaga real:v1.
+  await sair(page);
+  const parada = { uid: 'u-b', pend: [], cfg: { income: [{ id: 'i', name: 'Renda fictícia', v: 5555, day: 5 }], ws: 1, groups: [], rules: {}, market: 0 }, fixed: { items: [] }, goals: { items: [] }, plan: { items: [] }, months: {}, ext: {} };
+  await page.evaluate((t) => localStorage.setItem('real:v1', t), JSON.stringify(parada));
+  await page.reload(); await page.waitForSelector('#lg-e'); await sleep(300);
+  assert.equal(await copia(), null, '(a) abriu sem sessão e sem pendência: real:v1 apagada');
+  // 9) Caso (c): cópia sem dono (sem uid), mesmo dizendo que tem pendência, é descartada e não adotada por quem entra.
+  const semUid = { ...parada, pend: ['cfg', 'm-2026-12'], months: { '2026-12': { entries: [{ id: 'orfao', d: '2026-12-10', v: 77, g: 'outros', n: 'sem dono', t: 'out', u: Date.now() + 5000 }] } } }; delete semUid.uid;
+  await page.evaluate((t) => localStorage.setItem('real:v1', t), JSON.stringify(semUid));
+  await page.reload(); await page.waitForSelector('#lg-e'); await sleep(300);
+  assert.equal(await copia(), null, '(c) cópia sem dono não sobrevive nem à abertura sem sessão');
+  await page.evaluate((t) => localStorage.setItem('real:v1', t), JSON.stringify(semUid));
+  await entrar(page, 'b@exemplo.test'); await sleep(1500);
+  c = JSON.parse(await copia());
+  assert.ok(c.uid === 'u-b' && !/orfao|5555/.test(JSON.stringify(c)), '(c) a cópia sem dono foi descartada, não adotada');
+  assert.ok(!/orfao|5555|"v":77/.test(JSON.stringify([...docs['u-b'].values()])), '(c) nada da cópia sem dono foi para a conta'); assert.deepEqual(valores('u-b'), [7]);
+  // (d) O Real não toca no que é dos vizinhos: as chaves deles sobrevivem à saída pelo botão.
+  await page.evaluate(() => localStorage.setItem('manga:v1', '{"ficticio":1}'));
+  await sair(page);
+  assert.equal(await page.evaluate(() => localStorage.getItem('manga:v1')), '{"ficticio":1}', '(d) sair do Real não apaga manga:v1');
+  assert.deepEqual(semTrava, [], 'toda consulta a real_docs levou o id da conta');
   assert.deepEqual(semDono, [], 'nenhum pedido de dados saiu sem sessão');
   assert.deepEqual(errs, [], 'sem erro de página');
   console.log('ok: troca de conta', JSON.stringify({ contaA: valores('u-a'), contaB: valores('u-b'), documentosB: [...docs['u-b'].keys()] }));

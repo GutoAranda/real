@@ -70,7 +70,9 @@ const ready = () => (C().income || []).length > 0;
 let col = null; const dirty = new Set(); let flushing = false, ftimer = null;
 const SNAP = {}; // cada documento como estava no último carimbo, para saber o que mudou desde então
 const DOCS = ['cfg', 'fixed', 'goals', 'plan'];
-function cacheLocal() { if (DEMO || !USER) return; try { localStorage.setItem(LS, JSON.stringify({ uid: USER, cfg: S.cfg, fixed: S.fixed, goals: S.goals, plan: S.plan, months: S.months, ext: S.ext })); } catch (e) { /* sem espaço: segue só na conta */ } }
+// `pend` são os documentos com alteração que ainda não chegou à conta: é o que decide se a cópia pode ser apagada sem perda.
+const docId = (id) => typeof id === 'string' && (DOCS.includes(id) || (id.startsWith('m-') && isYm(id.slice(2))));
+function cacheLocal() { if (DEMO || !USER) return; try { localStorage.setItem(LS, JSON.stringify({ uid: USER, pend: [...dirty], cfg: S.cfg, fixed: S.fixed, goals: S.goals, plan: S.plan, months: S.months, ext: S.ext })); } catch (e) { /* sem espaço: segue só na conta */ } }
 /**
  * Tudo que vem de fora (a conta e a cópia guardada no aparelho) passa pelo mesmo validador da cópia de segurança
  * (conferirDoc, em backup.js). O que está fora do formato é descartado e anotado em REJ; o app segue com o resto.
@@ -98,11 +100,14 @@ const shopItem = (i) => ({ when: i.when || '', done: !!i.done, ...(typeof i.spen
 function loadLocal() {
   try {
     const o = JSON.parse(localStorage.getItem(LS) || 'null'); if (!o || typeof o !== 'object') return;
-    // Cópia de outra conta: apaga e começa do zero. (Cópia antiga, de antes de o id ser guardado, é adotada por quem entrar.)
-    if (o.uid && o.uid !== USER) { localStorage.removeItem(LS); return; }
+    // Cópia de outra conta, ou sem dono (de antes de o id ser guardado): apaga e começa do zero. Nunca é adotada:
+    // sem o id não dá para saber de quem é, e adotar gravaria os dados de uma pessoa na conta de outra.
+    if (typeof o.uid !== 'string' || o.uid !== USER) { localStorage.removeItem(LS); return; }
     for (const id of DOCS) put(id, vet(id, o[id], 'aparelho'));
     S.months = {}; for (const [k, m] of Object.entries(o.months && typeof o.months === 'object' ? o.months : {})) put(`m-${k}`, vet(`m-${k}`, m, 'aparelho'));
     S.ext = cleanExt(o.ext);
+    // O que ficou por enviar na última vez (rede caída, sessão encerrada por fora) volta para a fila desta conta.
+    (Array.isArray(o.pend) ? o.pend : []).forEach((id) => { if (docId(id) && body(id)) dirty.add(id); });
   } catch (e) { /* cópia ilegível: começa da conta */ }
   localIds().forEach(snap);
 }
@@ -154,20 +159,23 @@ async function flush() {
     }
   }
   flushing = false;
-  if (redraw) { cacheLocal(); if (!SH) render(); }
+  cacheLocal(); // a lista do que falta enviar (pend) acompanha a fila
+  if (redraw && !SH) render();
   const st = $('#sync'); if (st) st.textContent = syncText();
 }
+// Toda consulta leva o id da conta (.eq('user_id', user)), além da regra de acesso por linha do banco: são duas travas.
+// Na gravação nova (insert, upsert) o user_id vai na própria linha.
 const remote = (user) => {
   const t = () => supabase.from('real_docs');
   return {
-    all: async () => { const { data, error } = await t().select('id,data,updated_at'); if (error) throw error; return data; },
-    read: async (id) => { const { data, error } = await t().select('data,updated_at').eq('id', id).maybeSingle(); if (error) throw netErr(error); return data; },
+    all: async () => { const { data, error } = await t().select('id,data,updated_at').eq('user_id', user); if (error) throw error; return data; },
+    read: async (id) => { const { data, error } = await t().select('data,updated_at').eq('user_id', user).eq('id', id).maybeSingle(); if (error) throw netErr(error); return data; },
     /** Grava `b` se a conta ainda está como foi lida (`seen` = updated_at lido; null = não existia). Devolve false se mudou. */
     write: async (id, b, seen, force) => {
       const row = { user_id: user, id, data: b, updated_at: new Date().toISOString() };
       if (force) { const { error } = await t().upsert(row); if (error) throw netErr(error); return true; }
       if (seen == null) { const { error } = await t().insert(row); if (error?.code === '23505') return false; if (error) throw netErr(error); return true; }
-      const { data, error } = await t().update({ data: b, updated_at: row.updated_at }).eq('id', id).eq('updated_at', seen).select('id');
+      const { data, error } = await t().update({ data: b, updated_at: row.updated_at }).eq('user_id', user).eq('id', id).eq('updated_at', seen).select('id');
       if (error) throw netErr(error); return data.length > 0;
     },
   };
@@ -950,8 +958,25 @@ function reset() {
   const sh = $('#sheet'); if (sh && !sh.hidden) { sh.hidden = true; sh.innerHTML = ''; $('#app').inert = false; document.body.classList.remove('locked'); }
   HIST = false; BUSY.clear();
 }
-/** Saiu da conta (pelo botão, por outro aparelho ou porque a sessão acabou): apaga a cópia do aparelho, zera a memória e volta para a entrada. */
-function leave(msg) { reset(); try { localStorage.removeItem(LS); } catch (e) { /* sem armazenamento */ } showLogin(msg); }
+/** A cópia guardada no aparelho tem dono e alteração que ainda não foi para a conta? Só olha `uid` e `pend`. */
+function copyPending() { try { const o = JSON.parse(localStorage.getItem(LS) || 'null'); return !!o && typeof o.uid === 'string' && !!o.uid && Array.isArray(o.pend) && o.pend.some(docId); } catch (e) { return false; } }
+/** Apaga a cópia do aparelho, a não ser que ela guarde alteração por enviar (essa espera a mesma conta voltar). */
+function dropIdleCopy() { try { if (!copyPending()) localStorage.removeItem(LS); } catch (e) { /* sem armazenamento */ } }
+/**
+ * Saiu da conta: zera a memória e volta para a entrada, que nunca mostra dado nenhum.
+ * - Pelo botão Sair desta aba (`byButton`): apaga a cópia do aparelho. A pessoa já foi avisada se havia algo por enviar.
+ * - Por fora (outra aba, outro app do mesmo endereço, sessão vencida): se há alteração por enviar, a cópia fica no aparelho,
+ *   marcada com o id da conta; é enviada quando a mesma conta voltar (loadLocal + pull) e descartada se outra entrar
+ *   (loadLocal). Sem nada por enviar, é apagada.
+ * O Real só mexe na própria chave (real:v1): não toca em manga:v1 nem no IndexedDB do Aranda.
+ */
+function leave(msg, byButton = false) {
+  if (!byButton && USER && dirty.size) cacheLocal();
+  reset();
+  if (byButton) { try { localStorage.removeItem(LS); } catch (e) { /* sem armazenamento */ } } else dropIdleCopy();
+  showLogin(msg);
+}
+let LEAVING = false; // o botão Sair desta aba está em andamento: o SIGNED_OUT que vier é dele
 /**
  * Encerra a sessão neste aparelho. A saída local não depende de internet. Se mesmo assim ela falhar e a sessão continuar
  * de pé, nada é apagado: a pessoa segue dentro, com os dados no aparelho, e é avisada.
@@ -959,9 +984,11 @@ function leave(msg) { reset(); try { localStorage.removeItem(LS); } catch (e) { 
 async function signOut() {
   let still = false;
   const alive = async () => { try { return !!(await supabase.auth.getSession()).data?.session; } catch (e) { return true; } };
+  LEAVING = true;
   try { const { error } = await supabase.auth.signOut({ scope: 'local' }); if (error) still = await alive(); } catch (e) { still = await alive(); }
-  if (still) { toast('Não foi possível sair agora. Nada foi apagado deste aparelho. Tente de novo.'); return; }
-  if (started) leave();
+  if (still) { LEAVING = false; toast('Não foi possível sair agora. Nada foi apagado deste aparelho. Tente de novo.'); return; }
+  if (started) leave(undefined, true); else { try { localStorage.removeItem(LS); } catch (e) { /* sem armazenamento */ } }
+  LEAVING = false;
 }
 function start(user) {
   if (started && !DEMO && user !== USER) reset(); // entrou outra conta sem passar pela saída: nada da anterior fica na memória
@@ -974,4 +1001,4 @@ function start(user) {
 // escapa o que mostra mesmo se um dado ruim chegasse até ela.
 if (DEMO) { window.__realDemo = { tarefas: () => clone(S.ext.todos || []), regras: rememberedRules, descartados: rejected, cru: (docs) => { Object.entries(docs).forEach(([id, b]) => put(id, b)); render(); } }; start(null); } // só na demonstração: deixa o roteiro de conferência ver o Aranda simulado
 else if (!supabase) { shell(false); $('#main').innerHTML = `<div class="login-wrap"><div class="card login"><div class="brand">${mark(64)}<h1>Configuração pendente</h1></div><p class="muted">Falta informar o projeto Supabase em web/.env. Veja o README.</p></div></div>`; window.__hideSplash?.(); }
-else supabase.auth.onAuthStateChange((ev, s) => { if (s) start(s.user.id); else if (ev === 'SIGNED_OUT') leave(); else if (ev === 'INITIAL_SESSION') showLogin(); });
+else supabase.auth.onAuthStateChange((ev, s) => { if (s) start(s.user.id); else if (ev === 'SIGNED_OUT') leave(undefined, LEAVING); else if (ev === 'INITIAL_SESSION') { dropIdleCopy(); showLogin(); } }); // abriu sem sessão: cópia sem nada por enviar é apagada

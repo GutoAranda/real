@@ -13,7 +13,12 @@ do Manga (`e4b5c66`). Nos caminhos abaixo, `web/src/...` sem outro nome é do Re
 
 Confirmado pelo dono em 21/12/2026: Real, Aranda e Manga serão publicados no mesmo endereço do GitHub Pages, cada um numa pasta. Consequências que valem para os três:
 
-- Os três compartilham o armazenamento do navegador e a sessão. Ao sair de um app, ele limpa também as chaves locais dos outros dois.
+- Os três compartilham o armazenamento do navegador e a sessão: sair de um encerra a sessão dos outros dois.
+- **Cada app limpa só o que é dele.** O Real mexe apenas em `localStorage["real:v1"]` e nos caches `real-*`. Ele
+  **não apaga** `manga:v1` nem o IndexedDB `treinos` do Aranda: cada um desses tem dado que pode não ter sido enviado,
+  e só o dono sabe dizer. O que o Real faz com a própria cópia em cada caso está na seção 3.
+- O service worker de cada app, ao ativar, apaga só os caches com o prefixo dele (`real-`, no Real:
+  `web/public/sw.js`). Cache Storage é um só por endereço; apagar "tudo que não é meu" derrubaria os vizinhos.
 - Uma falha que permita executar código em um app alcança os dados dos três. Validação e escape de tudo que entra de fora valem com o mesmo rigor nos três.
 - Os atalhos entre os apps usam caminho relativo ao mesmo endereço, vindo de configuração.
 
@@ -75,9 +80,9 @@ Sem SQL novo nesta rodada: nada aqui precisa de tabela, coluna ou regra de acess
 
 | App | Chave | O que tem | O que acontece ao sair | Onde está |
 |---|---|---|---|---|
-| Real | `localStorage["real:v1"]` | cópia dos documentos (`cfg`, `fixed`, `goals`, `plan`, meses), o **id da conta** dona da cópia (`uid`) e, dos vizinhos, tarefas (`id, date, text, done`) e compras (`when, done, spent`) | **apagada** em toda saída (botão, sessão encerrada em outra aba, sessão vencida). Se outra conta entrar e achar uma cópia que não é dela, apaga sem usar | `web/src/app.js`: `cacheLocal`, `loadLocal`, `leave`, `reset` |
+| Real | `localStorage["real:v1"]` | cópia dos documentos (`cfg`, `fixed`, `goals`, `plan`, meses), o **id da conta** dona da cópia (`uid`) e, dos vizinhos, tarefas (`id, date, text, done`) e compras (`when, done, spent`) | depende de como saiu e se há algo por enviar: ver a lista logo abaixo da tabela | `web/src/app.js`: `cacheLocal`, `loadLocal`, `leave`, `dropIdleCopy`, `copyPending`, `signOut` |
 | Real | `localStorage["real.theme"]` | tema claro ou escuro | fica (não é dado da conta) | `web/src/app.js`, ação `theme`; `web/index.html` |
-| Real | Cache Storage `real-v3` | arquivos do site (página, JS, CSS, fontes, ícones); nenhum dado | fica | `web/public/sw.js` |
+| Real | Cache Storage `real-vN` | arquivos do site (página, JS, CSS, fontes, ícones); nenhum dado | fica | `web/public/sw.js` |
 | Real | `localStorage["sb-…-auth-token"]` | sessão do Supabase | removida pela biblioteca ao sair | `web/src/app.js`, `signOut` |
 | Real | modo `?demo` | nada: não lê nem grava dados no aparelho | não se aplica | `web/src/app.js`, `cacheLocal` (primeira linha) e `start` |
 | Aranda | IndexedDB `treinos` (chaves com o id da conta na frente) | réplica de todas as tabelas e a fila de envio | o botão Sair apaga (avisa se há algo não enviado). Saída por outro caminho não apaga, mas a réplica é separada por conta | Aranda `web/src/data/local-db.js`, `wipe`; `web/src/api.js`, `wipeLocal`; `web/src/App.jsx`, `logout` |
@@ -85,8 +90,25 @@ Sem SQL novo nesta rodada: nada aqui precisa de tabela, coluna ou regra de acess
 | Manga | `localStorage["manga:v1"]` | perfil, dias, pesos, cozinha e lista de compras | o botão Sair apaga. **Saída por outro caminho não apaga, e a cópia não diz de que conta é** | Manga `web/src/app.js`, `cacheLocal`, `loadLocal`, ação `logout` |
 | Manga | `localStorage["manga.theme"]` | tema | fica | Manga `web/index.html` |
 
+A cópia do Real (`real:v1`) leva dois campos de controle: `uid` (id da conta dona) e `pend` (ids dos documentos com
+alteração que ainda não chegou à conta; gravado por `cacheLocal` a partir da fila `dirty`). Com eles, em `web/src/app.js`:
+
+| Situação | O que acontece com `real:v1` | Função |
+|---|---|---|
+| Botão Sair do Real | Tenta enviar antes. Se sobrar algo, pergunta ("Sair sem enviar?"). Saindo, a cópia é **apagada** | ação `logout`, `signOut`, `leave(msg, true)` |
+| Sessão encerrada por fora (outra aba, Aranda ou Manga no mesmo endereço, sessão vencida), **sem** nada por enviar | **apagada** | `leave` → `dropIdleCopy` |
+| Sessão encerrada por fora, **com** alteração por enviar | **fica** no aparelho, com `uid` e `pend`. A memória é zerada e a tela de entrada não mostra dado nenhum | `leave` (chama `cacheLocal` antes de `reset`), `copyPending` |
+| A mesma conta entra de novo | a cópia é carregada, `pend` volta para a fila e o que faltava é enviado (mescla por item) | `start` → `loadLocal`; `initRemote` → `pull` e `flush` |
+| Outra conta entra | a cópia é **descartada** sem ser lida para a tela nem enviada. O que a primeira conta não tinha enviado se perde | `loadLocal` |
+| Abrir o Real sem sessão, cópia sem nada por enviar | **apagada** | `onAuthStateChange` (`INITIAL_SESSION`) → `dropIdleCopy` |
+| Abrir o Real sem sessão, cópia com algo por enviar | **fica**, esperando a mesma conta | o mesmo |
+| Cópia sem `uid` (de versão antiga) | **descartada**, com ou sem `pend`: sem dono não dá para saber em que conta gravar | `loadLocal`, `copyPending` |
+
+Limite conhecido: com o Real aberto em duas abas da mesma conta, a última aba que gravar a cópia define `pend`.
+
 A sessão do Supabase é uma só por navegador e por endereço. Publicados no mesmo domínio do GitHub Pages, os três
-apps compartilham a sessão: sair de um encerra a sessão dos outros. Não verificado em produção.
+apps compartilham a sessão: sair de um encerra a sessão dos outros. Conferido só com servidor de mentira
+(`scripts/troca-de-conta.cjs`, casos 6 a 9); não verificado em produção.
 
 ## 4. Diferenças e riscos que eu achei lendo o código dos vizinhos
 
