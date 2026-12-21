@@ -88,8 +88,14 @@ export function parseOfx(text) {
 
 export const parseStatement = (text) => (/<OFX>|<STMTTRN>/i.test(text) ? parseOfx(text) : parseCsv(text));
 
-/** Chave da descrição para lembrar o grupo: sem números, datas e pontuação ("PIX QRS UBER DO BRA07/10" -> "pix qrs uber do bra"). */
-export const ruleKey = (desc) => norm(desc).replace(/[\d/.*-]+/g, ' ').replace(/\s+/g, ' ').trim();
+/** Tamanho máximo da chave de uma regra lembrada. */
+export const RULE_MAX = 40;
+const fullKey = (desc) => norm(desc).replace(/[\d/.*-]+/g, ' ').replace(/\s+/g, ' ').trim();
+/**
+ * Chave da descrição para lembrar o grupo: sem acento, números, datas e pontuação, em minúsculas e com no máximo
+ * 40 caracteres ("PIX QRS UBER DO BRA07/10" -> "pix qrs uber do bra"). É o que fica guardado em cfg.rules e cfg.fixAlias.
+ */
+export const ruleKey = (desc) => fullKey(desc).slice(0, RULE_MAX).trim();
 
 // Palavras que costumam indicar o grupo. As regras aprendidas com as suas escolhas vêm antes destas.
 const HINTS = [
@@ -104,9 +110,48 @@ const HINTS = [
 
 /** Grupo sugerido para uma descrição: regra aprendida, depois palavra conhecida, senão "outros". */
 export function classify(desc, rules = {}) {
-  const key = ruleKey(desc);
+  const key = ruleKey(desc), old = fullKey(desc); // `old`: regra aprendida antes do limite de 40 caracteres
   if (rules[key]) return rules[key];
+  if (old !== key && rules[old]) return rules[old];
   return HINTS.find(([, re]) => re.test(key))?.[0] ?? 'outros';
+}
+
+/* ---------- regras lembradas, sob controle da pessoa ---------- */
+
+// Sinais de que quem recebeu é uma empresa, e não uma pessoa.
+const EMPRESA = /\b(ltda|eireli|epp|mei|cia|comercio|comercial|servicos|pagamentos|industria|distribuidora|supermercados?|restaurante|farmacia|posto|loja|qrs)\b/;
+/**
+ * A linha é um PIX ou uma transferência para uma pessoa? Dessas o Real não aprende regra: a chave guardaria o nome
+ * de alguém, e o mesmo nome não diz o grupo do gasto. Na dúvida (PIX sem sinal de empresa), trata como pessoa.
+ * PIX para loja conhecida ("PIX QRS UBER", "PIX Padaria ...") continua ensinando.
+ */
+export function personTransfer(desc) {
+  const k = fullKey(desc);
+  if (!/\b(pix|ted|doc|tev|transf|transferencia|transferencias|transf\w+)\b/.test(k)) return false;
+  return !(EMPRESA.test(k) || HINTS.some(([, re]) => re.test(k)));
+}
+/** As regras que valem hoje, em ordem alfabética: [{ key, g }]. Regra apagada (marcada com null) não aparece. */
+export const listRules = (rules = {}) => Object.entries(rules || {}).filter(([, g]) => g != null && g !== '').map(([key, g]) => ({ key, g })).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+/**
+ * Apaga uma regra. Devolve um mapa novo em que a chave fica marcada com null: a marca é o que impede a regra de
+ * voltar pelo outro aparelho na sincronização (mapas são unidos; ver mergeDoc). Serve também para cfg.fixAlias.
+ */
+export const removeRule = (rules = {}, key) => (key in (rules || {}) ? { ...rules, [key]: null } : { ...rules });
+/** Apaga todas as regras (todas as chaves ficam marcadas com null). Serve também para cfg.fixAlias. */
+export const clearRules = (rules = {}) => Object.fromEntries(Object.keys(rules || {}).map((k) => [k, null]));
+/**
+ * Arruma o mapa de regras guardado: chave antiga com mais de 40 caracteres é trocada pela cortada, e regra de PIX
+ * ou transferência para pessoa é apagada. O que sai fica marcado com null. Não altera o que recebe.
+ */
+export function tidyRules(rules = {}) {
+  const out = { ...rules };
+  for (const [k, g] of Object.entries(rules || {})) {
+    if (g == null) continue;
+    const nk = ruleKey(k);
+    if (personTransfer(k) || !nk) out[k] = null;
+    else if (nk !== k) { out[k] = null; if (out[nk] == null) out[nk] = g; }
+  }
+  return out;
 }
 
 /** Lançamento já existente que parece ser a mesma linha do extrato: mesmo valor, até 3 dias de diferença. */
@@ -189,6 +234,7 @@ export function prepare(rows, entries, rules = {}, opts = {}) {
  * a tela apaga `fix` da linha. groups: ids de grupo válidos, o primeiro é o padrão.
  * Linha ligada a uma fixa à mão (`fixTouched`) ensina a ligação: volta em `alias` para guardar em cfg.fixAlias.
  * Devolve { entries, pay: [{ id, ym, d }], rules: { chave: grupo } (só de linhas com `touched`), alias: { chave: id da fixa } }.
+ * As chaves têm no máximo 40 caracteres (ruleKey). Linha de PIX ou transferência para pessoa não ensina regra de grupo.
  */
 export function importPlan(rows, { groups = [], newId }) {
   const entries = [], pay = [], rules = {}, alias = {};
@@ -201,7 +247,8 @@ export function importPlan(rows, { groups = [], newId }) {
     }
     const g = groups.includes(r.g) ? r.g : groups[0] ?? 'outros';
     entries.push({ id: newId(), d: r.d, v: r.v, g: r.dir === 'in' ? '' : g, n: String(r.desc || '').slice(0, 80), t: r.dir === 'in' ? 'in' : 'out', x: 1 });
-    if (r.dir === 'out' && r.touched) rules[ruleKey(r.desc)] = g;
+    // Aprende o grupo escolhido à mão, menos de PIX ou transferência para pessoa (não guarda nome de ninguém).
+    if (r.dir === 'out' && r.touched && ruleKey(r.desc) && !personTransfer(r.desc)) rules[ruleKey(r.desc)] = g;
   }
   return { entries, pay, rules, alias };
 }

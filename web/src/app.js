@@ -6,7 +6,7 @@ import {
   goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, holds, weekStart, payFixed, stampDoc, mergeDoc, sameDoc,
   weekDues, dueDate, installmentPurchase, installmentProblem, purchasePair, purchaseLocked, editPurchase, moneyField, parseIntIn, parseDay, parseTimes,
 } from './logic.js';
-import { parseStatement, prepare, importPlan, matchFixed } from './extrato.js';
+import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules } from './extrato.js';
 import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv, conferirDoc, idTarefa } from './backup.js';
 import MARK from './assets/real-mark.svg?raw';
 import MARK_S from './assets/real-mark-small.svg?raw';
@@ -585,12 +585,20 @@ function commitImport() {
   const c = S.cfg || (S.cfg = newCfg()); const r = importPlan(SH.rows, { groups: groups().map((g) => g.id), newId: uid });
   const yms = new Set(r.entries.map((e) => mkey(e.d))); // importPlan só devolve lançamento com data que existe
   r.entries.forEach((e) => month(mkey(e.d)).entries.push(e));
-  Object.assign(c.rules, r.rules); if (Object.keys(r.alias).length) c.fixAlias = { ...(c.fixAlias || {}), ...r.alias };
+  c.rules = tidyRules({ ...(c.rules || {}), ...r.rules }); if (Object.keys(r.alias).length) c.fixAlias = { ...(c.fixAlias || {}), ...r.alias };
   if (r.pay.length) S.fixed.items = payFixed(S.fixed.items, r.pay);
   save('cfg', ...(r.pay.length ? ['fixed'] : []), ...[...yms].map((y) => `m-${y}`)); closeSheet();
   const n = r.entries.length, k = r.pay.length;
   toast([n ? `${n} ${n === 1 ? 'lançamento importado' : 'lançamentos importados'}` : '', k ? `${k} ${k === 1 ? 'fixa marcada como paga' : 'fixas marcadas como pagas'}` : ''].filter(Boolean).join(' · ') || 'Nada a lançar.');
 }
+
+/* grupos lembrados (cfg.rules): o que a tela "Grupos lembrados" usa. As regras estão em extrato.js. */
+/** [{ key, g, name }] em ordem alfabética: a descrição lembrada, o id do grupo e o nome dele. */
+const rememberedRules = () => listRules(C().rules).map((r) => ({ ...r, name: grp(r.g).name }));
+/** Esquece uma regra (com desfazer). */
+function forgetRule(key) { const c = S.cfg || (S.cfg = newCfg()), was = c.rules?.[key]; if (was == null) return; c.rules = removeRule(c.rules, key); save('cfg'); if (!SH) render(); toast('Grupo esquecido.', undo(() => { (S.cfg || c).rules = { ...(S.cfg || c).rules, [key]: was }; save('cfg'); })); }
+/** Esquece todas as regras (com desfazer). */
+function forgetAllRules() { const c = S.cfg || (S.cfg = newCfg()), was = { ...(c.rules || {}) }; if (!listRules(was).length) return; c.rules = clearRules(was); save('cfg'); if (!SH) render(); toast('Todos os grupos lembrados foram esquecidos.', undo(() => { (S.cfg || c).rules = was; save('cfg'); })); }
 
 /* cópia de segurança */
 function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
@@ -669,6 +677,7 @@ const ACT = {
   ws: (d) => { (S.cfg || (S.cfg = newCfg())).ws = +d.i; save('cfg'); render(); },
   theme: (d) => { try { if (d.t === 'auto') { localStorage.removeItem('real.theme'); document.documentElement.removeAttribute('data-theme'); } else { localStorage.setItem('real.theme', d.t); document.documentElement.setAttribute('data-theme', d.t); } } catch (e) { /* sem armazenamento */ } render(); },
   impck: (d) => { const r = SH.rows[+d.i]; if (r.invalida) return; r.on = !r.on; drawImport(); }, impnofix: (d) => { const r = SH.rows[+d.i]; delete r.fix; r.on = true; drawImport(); $(`#sheet [data-imp="${d.i}"]`)?.focus(); }, impgo: () => commitImport(),
+  delrule: (d) => forgetRule(d.key), clearrules: () => forgetAllRules(), // para a tela "Grupos lembrados" (front-end): data-a="delrule" data-key="..." e data-a="clearrules"
   export: () => { download(`real-copia-${today()}.json`, backupText(), 'application/json'); toast('Cópia baixada. Guarde o arquivo em lugar seguro.'); },
   exportcsv: () => { download(`real-lancamentos-${today()}.csv`, entriesCsv('', ''), 'text/csv;charset=utf-8'); toast('Planilha baixada.'); },
   restorego: () => { const r = restoreBackup(SH.text); closeSheet(); if (r.ok) { applyExt(!!S.ext.todos, !!S.ext.shop); render(); } toast(r.ok ? 'Cópia restaurada.' : r.erro); },
@@ -779,6 +788,6 @@ function start(user) {
   const h = location.hash.slice(1); S.view = VIEWS[h] ? h : 'semana'; render(); window.__hideSplash?.();
   if (!DEMO) initRemote(user).catch(() => {});
 }
-if (DEMO) { window.__realDemo = { tarefas: () => clone(S.ext.todos || []) }; start(null); } // só na demonstração: deixa o roteiro de conferência ver o Aranda simulado
+if (DEMO) { window.__realDemo = { tarefas: () => clone(S.ext.todos || []), regras: rememberedRules, descartados: rejected }; start(null); } // só na demonstração: deixa o roteiro de conferência ver o Aranda simulado
 else if (!supabase) { shell(false); $('#main').innerHTML = `<div class="login-wrap"><div class="card login"><div class="brand">${mark(64)}<h1>Configuração pendente</h1></div><p class="muted">Falta informar o projeto Supabase em web/.env. Veja o README.</p></div></div>`; window.__hideSplash?.(); }
 else supabase.auth.onAuthStateChange((ev, s) => { if (s) start(s.user.id); else if (ev === 'SIGNED_OUT') leave(); else if (ev === 'INITIAL_SESSION') showLogin(); });
