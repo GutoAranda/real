@@ -1,17 +1,30 @@
 // Uso: npm run build && npx vite preview web --port 4517 &  depois  node scripts/abre-sem-rede.cjs 4517
+// Em subpasta, como no endereço dividido com o Aranda e o Manga:
+//   npx vite preview web --base /real/ --port 4518 &  depois  node scripts/abre-sem-rede.cjs 4518 /real/
+// Prova também que ativar o guardião do Real não apaga cache de vizinho ('aranda-x', 'manga-x'), só os 'real-' antigos.
 // Abre o app UMA vez (modo demonstração, dados fictícios), corta a rede e recarrega: a Semana precisa aparecer.
 const { chromium } = require('playwright');
 const assert = require('assert');
-const PORT = process.argv[2] || 4517;
+const PORT = process.argv[2] || 4517, BASE = process.argv[3] || '/', SITE = `http://localhost:${PORT}${BASE}`;
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
   const page = await ctx.newPage(); const errs = []; page.on('pageerror', (e) => errs.push(String(e)));
-  await page.goto(`http://localhost:${PORT}/?demo`); await page.waitForSelector('#nav button');
+  // Antes da primeira visita: caches dos vizinhos e uma versão antiga do Real já estão no mesmo endereço.
+  await page.goto(`${SITE}manifest.webmanifest`);
+  await page.evaluate(async () => { for (const k of ['aranda-x', 'manga-x', 'real-v0']) await (await caches.open(k)).put(`/marca-${k}`, new Response(k)); });
+  await page.goto(`${SITE}?demo`); await page.waitForSelector('#nav button');
   // Uma visita: espera só o guardião de arquivos terminar de instalar e assumir a página.
   await page.evaluate(async () => { await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true })); });
-  const guardados = await page.evaluate(async () => (await (await caches.open('real-v3')).keys()).map((r) => new URL(r.url).pathname + new URL(r.url).search).sort());
-  for (const precisa of [/^\/$/, /\/assets\/index-.*\.js$/, /\/assets\/index-.*\.css$/, /figtree-latin-wght.*\.woff2$/, /jost-latin-wght.*\.woff2$/, /icon-192\.png$/, /icon\.svg$/, /manifest\.webmanifest$/]) assert.ok(guardados.some((g) => precisa.test(g)), `guardado na instalação: ${precisa} (tem: ${guardados.join(', ')})`);
+  const sw = await page.evaluate(async () => { const r = await navigator.serviceWorker.ready; return { scope: r.scope, script: r.active.scriptURL, caches: (await caches.keys()).sort() }; });
+  assert.equal(sw.scope, SITE, 'o guardião vale só para a pasta do Real'); assert.equal(sw.script, `${SITE}sw.js`);
+  assert.ok(sw.caches.includes('aranda-x') && sw.caches.includes('manga-x'), `os caches dos vizinhos sobreviveram à ativação (tem: ${sw.caches})`);
+  assert.ok(!sw.caches.includes('real-v0'), 'a versão antiga do Real foi apagada');
+  const meu = sw.caches.filter((k) => k.startsWith('real-')); assert.equal(meu.length, 1, `um cache do Real: ${meu}`);
+  assert.equal(await page.evaluate(async () => (await (await caches.match('/marca-aranda-x'))?.text()) ?? null), 'aranda-x', 'o conteúdo do cache do vizinho está inteiro');
+  const guardados = await page.evaluate(async (k) => (await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname + new URL(r.url).search).sort(), meu[0]);
+  assert.ok(guardados.every((g) => g.startsWith(BASE)), `tudo o que foi guardado está dentro da pasta: ${guardados.join(', ')}`);
+  for (const precisa of [new RegExp(`^${BASE}$`), /\/assets\/index-.*\.js$/, /\/assets\/index-.*\.css$/, /figtree-latin-wght.*\.woff2$/, /jost-latin-wght.*\.woff2$/, /icon-192\.png$/, /icon\.svg$/, /manifest\.webmanifest$/]) assert.ok(guardados.some((g) => precisa.test(g)), `guardado na instalação: ${precisa} (tem: ${guardados.join(', ')})`);
   await ctx.setOffline(true);
   const falhas = []; page.on('requestfailed', (r) => falhas.push(r.url()));
   await page.reload(); await page.waitForSelector('#nav button', { timeout: 8000 });
@@ -20,6 +33,8 @@ const PORT = process.argv[2] || 4517;
   await page.click('#nav [data-v=fixas]'); assert.match(await page.textContent('#main h1'), /de \d{4}/, 'navegar sem rede funciona');
   assert.deepEqual(falhas.filter((u) => u.startsWith(`http://localhost:${PORT}`)), [], 'nenhum arquivo do site faltou sem rede');
   assert.deepEqual(errs, [], 'sem erro de página');
-  console.log('ok: abre sem rede depois de uma visita', JSON.stringify({ guardados: guardados.length, arquivos: guardados }));
+  const csp = []; page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) csp.push(m.text()); });
+  await page.reload(); await page.waitForSelector('#nav button'); assert.deepEqual(csp, [], 'a política de conteúdo não barrou nada');
+  console.log('ok: abre sem rede depois de uma visita', JSON.stringify({ pasta: BASE, caches: sw.caches, guardados: guardados.length, arquivos: guardados }));
   await browser.close();
 })().catch((e) => { console.error('FALHOU', e); process.exit(1); });

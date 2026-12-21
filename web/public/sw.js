@@ -36,7 +36,9 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+    // O endereço é dividido com o Aranda e o Manga, e o Cache Storage é um só para os três:
+    // aqui só saem as versões antigas do próprio Real (prefixo "real-"). Cache de vizinho não é tocado.
+    for (const key of await caches.keys()) if (key.startsWith('real-') && key !== CACHE) await caches.delete(key);
     await self.clients.claim();
   })());
 });
@@ -46,7 +48,8 @@ const timeout = (ms) => new Promise((_, reject) => setTimeout(() => reject(new E
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  // Só o que é do Real: mesmo endereço E dentro da pasta dele (o escopo). O resto segue direto para a rede.
+  if (req.method !== 'GET' || url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
