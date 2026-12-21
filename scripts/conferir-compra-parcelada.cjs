@@ -32,7 +32,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // 3) Em Fixas, valor e parcelas travados; apagar por lá leva o lançamento, e desfazer devolve os dois.
   await page.click('[data-a=editfixed]:has-text("Geladeira da cozinha")');
   assert.equal(await page.getAttribute('#f-v', 'readonly'), ''); assert.equal(await page.getAttribute('#f-q', 'readonly'), '');
-  await page.click('[data-a=askdel]'); assert.match(await page.textContent('#sheet .confirm'), /lançamento da 1ª parcela também sai/);
+  await page.click('[data-a=askdel]'); assert.match(await page.textContent('#sheet .confirm'), /o lançamento da 1ª parcela/);
   await page.click('[data-a=delfixed]'); await sleep(200);
   assert.ok(!(await linhas('#main .li')).some((t) => t.includes('Geladeira')), 'parcela saiu');
   await page.click('#side [data-a=go][data-v=semana]');

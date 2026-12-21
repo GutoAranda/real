@@ -3,7 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#F3F2EE" />
+    <!-- Política de conteúdo: só roda script do próprio site (os dois trechos em linha entram pelo hash: se mudar um
+         deles, rode "node scripts/csp-hash.cjs --gravar"); a rede só fala com o próprio site e com o projeto Supabase. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VHndbODNGCwxyHx1iU8raYbI1V8+UOtl7b3pRNtqlk0=' 'sha256-whh3MVyut4LStJ17r+wCEHpueiiGuI4EYpuUSRSAW/c='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' %VITE_SUPABASE_URL%; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F3F2EE" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#3C4047" />
     <meta name="description" content="Seu dinheiro, uma semana de cada vez." />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />

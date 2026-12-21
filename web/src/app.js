@@ -3,7 +3,7 @@
 import { supabase } from './supabase.js';
 import {
   dkey, pkey, addDays, mkey, r2, addMonths, monthsBetween, money, DEFAULT_GROUPS, isDate, isYm, monthDocId, MAX_MONEY, fixedIn, installmentNo, installmentLeft,
-  goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, holds, weekStart, payFixed, stampDoc, mergeDoc, sameDoc,
+  goalMonthly, monthPlan, weekInfo, closeWeek, reopenWeek, monthPace, reconcile, pending, marketEstimate, holds, weekStart, payFixed, stampDoc, mergeDoc, sameDoc,
   weekDues, dueDate, installmentPurchase, installmentProblem, purchasePair, purchaseLocked, editPurchase, moneyField, parseIntIn, parseDay, parseTimes,
 } from './logic.js';
 import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules } from './extrato.js';
@@ -17,21 +17,36 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 const today = () => dkey(new Date());
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const clone = (o) => JSON.parse(JSON.stringify(o));
-const brl = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const brl0 = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
-const inVal = (n) => (n ? String(n.toFixed(2)).replace('.', ',') : '');
+// Dinheiro na tela. Negativo sai sempre no mesmo formato, "− R$ 12,00" (sinal tipográfico, espaço, R$), em todo o app.
+const fmt = (n, o) => { const x = Number(n) || 0, t = Math.abs(x).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', ...o }); return x < 0 ? `− ${t}` : t; };
+const brl = (n) => fmt(n);
+const brl0 = (n) => fmt(n, { maximumFractionDigits: 0 });
+const inVal = (n) => { const x = Number(n); return Number.isFinite(x) && x ? x.toFixed(2).replace('.', ',') : ''; };
+// Número vindo dos dados que entra em atributo ou texto: sempre passa por aqui (nunca o valor cru).
+const int = (v) => { const n = Math.trunc(Number(v)); return Number.isFinite(n) ? n : 0; };
+const pct = (x) => { const n = Number(x); return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0; };
 const WD = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const WDS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const WDF = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const MONF = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const MON = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const dm = (k) => `${pkey(k).getDate()} ${MON[pkey(k).getMonth()]}`;
-const ymTxt = (ym) => `${MON[+ym.slice(5) - 1]}/${ym.slice(2, 4)}`;
-const relDate = (k) => { const t = today(); return k === t ? 'hoje' : k === addDays(t, 1) ? 'amanhã' : k === addDays(t, -1) ? 'ontem' : `${WDF[pkey(k).getDay()]}, ${dm(k)}`; };
-const cap = (s) => s[0].toUpperCase() + s.slice(1);
+// Datas na tela: só saem daqui se a data existe (isDate, isYm). Data estranha vira texto vazio, nunca HTML.
+const dm = (k) => (isDate(k) ? `${pkey(k).getDate()} ${MON[pkey(k).getMonth()]}` : '');
+const ymTxt = (ym) => (isYm(ym) ? `${MON[+ym.slice(5) - 1]}/${ym.slice(2, 4)}` : '');
+const rel = (k, names) => { if (!isDate(k)) return ''; const t = today(); return k === t ? 'hoje' : k === addDays(t, 1) ? 'amanhã' : k === addDays(t, -1) ? 'ontem' : `${names[pkey(k).getDay()]}, ${dm(k)}`; };
+const relDate = (k) => rel(k, WDF); // "quarta, 23 dez": em frases
+const relShort = (k) => rel(k, WD); // "qua, 23 dez": na segunda linha dos itens
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
+// Campo de data: de 5 anos atrás a 5 anos à frente (prazo de meta: até 30). Fora disso é quase sempre erro de digitação.
+const dMin = () => `${+today().slice(0, 4) - 5}-01-01`, dMax = (far = 5) => `${+today().slice(0, 4) + far}-12-31`;
+const dAttr = (far) => `min="${dMin()}" max="${dMax(far)}"`;
+const dateOk = (d, far) => isDate(d) && d >= dMin() && d <= dMax(far);
+const dateMsg = (far) => `Informe uma data entre ${dMin().slice(0, 4)} e ${dMax(far).slice(0, 4)}.`;
 
 /* ---------- estado ---------- */
 const DEMO = new URLSearchParams(location.search).has('demo');
 const DEMO_EMPTY = new URLSearchParams(location.search).get('demo') === 'vazio'; // ?demo=vazio: demonstração de primeiro uso, sem nada cadastrado
+const DEMO_SLOW = DEMO && new URLSearchParams(location.search).has('lento'); // ?demo&lento: o Aranda simulado demora a responder (para conferir os botões travados)
 const LS = 'real:v1';
 const newCfg = () => ({ income: [], ws: 1, groups: clone(DEFAULT_GROUPS), rules: {}, market: 0 });
 const blank = () => ({ cfg: null, fixed: { items: [] }, goals: { items: [] }, plan: { items: [] }, months: {}, view: 'semana', week: today(), fmonth: mkey(today()), ext: { todos: null, shop: null }, online: false });
@@ -219,7 +234,7 @@ function applyExt(hasTodos = true, hasShop = true) {
 }
 /** Cria a tarefa no Aranda (na data escolhida) e devolve a linha criada. Precisa de internet. */
 async function createTodo(text, date) {
-  if (DEMO) { const t = { id: uid(), text, date, done: false }; (S.ext.todos ||= []).push(t); return t; }
+  if (DEMO) { if (DEMO_SLOW) await new Promise((r) => setTimeout(r, 700)); const t = { id: uid(), text, date, done: false }; (S.ext.todos ||= []).push(t); return t; }
   const ep = EPOCH, { data, error } = await supabase.from('todos').insert({ text: text.slice(0, 200), date, done: false }).select('id,date,text,done').single();
   if (error) throw error; if (ep !== EPOCH) throw { code: 'stale' }; (S.ext.todos ||= []).push(data); return data;
 }
@@ -239,14 +254,18 @@ const IC = {
   x: sv('<path d="M6 6l12 12M18 6L6 18"/>'), prev: sv('<path d="M14.5 6l-6 6 6 6"/>'), next: sv('<path d="M9.5 6l6 6-6 6"/>'),
 };
 /** O símbolo: abaixo de 48 px, a versão sem borda e de traço mais grosso. É decorativo, ao lado do nome. */
-const mark = (px) => (px >= 48 ? MARK : MARK_S).replace('<svg ', `<svg class="mark" width="${px}" height="${px}" aria-hidden="true" `);
+// No tema escuro o hexágono verde some no fundo: abaixo de 48 px vão os dois desenhos e o CSS mostra o pequeno no claro
+// (.lt) e o de borda creme no escuro (.dk). Assim vale para o tema escolhido à mão e para o automático.
+const markSvg = (src, px, cls = '') => src.replace('<svg ', `<svg class="mark ${cls}" width="${int(px)}" height="${int(px)}" aria-hidden="true" `);
+const mark = (px) => (px >= 48 ? markSvg(MARK, px) : markSvg(MARK_S, px, 'lt') + markSvg(MARK, px, 'dk'));
 const DEST = [['semana', 'Semana'], ['planos', 'Planos'], ['fixas', 'Fixas'], ['metas', 'Metas']];
 const srcTag = (p) => (p.src === 'aranda' ? '<span class="tag ar">Aranda</span>' : p.src === 'manga' ? '<span class="tag mg">Manga</span>' : '');
 const mesBtn = `<button class="ico only-m" data-a="go" data-v="mes" aria-label="Mês e ajustes">${IC.mes}</button>`;
-const head = ({ eyebrow = '', title, actions = '', sym = false }) => `<header class="page-head"><div class="ph-t">${sym ? `<span class="only-m">${mark(28)}</span>` : ''}<div>${eyebrow ? `<p class="eyebrow">${eyebrow}</p>` : ''}<h1>${title}</h1></div></div><div class="ph-a">${actions}${mesBtn}</div></header>`;
+const head = ({ eyebrow = '', title, actions = '', sym = false }) => `<header class="page-head"><div class="ph-t">${sym ? `<span class="only-m">${mark(28)}</span>` : ''}<div>${eyebrow ? `<p class="eyebrow">${esc(eyebrow)}</p>` : ''}<h1>${esc(title)}</h1></div></div><div class="ph-a">${actions}${mesBtn}</div></header>`;
 const num2 = (n) => Math.abs(Number(n || 0)).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const range = (a, b) => (mkey(a) === mkey(b) ? `${pkey(a).getDate()} a ${dm(b)}` : `${dm(a)} a ${dm(b)}`);
-const monthName = (ym) => `${cap(MONF[+ym.slice(5) - 1])} de ${ym.slice(0, 4)}`;
+// "21 a 27 dez"; quando a semana não termina no ano atual, o ano entra: "28 dez a 3 jan 2027".
+const range = (a, b) => `${mkey(a) === mkey(b) ? `${pkey(a).getDate()} a ${dm(b)}` : `${dm(a)} a ${dm(b)}`}${b.slice(0, 4) === today().slice(0, 4) ? '' : ` ${b.slice(0, 4)}`}`;
+const monthName = (ym) => (isYm(ym) ? `${cap(MONF[+ym.slice(5) - 1])} de ${ym.slice(0, 4)}` : '');
 
 /* ---------- foco: redesenhar a tela ou a folha não pode largar quem usa teclado ---------- */
 /** Endereço de um controle (por id ou pelos data-*), para reencontrá-lo depois de a tela ser redesenhada. */
@@ -261,6 +280,30 @@ function refocus(key) { let el = null; try { el = key && $(key); } catch (e) { /
 function keep(fn) { const k = fkey(document.activeElement); fn(); if (k && (document.activeElement === document.body || !document.activeElement)) refocus(k); }
 
 /* ---------- telas ---------- */
+// Regra de segurança da tela: todo valor que vem dos dados passa por esc() (texto e atributo), int()/pct() (número) ou
+// por um formatador que só devolve texto próprio (brl, dm, ymTxt, relDate, gc). Nada vai cru para o HTML.
+const BUSY = new Set(); // ações esperando a rede (ex.: criar tarefa no Aranda): o botão fica travado até a resposta
+const busyAttr = (k) => (BUSY.has(k) ? 'disabled aria-busy="true"' : '');
+/** O que foi feito com a sobra (ou o estouro) de uma semana fechada, em uma frase. */
+function closedTxt(w) {
+  const c = w.closed, v = c.to === 'goal' ? Number(c.v) || 0 : w.free;
+  if (c.to === 'goal') return `${brl(v)} guardados em ${esc(S.goals.items.find((g) => g.id === c.goal)?.name || 'uma meta')}.`;
+  if (c.to === 'next' && v > 0) return `${brl(v)} levados para a próxima semana.`;
+  if (c.to === 'next' && v < 0) return `${brl(-v)} descontados da próxima semana.`;
+  return 'Nada foi levado.';
+}
+/** Fechamento da semana (DESIGN.md, seção 12): aviso na semana atual sobre a anterior, ou cartão na semana encerrada. */
+function closeBlock(w, t, cur) {
+  const btn = (k) => `<button class="btn sm" data-a="closewk" data-k="${esc(k)}">Fechar a semana</button>`;
+  if (cur) {
+    const pw = weekInfo(ctx(), addDays(w.start, -7), t);
+    if (pw.closed || !ctx().entries.some((e) => e.d >= pw.start && e.d <= pw.end)) return '';
+    return `<div class="banner" id="wk-close"><span>${pw.free < 0 ? `A semana passada passou <b>${brl(-pw.free)}</b> do valor.` : `A semana passada terminou com <b>${brl(pw.free)}</b> de sobra.`}</span><span class="acts">${btn(pw.start)}</span></div>`;
+  }
+  if (!(w.end < t)) return '';
+  if (w.closed) return `<section class="card" id="wk-close"><div class="card-title"><h2>Fechamento</h2><button class="btn sm ghost" data-a="reopenwk" data-k="${esc(w.start)}">Reabrir</button></div><p class="lead">Fechada${isDate(w.closed.at) ? ` em ${dm(w.closed.at)}` : ''}. ${closedTxt(w)}</p></section>`;
+  return `<section class="card" id="wk-close"><div class="card-title"><h2>Fechamento</h2>${btn(w.start)}</div><p class="lead">${w.free < 0 ? 'Decida o que fazer com o que passou do valor nesta semana.' : 'Decida o que fazer com a sobra desta semana.'}</p></section>`;
+}
 function vSemana() {
   const t = today(), ws = C().ws, w = weekInfo(ctx(), S.week, t), cur = t >= w.start && t <= w.end;
   const eyebrow = cur ? 'Esta semana' : w.start === addDays(weekStart(t, ws), -7) ? 'Semana passada' : w.start === addDays(weekStart(t, ws), 7) ? 'Próxima semana' : `Semana de ${range(w.start, w.end)}`;
@@ -279,25 +322,32 @@ function vSemana() {
   const byG = Object.entries(w.byGroup).sort((a, b) => b[1] - a[1]);
   const dues = weekDues(S.fixed.items, S.week, ws);
   const trio = [brl0(total), brl0(w.spent), brl0(w.reserved)];
+  // A ordem do código é a ordem do celular (e a do leitor de tela). No PC são duas faixas de duas colunas.
   return `${hd}<div class="cols"><div class="stack">
-  <section class="card hero o1 ${w.free < 0 ? 'neg' : ''}"><div><div class="lbl">${label}</div><div class="big ${s.length + (w.free < 0 ? 2 : 0) > 9 ? 'long' : ''}">${w.free < 0 ? '− ' : ''}<small>R$</small>${s}</div></div><p class="sub">${sub}</p>
-    <div class="hbar" role="img" aria-label="Gasto ${brl(w.spent)}, reservado ${brl(w.reserved)}, de ${brl(total)}"><i class="sp" style="width:${(w.spent / base) * 100}%"></i><i class="rs" style="width:${(w.reserved / base) * 100}%"></i></div>
+  <section class="card hero ${w.free < 0 ? 'neg' : ''}"><div><div class="lbl">${label}</div><div class="big ${s.length + (w.free < 0 ? 2 : 0) > 9 ? 'long' : ''}"><small>${w.free < 0 ? '− ' : ''}R$</small>${s}</div></div><p class="sub">${sub}</p>
+    <div class="hbar" role="img" aria-label="Gasto ${brl(w.spent)}, reservado ${brl(w.reserved)}, de ${brl(total)}">${w.spent > 0 ? `<i class="sp" style="width:${pct((w.spent / base) * 100)}%"></i>` : ''}${w.reserved > 0 ? `<i class="rs" style="width:${pct((w.reserved / base) * 100)}%"></i>` : ''}</div>
     <div class="trio ${trio.some((x) => x.length > 9) ? 'tight' : ''}"><div><span>Valor da semana</span><b>${trio[0]}</b></div><div><span><i class="lg sp"></i>Gasto</span><b>${trio[1]}</b></div><div><span><i class="lg rs"></i>Reservado</span><b>${trio[2]}</b></div></div></section>
-  ${pend.length ? `<div class="stack tight o2">${pend.map((p) => `<div class="banner warn"><span>${srcTag(p)} <b>${esc(p.name)}</b> · ${brl(p.v)}<br>${p.gone ? 'Não está mais no Aranda.' : p.done ? `Feito${p.src === 'manga' ? ' no Manga' : p.src === 'aranda' ? ' no Aranda' : ''}.` : `Era para ${relDate(p.d)}.`} Quanto custou?</span><span class="acts"><button class="btn sm ghost" data-a="pskip" data-id="${p.id}">Não gastei</button><button class="btn sm" data-a="pdone" data-id="${p.id}">Lançar</button></span></div>`).join('')}</div>` : ''}
-  ${dues.length ? `<section class="card o3"><div class="card-title"><h2>Vence nesta semana</h2><span class="val">${brl(dues.reduce((a, f) => a + f.v, 0))}</span></div><p class="lead">Marque o que já pagou. Para não esquecer, crie a tarefa de pagar na Rotina do Aranda.</p><div class="list">${dues.map(dueRow).join('')}</div></section>` : ''}
-  <section class="card o6"><h2>Lançamentos</h2>${ent.length ? `<div class="list">${ent.map(entryRow).join('')}</div>` : `<p class="none">Nada lançado nesta semana.</p><button class="btn sm" data-a="add" data-from="vazio">Lançar</button>`}</section>
+  ${closeBlock(w, t, cur)}
+  ${pend.length ? `<div class="stack tight">${pend.map((p) => `<div class="banner warn"><span>${srcTag(p)} <b>${esc(p.name)}</b> · ${brl(p.v)}<br>${p.gone ? 'Não está mais no Aranda.' : p.done ? `Feito${p.src === 'manga' ? ' no Manga' : p.src === 'aranda' ? ' no Aranda' : ''}.` : `Era para ${relDate(p.d)}.`} Quanto custou?</span><span class="acts"><button class="btn sm ghost" data-a="pskip" data-id="${esc(p.id)}">Não gastei</button><button class="btn sm" data-a="pdone" data-id="${esc(p.id)}">Lançar</button></span></div>`).join('')}</div>` : ''}
+  ${dues.length ? `<section class="card"><div class="card-title"><h2>Vence nesta semana</h2><span class="val">${brl(dues.reduce((a, f) => a + f.v, 0))}</span></div><p class="lead">Marque o que já pagou. Para não esquecer, crie a tarefa de pagar na Rotina do Aranda.</p><div class="list">${dues.map(dueRow).join('')}</div></section>` : ''}
   </div><div class="stack">
-  <section class="card o4"><h2>Gasto por dia</h2><div class="days">${w.days.map((d) => `<div class="${d === t ? 'td' : ''}"><small>${w.byDay[d] ? Math.round(w.byDay[d]) : ''}</small><div class="col"><i style="height:${(w.byDay[d] / maxDay) * 100}%"></i></div><span>${WD[pkey(d).getDay()]}</span></div>`).join('')}</div></section>
-  <section class="card o5"><div class="card-title"><h2>Reservado</h2><button class="btn sm ghost" data-a="newplan">Planejar</button></div>
+  <section class="card"><h2>Gasto por dia</h2><div class="days">${w.days.map((d) => `<div class="${d === t ? 'td' : ''}"><small>${w.byDay[d] ? int(Math.round(w.byDay[d])) : ''}</small><div class="col"><i style="height:${pct((w.byDay[d] / maxDay) * 100)}%"></i></div><span>${WD[pkey(d).getDay()]}</span></div>`).join('')}</div></section>
+  <section class="card" id="c-res"><div class="card-title"><h2>Reservado</h2><button class="btn sm ghost" data-a="newplan">Planejar</button></div>
     ${w.held.length ? `<div class="list">${w.held.sort((a, b) => (a.d < b.d ? -1 : 1)).map(planRow).join('')}</div>` : `<p class="none">Nada reservado nesta semana.</p>`}</section>
-  ${byG.length ? `<section class="card o7"><h2>Por grupo</h2><div class="list">${byG.map(([g, v]) => `<div class="gb"><div class="row between"><span class="row"><i class="dot" style="--c:var(${gc(grp(g).c)})"></i>${esc(grp(g).name)}</span><span class="val">${brl(v)}</span></div><div class="bar"><i class="grp" style="width:${(v / byG[0][1]) * 100}%;--c:var(${gc(grp(g).c)})"></i></div></div>`).join('')}</div></section>` : ''}
+  </div></div><div class="cols"><div class="stack">
+  <section class="card" id="c-ent"><h2>Lançamentos</h2>${ent.length ? `<div class="list">${ent.map(entryRow).join('')}</div>` : `<p class="none">Nada lançado nesta semana.</p><button class="btn sm" data-a="add" data-from="vazio">Lançar</button>`}</section>
+  </div><div class="stack">
+  ${byG.length ? `<section class="card"><h2>Por grupo</h2><div class="list">${byG.map(([g, v]) => `<div class="gb"><div class="row between"><span class="row"><i class="dot" style="--c:var(${gc(grp(g).c)})"></i>${esc(grp(g).name)}</span><span class="val">${brl(v)}</span></div><div class="bar"><i class="grp" style="width:${pct((v / byG[0][1]) * 100)}%;--c:var(${gc(grp(g).c)})"></i></div></div>`).join('')}</div></section>` : ''}
   </div></div>`;
 }
-const planRow = (p) => `<div class="li"><button class="li-t" data-a="editplan" data-id="${p.id}"><span class="nm">${esc(p.name)}</span><small>${srcTag(p)}${cap(relDate(p.d))}${p.src === 'manga' && p.n ? ` · ${p.n} ${p.n > 1 ? 'itens' : 'item'} na lista` : ''} · ${esc(grp(p.g).name)}</small></button><span class="val">${p.v ? brl(p.v) : 'sem valor'}</span><button class="btn sm" data-a="pdone" data-id="${p.id}">Feito</button></div>`;
-const entryRow = (e) => `<button class="li" data-a="editentry" data-id="${e.id}"><i class="dot" style="--c:var(${e.t === 'in' ? '--accent' : gc(grp(e.g).c)})"></i><span class="li-t"><span class="nm">${esc(e.n || (e.t === 'in' ? 'Entrada extra' : grp(e.g).name))}</span><small>${cap(relDate(e.d))}${e.t === 'in' ? '' : ` · ${esc(grp(e.g).name)}`}</small></span><span class="val ${e.t === 'in' ? 'in' : ''}">${e.t === 'in' ? '+ ' : ''}${brl(e.v)}</span></button>`;
+// Segunda linha dos itens: dia abreviado ("Qua, 23 dez"). O item do Manga mostra quantos itens tem a lista e não repete o
+// grupo (o nome já é "Ida ao mercado"); o lançamento sem anotação, que já leva o nome do grupo, também não repete.
+const planRow = (p) => { const n = int(p.n);
+  return `<div class="li"><button class="li-t" data-a="editplan" data-id="${esc(p.id)}"><span class="nm">${esc(p.name)}</span><small>${srcTag(p)}${cap(relShort(p.d))}${p.src === 'manga' ? (n > 0 ? ` · ${n} ${n > 1 ? 'itens' : 'item'}` : '') : ` · ${esc(grp(p.g).name)}`}</small></button><span class="val">${p.v ? brl(p.v) : 'sem valor'}</span><button class="btn sm" data-a="pdone" data-id="${esc(p.id)}">Feito</button></div>`; };
+const entryRow = (e) => `<button class="li" data-a="editentry" data-id="${esc(e.id)}"><i class="dot" style="--c:var(${e.t === 'in' ? '--accent' : gc(grp(e.g).c)})"></i><span class="li-t"><span class="nm">${esc(e.n || (e.t === 'in' ? 'Entrada extra' : grp(e.g).name))}</span><small>${cap(relShort(e.d))}${e.t === 'in' || !e.n ? '' : ` · ${esc(grp(e.g).name)}`}</small></span><span class="val ${e.t === 'in' ? 'in' : ''}">${e.t === 'in' ? '+ ' : ''}${brl(e.v)}</span></button>`;
 const fixedById = (id) => S.fixed.items.find((f) => f.id === id);
-const dueRow = (f) => { const task = fixedById(f.id)?.task?.[f.ym];
-  return `<div class="li ${f.paid ? 'done' : ''}"><button class="check ${f.paid ? 'on' : ''}" data-a="pay" data-id="${f.id}" data-ym="${f.ym}" role="checkbox" aria-checked="${f.paid}" aria-label="Pago: ${esc(f.name)}">${f.paid ? '✓' : ''}</button><span class="li-t"><span class="nm">${esc(f.name)}</span><small>${f.paid ? '<span class="tag ok">✓ pago</span>' : ''}${task && !f.paid ? '<span class="tag ar">tarefa no Aranda</span>' : ''}${cap(relDate(f.d))}${f.no ? ` · ${f.no} de ${f.n}` : ''}</small></span><span class="val">${brl(f.v)}</span>${f.paid || task ? '' : `<button class="btn sm" data-a="duetask" data-id="${f.id}" data-ym="${f.ym}" aria-label="Criar a tarefa Pagar ${esc(f.name)} no Aranda">+ Tarefa</button>`}</div>`; };
+const dueRow = (f) => { const task = fixedById(f.id)?.task?.[f.ym], paid = !!f.paid, no = int(f.no);
+  return `<div class="li ${paid ? 'done' : ''}"><button class="check ${paid ? 'on' : ''}" data-a="pay" data-id="${esc(f.id)}" data-ym="${esc(f.ym)}" role="checkbox" aria-checked="${paid}" aria-label="Pago: ${esc(f.name)}">${paid ? '✓' : ''}</button><span class="li-t"><span class="nm">${esc(f.name)}</span><small>${paid ? '<span class="tag ok">✓ pago</span>' : ''}${task && !paid ? '<span class="tag ar">tarefa no Aranda</span>' : ''}${cap(relShort(f.d))}${no ? ` · ${no} de ${int(f.n)}` : ''}</small></span><span class="val">${brl(f.v)}</span>${paid || task ? '' : `<button class="btn sm" data-a="duetask" data-id="${esc(f.id)}" data-ym="${esc(f.ym)}" ${busyAttr(`due:${f.id}:${f.ym}`)} aria-label="Criar a tarefa Pagar ${esc(f.name)} no Aranda">+ Tarefa</button>`}</div>`; };
 
 function vPlanos() {
   const t = today(), ws = C().ws;
@@ -306,14 +356,15 @@ function vPlanos() {
   const linked = new Set([...S.plan.items.filter((p) => p.src === 'aranda').map((p) => String(p.ref)), ...S.fixed.items.flatMap((f) => Object.values(f.task || {}).map(String))]);
   const loose = (S.ext.todos || []).filter((x) => !x.done && !linked.has(String(x.id))).sort((a, b) => (a.date < b.date ? -1 : 1));
   const trips = items.filter((p) => p.src === 'manga');
+  // Estado vazio sem botão: o cabeçalho já tem "Planejar atividade".
   return `${head({ title: 'Planos', actions: '<button class="btn primary" data-a="newplan">Planejar atividade</button>' })}
   <p class="lead">O que você planeja fazer e custa dinheiro. O valor fica reservado na semana em que cai, e a tarefa aparece na Rotina do Aranda.</p>
-  <div class="cols"><div class="stack o1">
-  ${weeks.map((s) => { const its = items.filter((p) => weekStart(p.d, ws) === s); return `<section class="card o1"><div class="card-title"><h2>${s === weekStart(t, ws) ? 'Esta semana' : `Semana de ${dm(s)}`}</h2><span class="stat">${brl(its.reduce((a, p) => a + p.v, 0))}</span></div><div class="list">${its.map(planRow).join('')}</div></section>`; }).join('') || `<div class="empty o1"><p>Nada planejado com custo.</p><p class="small muted">Planeje uma atividade ou defina o custo de uma tarefa do Aranda.</p><button class="btn" data-a="newplan" data-from="vazio">Planejar atividade</button></div>`}
+  <div class="cols"><div class="stack">
+  ${weeks.map((s) => { const its = items.filter((p) => weekStart(p.d, ws) === s); return `<section class="card"><div class="card-title"><h2>${s === weekStart(t, ws) ? 'Esta semana' : `Semana de ${dm(s)}`}</h2><span class="stat">${brl(its.reduce((a, p) => a + p.v, 0))}</span></div><div class="list">${its.map(planRow).join('')}</div></section>`; }).join('') || `<div class="empty"><p>Nada planejado com custo.</p><p class="small muted">Planeje uma atividade ou defina o custo de uma tarefa do Aranda.</p></div>`}
   </div><div class="stack">
-  <section class="card o2"><h2>Tarefas do Aranda sem custo</h2>${S.ext.todos == null ? `<p class="none">Não foi possível ler as tarefas do Aranda agora. Elas voltam quando a conexão voltar.</p>` : loose.length ? `<div class="list">${loose.map((x) => `<div class="li"><span class="li-t"><span class="nm">${esc(x.text)}</span><small>${cap(relDate(x.date < t ? t : x.date))}</small></span><button class="btn sm" data-a="cost" data-id="${x.id}">Definir custo</button></div>`).join('')}</div>` : `<p class="none">Nenhuma tarefa aberta sem custo.</p>`}</section>
-  <section class="card o3"><h2>Mercado</h2><p class="lead">${S.ext.shop == null ? 'Não foi possível ler a lista de compras do Manga agora.' : trips.length ? `${trips.length} ${trips.length > 1 ? 'idas previstas' : 'ida prevista'} na lista de compras do Manga. O valor de cada uma é uma estimativa.` : 'Quando a lista de compras do Manga tiver itens com data, cada ida ao mercado entra aqui com um valor estimado.'}</p>
-    <form class="row" data-f="market" novalidate><label class="field grow">Valor típico de uma ida ao mercado<input class="inp" id="mk" inputmode="decimal" value="${inVal(C().market)}" placeholder="0,00" autocomplete="off"></label><button class="btn h48" type="submit" style="align-self:flex-end">Salvar</button></form></section>
+  <section class="card"><h2>Tarefas do Aranda sem custo</h2>${S.ext.todos == null ? `<p class="none">Não foi possível ler as tarefas do Aranda agora. Elas voltam quando a conexão voltar.</p>` : loose.length ? `<div class="list">${loose.map((x) => `<div class="li"><span class="li-t"><span class="nm">${esc(x.text)}</span><small>${cap(relShort(x.date < t ? t : x.date))}</small></span><button class="btn sm" data-a="cost" data-id="${esc(x.id)}">Definir custo</button></div>`).join('')}</div>` : `<p class="none">Nenhuma tarefa aberta sem custo.</p>`}</section>
+  <section class="card"><h2>Mercado</h2><p class="lead">${S.ext.shop == null ? 'Não foi possível ler a lista de compras do Manga agora.' : trips.length ? `${trips.length} ${trips.length > 1 ? 'idas previstas' : 'ida prevista'} na lista de compras do Manga. O valor de cada uma é uma estimativa.` : 'Quando a lista de compras do Manga tiver itens com data, cada ida ao mercado entra aqui com um valor estimado.'}</p>
+    <form class="stack tight" data-f="market" data-errbox novalidate><label class="field" for="mk">Valor típico de uma ida ao mercado</label><div class="row"><input class="inp grow" id="mk" inputmode="decimal" value="${inVal(C().market)}" placeholder="0,00" autocomplete="off"><button class="btn h48" type="submit">Salvar</button></div></form></section>
   </div></div>`;
 }
 
@@ -321,47 +372,51 @@ function vFixas() {
   const ym = S.fmonth, its = S.fixed.items.filter((f) => fixedIn(f, ym) > 0).sort((a, b) => (a.day || 0) - (b.day || 0));
   const total = its.reduce((a, f) => a + fixedIn(f, ym), 0), paid = its.filter((f) => f.paid?.[ym]).reduce((a, f) => a + fixedIn(f, ym), 0);
   const sec = (kind, title, emp) => { const l = its.filter((f) => f.kind === kind);
-    return `<section class="card"><div class="card-title"><h2>${title}</h2><span class="val">${brl(l.reduce((a, f) => a + fixedIn(f, ym), 0))}</span></div>${l.length ? `<div class="list">${l.map((f) => { const ok = !!f.paid?.[ym]; let sm = `vence dia ${f.day || 1}`;
-      if (kind === 'parcela') { const x = installmentLeft(f, ym); sm = `${installmentNo(f, ym)} de ${f.n} · termina em ${ymTxt(x.end)} · faltam ${brl(x.left)}`; }
-      return `<div class="li ${ok ? 'done' : ''}"><button class="check ${ok ? 'on' : ''}" data-a="pay" data-id="${f.id}" role="checkbox" aria-checked="${ok}" aria-label="Pago: ${esc(f.name)}">${ok ? '✓' : ''}</button><button class="li-t" data-a="editfixed" data-id="${f.id}"><span class="nm">${esc(f.name)}</span><small>${sm}</small></button><span class="val">${brl(fixedIn(f, ym))}</span></div>`; }).join('')}</div>` : `<p class="none">${emp}</p>`}</section>`; };
+    return `<section class="card"><div class="card-title"><h2>${title}</h2><span class="val">${brl(l.reduce((a, f) => a + fixedIn(f, ym), 0))}</span></div>${l.length ? `<div class="list">${l.map((f) => { const ok = !!f.paid?.[ym]; let sm = `Vence dia ${int(f.day) || 1}`;
+      if (kind === 'parcela') { const x = installmentLeft(f, ym); sm = `${int(installmentNo(f, ym))} de ${int(f.n)} · termina em ${ymTxt(x.end)} · faltam ${brl(x.left)}`; }
+      return `<div class="li ${ok ? 'done' : ''}"><button class="check ${ok ? 'on' : ''}" data-a="pay" data-id="${esc(f.id)}" role="checkbox" aria-checked="${ok}" aria-label="Pago: ${esc(f.name)}">${ok ? '✓' : ''}</button><button class="li-t" data-a="editfixed" data-id="${esc(f.id)}"><span class="nm">${esc(f.name)}</span><small>${sm}</small></button><span class="val">${brl(fixedIn(f, ym))}</span></div>`; }).join('')}</div>` : `<p class="none">${emp}</p>`}</section>`; };
   const later = S.fixed.items.filter((f) => !fixedIn(f, ym)).length;
   return `${head({ eyebrow: 'Fixas', title: monthName(ym), actions: `<button class="ico" data-a="fm" data-n="-1" aria-label="Mês anterior">${IC.prev}</button><button class="ico" data-a="fm" data-n="1" aria-label="Próximo mês">${IC.next}</button><button class="btn primary" data-a="newfixed">Nova fixa</button>` })}
-  <section class="card"><div class="stat">${brl(total)}</div><p class="lead">${its.length ? `Pago ${brl(paid)} · falta ${brl(total - paid)}` : 'Nenhuma conta neste mês.'}</p><div class="bar" role="img" aria-label="${total ? Math.round((paid / total) * 100) : 0}% pago"><i style="width:${total ? (paid / total) * 100 : 0}%"></i></div></section>
+  <section class="card"><div><p class="small muted">Fixas do mês</p><div class="stat">${brl(total)}</div></div><p class="lead">${its.length ? `Pago ${brl(paid)} · falta ${brl(total - paid)}` : 'Nenhuma conta neste mês.'}</p><div class="bar" role="img" aria-label="${total ? int(Math.round((paid / total) * 100)) : 0}% pago"><i style="width:${total ? pct((paid / total) * 100) : 0}%"></i></div></section>
   <div class="grid">${sec('conta', 'Contas', 'Aluguel, luz, internet: o que vence todo mês.')}${sec('assinatura', 'Assinaturas', 'Serviços cobrados todo mês.')}${sec('parcela', 'Parcelas e dívidas', 'Compras parceladas e empréstimos, com número de parcelas.')}</div>
   ${later ? `<p class="lead">${later} ${later > 1 ? 'itens não valem' : 'item não vale'} neste mês (ainda não começou, já terminou ou está pausado). <button class="link" data-a="allfixed">Ver todos</button></p>` : ''}`;
 }
 
 function vMetas() {
   const ym = mkey(today()), gs = S.goals.items;
+  // Estado vazio sem botão: o cabeçalho já tem "Nova meta".
   return `${head({ title: 'Metas', actions: '<button class="btn primary" data-a="newgoal">Nova meta</button>' })}
   <p class="lead">O valor mensal de cada meta sai da renda antes do dinheiro da semana.</p>
   ${gs.length ? `<div class="grid">${gs.map((g) => { const f = Math.min(1, (g.saved || 0) / (g.target || 1)), pm = goalMonthly(g, ym), done = (g.saved || 0) >= g.target;
-    const eta = !done && pm > 0 ? addMonths(ym, Math.ceil((g.target - g.saved) / pm) - 1) : null, due = g.due ? mkey(g.due) : null;
+    const eta = !done && pm > 0 ? addMonths(ym, Math.ceil((g.target - g.saved) / pm) - 1) : null, due = isDate(g.due) ? mkey(g.due) : null, last = (g.log || []).at(-1);
     return `<section class="card"><div class="card-title"><h2>${esc(g.name)}</h2>${done ? '<span class="tag ok">✓ alcançada</span>' : g.off ? '<span class="tag">pausada</span>' : ''}</div>
-      <div class="row between wrap"><span class="stat">${brl(g.saved || 0)}</span><span class="small muted">de ${brl(g.target)}</span></div><div class="bar" role="img" aria-label="${Math.round(f * 100)}% guardado"><i class="res" style="width:${f * 100}%"></i></div>
+      <div class="row between wrap"><span class="stat">${brl(g.saved || 0)}</span><span class="small muted">de ${brl(g.target)}</span></div><div class="bar" role="img" aria-label="${int(Math.round(f * 100))}% guardado"><i class="res" style="width:${pct(f * 100)}%"></i></div>
       <p class="lead">${done ? 'Meta cumprida.' : g.off ? 'Pausada: não sai da renda do mês.' : pm > 0 ? `${brl(pm)} por mês${eta ? ` · chega em ${ymTxt(eta)}` : ''}${due && due !== eta ? ` · prazo ${ymTxt(due)}` : ''}` : 'Sem valor mensal definido: informe um prazo ou quanto guardar por mês.'}</p>
-      <div class="row wrap"><button class="btn sm primary" data-a="deposit" data-id="${g.id}">Guardar</button><button class="btn sm ghost" data-a="editgoal" data-id="${g.id}" aria-label="Editar ${esc(g.name)}">Editar</button>${(g.log || []).length ? `<span class="small muted">último: ${brl(g.log.at(-1).v)} em ${dm(g.log.at(-1).d)}</span>` : ''}</div></section>`; }).join('')}</div>`
-    : `<div class="empty"><p>Nenhuma meta ainda.</p><p class="small muted">Defina um valor e um prazo, ou quanto guardar por mês.</p><button class="btn" data-a="newgoal" data-from="vazio">Nova meta</button></div>`}`;
+      ${last ? `<p class="small muted">${last.v < 0 ? 'Última retirada' : 'Último depósito'}: ${brl(Math.abs(Number(last.v) || 0))} em ${dm(last.d)}</p>` : ''}
+      <div class="row wrap"><button class="btn sm primary" data-a="deposit" data-id="${esc(g.id)}">Guardar</button>${(g.saved || 0) > 0 ? `<button class="btn sm" data-a="withdraw" data-id="${esc(g.id)}" aria-label="Retirar de ${esc(g.name)}">Retirar</button>` : ''}<button class="btn sm ghost" data-a="editgoal" data-id="${esc(g.id)}" aria-label="Editar ${esc(g.name)}">Editar</button></div></section>`; }).join('')}</div>`
+    : `<div class="empty"><p>Nenhuma meta ainda.</p><p class="small muted">Defina um valor e um prazo, ou quanto guardar por mês.</p></div>`}`;
 }
 
 const syncText = () => (DEMO ? 'Demonstração: nada é salvo' : !S.online ? 'Sem conexão: salvo neste aparelho' : dirty.size ? 'Enviando para a conta…' : 'Sincronizado');
+/** Fixas reconhecidas no extrato (cfg.fixAlias): [{ key, id, name }]; name vazio se a fixa não existe mais. */
+const rememberedFixed = () => listRules(C().fixAlias).map((r) => ({ key: r.key, id: r.g, name: fixedById(r.g)?.name || '' }));
 function vMes() {
   const t = today(), ym = mkey(t), p = monthPace(ctx(), ym, t), c = C();
-  const theme = document.documentElement.getAttribute('data-theme') || 'auto';
-  const sig = (v) => (v < 0 ? `− ${brl(-v)}` : brl(v));
+  const theme = document.documentElement.getAttribute('data-theme') || 'auto', nr = rememberedRules().length + rememberedFixed().length;
   return `${head({ eyebrow: monthName(ym), title: 'Mês' })}<div class="cols half"><div class="stack">
-  <section class="card o1"><h2>Conta do mês</h2><div class="list"><div class="eq"><span>Renda</span><span class="val">${brl(p.income)}</span></div><div class="eq"><span>Fixas</span><span class="val">− ${brl(p.fixed)}</span></div><div class="eq pre"><span>Metas</span><span class="val">− ${brl(p.goals)}</span></div>
-    <div class="eq tot"><span>Livre no mês</span><span class="val">${sig(p.free)}</span></div><div class="eq"><span>Em média, por semana</span><span class="val">${sig((p.free / new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate()) * 7)}</span></div></div></section>
-  ${ready() ? `<section class="card o2"><h2>Ritmo de ${MONF[+ym.slice(5) - 1]}</h2><div class="row between"><span class="small muted">Gasto do livre até hoje</span><span class="val">${brl(p.spent)}</span></div><div class="bar"><i class="${p.ahead >= 0 ? '' : 'bad'}" style="width:${Math.min(100, p.free > 0 ? (Math.max(0, p.spent) / p.free) * 100 : 100)}%"></i></div>
-    <p class="small">${p.ahead >= 0 ? `Você gastou ${brl(p.ahead)} a menos do que o previsto até hoje.` : `Você gastou ${brl(-p.ahead)} a mais do que o previsto até hoje.`} <span class="muted">Restam ${sig(p.left)} do livre do mês.</span></p></section>` : ''}
-  <section class="card o3"><div class="card-title"><h2>Renda</h2><button class="btn sm ghost" data-a="income">Editar</button></div>${(c.income || []).length ? `<div class="list">${c.income.map((i) => `<div class="li"><span class="li-t"><span class="nm">${esc(i.name)}</span>${i.day ? `<small>cai dia ${i.day}</small>` : ''}</span><span class="val">${brl(i.v)}</span></div>`).join('')}</div>` : `<p class="none">Informe quanto entra por mês para o Real calcular a semana.</p>`}</section>
+  <section class="card"><h2>Conta do mês</h2><div class="list"><div class="eq"><span>Renda</span><span class="val">${brl(p.income)}</span></div><div class="eq"><span>Fixas</span><span class="val">${brl(-p.fixed || 0)}</span></div><div class="eq pre"><span>Metas</span><span class="val">${brl(-p.goals || 0)}</span></div>
+    <div class="eq tot"><span>Livre no mês</span><span class="val">${brl(p.free)}</span></div><div class="eq"><span>Em média, por semana</span><span class="val">${brl((p.free / new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate()) * 7)}</span></div></div></section>
+  ${ready() ? `<section class="card"><h2>Ritmo de ${MONF[+ym.slice(5) - 1]}</h2><div class="row between"><span class="small muted">Gasto do livre até hoje</span><span class="val">${brl(p.spent)}</span></div><div class="bar"><i class="${p.ahead >= 0 ? '' : 'bad'}" style="width:${pct(p.free > 0 ? (Math.max(0, p.spent) / p.free) * 100 : 100)}%"></i></div>
+    <p class="small">${p.ahead >= 0 ? `Você gastou ${brl(p.ahead)} a menos do que o previsto até hoje.` : `Você gastou ${brl(-p.ahead)} a mais do que o previsto até hoje.`} <span class="muted">Restam ${brl(p.left)} do livre do mês.</span></p></section>` : ''}
+  <section class="card"><div class="card-title"><h2>Renda</h2><button class="btn sm ghost" data-a="income">Editar</button></div>${(c.income || []).length ? `<div class="list">${c.income.map((i) => `<div class="li"><span class="li-t"><span class="nm">${esc(i.name)}</span>${int(i.day) ? `<small>Cai dia ${int(i.day)}</small>` : ''}</span><span class="val">${brl(i.v)}</span></div>`).join('')}</div>` : `<p class="none">Informe quanto entra por mês para o Real calcular a semana.</p>`}</section>
   </div><div class="stack">
-  <section class="card o4"><h2>Extrato do banco</h2><p class="lead">Confira o que faltou lançar com o arquivo do banco (CSV ou OFX). Ele é lido neste aparelho; só o que você confirmar vira lançamento.</p><div class="row"><button class="btn" data-a="pick" data-t="stmt">Escolher arquivo</button><input type="file" id="stmt" accept=".csv,.ofx,.txt,text/csv" hidden tabindex="-1"></div></section>
-  <section class="card o5"><h2>Cópia de segurança</h2><p class="lead">Baixe um arquivo com tudo o que está no Real, ou volte a um arquivo baixado antes. O arquivo fica com você: guarde em lugar seguro.</p><div class="row wrap"><button class="btn" data-a="export">Exportar dados</button><button class="btn" data-a="pick" data-t="bkp">Restaurar de arquivo</button><input type="file" id="bkp" accept=".json,application/json" hidden tabindex="-1"></div><p><button class="link" data-a="exportcsv">Baixar os lançamentos em planilha (CSV)</button></p></section>
-  <section class="card o6"><h2>Grupos de gasto</h2><div class="chips">${groups().map((g) => `<button class="chip" data-a="editgroup" data-id="${g.id}"><i class="dot" style="--c:var(${gc(g.c)})"></i>${esc(g.name)}</button>`).join('')}<button class="chip" data-a="editgroup" data-id="">+ Novo</button></div></section>
-  <section class="card o7"><h2>Semana</h2><p class="lead">Dia em que a sua semana começa.</p><div class="chips">${WD.map((w, i) => `<button class="chip ${c.ws === i ? 'on' : ''}" data-a="ws" data-i="${i}" aria-pressed="${c.ws === i}" aria-label="${WDF[i]}">${w}</button>`).join('')}</div></section>
-  <section class="card o7"><h2>Aparência</h2><div class="chips">${[['auto', 'Automática'], ['light', 'Clara'], ['dark', 'Escura']].map(([k, l]) => `<button class="chip ${theme === k ? 'on' : ''}" data-a="theme" data-t="${k}" aria-pressed="${theme === k}">${l}</button>`).join('')}</div></section>
-  <section class="card o8"><h2>Conta</h2><p class="lead">${DEMO ? 'Modo de demonstração: dados fictícios, nada é salvo.' : S.online ? 'Mesma conta do Aranda e do Manga. Dados sincronizados.' : 'Sem conexão com a conta agora. Os dados seguem neste aparelho.'}</p>${DEMO ? '' : '<div class="row"><button class="btn" data-a="logout">Sair</button></div>'}</section>
+  <section class="card"><h2>Extrato do banco</h2><p class="lead">Confira o que faltou lançar com o arquivo do banco (CSV ou OFX). Ele é lido neste aparelho; só o que você confirmar vira lançamento.</p><div class="row"><button class="btn" data-a="pick" data-t="stmt">Escolher arquivo</button><input type="file" id="stmt" accept=".csv,.ofx,.txt,text/csv" hidden tabindex="-1"></div></section>
+  <section class="card"><h2>Cópia de segurança</h2><p class="lead">Baixe um arquivo com tudo o que está no Real, ou volte a um arquivo baixado antes. O arquivo tem todos os seus valores: guarde em lugar seguro e não envie por mensagem.</p><div class="row wrap"><button class="btn" data-a="export">Exportar dados</button><button class="btn" data-a="pick" data-t="bkp">Restaurar de arquivo</button><input type="file" id="bkp" accept=".json,application/json" hidden tabindex="-1"></div><p><button class="link" data-a="exportcsv">Baixar os lançamentos em planilha (CSV)</button></p></section>
+  <section class="card"><h2>Grupos de gasto</h2><div class="chips">${groups().map((g) => `<button class="chip" data-a="editgroup" data-id="${esc(g.id)}"><i class="dot" style="--c:var(${gc(g.c)})"></i>${esc(g.name)}</button>`).join('')}<button class="chip" data-a="editgroup" data-id="">+ Novo</button></div></section>
+  <section class="card" id="c-rules"><h2>Grupos lembrados</h2>${nr ? `<p class="lead">Ao conferir o extrato, o Real lembra em que grupo você pôs cada descrição. Há ${nr} ${nr === 1 ? 'descrição lembrada' : 'descrições lembradas'}.</p><div class="row"><button class="btn" data-a="rules">Ver e apagar</button></div>` : '<p class="lead">Nenhuma descrição lembrada ainda. Elas aparecem depois que você confere um extrato.</p>'}</section>
+  <section class="card"><h2>Semana</h2><p class="lead">Dia em que a sua semana começa.</p><div class="chips">${WDS.map((w, i) => `<button class="chip ${c.ws === i ? 'on' : ''}" data-a="ws" data-i="${i}" aria-pressed="${c.ws === i}" aria-label="${WDF[i]}">${w}</button>`).join('')}</div></section>
+  <section class="card"><h2>Aparência</h2><div class="chips">${[['auto', 'Automática'], ['light', 'Clara'], ['dark', 'Escura']].map(([k, l]) => `<button class="chip ${theme === k ? 'on' : ''}" data-a="theme" data-t="${k}" aria-pressed="${theme === k}">${l}</button>`).join('')}</div></section>
+  <section class="card"><h2>Conta</h2><p class="lead">${DEMO ? 'Modo de demonstração: dados fictícios, nada é salvo.' : S.online ? (dirty.size ? 'Mesma conta do Aranda e do Manga. Há alterações ainda não enviadas.' : 'Mesma conta do Aranda e do Manga. Dados sincronizados.') : 'Sem conexão com a conta agora. Os dados seguem neste aparelho.'}</p>${DEMO ? '' : '<div class="row"><button class="btn" data-a="logout">Sair</button></div>'}</section>
   </div></div>
   <p class="lead">O Real organiza o seu dinheiro; não é consultoria financeira nem de investimentos.</p>`;
 }
@@ -372,7 +427,7 @@ function render() {
     const cur = (v) => (S.view === v ? 'aria-current="page"' : '');
     $('#main').innerHTML = (DEMO ? '<div class="banner">Demonstração com dados fictícios. Nada é salvo.</div>' : '') + (VIEWS[S.view] || vSemana)();
     $('#nav').innerHTML = `<div class="in">${DEST.map(([v, l]) => `<button data-a="go" data-v="${v}" ${cur(v)}><span class="pill">${IC[v]}</span>${l}</button>`).join('')}</div>`;
-    $('#side').innerHTML = `<div class="brand">${mark(32)}Real</div><button class="btn primary block" data-a="add"><span aria-hidden="true">+</span> Lançar</button>
+    $('#side').innerHTML = `<div class="brand">${mark(32)}Real</div><button class="btn block" data-a="add"><span aria-hidden="true">+</span> Lançar</button>
       <nav aria-label="Áreas do app">${DEST.map(([v, l]) => `<button class="dest" data-a="go" data-v="${v}" ${cur(v)}>${IC[v]}${l}</button>`).join('')}</nav>
       <div class="foot"><button class="dest" data-a="go" data-v="mes" ${cur('mes')}>${IC.mes}Mês e ajustes</button><p class="sync" id="sync">${syncText()}</p></div>`;
   });
@@ -393,10 +448,18 @@ const putBack = (list, r) => { if (r && !list.some((x) => x.id === r.item.id)) l
 
 /* ---------- folhas ---------- */
 let SH = null, OPENER = null;
+// Voltar do navegador com a folha aberta fecha a folha e a tela continua a mesma: abrir a folha cria uma entrada no
+// histórico (HIST); fechar pelo app desfaz essa entrada (HSKIP conta os "voltar" que o próprio app pediu).
+let HIST = false, HSKIP = 0;
+// Toque repetido: quem toca duas vezes em "Salvar" não pode acertar o que está embaixo da folha (a barra, o "+ Lançar").
+// LASTP é o último clique de ponteiro (onde e quando); GUARD, onde e quando um clique fechou a folha. Fechar pelo teclado
+// ou pelo "voltar" não arma a guarda. Ver o ouvinte de clique.
+let LASTP = null, GUARD = null;
+addEventListener('click', (e) => { if (!e.detail) return; LASTP = { x: e.clientX, y: e.clientY }; setTimeout(() => { LASTP = null; }, 0); }, true); // vale só enquanto este clique é tratado
 /** Abre (ou redesenha) a folha. O corpo rola; o rodapé, com o botão principal, fica sempre à vista. */
 function sheet({ title, body, foot = '', form = '', full = false, focus = '' }) {
   const s = $('#sheet'), was = !s.hidden, k = was ? fkey(document.activeElement) : null;
-  if (!was) OPENER = fkey(document.activeElement);
+  if (!was) { OPENER = fkey(document.activeElement); try { history.pushState({ sheet: 1 }, ''); HIST = true; } catch (e) { HIST = false; } }
   const tag = form ? 'form' : 'div';
   s.innerHTML = `<div class="modal ${full ? 'full' : ''}" role="dialog" aria-modal="true" aria-labelledby="sh-t"><div class="m-head"><h2 id="sh-t">${title}</h2><button type="button" class="ico" data-a="close" aria-label="Fechar">${IC.x}</button></div><${tag} class="m-form" ${form ? `data-f="${form}" novalidate` : ''}><div class="m-body">${body}</div>${foot ? `<div class="m-foot">${foot}</div>` : ''}</${tag}></div>`;
   s.hidden = false; $('#app').inert = true; document.body.classList.add('locked'); $('#fab').hidden = true;
@@ -404,45 +467,49 @@ function sheet({ title, body, foot = '', form = '', full = false, focus = '' }) 
   const el = (focus && $(focus)) || $('#sheet .m-body input:not([readonly]), #sheet .m-body select') || $('#sheet .m-foot .btn') || $('#sheet [data-a="close"]');
   el?.focus(); if (focus && el?.select) el.select();
 }
-function closeSheet() {
+function closeSheet(fromBack = false) {
   const s = $('#sheet'); if (s.hidden) return;
   s.hidden = true; s.innerHTML = ''; SH = null; $('#app').inert = false; document.body.classList.remove('locked');
+  GUARD = LASTP ? { t: performance.now(), x: LASTP.x, y: LASTP.y } : null; // só se foi este clique que fechou
+  if (HIST) { HIST = false; if (!fromBack) { HSKIP++; try { history.back(); } catch (e) { HSKIP--; } } }
   const k = OPENER; OPENER = null; render();
   if (!refocus(k)) { const h = $('#main h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
 }
+addEventListener('popstate', () => { if (HSKIP > 0) { HSKIP--; return; } if (!$('#sheet').hidden) closeSheet(true); });
 const focusables = () => [...document.querySelectorAll('#sheet button, #sheet input, #sheet select, #sheet textarea')].filter((el) => !el.disabled && el.offsetParent !== null);
 /** Rodapé das folhas de edição: Salvar e, se o item já existe, Apagar com a confirmação ali mesmo. */
 const saveFoot = (del, label = 'Salvar') => `<div class="normal stack tight"><button class="btn primary block" type="submit">${label}</button>${del ? `<div class="extra">${del.more || ''}<button type="button" class="btn sm danger" data-a="askdel">${del.label || 'Apagar'}</button></div>` : ''}</div>${del ? `<div class="confirm" hidden><p><b>${del.q}</b>${del.note ? ` ${del.note}` : ''}</p><div class="acts"><button type="button" class="btn" data-a="canceldel">Cancelar</button><button type="button" class="btn danger" data-a="${del.a}">${del.label || 'Apagar'}</button></div></div>` : ''}`;
-/** Validação: a mensagem vai embaixo do campo que falta. rules: [[seletor, está certo?, mensagem]]. */
-function valid(rules) {
-  document.querySelectorAll('#sheet .ferr').forEach((p) => p.remove());
-  document.querySelectorAll('#sheet [aria-invalid]').forEach((el) => { el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); });
+/** Validação: a mensagem vai embaixo do campo, com role="alert". rules: [[seletor, está certo?, mensagem]]. `root`: onde está o formulário. */
+function valid(rules, root = '#sheet') {
+  document.querySelectorAll(`${root} .ferr`).forEach((p) => p.remove());
+  document.querySelectorAll(`${root} [aria-invalid]`).forEach((el) => { el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); });
   let first = null;
   for (const [sel, ok, msg] of rules) {
     const el = $(sel); if (ok || !el) continue;
     if (!el.id) el.id = `fld-${Math.random().toString(36).slice(2, 8)}`;
     const p = document.createElement('p'); p.className = 'ferr'; p.id = `${el.id}-err`; p.setAttribute('role', 'alert'); p.textContent = msg;
-    el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', p.id); el.parentElement.append(p); first ||= el;
+    el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', p.id); (el.closest('[data-errbox]') || el.parentElement).append(p); first ||= el;
   }
   first?.focus(); return !first;
 }
-const gChips = (sel) => `<div class="chips" role="radiogroup" aria-label="Grupo">${groups().map((g) => `<button type="button" class="chip ${sel === g.id ? 'on' : ''}" data-a="pickg" data-id="${g.id}" role="radio" aria-checked="${sel === g.id}"><i class="dot" style="--c:var(${gc(g.c)})"></i>${esc(g.name)}</button>`).join('')}</div>`;
+const gChips = (sel) => `<div class="chips" role="radiogroup" aria-label="Grupo">${groups().map((g) => `<button type="button" class="chip ${sel === g.id ? 'on' : ''}" data-a="pickg" data-id="${esc(g.id)}" role="radio" aria-checked="${sel === g.id}"><i class="dot" style="--c:var(${gc(g.c)})"></i>${esc(g.name)}</button>`).join('')}</div>`;
 const checkRow = (a, on, label) => `<button type="button" class="check-row" data-a="${a}" role="checkbox" aria-checked="${!!on}"><i class="check" aria-hidden="true">${on ? '✓' : ''}</i><span>${label}</span></button>`;
 
 /* lançamento (gasto ou entrada extra) */
-function openEntry(e = {}) { SH = { kind: 'entry', e: { id: null, d: today(), v: 0, g: groups()[0].id, n: '', t: 'out', parc: false, q: 2, ...e } }; drawEntry('#e-v'); }
-const parcHint = (tot, n, d) => { if (!(tot > 0) || !(n > 1)) return 'Informe o valor total da compra e o número de parcelas.'; const each = Math.floor((tot * 100) / n) / 100, first = r2(tot - each * (n - 1)); return `Desta semana sai só a 1ª parcela, de ${brl(first)}. As outras ${n - 1}, de ${brl(each)}, entram em Fixas a partir de ${ymTxt(addMonths(mkey(d), 1))}.`; };
+function openEntry(e = {}) { SH = { kind: 'entry', e: { id: null, d: today(), v: 0, g: groups()[0].id, n: '', t: 'out', parc: false, q: 2, ...e } }; drawEntry(entryLocked(SH.e) ? '#e-n' : '#e-v'); } // compra travada: o foco vai para a anotação, que é o que dá para mudar
+const parcHint = (tot, n, d) => { if (!(tot > 0) || !(n > 1) || !isDate(d)) return 'Informe o valor total da compra e o número de parcelas.'; const each = Math.floor((tot * 100) / n) / 100, first = r2(tot - each * (n - 1)); return `Desta semana sai só a 1ª parcela, de ${brl(first)}. As outras ${n - 1}, de ${brl(each)}, entram em Fixas a partir de ${ymTxt(addMonths(mkey(d), 1))}.`; };
 function drawEntry(focus = '') {
   const e = SH.e, ask = SH.ask, canParc = !e.id && !e.pid && e.t !== 'in', lock = entryLocked(e); // compra parcelada: só anotação e grupo mudam
-  sheet({ title: e.id ? 'Editar lançamento' : e.pid ? 'Quanto custou?' : 'Lançar', form: 'entry', focus, body: `
-    <div class="seg" role="radiogroup" aria-label="Tipo"><button type="button" class="${e.t !== 'in' ? 'on' : ''}" data-a="etype" data-t="out" role="radio" aria-checked="${e.t !== 'in'}">Gasto</button><button type="button" class="${e.t === 'in' ? 'on' : ''}" data-a="etype" data-t="in" role="radio" aria-checked="${e.t === 'in'}">Entrada extra</button></div>
-    <label class="field">${canParc && e.parc ? 'Valor total da compra' : 'Valor'}<input class="inp amt" id="e-v" inputmode="decimal" placeholder="0,00" value="${inVal(e.v)}" autocomplete="off" ${lock ? 'readonly' : ''}></label>
+  // "Quanto custou?" (e.pid) é sempre um gasto e a compra parcelada não muda de tipo: nesses dois casos o seletor não aparece.
+  sheet({ title: e.id ? (lock ? 'Editar compra parcelada' : 'Editar lançamento') : e.pid ? 'Quanto custou?' : 'Lançar', form: 'entry', focus, body: `
+    ${e.pid || lock ? '' : `<div class="seg" role="radiogroup" aria-label="Tipo"><button type="button" class="${e.t !== 'in' ? 'on' : ''}" data-a="etype" data-t="out" role="radio" aria-checked="${e.t !== 'in'}">Gasto</button><button type="button" class="${e.t === 'in' ? 'on' : ''}" data-a="etype" data-t="in" role="radio" aria-checked="${e.t === 'in'}">Entrada extra</button></div>`}
+    ${lock ? '<div class="banner" id="e-lock">Compra parcelada: o valor e a data ficam travados, porque as parcelas em Fixas dependem deles. Aqui dá para mudar a anotação e o grupo. Para mudar o resto, apague a compra e lance de novo.</div>' : ''}
+    <label class="field">${canParc && e.parc ? 'Valor total da compra' : lock ? 'Valor da 1ª parcela' : 'Valor'}<input class="inp amt" id="e-v" inputmode="decimal" placeholder="0,00" value="${inVal(e.v)}" autocomplete="off" ${lock ? 'readonly aria-describedby="e-lock"' : ''}></label>
     ${e.t === 'in' ? '<p class="small muted">Dinheiro fora da renda do mês (um reembolso, uma venda). Soma ao valor da semana.</p>' : gChips(e.g)}
-    <div class="grid2"><label class="field">Data<input class="inp" id="e-d" type="date" value="${e.d}" ${lock ? 'readonly' : ''}></label><label class="field">${canParc && e.parc ? 'O que é' : 'Anotação'}<input class="inp" id="e-n" value="${esc(e.n)}" maxlength="80" placeholder="${canParc && e.parc ? 'ex.: geladeira' : 'opcional'}"></label></div>
-    ${lock ? '<p class="small muted">Compra parcelada: aqui dá para mudar a anotação e o grupo. Para mudar o valor, a data ou as parcelas, apague a compra e lance de novo.</p>' : ''}
-    ${canParc ? `${checkRow('eparc', e.parc, 'Parcelar em N vezes')}${e.parc ? `<label class="field">Número de parcelas<input class="inp" id="e-q" type="number" inputmode="numeric" min="2" max="420" value="${e.q}"></label><p class="small muted" id="e-ph">${parcHint(e.v, e.q, e.d)}</p>` : ''}` : ''}`,
+    <div class="grid2"><label class="field">Data<input class="inp" id="e-d" type="date" ${dAttr()} value="${esc(e.d)}" ${lock ? 'readonly aria-describedby="e-lock"' : ''}></label><label class="field">${canParc && e.parc ? 'O que é' : 'Anotação'}<input class="inp" id="e-n" value="${esc(e.n)}" maxlength="80" placeholder="${canParc && e.parc ? 'ex.: geladeira' : 'opcional'}"></label></div>
+    ${canParc ? `${checkRow('eparc', e.parc, 'Parcelar a compra')}${e.parc ? `<label class="field">Número de parcelas<input class="inp" id="e-q" type="number" inputmode="numeric" min="2" max="420" value="${int(e.q) || ''}"></label><p class="small muted" id="e-ph">${parcHint(e.v, e.q, e.d)}</p>` : ''}` : ''}`,
   foot: ask ? `<div class="banner warn" role="alert"><span>Parece ser a fixa <b>${esc(ask.name)}</b>, que vence ${relDate(ask.due)}. Ela já saiu da renda do mês: lançar de novo conta o mesmo dinheiro duas vezes.</span></div><button type="button" class="btn primary block" data-a="fixpay">Marcar ${esc(ask.name)} como paga</button><button type="button" class="btn block" data-a="fixno">Lançar mesmo assim</button>`
-    : saveFoot(e.id ? { a: 'delentry', q: 'Apagar este lançamento?', note: lock ? 'As parcelas desta compra em Fixas também saem.' : '' } : null) });
+    : saveFoot(e.id ? (lock ? { a: 'delentry', label: 'Apagar a compra', q: 'Apagar esta compra parcelada?', note: 'Saem este lançamento e as parcelas que estão em Fixas.' } : { a: 'delentry', q: 'Apagar este lançamento?' }) : null) });
 }
 const entryLocked = (e) => !!e.id && purchaseLocked(allEntries(), S.fixed.items, e);
 /** Grava os dois lados de uma compra parcelada depois de editPurchase (logic.js). */
@@ -461,7 +528,7 @@ function commitEntry() {
   }
   readEntry(); const e = SH.e, parc = !e.id && !e.pid && e.t !== 'in' && e.parc;
   const a = moneyField($('#e-v').value), bad = parc && !a.err ? installmentProblem({ total: a.v, n: e.q, d: e.d }) : null, at = (f) => (bad?.field === f ? bad.msg : '');
-  if (!valid([['#e-v', !a.err && !at('v'), a.err || at('v')], ['#e-d', isDate(e.d) && !at('d'), 'Informe uma data que exista.'], ['#e-n', !parc || e.n, 'Informe o nome.'], ['#e-q', !at('n'), at('n')]])) return;
+  if (!valid([['#e-v', !a.err && !at('v'), a.err || at('v')], ['#e-d', dateOk(e.d) && !at('d'), isDate(e.d) && !dateOk(e.d) ? dateMsg() : 'Informe uma data que exista.'], ['#e-n', !parc || e.n, 'Informe o nome.'], ['#e-q', !at('n'), at('n')]])) return;
   if (parc) { // compra parcelada: a 1ª parcela sai da semana; as outras viram uma parcela em Fixas (a conta está em logic.js)
     const r = installmentPurchase({ total: e.v, n: e.q, d: e.d, name: e.n, g: e.g, newId: uid }); if (!r) { valid([['#e-v', false, 'Informe o valor.']]); return; }
     month(mkey(e.d)).entries.push(r.entry); if (r.fixed) S.fixed.items.push(r.fixed);
@@ -488,40 +555,47 @@ function drawPlan(focus = '') {
   const p = SH.p, isNew = !p.id && !p.ref, lock = p.src !== 'livre' && !isNew;
   sheet({ title: p.id ? 'Editar planejado' : p.ref ? 'Custo da tarefa' : 'Nova atividade com custo', form: 'plan', focus, body: `
     <label class="field">O que é<input class="inp" id="p-n" value="${esc(p.name)}" maxlength="200" placeholder="ex.: cinema com a turma" ${lock ? 'readonly' : ''}></label>
-    <div class="grid2"><label class="field">Custo planejado<input class="inp" id="p-v" inputmode="decimal" placeholder="0,00" value="${inVal(p.v)}" autocomplete="off"></label><label class="field">Quando<input class="inp" id="p-d" type="date" value="${p.d}" ${lock ? 'readonly' : ''}></label></div>
+    <div class="grid2"><label class="field">Custo planejado<input class="inp" id="p-v" inputmode="decimal" placeholder="0,00" value="${inVal(p.v)}" autocomplete="off"></label><label class="field">Quando<input class="inp" id="p-d" type="date" ${dAttr()} value="${esc(p.d)}" ${lock ? 'readonly' : ''}></label></div>
     ${gChips(p.g)}
     ${isNew ? checkRow('toaranda', p.toAranda, 'Criar também como tarefa na Rotina do Aranda') : p.src === 'aranda' ? '<p class="small muted">O nome e a data vêm da tarefa no Aranda: mude por lá e o Real acompanha.</p>' : p.src === 'manga' ? '<p class="small muted">A data vem da lista de compras do Manga. O valor é uma estimativa que você pode ajustar.</p>' : ''}`,
   foot: saveFoot(p.id ? (p.src === 'livre' ? { a: 'delplan', q: 'Apagar este planejado?' } : { a: 'delplan', label: 'Tirar o custo', q: 'Tirar o custo deste item?', note: p.src === 'aranda' ? 'A tarefa continua no Aranda.' : 'A lista de compras continua no Manga.' }) : null) });
 }
 const readPlan = () => { const p = SH.p; p.name = $('#p-n').value.trim(); p.v = Math.max(0, money($('#p-v').value)); p.d = $('#p-d').value || today(); };
 async function commitPlan() {
-  readPlan(); const p = SH.p; let warn = ''; const cost = moneyField($('#p-v').value, { min: 0, empty: 0 }); // custo: vazio vale zero; negativo não existe
-  if (!valid([['#p-v', !cost.err, cost.err], ['#p-n', p.name, 'Informe o nome.'], ['#p-d', isDate(p.d), 'Informe uma data que exista.']])) return;
+  const sh = SH; if (sh.busy) return; // já está esperando o Aranda: o segundo toque não cria outra tarefa
+  readPlan(); const p = sh.p; let warn = ''; const cost = moneyField($('#p-v').value, { min: 0, empty: 0 }); // custo: vazio vale zero; negativo não existe
+  const locked = p.src !== 'livre' && (p.id || p.ref); // data que vem do Aranda ou do Manga não é conferida aqui
+  if (!valid([['#p-v', !cost.err, cost.err], ['#p-n', p.name, 'Informe o nome.'], ['#p-d', locked ? isDate(p.d) : dateOk(p.d), isDate(p.d) && !locked ? dateMsg() : 'Informe uma data que exista.']])) return;
   if (p.id) { Object.assign(S.plan.items.find((x) => x.id === p.id), { v: p.v, g: p.g, ...(p.src === 'livre' ? { name: p.name, d: p.d } : {}) }); }
   else {
     const item = { id: uid(), src: 'livre', name: p.name, d: p.d, v: p.v, g: p.g };
     if (p.ref) Object.assign(item, { src: 'aranda', ref: p.ref });
     else if (p.toAranda) {
+      // Espera o Aranda responder com a folha travada (botão desativado e aria-busy): nada de tarefa em dobro.
+      sh.busy = true; const b = $('#sheet button[type="submit"]'); if (b) { b.disabled = true; b.setAttribute('aria-busy', 'true'); }
       try { const t = await createTodo(p.name, p.d); Object.assign(item, { src: 'aranda', ref: t.id }); } catch (e) { warn = 'Salvo no Real. A tarefa não foi criada no Aranda: sem conexão agora.'; }
+      sh.busy = false;
     }
     S.plan.items.push(item);
   }
-  save('plan'); S.week = p.d < today() ? today() : p.d; closeSheet(); if (warn) toast(warn);
+  save('plan'); S.week = p.d < today() ? today() : p.d;
+  if (SH === sh) closeSheet(); else if (!SH) render(); // a folha pode ter sido fechada enquanto o Aranda respondia: o plano fica salvo do mesmo jeito
+  if (warn) toast(warn);
 }
 
 /* fixas */
 function openFixed(f = {}) { SH = { kind: 'fixed', f: { id: null, kind: 'conta', name: '', v: 0, day: 5, first: mkey(today()), n: 2, off: false, ...f } }; drawFixed(); }
 const fixedLocked = (f) => !!f.id && purchaseLocked(allEntries(), S.fixed.items, f);
 function drawFixed() {
-  const f = SH.f, lock = fixedLocked(f), ro = lock ? 'readonly' : ''; // compra parcelada: só nome e dia do vencimento mudam
-  sheet({ title: f.id ? 'Editar fixa' : 'Nova fixa', form: 'fixed', body: `
-    <div class="chips" role="radiogroup" aria-label="Tipo">${[['conta', 'Conta'], ['assinatura', 'Assinatura'], ['parcela', 'Parcela ou dívida']].map(([k, l]) => `<button type="button" class="chip ${f.kind === k ? 'on' : ''}" data-a="fkind" data-k="${k}" role="radio" aria-checked="${f.kind === k}">${l}</button>`).join('')}</div>
+  const f = SH.f, lock = fixedLocked(f), ro = lock ? 'readonly aria-describedby="f-lock"' : ''; // compra parcelada: só nome e dia do vencimento mudam
+  sheet({ title: f.id ? (lock ? 'Editar compra parcelada' : 'Editar fixa') : 'Nova fixa', form: 'fixed', body: `
+    ${lock ? '<div class="banner" id="f-lock">Compra parcelada: o valor, o mês da primeira parcela e o número de parcelas ficam travados, porque o lançamento da 1ª parcela depende deles. Aqui dá para mudar o nome e o dia do vencimento. Para mudar o resto, apague a compra e lance de novo.</div>'
+    : `<div class="chips" role="radiogroup" aria-label="Tipo">${[['conta', 'Conta'], ['assinatura', 'Assinatura'], ['parcela', 'Parcela ou dívida']].map(([k, l]) => `<button type="button" class="chip ${f.kind === k ? 'on' : ''}" data-a="fkind" data-k="${k}" role="radio" aria-checked="${f.kind === k}">${l}</button>`).join('')}</div>`}
     <label class="field">Nome<input class="inp" id="f-n" value="${esc(f.name)}" maxlength="60"></label>
-    <div class="grid2"><label class="field">${f.kind === 'parcela' ? 'Valor da parcela' : 'Valor por mês'}<input class="inp" id="f-v" inputmode="decimal" value="${inVal(f.v)}" placeholder="0,00" autocomplete="off" ${ro}></label><label class="field">Dia do vencimento<input class="inp" id="f-d" type="number" inputmode="numeric" min="1" max="31" value="${f.day || ''}"></label></div>
-    ${f.kind === 'parcela' ? `<div class="grid2"><label class="field">Primeira parcela em<input class="inp" id="f-f" type="month" value="${f.first}" ${ro}></label><label class="field">Número de parcelas<input class="inp" id="f-q" type="number" inputmode="numeric" min="1" max="420" value="${f.n || ''}" ${ro}></label></div>` : `<label class="field">Vale a partir de<input class="inp" id="f-f" type="month" value="${f.first || ''}"></label>`}
-    ${lock ? '<p class="small muted">Compra parcelada: aqui dá para mudar o nome e o dia do vencimento. Para mudar o valor ou as parcelas, apague a compra e lance de novo.</p>' : ''}
+    <div class="grid2"><label class="field">${f.kind === 'parcela' ? 'Valor da parcela' : 'Valor por mês'}<input class="inp" id="f-v" inputmode="decimal" value="${inVal(f.v)}" placeholder="0,00" autocomplete="off" ${ro}></label><label class="field">Dia do vencimento<input class="inp" id="f-d" type="number" inputmode="numeric" min="1" max="31" value="${int(f.day) || ''}"></label></div>
+    ${f.kind === 'parcela' ? `<div class="grid2"><label class="field">Primeira parcela em<input class="inp" id="f-f" type="month" value="${esc(f.first)}" ${ro}></label><label class="field">Número de parcelas<input class="inp" id="f-q" type="number" inputmode="numeric" min="1" max="420" value="${int(f.n) || ''}" ${ro}></label></div>` : `<label class="field">Vale a partir de<input class="inp" id="f-f" type="month" value="${esc(f.first || '')}"></label>`}
     ${f.id && f.kind !== 'parcela' ? checkRow('foff', f.off, 'Pausada (não entra na conta do mês)') : ''}`,
-  foot: saveFoot(f.id ? { a: 'delfixed', q: lock ? 'Apagar esta compra parcelada?' : 'Apagar esta fixa?', note: lock ? 'O lançamento da 1ª parcela também sai.' : '' } : null) });
+  foot: saveFoot(f.id ? (lock ? { a: 'delfixed', label: 'Apagar a compra', q: 'Apagar esta compra parcelada?', note: 'Saem as parcelas e o lançamento da 1ª parcela, que está na semana da compra.' } : { a: 'delfixed', q: 'Apagar esta fixa?' }) : null) });
 }
 function readFixed() { const f = SH.f; f.name = $('#f-n').value.trim(); f.v = money($('#f-v').value); f.day = parseDay($('#f-d').value) ?? 0; f.first = $('#f-f').value || ''; if ($('#f-q')) f.n = parseIntIn($('#f-q').value, 1, 420) ?? 0; }
 function commitFixed() {
@@ -545,26 +619,34 @@ function openGoal(g = {}) { SH = { kind: 'goal', g: { id: null, name: '', target
   sheet({ title: x.id ? 'Editar meta' : 'Nova meta', form: 'goal', body: `
     <label class="field">Nome<input class="inp" id="g-n" value="${esc(x.name)}" maxlength="60" placeholder="ex.: reserva de emergência"></label>
     <div class="grid2"><label class="field">Valor da meta<input class="inp" id="g-t" inputmode="decimal" value="${inVal(x.target)}" placeholder="0,00" autocomplete="off"></label><label class="field">Já guardado<input class="inp" id="g-s" inputmode="decimal" value="${inVal(x.saved)}" placeholder="0,00" autocomplete="off"></label></div>
-    <div class="grid2"><label class="field">Prazo<input class="inp" id="g-d" type="date" value="${x.due || ''}"></label><label class="field">Ou guardar por mês<input class="inp" id="g-p" inputmode="decimal" value="${inVal(x.pm)}" placeholder="0,00" autocomplete="off"></label></div>
+    <div class="grid2"><label class="field">Prazo<input class="inp" id="g-d" type="date" ${dAttr(30)} value="${esc(x.due || '')}"></label><label class="field">Ou guardar por mês<input class="inp" id="g-p" inputmode="decimal" value="${inVal(x.pm)}" placeholder="0,00" autocomplete="off"></label></div>
     <p class="small muted">Com prazo, o Real divide o que falta pelos meses até lá. Com valor por mês, usa esse valor.</p>`,
   foot: saveFoot(x.id ? { a: 'delgoal', q: 'Apagar esta meta?', note: 'O valor guardado deixa de aparecer no Real.', more: `<button type="button" class="btn sm ghost" data-a="goaloff">${x.off ? 'Retomar a meta' : 'Pausar a meta'}</button>` } : null) }); }
 function commitGoal() {
   const tg = moneyField($('#g-t').value), sv = moneyField($('#g-s').value, { min: 0, empty: 0 }), pm = moneyField($('#g-p').value, { min: 0, empty: 0 }); // "já guardado" e "por mês": vazio vale zero; negativo não
   const g = SH.g, row = { ...g, id: g.id || uid(), name: $('#g-n').value.trim(), target: tg.v, saved: sv.v, due: $('#g-d').value || '', pm: pm.v };
-  if (!valid([['#g-n', row.name, 'Informe o nome.'], ['#g-t', !tg.err, tg.err], ['#g-s', !sv.err, sv.err], ['#g-p', !pm.err, pm.err], ['#g-d', !row.due || isDate(row.due), 'Informe uma data que exista.']])) return;
+  if (!valid([['#g-n', row.name, 'Informe o nome.'], ['#g-t', !tg.err, tg.err], ['#g-s', !sv.err, sv.err], ['#g-p', !pm.err, pm.err], ['#g-d', !row.due || dateOk(row.due, 30), isDate(row.due) ? dateMsg(30) : 'Informe uma data que exista.']])) return;
   const i = S.goals.items.findIndex((x) => x.id === row.id); if (i >= 0) S.goals.items[i] = row; else S.goals.items.push(row);
   save('goals'); closeSheet();
 }
-function openDeposit(g) { SH = { kind: 'dep', id: g.id }; sheet({ title: `Guardar em ${esc(g.name)}`, form: 'dep', focus: '#d-v', body: `<label class="field">Valor<input class="inp amt" id="d-v" inputmode="decimal" placeholder="0,00" value="${inVal(goalMonthly(g, mkey(today())))}" autocomplete="off"></label><p class="small muted">Use um valor negativo para registrar uma retirada.</p>`, foot: saveFoot(null, 'Guardar') }); }
+/* Guardar e retirar são duas ações (seletor), sempre com valor positivo: o teclado do iPhone não tem sinal de menos. */
+function openDeposit(g, mode = 'in') { if (!g) return; SH = { kind: 'dep', id: g.id, mode, v: mode === 'in' ? inVal(goalMonthly(g, mkey(today()))) : '' }; drawDeposit('#d-v'); }
+function drawDeposit(focus = '') {
+  const g = S.goals.items.find((x) => x.id === SH.id), out = SH.mode === 'out';
+  sheet({ title: `${out ? 'Retirar de' : 'Guardar em'} ${esc(g.name)}`, form: 'dep', focus, body: `
+    <div class="seg" role="radiogroup" aria-label="Movimento"><button type="button" class="${out ? '' : 'on'}" data-a="dmode" data-t="in" role="radio" aria-checked="${!out}">Guardar</button><button type="button" class="${out ? 'on' : ''}" data-a="dmode" data-t="out" role="radio" aria-checked="${out}">Retirar</button></div>
+    <label class="field">Valor<input class="inp amt" id="d-v" inputmode="decimal" placeholder="0,00" value="${esc(SH.v)}" autocomplete="off"></label>
+    <p class="small muted">${out ? `Guardado hoje: ${brl(g.saved || 0)}. A retirada diminui o guardado da meta.` : `Guardado hoje: ${brl(g.saved || 0)}. O valor entra no guardado da meta.`}</p>`, foot: saveFoot(null, out ? 'Retirar' : 'Guardar') });
+}
 
 /* renda e grupos */
 function openIncome() { SH = { kind: 'income', list: clone(C().income || []) }; if (!SH.list.length) SH.list.push({ id: uid(), name: 'Salário', v: 0, day: 5 }); drawIncome(C().income?.length ? '' : 'input[data-k="v"]'); }
 function drawIncome(focus = '') {
   sheet({ title: 'Renda do mês', form: 'income', focus, body: `<p class="small muted">O valor líquido que entra todo mês. Entradas eventuais você lança na hora, como “entrada extra”.</p>
-    ${SH.list.map((i, n) => `<div class="card flat"><label class="field">Nome<input class="inp" data-i="${n}" data-k="name" value="${esc(i.name)}" maxlength="40"></label><div class="grid2"><label class="field">Valor<input class="inp" data-i="${n}" data-k="v" inputmode="decimal" value="${inVal(i.v)}" placeholder="0,00" autocomplete="off"></label><label class="field">Dia em que cai<input class="inp" data-i="${n}" data-k="day" type="number" inputmode="numeric" min="1" max="31" value="${i.day || ''}"></label></div>${SH.list.length > 1 ? `<div class="row end"><button type="button" class="btn sm danger" data-a="delincome" data-i="${n}">Remover</button></div>` : ''}</div>`).join('')}
+    ${SH.list.map((i, n) => `<div class="card flat"><label class="field">Nome<input class="inp" data-i="${n}" data-k="name" value="${esc(i.name)}" maxlength="40"></label><div class="grid2"><label class="field">Valor<input class="inp" data-i="${n}" data-k="v" inputmode="decimal" value="${inVal(i.v)}" placeholder="0,00" autocomplete="off"></label><label class="field">Dia em que cai<input class="inp" data-i="${n}" data-k="day" type="number" inputmode="numeric" min="1" max="31" value="${int(i.day) || ''}"></label></div>${SH.list.length > 1 ? `<div class="row end"><button type="button" class="btn sm danger" data-a="delincome" data-i="${n}">Remover</button></div>` : ''}</div>`).join('')}
     <button type="button" class="btn ghost" data-a="addincome">Outra renda</button>`, foot: saveFoot(null) });
 }
-function readIncome() { document.querySelectorAll('#sheet [data-k]').forEach((el) => { const i = SH.list[+el.dataset.i], k = el.dataset.k; i[k] = k === 'v' ? Math.max(0, money(el.value)) : k === 'day' ? parseDay(el.value) ?? 0 : el.value.trim(); }); }
+function readIncome() { document.querySelectorAll('#sheet [data-k]').forEach((el) => { const i = SH.list[+el.dataset.i], k = el.dataset.k; if (!i) return; i[k] = k === 'v' ? Math.max(0, money(el.value)) : k === 'day' ? parseDay(el.value) ?? 0 : el.value.trim(); }); }
 function openGroup(id) { const g = groups().find((x) => x.id === id) || { id: '', name: '', c: `--g${(groups().length % 8) + 1}` }; SH = { kind: 'group', g: { ...g } };
   sheet({ title: g.id ? 'Editar grupo' : 'Novo grupo', form: 'group', body: `<label class="field">Nome<input class="inp" id="gr-n" value="${esc(g.name)}" maxlength="24"></label><div class="chips" id="gr-c" role="radiogroup" aria-label="Cor">${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<button type="button" class="chip ${g.c === `--g${n}` ? 'on' : ''}" data-a="gcolor" data-c="--g${n}" role="radio" aria-checked="${g.c === `--g${n}`}" aria-label="Cor ${n}"><i class="dot solo" style="--c:var(--g${n})"></i></button>`).join('')}</div>`,
     foot: saveFoot(g.id && groups().length > 1 ? { a: 'delgroup', q: 'Apagar este grupo?', note: 'Os lançamentos dele passam a aparecer como Outros.' } : null) }); }
@@ -574,11 +656,12 @@ function openImport(rows, name) { SH = { kind: 'imp', rows, name }; drawImport()
 function drawImport() {
   const rows = SH.rows, on = rows.filter((r) => r.on && !r.invalida), dup = rows.filter((r) => r.dup).length, bad = rows.filter((r) => r.invalida).length;
   const ent = on.filter((r) => !r.fix), fix = on.filter((r) => r.fix && !r.fix.paid), sum = ent.filter((r) => r.dir === 'out').reduce((a, r) => a + r.v, 0);
-  const go = [ent.length ? `Lançar ${ent.length} ${ent.length === 1 ? 'item' : 'itens'} · ${brl(sum)}` : '', fix.length ? `${ent.length ? 'marcar' : 'Marcar'} ${fix.length} ${fix.length === 1 ? 'fixa como paga' : 'fixas como pagas'}` : ''].filter(Boolean).join(' e ') || 'Nada marcado';
+  // O botão diz só o que vira lançamento; as fixas que serão marcadas vão numa linha acima dele, fora da rolagem.
+  const go = ent.length ? `Lançar ${ent.length} ${ent.length === 1 ? 'item' : 'itens'} · ${brl(sum)}` : fix.length ? `Marcar ${fix.length} ${fix.length === 1 ? 'fixa como paga' : 'fixas como pagas'}` : 'Nada marcado';
   sheet({ title: 'Conferir extrato', full: true, focus: '#sheet [data-a="impck"]', body: `<p class="small muted">${rows.length} ${rows.length === 1 ? 'linha lida' : 'linhas lidas'}${dup ? ` · ${dup} já ${dup > 1 ? 'lançadas' : 'lançada'}` : ''}${bad ? ` · ${bad} com problema, que ${bad > 1 ? 'não entram' : 'não entra'}` : ''}. Marque o que entra e acerte o grupo; o Real lembra a escolha na próxima vez.</p>
-    <div class="list">${rows.map((r, i) => r.invalida ? `<div class="imp off"><button class="check" disabled aria-label="Linha com problema, não entra: ${esc(r.desc || 'Sem descrição')}"></button><span class="li-t"><span class="nm">${esc(r.desc || 'Sem descrição')}</span><small>${esc(r.invalida)}. Lance à mão, se for o caso.</small></span><span class="val">${r.v ? brl(r.v) : ''}</span></div>` : `<div class="imp ${r.on ? '' : 'off'}"><button class="check ${r.on ? 'on' : ''}" data-a="impck" data-i="${i}" role="checkbox" aria-checked="${r.on}" aria-label="Incluir: ${esc(r.desc || 'Sem descrição')}">${r.on ? '✓' : ''}</button><span class="li-t"><span class="nm">${esc(r.desc || 'Sem descrição')}</span><small>${cap(dm(r.d))}${r.dup ? ' · já lançado' : ''}${r.dir === 'in' ? ' · entrada' : ''}</small></span><span class="val ${r.dir === 'in' ? 'in' : ''}">${r.dir === 'in' ? '+ ' : ''}${brl(r.v)}</span>
-      ${r.fix ? `<div class="sec"><span class="tag ok">${r.fix.paid ? `✓ ${esc(r.fix.name)} já está paga` : `Marcar ${esc(r.fix.name)} como paga`}</span><button type="button" class="link" data-a="impnofix" data-i="${i}">Lançar mesmo assim</button></div>` : r.on && r.dir === 'out' ? `<select data-imp="${i}" aria-label="Grupo de ${esc(r.desc || 'Sem descrição')}">${groups().map((g) => `<option value="${g.id}" ${g.id === r.g ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>` : ''}</div>`).join('')}</div>`,
-  foot: `<button class="btn primary block" data-a="impgo" ${on.length ? '' : 'disabled'}>${go}</button>` });
+    <div class="list">${rows.map((r, i) => r.invalida ? `<div class="imp off bad"><button type="button" class="check" disabled role="checkbox" aria-checked="false" aria-label="Linha com problema, não entra: ${esc(r.desc || 'Sem descrição')}"></button><span class="li-t"><span class="nm">${esc(r.desc || 'Sem descrição')}</span><small><span class="tag">não entra</span>${esc(r.invalida)}. Lance à mão, se for o caso.</small></span><span class="val">${r.v ? brl(r.v) : ''}</span></div>` : `<div class="imp ${r.on ? '' : 'off'}"><button type="button" class="check ${r.on ? 'on' : ''}" data-a="impck" data-i="${i}" role="checkbox" aria-checked="${!!r.on}" aria-label="Incluir: ${esc(r.desc || 'Sem descrição')}">${r.on ? '✓' : ''}</button><span class="li-t"><span class="nm">${esc(r.desc || 'Sem descrição')}</span><small>${cap(dm(r.d))}${r.dup ? ' · já lançado' : ''}${r.dir === 'in' ? ' · entrada' : ''}</small></span><span class="val ${r.dir === 'in' ? 'in' : ''}">${r.dir === 'in' ? '+ ' : ''}${brl(r.v)}</span>
+      ${r.fix ? `<div class="sec"><span class="tag ok">${r.fix.paid ? `✓ ${esc(r.fix.name)} já está paga` : `Marcar ${esc(r.fix.name)} como paga`}</span><button type="button" class="link" data-a="impnofix" data-i="${i}">Lançar mesmo assim</button></div>` : r.on && r.dir === 'out' ? `<select data-imp="${i}" aria-label="Grupo de ${esc(r.desc || 'Sem descrição')}">${groups().map((g) => `<option value="${esc(g.id)}" ${g.id === r.g ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>` : ''}</div>`).join('')}</div>`,
+  foot: `${ent.length && fix.length ? `<p class="small muted" id="imp-fx">${fix.length === 1 ? '1 fixa será marcada como paga.' : `${fix.length} fixas serão marcadas como pagas.`}</p>` : ''}<button type="button" class="btn primary block" data-a="impgo" ${ent.length || fix.length ? '' : 'disabled'}>${go}</button>` });
 }
 function commitImport() {
   // A regra está em importPlan (extrato.js): linha que paga uma fixa marca a fixa como paga e não vira lançamento.
@@ -595,10 +678,58 @@ function commitImport() {
 /* grupos lembrados (cfg.rules): o que a tela "Grupos lembrados" usa. As regras estão em extrato.js. */
 /** [{ key, g, name }] em ordem alfabética: a descrição lembrada, o id do grupo e o nome dele. */
 const rememberedRules = () => listRules(C().rules).map((r) => ({ ...r, name: grp(r.g).name }));
-/** Esquece uma regra (com desfazer). */
-function forgetRule(key) { const c = S.cfg || (S.cfg = newCfg()), was = c.rules?.[key]; if (was == null) return; c.rules = removeRule(c.rules, key); save('cfg'); if (!SH) render(); toast('Grupo esquecido.', undo(() => { (S.cfg || c).rules = { ...(S.cfg || c).rules, [key]: was }; save('cfg'); })); }
-/** Esquece todas as regras (com desfazer). */
-function forgetAllRules() { const c = S.cfg || (S.cfg = newCfg()), was = { ...(c.rules || {}) }; if (!listRules(was).length) return; c.rules = clearRules(was); save('cfg'); if (!SH) render(); toast('Todos os grupos lembrados foram esquecidos.', undo(() => { (S.cfg || c).rules = was; save('cfg'); })); }
+const redrawRules = () => { if (SH?.kind === 'rules') drawRules(); else if (!SH) render(); };
+/** Esquece uma descrição lembrada: `map` é 'rules' (grupo) ou 'fixAlias' (fixa reconhecida). Com desfazer. */
+function forgetRule(key, map = 'rules') {
+  const c = S.cfg || (S.cfg = newCfg()), was = c[map]?.[key]; if (was == null) return;
+  c[map] = removeRule(c[map], key); save('cfg'); redrawRules();
+  toast(map === 'rules' ? 'Grupo esquecido.' : 'Fixa esquecida.', undo(() => { const x = S.cfg || c; x[map] = { ...x[map], [key]: was }; save('cfg'); if (SH?.kind === 'rules') drawRules(); }));
+}
+/** Esquece tudo o que a conferência do extrato aprendeu: grupos e fixas reconhecidas (com desfazer). */
+function forgetAllRules() {
+  const c = S.cfg || (S.cfg = newCfg()), was = { rules: { ...(c.rules || {}) }, fixAlias: { ...(c.fixAlias || {}) } }; if (!listRules(was.rules).length && !listRules(was.fixAlias).length) return;
+  c.rules = clearRules(was.rules); c.fixAlias = clearRules(was.fixAlias); save('cfg'); closeSheet(); if (!SH) render();
+  toast('Todos os grupos lembrados foram esquecidos.', undo(() => { const x = S.cfg || c; x.rules = was.rules; x.fixAlias = was.fixAlias; save('cfg'); }));
+}
+/** Folha "Grupos lembrados" (DESIGN.md, seção 13): o que está guardado, com apagar um a um e apagar tudo. */
+function openRules() { SH = { kind: 'rules' }; drawRules(); }
+function drawRules() {
+  const rs = rememberedRules(), fx = rememberedFixed(), n = rs.length + fx.length;
+  const row = (dot, key, sub, map) => `<div class="li">${dot}<span class="li-t"><span class="nm">${esc(key)}</span><small>${sub}</small></span><button type="button" class="btn sm" data-a="delrule" data-key="${esc(key)}" data-map="${map}" aria-label="Esquecer ${esc(key)}">Esquecer</button></div>`;
+  sheet({ title: 'Grupos lembrados', focus: '#sheet [data-a="delrule"]', body: n ? `<p class="small muted">O Real usa estas descrições para sugerir o grupo na próxima conferência do extrato. Apagar não mexe nos lançamentos já feitos.</p>
+    ${rs.length ? `<div class="list" id="rl-g">${rs.map((r) => row(`<i class="dot" style="--c:var(${gc(grp(r.g).c)})"></i>`, r.key, esc(r.name), 'rules')).join('')}</div>` : ''}
+    ${fx.length ? `<h3 class="section-title">Fixas reconhecidas</h3><div class="list" id="rl-f">${fx.map((r) => row('', r.key, r.name ? `Paga a fixa ${esc(r.name)}` : 'Fixa que não existe mais', 'fixAlias')).join('')}</div>` : ''}`
+    : '<p class="none">Nenhuma descrição lembrada.</p>',
+  foot: n ? `<div class="normal"><button type="button" class="btn danger block" data-a="askdel">Esquecer todos</button></div><div class="confirm" hidden><p><b>Esquecer todos os grupos lembrados?</b> O Real volta a sugerir o grupo só pelas palavras da descrição.</p><div class="acts"><button type="button" class="btn" data-a="canceldel">Cancelar</button><button type="button" class="btn danger" data-a="clearrules">Esquecer todos</button></div></div>` : '' });
+}
+
+/* fechamento da semana (DESIGN.md, seção 12). A conta está em closeWeek e reopenWeek (logic.js). */
+function openClose(k) { const t = today(), w = isDate(k) ? weekInfo(ctx(), k, t) : null; if (!w || !(t > w.end) || w.closed) return; SH = { kind: 'close', k: w.start, to: '', goal: '' }; drawClose('', '#sheet .opt'); }
+function drawClose(err = '', focus = '') {
+  const w = weekInfo(ctx(), SH.k, today()), neg = w.free < 0, v = brl(Math.abs(w.free)), gs = S.goals.items, total = w.allow + w.extra + w.carry;
+  if (SH.to === 'goal' && !gs.some((g) => g.id === SH.goal)) SH.goal = gs.length === 1 ? gs[0].id : '';
+  const opt = (to, title, sub, dis = false) => `<button type="button" class="opt ${SH.to === to ? 'on' : ''}" data-a="closeto" data-t="${to}" role="radio" aria-checked="${SH.to === to}" ${dis ? 'disabled' : ''}><i class="check" aria-hidden="true">${SH.to === to ? '✓' : ''}</i><span class="li-t"><span class="nm">${title}</span><small>${sub}</small></span></button>`;
+  sheet({ title: 'Fechamento da semana', form: 'close', focus, body: `
+    <p class="small muted">Semana de ${esc(range(w.start, w.end))}</p>
+    <div class="card flat result"><span class="small muted">${neg ? 'Passou do valor da semana' : 'Sobrou'}</span><b class="res-n ${neg ? 'neg' : ''}" id="cl-v">${brl(w.free)}</b><span class="small muted">Valor da semana ${brl(total)} · gasto ${brl(w.spent)}${w.reserved > 0 ? ` · reservado ${brl(w.reserved)}` : ''}</span></div>
+    <div class="stack tight" role="radiogroup" aria-labelledby="cl-q"><p class="flabel" id="cl-q">${neg ? 'O que fazer com o que passou?' : 'O que fazer com a sobra?'}</p>
+      ${opt('next', 'Levar para a próxima semana', neg ? `Os ${v} saem do valor da próxima semana.` : `Os ${v} somam ao valor da próxima semana.`)}
+      ${w.free > 0 ? opt('goal', 'Guardar numa meta', gs.length ? `Os ${v} entram no guardado da meta.` : 'Você ainda não tem metas.', !gs.length) : ''}
+      ${SH.to === 'goal' && gs.length ? `<div class="chips" role="radiogroup" aria-label="Meta">${gs.map((g) => `<button type="button" class="chip ${SH.goal === g.id ? 'on' : ''}" data-a="closegoal" data-id="${esc(g.id)}" role="radio" aria-checked="${SH.goal === g.id}">${esc(g.name)}</button>`).join('')}</div>` : ''}
+      ${opt('zero', 'Não levar', neg ? 'A próxima semana começa do valor dela, sem desconto.' : 'A sobra fica na conta e a próxima semana começa do valor dela.')}
+      ${err ? `<p class="ferr" role="alert">${esc(err)}</p>` : ''}</div>`,
+  foot: '<button class="btn primary block" type="submit">Fechar a semana</button>' });
+}
+function commitClose() {
+  const t = today(), k = SH.k, to = SH.to, gid = SH.goal;
+  if (!to) return drawClose('Escolha o que fazer.'); if (to === 'goal' && !gid) return drawClose('Escolha a meta.');
+  const r = closeWeek(ctx(), k, { to, goal: gid, today: t }); if (!r) return drawClose('Não foi possível fechar esta semana.');
+  const c = S.cfg || (S.cfg = newCfg()); c.closes = r.closes; if (to === 'goal') S.goals.items = r.goals;
+  save('cfg', ...(to === 'goal' ? ['goals'] : [])); closeSheet();
+  const what = to === 'goal' ? `${brl(r.v)} guardados em ${S.goals.items.find((g) => g.id === gid)?.name || 'uma meta'}.` : to === 'next' && r.v > 0 ? `${brl(r.v)} levados para a próxima semana.` : to === 'next' && r.v < 0 ? `${brl(-r.v)} descontados da próxima semana.` : 'Nada foi levado.';
+  toast(`Semana fechada. ${what}`, undo(() => reopen(k)));
+}
+function reopen(k) { const r = reopenWeek(ctx(), k); if (!r) return false; (S.cfg || (S.cfg = newCfg())).closes = r.closes; S.goals.items = r.goals; save('cfg', 'goals'); return true; }
 
 /* cópia de segurança */
 function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
@@ -617,9 +748,12 @@ const ACT = {
   go: (d) => go(d.v), close: () => closeSheet(),
   toastact: () => { const fn = TACT; TACT = null; clearTimeout(tt); $('#toast').hidden = true; fn?.(); },
   askdel: () => { $('#sheet .normal').hidden = true; $('#sheet .confirm').hidden = false; $('#sheet [data-a="canceldel"]').focus(); },
+  closewk: (d) => openClose(d.k), closeto: (d) => { SH.to = d.t; drawClose(); }, closegoal: (d) => { SH.goal = d.id; drawClose(); },
+  reopenwk: (d) => { if (reopen(d.k)) { render(); toast('Semana reaberta.'); } },
+  rules: () => openRules(),
   canceldel: () => { $('#sheet .confirm').hidden = true; $('#sheet .normal').hidden = false; $('#sheet [data-a="askdel"]').focus(); },
   pick: (d) => $(`#${d.t}`)?.click(),
-  wk: (d) => { S.week = +d.n ? addDays(S.week, +d.n) : today(); render(); },
+  wk: (d) => { const k = +d.n ? addDays(S.week, +d.n) : today(); if (k < dMin() || k > dMax()) return; S.week = k; render(); },
   fm: (d) => { S.fmonth = addMonths(S.fmonth, +d.n); render(); },
   add: () => openEntry({ d: (() => { const w = weekInfo(ctx(), S.week, today()); return today() >= w.start && today() <= w.end ? today() : w.start; })() }),
   editentry: (d) => { const e = allEntries().find((x) => x.id === d.id); if (e) openEntry({ ...e, ym: mkey(e.d) }); },
@@ -660,50 +794,70 @@ const ACT = {
     save(...ids); closeSheet();
     toast(re ? 'Compra parcelada apagada: lançamento e parcelas.' : 'Fixa apagada.', undo(() => { putBack(S.fixed.items, r); if (re) putBack(month(ym).entries, re); S.plan.items.forEach((p) => { if (links.includes(p.id)) p.entry = en.id; }); save(...ids); }));
   },
-  pay: (d) => { const f = fixedById(d.id), ym = d.ym || S.fmonth; f.paid ||= {}; if (f.paid[ym]) delete f.paid[ym]; else { f.paid[ym] = today(); if (f.task?.[ym]) finishTodo(f.task[ym]); } save('fixed'); render(); },
-  duetask: async (d) => {
-    const f = fixedById(d.id), due = dueDate(f, d.ym);
-    try { const t = await createTodo(`Pagar ${f.name}`, due < today() ? today() : due); (f.task ||= {})[d.ym] = t.id; save('fixed'); render(); toast(`Tarefa “Pagar ${f.name}” criada no Aranda.`); }
+  pay: (d) => { const f = fixedById(d.id), ym = d.ym || S.fmonth; if (!f || !isYm(ym)) return; f.paid ||= {}; if (f.paid[ym]) delete f.paid[ym]; else { f.paid[ym] = today(); if (f.task?.[ym]) finishTodo(f.task[ym]); } save('fixed'); render(); },
+  duetask: async (d, el) => {
+    const f = fixedById(d.id), key = `due:${d.id}:${d.ym}`; if (!f || !isYm(d.ym) || BUSY.has(key) || f.task?.[d.ym]) return; // já pedida: o segundo toque não cria outra tarefa
+    const due = dueDate(f, d.ym); BUSY.add(key); if (el) { el.disabled = true; el.setAttribute('aria-busy', 'true'); }
+    try { const t = await createTodo(`Pagar ${f.name}`, due < today() ? today() : due); (f.task ||= {})[d.ym] = t.id; save('fixed'); toast(`Tarefa “Pagar ${f.name}” criada no Aranda.`); }
     catch (e) { toast('A tarefa não foi criada no Aranda: sem conexão agora.'); }
+    BUSY.delete(key); if (!SH) render();
   },
-  allfixed: () => { SH = { kind: 'all' }; sheet({ title: 'Todas as fixas', body: `<div class="list">${S.fixed.items.map((f) => `<button class="li" data-a="editfixed" data-id="${f.id}"><span class="li-t"><span class="nm">${esc(f.name)}</span><small>${f.kind === 'parcela' ? `${f.n} parcelas a partir de ${ymTxt(f.first)}` : f.off ? 'pausada' : f.first ? `a partir de ${ymTxt(f.first)}` : 'todo mês'}</small></span><span class="val">${brl(f.v)}</span></button>`).join('')}</div>` }); },
+  allfixed: () => { SH = { kind: 'all' }; sheet({ title: 'Todas as fixas', body: `<div class="list">${S.fixed.items.map((f) => `<button class="li" data-a="editfixed" data-id="${esc(f.id)}"><span class="li-t"><span class="nm">${esc(f.name)}</span><small>${f.kind === 'parcela' ? `${int(f.n)} parcelas a partir de ${ymTxt(f.first)}` : f.off ? 'pausada' : f.first ? `a partir de ${ymTxt(f.first)}` : 'todo mês'}</small></span><span class="val">${brl(f.v)}</span></button>`).join('')}</div>` }); },
   newgoal: () => openGoal(), editgoal: (d) => openGoal(clone(S.goals.items.find((g) => g.id === d.id))),
   goaloff: () => { const g = S.goals.items.find((x) => x.id === SH.g.id); g.off = !g.off; save('goals'); closeSheet(); toast(g.off ? 'Meta pausada.' : 'Meta retomada.'); },
   delgoal: () => { const r = takeOut(S.goals.items, SH.g.id); save('goals'); closeSheet(); toast('Meta apagada.', undo(() => { putBack(S.goals.items, r); save('goals'); })); },
-  deposit: (d) => openDeposit(S.goals.items.find((g) => g.id === d.id)),
+  deposit: (d) => openDeposit(S.goals.items.find((g) => g.id === d.id)), withdraw: (d) => openDeposit(S.goals.items.find((g) => g.id === d.id), 'out'),
+  dmode: (d) => { SH.v = $('#d-v').value; SH.mode = d.t === 'out' ? 'out' : 'in'; drawDeposit(); },
   income: () => openIncome(), addincome: () => { readIncome(); SH.list.push({ id: uid(), name: '', v: 0, day: 0 }); drawIncome(`input[data-i="${SH.list.length - 1}"][data-k="name"]`); }, delincome: (d) => { readIncome(); SH.list.splice(+d.i, 1); drawIncome(); $('#sheet [data-a="addincome"]')?.focus(); },
   editgroup: (d) => openGroup(d.id), gcolor: (d, el) => { SH.g.c = d.c; document.querySelectorAll('#gr-c .chip').forEach((c) => { c.classList.toggle('on', c === el); c.setAttribute('aria-checked', c === el); }); },
   delgroup: () => { const c = S.cfg || (S.cfg = newCfg()), r = takeOut(c.groups, SH.g.id); save('cfg'); closeSheet(); toast('Grupo apagado.', undo(() => { putBack((S.cfg || c).groups, r); save('cfg'); })); },
   ws: (d) => { (S.cfg || (S.cfg = newCfg())).ws = +d.i; save('cfg'); render(); },
-  theme: (d) => { try { if (d.t === 'auto') { localStorage.removeItem('real.theme'); document.documentElement.removeAttribute('data-theme'); } else { localStorage.setItem('real.theme', d.t); document.documentElement.setAttribute('data-theme', d.t); } } catch (e) { /* sem armazenamento */ } render(); },
+  theme: (d) => { const t = d.t === 'light' || d.t === 'dark' ? d.t : 'auto'; if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t); try { if (t === 'auto') localStorage.removeItem('real.theme'); else localStorage.setItem('real.theme', t); } catch (e) { /* sem armazenamento: vale só nesta visita */ } themeColor(); render(); },
   impck: (d) => { const r = SH.rows[+d.i]; if (r.invalida) return; r.on = !r.on; drawImport(); }, impnofix: (d) => { const r = SH.rows[+d.i]; delete r.fix; r.on = true; drawImport(); $(`#sheet [data-imp="${d.i}"]`)?.focus(); }, impgo: () => commitImport(),
-  delrule: (d) => forgetRule(d.key), clearrules: () => forgetAllRules(), // para a tela "Grupos lembrados" (front-end): data-a="delrule" data-key="..." e data-a="clearrules"
-  export: () => { download(`real-copia-${today()}.json`, backupText(), 'application/json'); toast('Cópia baixada. Guarde o arquivo em lugar seguro.'); },
+  delrule: (d) => forgetRule(d.key, d.map === 'fixAlias' ? 'fixAlias' : 'rules'), clearrules: () => forgetAllRules(), // folha "Grupos lembrados"
+  export: () => { download(`real-copia-${today()}.json`, backupText(), 'application/json'); toast('Cópia baixada. Guarde o arquivo em lugar seguro e não envie por mensagem.'); },
   exportcsv: () => { download(`real-lancamentos-${today()}.csv`, entriesCsv('', ''), 'text/csv;charset=utf-8'); toast('Planilha baixada.'); },
   restorego: () => { const r = restoreBackup(SH.text); closeSheet(); if (r.ok) { applyExt(!!S.ext.todos, !!S.ext.shop); render(); } toast(r.ok ? 'Cópia restaurada.' : r.erro); },
-  // Sair: tenta enviar o que falta; se ainda houver algo só neste aparelho, avisa antes (sair apaga a cópia do aparelho).
-  logout: async () => {
+  // Sair: tenta enviar o que falta; se ainda houver algo só neste aparelho, pergunta antes (sair apaga a cópia do aparelho).
+  logout: async (d, el) => {
+    if (el) { el.disabled = true; el.setAttribute('aria-busy', 'true'); }
     if (col && dirty.size) await flush().catch(() => {});
-    if (dirty.size) { toast('Há alterações que ainda não foram para a conta. Se sair agora, elas se perdem.', { label: 'Sair mesmo assim', fn: signOut }); return; }
-    signOut();
+    if (el?.isConnected) { el.disabled = false; el.removeAttribute('aria-busy'); }
+    if (!dirty.size) return signOut();
+    const n = dirty.size; SH = { kind: 'msg' };
+    sheet({ title: 'Sair sem enviar?', focus: '#sheet [data-a="close"].btn', body: `<div class="banner warn" role="alert">${n === 1 ? 'Há uma alteração que ainda não foi' : `Há ${n} alterações que ainda não foram`} para a conta. Sair apaga a cópia deste aparelho: o que não foi enviado se perde.</div><p class="small muted">Com internet, espere aparecer “Sincronizado” e saia depois. Para garantir, exporte os dados antes de sair.</p>`,
+      foot: '<button type="button" class="btn primary block" data-a="close">Ficar</button><button type="button" class="btn danger block" data-a="logoutgo">Sair mesmo assim</button>' });
   },
+  logoutgo: () => { closeSheet(); return signOut(); },
 };
 const FORMS = {
   entry: commitEntry, plan: commitPlan, fixed: commitFixed, goal: commitGoal,
-  dep: () => { const g = S.goals.items.find((x) => x.id === SH.id), a = moneyField($('#d-v').value, { min: -MAX_MONEY, zero: false }), v = a.v; if (!valid([['#d-v', !a.err, a.err]])) return; g.saved = r2(Math.min(MAX_MONEY, Math.max(0, (g.saved || 0) + v))); (g.log ||= []).push({ d: today(), v }); g.log = g.log.slice(-60); save('goals'); closeSheet(); toast(v > 0 ? 'Guardado.' : 'Retirada registrada.'); },
+  dep: () => {
+    const g = S.goals.items.find((x) => x.id === SH.id), out = SH.mode === 'out', a = moneyField($('#d-v').value), have = g.saved || 0; // sempre positivo: retirar é a ação, não o sinal
+    const err = a.err || (out && have <= 0 ? 'Não há valor guardado nesta meta.' : out && a.v > have ? `Só há ${brl(have)} guardados nesta meta.` : '');
+    if (!valid([['#d-v', !err, err]])) return; const v = out ? -a.v : a.v;
+    g.saved = r2(Math.min(MAX_MONEY, Math.max(0, have + v))); (g.log ||= []).push({ d: today(), v }); g.log = g.log.slice(-60); save('goals'); closeSheet(); toast(out ? 'Retirada registrada.' : 'Guardado.');
+  },
   income: () => {
-    const rules = [...document.querySelectorAll('#sheet [data-k="v"], #sheet [data-k="day"]')].map((el) => { const sel = `#sheet [data-i="${el.dataset.i}"][data-k="${el.dataset.k}"]`;
-      if (el.dataset.k === 'v') { const a = moneyField(el.value, { min: 0, empty: 0 }); return [sel, !a.err, a.err]; }
+    // Toda renda da lista precisa de valor: campo vazio mostra "Informe o valor." e nada é apagado. Para tirar uma renda, o botão é "Remover".
+    const rules = [...document.querySelectorAll('#sheet [data-k="v"], #sheet [data-k="day"]')].map((el) => { const sel = `#sheet [data-i="${int(el.dataset.i)}"][data-k="${el.dataset.k === 'v' ? 'v' : 'day'}"]`;
+      if (el.dataset.k === 'v') { const a = moneyField(el.value); return [sel, !a.err, a.err]; }
       return [sel, el.value.trim() === '' || parseDay(el.value) != null, 'Informe um dia de 1 a 31, ou deixe vazio.']; });
     if (!valid(rules)) return;
-    readIncome(); const c = S.cfg || (S.cfg = newCfg()); c.income = SH.list.filter((i) => i.v > 0).map((i) => ({ ...i, name: i.name || 'Renda' })); save('cfg'); closeSheet();
+    readIncome(); const c = S.cfg || (S.cfg = newCfg()); c.income = SH.list.map((i) => ({ ...i, name: i.name || 'Renda' })); save('cfg'); closeSheet();
   },
-  group: () => { const c = S.cfg || (S.cfg = newCfg()), name = $('#gr-n').value.trim(); if (!valid([['#gr-n', name, 'Informe o nome.']])) return; const g = c.groups.find((x) => x.id === SH.g.id); if (g) Object.assign(g, { name, c: SH.g.c }); else c.groups.push({ id: uid(), name, c: SH.g.c }); save('cfg'); closeSheet(); },
-  market: () => { const a = moneyField($('#mk').value, { min: 0, empty: 0 }); if (a.err) { toast(a.err); $('#mk').focus(); return; } (S.cfg || (S.cfg = newCfg())).market = a.v; S.plan.items.forEach((p) => { if (p.src === 'manga' && holds({ ...p, v: 1 }) && !p.v) p.v = S.cfg.market; }); save('cfg', 'plan'); render(); toast('Valor salvo.'); },
+  close: commitClose,
+  group: () => { const c = S.cfg || (S.cfg = newCfg()), name = $('#gr-n').value.trim(), same = (x) => x.trim().toLocaleLowerCase('pt-BR'), dup = name && groups().some((x) => x.id !== SH.g.id && same(String(x.name || '')) === same(name));
+    if (!valid([['#gr-n', name && !dup, dup ? 'Já existe um grupo com esse nome.' : 'Informe o nome.']])) return; if (!c.groups?.length) c.groups = clone(groups()); const g = c.groups.find((x) => x.id === SH.g.id); if (g) Object.assign(g, { name, c: SH.g.c }); else c.groups.push({ id: uid(), name, c: SH.g.c }); save('cfg'); closeSheet(); },
+  market: () => { const a = moneyField($('#mk').value, { min: 0, empty: 0 }); if (!valid([['#mk', !a.err, a.err]], '#main')) return; (S.cfg || (S.cfg = newCfg())).market = a.v; S.plan.items.forEach((p) => { if (p.src === 'manga' && holds({ ...p, v: 1 }) && !p.v) p.v = S.cfg.market; }); save('cfg', 'plan'); render(); toast('Valor salvo.'); },
   login: doLogin,
 };
 document.addEventListener('click', (ev) => {
+  // Segundo toque no mesmo lugar logo depois de a folha fechar (toque duplo em "Salvar"): não vale para o que ficou embaixo.
+  if (GUARD && ev.detail && performance.now() - GUARD.t < 500 && Math.hypot(ev.clientX - GUARD.x, ev.clientY - GUARD.y) < 30) { ev.preventDefault(); return; }
   const el = ev.target.closest('[data-a]'); if (!el) { if (ev.target.id === 'sheet') closeSheet(); return; }
+  if (el.disabled || el.getAttribute('aria-busy') === 'true') return;
+  if (SH?.busy && el.closest('#sheet') && el.dataset.a !== 'close') return; // a folha espera a rede: só dá para fechar
   const fn = ACT[el.dataset.a]; if (fn) { ev.preventDefault(); fn(el.dataset, el); }
 });
 document.addEventListener('submit', (ev) => { const f = ev.target.closest('[data-f]'); if (!f) return; ev.preventDefault(); FORMS[f.dataset.f]?.(); });
@@ -742,7 +896,7 @@ function buildDemo() {
   if (DEMO_EMPTY) { S.cfg = newCfg(); S.ext.todos = []; S.ext.shop = []; return; }
   const t = today(), ym = mkey(t), ws = weekStart(t, 1), g = (id, d, v, n) => ({ id: uid(), d: addDays(ws, d), v, g: id, n, t: 'out' });
   const soon = addDays(t, 2) > addDays(ws, 6) ? addDays(ws, 6) : addDays(t, 2); // uma conta vencendo nesta semana, para o cartão "Vence nesta semana"
-  S.cfg = { ...newCfg(), income: [{ id: 'i', name: 'Salário', v: 6200, day: 5 }], market: 260 };
+  S.cfg = { ...newCfg(), income: [{ id: 'i', name: 'Salário', v: 6200, day: 5 }], market: 260, rules: { 'padaria exemplo': 'comida', 'posto exemplo': 'transporte', 'farmacia exemplo': 'saude' }, fixAlias: { 'debito exemplo fit': 'f4' } };
   S.fixed.items = [
     { id: 'f1', kind: 'conta', name: 'Aluguel', v: 1700, day: 5, first: '', paid: { [ym]: t } }, { id: 'f2', kind: 'conta', name: 'Luz e internet', v: 240, day: pkey(soon).getDate(), first: '', paid: {} },
     { id: 'f3', kind: 'assinatura', name: 'Música', v: 22, day: 8, first: '', paid: { [ym]: t } }, { id: 'f4', kind: 'assinatura', name: 'Academia', v: 120, day: 10, first: '', paid: {} },
@@ -750,6 +904,8 @@ function buildDemo() {
   ];
   S.goals.items = [{ id: 'g1', name: 'Reserva de emergência', target: 12000, saved: 3400, pm: 500, due: '', log: [{ d: addDays(t, -20), v: 500 }] }, { id: 'g2', name: 'Viagem de julho', target: 3000, saved: 600, pm: 0, due: `${addMonths(ym, 7)}-01` }];
   const es = [g('mercado', 0, 212.4, 'Compra da semana'), g('transporte', 0, 23.9, ''), g('comida', 1, 38, 'Almoço'), g('transporte', 1, 19.5, ''), g('saude', 2, 61.89, 'Farmácia'), g('comida', 2, 27.6, ''), { id: uid(), d: addDays(ws, 1), v: 80, g: '', n: 'Reembolso', t: 'in' }].filter((e) => e.d <= t);
+  // semana passada, para a demonstração do fechamento: sobram R$ 87,93 quando ela cabe inteira no mesmo mês
+  es.push(g('comida', -7, 42.5, 'Almoço'), g('transporte', -6, 23.9, ''), g('lazer', -5, 118, 'Show'), g('casa', -4, 187.4, 'Conserto da torneira'), g('saude', -3, 89.5, 'Farmácia'), g('compras', -2, 130, 'Tênis'));
   es.forEach((e) => month(mkey(e.d)).entries.push(e));
   S.ext.todos = [{ id: 1, date: addDays(t, 1), text: 'Cinema com a turma', done: false }, { id: 2, date: addDays(t, 2), text: 'Cortar o cabelo', done: false }, { id: 3, date: addDays(t, 9), text: 'Presente de aniversário', done: false }, { id: 4, date: t, text: 'Levar o carro na revisão', done: false }, { id: 5, date: addDays(t, 3), text: 'Ligar para o dentista', done: false }];
   S.ext.shop = [{ when: addDays(t, 3), done: false }, { when: addDays(t, 3), done: false }, { when: addDays(t, 3), done: true }, { when: addDays(t, 10), done: false }];
@@ -759,35 +915,57 @@ function buildDemo() {
 
 /* ---------- entrada ---------- */
 const shell = (inside) => { document.body.classList.toggle('out', !inside); $('#nav').hidden = !inside; $('#side').hidden = !inside; if (!inside) $('#fab').hidden = true; };
-function showLogin(msg) {
-  shell(false);
-  $('#main').innerHTML = `<div class="login-wrap"><form class="card login" data-f="login"><div class="brand">${mark(64)}<h1>Real</h1><p class="small muted">Seu dinheiro, uma semana de cada vez.</p></div>
-  <label class="field">E-mail<input class="inp" id="lg-e" type="email" autocomplete="username" required></label><label class="field">Senha<input class="inp" id="lg-p" type="password" autocomplete="current-password" required></label>
-  ${msg ? `<p class="ferr" role="alert">${esc(msg)}</p>` : ''}<button class="btn primary block" type="submit">Entrar</button><p class="small muted">É a mesma conta do Aranda e do Manga.</p></form></div>`;
+function showLogin(msg, email = '') {
+  shell(false); themeColor();
+  $('#main').innerHTML = `<div class="login-wrap"><form class="card login" data-f="login" novalidate><div class="brand">${mark(64)}<h1>Real</h1><p class="small muted">Seu dinheiro, uma semana de cada vez.</p></div>
+  <label class="field">E-mail<input class="inp" id="lg-e" type="email" autocomplete="username" value="${esc(email)}"></label><label class="field">Senha<input class="inp" id="lg-p" type="password" autocomplete="current-password"></label>
+  ${msg ? `<p class="ferr" id="lg-err" role="alert">${esc(msg)}</p>` : ''}<button class="btn primary block" type="submit">Entrar</button><p class="small muted">É a mesma conta do Aranda e do Manga.</p></form></div>`;
+  if (msg) $(email ? '#lg-p' : '#lg-e')?.focus();
   window.__hideSplash?.();
 }
+let logging = false;
 async function doLogin() {
-  const email = $('#lg-e').value.trim(), password = $('#lg-p').value; const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) showLogin(error.code === 'invalid_credentials' ? 'E-mail ou senha incorretos.' : error.status ? 'Não foi possível entrar. Tente de novo.' : 'Sem conexão com o servidor. Verifique a internet.');
+  if (logging) return; // já está entrando: o segundo toque não manda outro pedido
+  const email = $('#lg-e').value.trim(), password = $('#lg-p').value; $('#lg-err')?.remove();
+  if (!valid([['#lg-e', /^\S+@\S+\.\S+$/.test(email), email ? 'Confira o e-mail: falta o @ ou o final.' : 'Informe o e-mail.'], ['#lg-p', password, 'Informe a senha.']], '#main')) return;
+  const b = $('#main button[type="submit"]'); logging = true; if (b) { b.disabled = true; b.setAttribute('aria-busy', 'true'); }
+  let error = null; try { ({ error } = await supabase.auth.signInWithPassword({ email, password })); } catch (e) { error = e || {}; }
+  logging = false;
+  if (error) showLogin(error.code === 'invalid_credentials' ? 'E-mail ou senha incorretos.' : error.status ? 'Não foi possível entrar. Tente de novo.' : 'Sem conexão com o servidor. Verifique a internet.', email);
 }
+/** A cor da barra do navegador acompanha o tema (claro, escuro ou o do aparelho). */
+function themeColor() { const c = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(); if (c) document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.removeAttribute('media'); m.setAttribute('content', c); }); }
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeColor); } catch (e) { /* navegador antigo: fica a cor do carregamento */ }
 let started = false;
 /** Zera tudo o que está na memória: dados, fila de envio, carimbos, folha aberta. Não mexe no aparelho. */
 function reset() {
   EPOCH++; clearTimeout(ftimer); col = null; flushing = false; dirty.clear(); Object.keys(SNAP).forEach((k) => delete SNAP[k]); REJ.length = 0; rejSeen = 0;
   Object.assign(S, blank()); SH = null; OPENER = null; TACT = null; USER = null; started = false;
   const sh = $('#sheet'); if (sh && !sh.hidden) { sh.hidden = true; sh.innerHTML = ''; $('#app').inert = false; document.body.classList.remove('locked'); }
+  HIST = false; BUSY.clear();
 }
 /** Saiu da conta (pelo botão, por outro aparelho ou porque a sessão acabou): apaga a cópia do aparelho, zera a memória e volta para a entrada. */
 function leave(msg) { reset(); try { localStorage.removeItem(LS); } catch (e) { /* sem armazenamento */ } showLogin(msg); }
-/** Encerra a sessão neste aparelho. Não depende de internet: a sessão local sai antes do pedido ao servidor. */
-async function signOut() { await supabase.auth.signOut({ scope: 'local' }).catch(() => {}); if (started) leave(); }
+/**
+ * Encerra a sessão neste aparelho. A saída local não depende de internet. Se mesmo assim ela falhar e a sessão continuar
+ * de pé, nada é apagado: a pessoa segue dentro, com os dados no aparelho, e é avisada.
+ */
+async function signOut() {
+  let still = false;
+  const alive = async () => { try { return !!(await supabase.auth.getSession()).data?.session; } catch (e) { return true; } };
+  try { const { error } = await supabase.auth.signOut({ scope: 'local' }); if (error) still = await alive(); } catch (e) { still = await alive(); }
+  if (still) { toast('Não foi possível sair agora. Nada foi apagado deste aparelho. Tente de novo.'); return; }
+  if (started) leave();
+}
 function start(user) {
   if (started && !DEMO && user !== USER) reset(); // entrou outra conta sem passar pela saída: nada da anterior fica na memória
-  if (started) return; reset(); started = true; USER = user; shell(true); $('#fab').innerHTML = '<span aria-hidden="true">+</span> Lançar';
+  if (started) return; reset(); started = true; USER = user; shell(true); themeColor(); $('#fab').innerHTML = '<span aria-hidden="true">+</span> Lançar';
   if (DEMO) buildDemo(); else { loadLocal(); applyExt(!!S.ext.todos, !!S.ext.shop); warnRejected(); }
   const h = location.hash.slice(1); S.view = VIEWS[h] ? h : 'semana'; render(); window.__hideSplash?.();
   if (!DEMO) initRemote(user).catch(() => {});
 }
-if (DEMO) { window.__realDemo = { tarefas: () => clone(S.ext.todos || []), regras: rememberedRules, descartados: rejected }; start(null); } // só na demonstração: deixa o roteiro de conferência ver o Aranda simulado
+// `cru` põe documentos na memória SEM passar pelo conferente (só existe na demonstração): é como o roteiro prova que a tela
+// escapa o que mostra mesmo se um dado ruim chegasse até ela.
+if (DEMO) { window.__realDemo = { tarefas: () => clone(S.ext.todos || []), regras: rememberedRules, descartados: rejected, cru: (docs) => { Object.entries(docs).forEach(([id, b]) => put(id, b)); render(); } }; start(null); } // só na demonstração: deixa o roteiro de conferência ver o Aranda simulado
 else if (!supabase) { shell(false); $('#main').innerHTML = `<div class="login-wrap"><div class="card login"><div class="brand">${mark(64)}<h1>Configuração pendente</h1></div><p class="muted">Falta informar o projeto Supabase em web/.env. Veja o README.</p></div></div>`; window.__hideSplash?.(); }
 else supabase.auth.onAuthStateChange((ev, s) => { if (s) start(s.user.id); else if (ev === 'SIGNED_OUT') leave(); else if (ev === 'INITIAL_SESSION') showLogin(); });

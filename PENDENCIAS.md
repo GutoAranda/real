@@ -1,76 +1,105 @@
 # Pendências do Real
 
-Auditoria de 21/12/2026, feita no modo demonstração (`?demo`). Evidências: `npm test` (16 de 16 passam), `npm run build` (ok, JS de 284 kB), 30 capturas em `shots/auditoria/` (5 telas, 3 tamanhos, 2 temas) e um roteiro de uso (lançar, planejar, importar extrato) sem erro no console.
+Auditoria da rodada 1, feita em 21/12/2026 no modo demonstração (`?demo`), sobre o commit `d620d29` do branch `inicio`.
 
-Não verificado, por falta de acesso à conta: entrada com senha, sincronização com o Supabase, leitura e escrita reais no Aranda e no Manga, instalação no celular.
+O que eu mesmo rodei:
 
-## Escopo pedido
+- `npm test`: 31 de 31 passam.
+- Build de produção já pronto em `web/dist` (não refiz), servido na porta 4183.
+- `scripts/conferir-tela.cjs`: 21 conferências passam, sem erro no console.
+- `scripts/sync-dois-aparelhos.cjs`: passa (11 gravações, 1 recusada por `updated_at`).
+- Roteiro meu, independente: 5 telas, 3 tamanhos (390, 820, 1280 px), 2 temas. Sem rolagem lateral, sem erro no console, menor texto 12 px, nenhum alvo de toque abaixo de 44 x 44.
+- Teste da contagem dupla (B1) contra o código anterior: falha com 155,50 no lugar de 35,50. No código atual, passa.
 
-| Pedido do dono | Status | Evidência |
+Não verificado, por falta de acesso à conta: entrada com senha, Supabase de verdade, leitura e escrita reais no Aranda e no Manga, instalação no celular, leitor de tela.
+
+## Diferença entre relato e realidade (topo)
+
+1. **Houve envio ao GitHub.** Os relatos dizem "nada publicado", mas o registro do git mostra 4 envios para `origin/inicio`, o último às 18:15 UTC, até o commit `6b0bda0`. Isso inclui B1, B2 e B3. O `main` não foi tocado e os 3 commits mais novos (B4 a B7 e todo o front-end) estão só no aparelho. Quem enviou e com que autorização: não verificado. O dono precisa confirmar se foi a pedido dele.
+2. **Captura do valor de seis dígitos está coberta.** Em `conferir-seis-digitos-nome-longo-cel.png` a mensagem "Gasto registrado." fica em cima do número. O roteiro mede e passa, mas a imagem não serve de prova. Refazer a captura depois que a mensagem sumir.
+3. **"R$" do cartão principal está em Jost 400.** A ordem F2 pede Jost sempre em 500. Diferença pequena.
+
+## Ordens da rodada 1
+
+| Ordem | Status | Evidência |
 |---|---|---|
-| App parecido com o Aranda, para finanças | Parcial | Mesmas fontes (Jost e Figtree) e mesma conta. Cores, pesos de letra e layout de PC diferem (ver abaixo). |
-| Nome do app é Real | Parcial | Título, manifesto, README e textos dizem Real. O símbolo ainda é a moeda com "T" de Tostão: logo no topo, ícone da aba Semana, `icon.svg` e os 4 PNG (não foram refeitos). |
-| Revisar todo o design, bem parecido com o Aranda | Faltando | Paleta azul-noite e dourado, o Aranda usa calcário, basalto e verde. Títulos em peso 600 e 700, o Aranda usa 500. Tamanhos em px, o Aranda em rem. |
-| Funcionar em celular, tablet e PC | Parcial | Sem estouro lateral em nenhum tamanho. Em 820 e 1280 px o app é uma coluna de celular de 520 px no meio da tela; o Aranda tem barra lateral e várias colunas a partir de 900 px. |
-| Planejar por semana | Feito | Tela Semana: "Livre nesta semana", por dia, gasto e reservado; navegação entre semanas; dia de início configurável. |
-| Lançar na hora | Feito | Botão +: valor e grupo. No roteiro, o livre caiu de R$ 57,93 para R$ 32,43 após lançar R$ 25,50. |
-| Importar extrato para conferir | Feito | CSV fictício de 2 linhas lido, grupo sugerido, duplicado desmarcado (testes 14 a 16). Só testado com arquivos fictícios. |
-| Gastos do dia a dia | Feito | Lançamentos e "Para onde foi" por grupo. Falta busca e visão de semanas ou meses anteriores lado a lado. |
-| Contas fixas e assinaturas | Feito | Tela Fixas com "pago" por mês. Sem aviso de vencimento. |
-| Parcelas e dívidas | Parcial | Parcela N de M, término e saldo. Dívida com juros, sem número fixo de parcelas ou fatura de cartão não são tratadas. |
-| Metas de reserva | Feito | Valor, prazo ou valor por mês, depósitos e previsão de chegada. |
-| Aranda: criar atividade na rotina com custo planejado | Parcial | No demo, cria, reserva o valor e conclui. Escrita real na tabela `todos` não verificada. O Aranda não mostra o custo nem sabe do Real. Tarefas repetidas (`todo_recurring`) e horário (`todo_plan`) são ignorados. |
-| Integrar com o Manga | Parcial | Lê a lista de compras e cria "Ida ao mercado" com valor estimado (só leitura). O Manga não mostra nem recebe nada do Real. |
-| App irmão, mesma conta | Não verificado | Código usa o mesmo projeto Supabase; SQL de `real_docs` pronto, ainda não rodado pelo dono. |
-| Recursos de apps similares do mercado | Faltando | Nenhuma pesquisa registrada no repositório. |
-| Mudanças no Aranda e no Manga | Faltando | Os dois repositórios estão sem alteração e sem branch novo. |
-| Guardar os agentes para outros projetos | Parcial | 7 definições em `.claude/agents/` e o fluxo em `.claude/workflows/`. Em commit (570e09a), mas só neste repositório; para outros projetos é preciso copiar a pasta. |
+| B1 Extrato reconhece fixas | Feito | Teste falha antes (155,50) e passa depois; no demo, linha casada marca a fixa e o livre só desce R$ 18,50. |
+| B2 Sincronização segura | Feito, sem prova no servidor real | Teste dos dois aparelhos passa; simulação em navegador passa; sem SQL novo. Filtro por `updated_at` no Supabase de verdade não verificado. |
+| B3 Cópia de segurança | Feito | 4 testes em `backup.test.js`: ida e volta idêntica, arquivo estranho recusado, CSV. |
+| B4 Vencimentos da semana | Feito | Teste cobre mês curto, semana em dois meses e fixa paga. |
+| B5 Compra parcelada | Feito | R$ 100,00 em 3 vezes soma 100,00; no demo, 33,34 sai da semana. |
+| B6 Sobra e estouro (só a conta) | Feito | Teste cobre os três destinos e o estouro; os 16 testes antigos seguem passando. Tela fica para a rodada 2. |
+| B7 Higiene | Feito | `git status` limpo; `shots/` ignorada; este arquivo em commit. |
+| F1 Marca Real | Feito | Nenhum "Tost" nem moeda com "T" no código; SVG iguais aos do DESIGN.md; 4 PNG nos tamanhos certos; `shots/marca-tamanhos.png`. |
+| F2 Variáveis, fontes e escala | Feito, com um desvio | Sem cor fora das variáveis; menor texto 12 px; botões em Figtree. Desvio: "R$" em Jost 400. |
+| F3 Estrutura e navegação | Feito | Barra de baixo com 4 destinos até 899 px; barra lateral de 248 px a partir de 900; `aria-current` no ativo; sem `#scroll`. |
+| F4 Componentes | Feito | Alvos de 44 x 44 medidos por dois roteiros; folha de 560 px centralizada no PC; capturas das folhas nos 3 tamanhos e 2 temas. |
+| F5 Telas e microtextos | Feito, com uma prova fraca | Roteiro acha os textos da tabela; estourada, primeiro uso e vazios capturados. Captura dos seis dígitos coberta (item 2 acima). |
+| F6 "Feito" só conclui ao salvar | Feito | Roteiro: fechar a folha deixa a tarefa aberta; salvar e "Não gastei" concluem. |
+| F7 Desfazer e confirmação | Feito | Roteiro nos 4 tipos; "Desfazer" visível depois de 6 s; item volta idêntico. |
+| F8 Acessibilidade das folhas | Feito | `role="dialog"` com título, foco no primeiro campo, Tab preso, Esc e fundo fecham, foco volta. Leitor de tela real não verificado. |
+| F9 Recursos do mercado (a, b, c, d) | Feito | Os quatro exercitados no demo em 390 e 1280 px, com o livre conferido. |
+| F10 Conferência final | Parcial | 114 capturas `depois-*`, testes e build ok. A parte "sem push" não se sustenta (item 1 acima). |
+
+## Pedido original do dono
+
+| Pedido | Status | Evidência ou o que falta |
+|---|---|---|
+| Nome Real, com marca, símbolo e ícone | Feito, falta aprovar | Símbolo novo em todo lugar. Falta o dono aprovar pelas capturas e ver o ícone instalado no celular. |
+| Revisar todo o design, bem parecido com o Aranda | Feito, falta aprovar | Paleta, fontes, pesos e estrutura do Aranda aplicados. Falta comparação lado a lado com o Aranda aberto (ele exige conta) e a aprovação do dono. |
+| Celular, tablet e PC, claro e escuro | Feito | Capturas nos 3 tamanhos e 2 temas. |
+| Melhorias de front-end, back-end, design e projeto | Parcial | Rodada 1 entregue. Falta revisão de segurança, QA independente e os itens do backlog abaixo. |
+| Recursos de apps similares do mercado | Parcial | Quatro recursos entraram (F9). Não há lista escrita no repositório com o que foi avaliado e o motivo de cada decisão. |
+| Mudanças no Aranda e no Manga | Faltando | Os dois repositórios seguem sem alteração e sem branch novo. |
+| Aranda: atividade na rotina com custo | Parcial | Funciona no demo. Escrita real em `todos` não verificada. O Aranda não mostra o custo. |
+| Integração com o Manga | Parcial | Só leitura da lista de compras. O Manga não recebe nada do Real. |
+| Planejar por semana, lançar na hora, importar extrato | Feito | Telas e testes. Extrato só testado com arquivos fictícios. |
+| Fixas, assinaturas, parcelas | Feito | Inclui vencimentos da semana e compra parcelada. |
+| Dívidas | Parcial | Dívida com juros e fatura de cartão não são tratadas. |
+| Metas de reserva | Feito | Sem mudança de função nesta rodada. |
 
 ## Backlog (em ordem)
 
 Precisa:
 
-1. Troca de nome em commit: feito durante a auditoria (commit 570e09a no branch `inicio`). Resta só este arquivo fora de commit.
-2. Marca Real: símbolo, logo e ícones. Dono: marketing e design, depois front-end. Aceite: nenhum "T" no topo, na barra, no `icon.svg` nem nos PNG (192, 512, mascarável, apple); legível em 16 px e nos dois temas.
-3. Sistema visual alinhado ao Aranda. Dono: marketing e design define, front-end aplica. Aceite: tabela de cores, tamanhos e pesos lado a lado com `styles.css` do Aranda; capturas antes e depois nos 3 tamanhos e 2 temas.
-4. Layout de tablet e PC. Dono: front-end. Aceite: a partir de 900 px, navegação lateral e conteúdo em mais de uma coluna, como no Aranda; folhas viram janela central.
-5. Áreas de toque e leitura. Dono: front-end. Aceite: nenhum botão abaixo de 44 px (hoje: caixa "pago" 26x26, botões pequenos 36, título da meta 29); nenhum texto abaixo de 13 px (hoje 12 na tela Semana).
-6. "Feito" só conclui a tarefa no Aranda depois de salvar o valor. Dono: front-end. Aceite: abrir "Feito" e fechar a folha não altera a tarefa. Hoje conclui antes de confirmar.
-7. Confirmação ou desfazer ao excluir lançamento, fixa, meta e grupo. Dono: front-end. Aceite: toda exclusão pode ser desfeita.
-8. Acessibilidade das folhas. Dono: front-end. Aceite: foco preso na folha aberta, volta ao botão de origem ao fechar, avisos lidos por leitor de tela.
-9. Sincronização segura entre aparelhos. Dono: back-end. Aceite: teste que mostra que editar o mesmo mês em dois aparelhos não apaga lançamentos (hoje o documento inteiro é sobrescrito); `updated_at` usado na leitura.
-10. Cópia de segurança. Dono: back-end. Aceite: exportar e importar todos os dados em arquivo, testado com dados fictícios.
-11. Aranda mostra o custo. Dono: front-end, em branch novo do Aranda, por ordem do CEO. Aceite: tarefa com custo exibe o valor e um atalho para o Real; testes do Aranda passam.
-12. Manga e Real nos dois sentidos. Dono: front-end, em branch novo do Manga, por ordem do CEO. Aceite: a lista de compras mostra o valor reservado da ida; ao concluir a compra, o valor pago chega ao Real.
-13. Atalho entre os três apps. Dono: front-end. Aceite: de cada app se chega aos outros dois em um toque.
-14. Pesquisa de mercado com decisão. Dono: CEO. Aceite: lista de recursos avaliados, cada um com "entra", "depois" ou "não", e o motivo.
-15. Revisão de segurança e privacidade. Dono: segurança. Aceite: regras de acesso do SQL revisadas, saída da conta limpa os dados do aparelho, descrição de extrato tratada como dado pessoal.
-16. Teste completo. Dono: QA. Aceite: roteiro automático no demo cobrindo as 5 telas e as folhas, nos 3 tamanhos e 2 temas, sem erro no console.
+1. Dono confirma os envios para `origin/inicio`. Dono: o dono. Aceite: resposta registrada aqui.
+2. Aprovação visual. Dono: o dono. Aceite: símbolo, paleta e layout de PC aprovados pelas capturas `depois-*`.
+3. Fechamento da semana na tela (a conta do B6 está pronta). Dono: front-end. Aceite: semana encerrada pede destino da sobra; os três destinos e o estouro conferidos no demo.
+4. Aranda mostra o custo. Dono: front-end, em branch novo do Aranda. Aceite: tarefa com custo exibe o valor e um atalho para o Real; testes do Aranda passam.
+5. Manga e Real nos dois sentidos. Dono: front-end, em branch novo do Manga. Aceite: a lista mostra o valor reservado; ao concluir a compra, o valor pago chega ao Real.
+6. Atalho entre os três apps. Dono: front-end. Aceite: de cada app se chega aos outros dois em um toque.
+7. Revisão de segurança e privacidade. Dono: segurança. Aceite: ids vindos de "Restaurar de arquivo" escapados no HTML (hoje vão sem escape); regras de acesso do SQL revistas; saída da conta limpa os dados do aparelho.
+8. Pesquisa de mercado escrita. Dono: CEO. Aceite: lista de recursos avaliados, cada um com "entra", "depois" ou "não", e o motivo.
+9. QA independente. Dono: QA. Aceite: o roteiro roda por alguém que não escreveu a tela; captura dos seis dígitos refeita.
+10. Respiro do "+ Lançar" no celular. Dono: design decide, front-end aplica. Aceite: no fim da rolagem o botão não cobre o último cartão (hoje cobre nas capturas da Semana).
+11. Dois botões verdes no PC ("+ Lançar" e o principal do cabeçalho). Dono: design. Aceite: decisão registrada no DESIGN.md.
+12. "R$" do cartão principal em Jost 500. Dono: front-end.
+13. Sincronização: duas edições do mesmo item. Dono: back-end. Aceite: depósitos na mesma meta em dois aparelhos se somam; "pago" de meses diferentes na mesma fixa não se perde. Hoje vence a edição mais recente inteira.
+14. Campo `task` na fixa (criado pelo front-end). Dono: back-end. Aceite: confirmado que passa pela mescla sem perda.
 
 Seria bom (decisão do CEO):
 
-17. Aviso de conta a vencer (o `sw.js` já recebe notificações, mas nada as envia).
-18. Dívida com juros e fatura de cartão.
-19. Tarefas repetidas do Aranda com custo (ex.: toda semana).
-20. Fechamento da semana: resumo e o que fazer com a sobra ou o excesso.
-21. Histórico: comparar semanas e meses, busca de lançamentos.
-22. Reduzir o JS de 284 kB (a maior parte é a biblioteca do Supabase).
+15. Aviso de conta a vencer por notificação.
+16. Dívida com juros e fatura de cartão.
+17. Tarefas repetidas do Aranda com custo.
+18. Histórico: comparar semanas e meses, busca de lançamentos.
+19. Poda das marcas de exclusão da sincronização.
+20. Reduzir o JS (310 kB; a maior parte é a biblioteca do Supabase).
 
 ## Riscos
 
-- Tudo que toca a conta real está sem verificação. O primeiro uso pode revelar erro de permissão, principalmente a criação de tarefas no Aranda.
-- O Real escreve na tabela `todos` do Aranda. Um erro ali afeta a rotina do dono.
-- Mudar o Aranda e o Manga é mexer em apps em uso; exige branch, testes dos próprios apps e aprovação.
-- Sincronização por documento inteiro: uso em dois aparelhos ao mesmo tempo pode perder lançamentos.
+- Tudo que toca a conta real está sem verificação. O primeiro uso pode revelar erro de permissão, principalmente ao criar tarefa no Aranda.
+- A sincronização nova nunca rodou contra o Supabase de verdade. Se o filtro por `updated_at` não bater, ela grava sem a conferência depois de 3 tentativas (ainda mesclada).
+- A sincronização confia no relógio de cada aparelho.
+- "Restaurar de arquivo" aceita ids de fora do app, e eles vão para o HTML sem escape.
+- Mudar o Aranda e o Manga é mexer em apps em uso: exige branch, testes dos próprios apps e aprovação.
 - Importação só testada com arquivos fictícios; o formato do banco do dono pode não ser lido.
-- Troca de paleta e de layout é grande; sem aprovação por capturas, há risco de retrabalho.
-- "Perfeito" não tem critério. Proposta: pronto é quando os itens 1 a 16 tiverem o aceite cumprido.
 
 ## Depende do dono
 
-- Rodar `supabase/2026-12-21-real.sql` no SQL Editor do projeto.
-- Criar o repositório no GitHub, ativar o Pages e publicar (ninguém aqui tem acesso de escrita).
-- Aprovar por capturas: símbolo e ícone, nova paleta, layout de PC.
-- Autorizar e publicar as mudanças no Aranda e no Manga.
-- Testar com a conta real e com um extrato do próprio banco, sem enviar o arquivo a ninguém.
-- Dizer se cartão de crédito e dívida com juros entram nesta rodada.
+- Confirmar se os envios para `origin/inicio` foram a pedido dele.
+- Aprovar por capturas: símbolo e ícone, paleta, layout de PC.
+- Testar com a conta real em dois aparelhos: um lançamento feito num aparece no outro ao reabrir.
+- Testar um extrato do próprio banco, sem enviar o arquivo a ninguém.
+- Autorizar e publicar as mudanças no Aranda e no Manga quando existirem.
+- Dizer se cartão de crédito e dívida com juros entram.
