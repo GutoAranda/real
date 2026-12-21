@@ -433,7 +433,9 @@ function render() {
   });
   $('#fab').hidden = S.view === 'mes' || !$('#sheet').hidden;
 }
-function go(v) { S.view = VIEWS[v] ? v : 'semana'; try { history.replaceState(null, '', `${location.search}#${S.view}`); } catch (e) { location.hash = S.view; } render(); scrollTo(0, 0); }
+/** O endereço acompanha a tela (#semana, #planos…). Com um "voltar" do app ainda a caminho, espera ele chegar (popstate). */
+function syncHash() { if (HSKIP || location.hash.slice(1) === S.view) return; try { history.replaceState(history.state, '', `${location.search}#${S.view}`); } catch (e) { /* sem histórico: a tela muda do mesmo jeito */ } }
+function go(v) { S.view = VIEWS[v] ? v : 'semana'; syncHash(); render(); scrollTo(0, 0); }
 let tt, TACT = null;
 /** Mensagem rápida, em cima. Com `act` ({ label, fn }) ganha um botão (ex.: Desfazer) e fica mais tempo na tela. */
 function toast(m, act) {
@@ -452,14 +454,14 @@ let SH = null, OPENER = null;
 // histórico (HIST); fechar pelo app desfaz essa entrada (HSKIP conta os "voltar" que o próprio app pediu).
 let HIST = false, HSKIP = 0;
 // Toque repetido: quem toca duas vezes em "Salvar" não pode acertar o que está embaixo da folha (a barra, o "+ Lançar").
-// LASTP é o último clique de ponteiro (onde e quando); GUARD, onde e quando um clique fechou a folha. Fechar pelo teclado
-// ou pelo "voltar" não arma a guarda. Ver o ouvinte de clique.
+// LASTP é o último clique de ponteiro (onde e quando); GUARD, onde e quando um clique fechou a folha (o "Salvar" envia o
+// formulário logo depois do clique, por isso a folga de 80 ms). Fechar pelo teclado ou pelo "voltar" não arma a guarda.
 let LASTP = null, GUARD = null;
-addEventListener('click', (e) => { if (!e.detail) return; LASTP = { x: e.clientX, y: e.clientY }; setTimeout(() => { LASTP = null; }, 0); }, true); // vale só enquanto este clique é tratado
+addEventListener('click', (e) => { LASTP = e.detail ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; }, true);
 /** Abre (ou redesenha) a folha. O corpo rola; o rodapé, com o botão principal, fica sempre à vista. */
 function sheet({ title, body, foot = '', form = '', full = false, focus = '' }) {
   const s = $('#sheet'), was = !s.hidden, k = was ? fkey(document.activeElement) : null;
-  if (!was) { OPENER = fkey(document.activeElement); try { history.pushState({ sheet: 1 }, ''); HIST = true; } catch (e) { HIST = false; } }
+  if (!was) { OPENER = fkey(document.activeElement); if (!HSKIP) pushSheet(); } // com um "voltar" do app ainda a caminho, a entrada é criada quando ele chegar (popstate)
   const tag = form ? 'form' : 'div';
   s.innerHTML = `<div class="modal ${full ? 'full' : ''}" role="dialog" aria-modal="true" aria-labelledby="sh-t"><div class="m-head"><h2 id="sh-t">${title}</h2><button type="button" class="ico" data-a="close" aria-label="Fechar">${IC.x}</button></div><${tag} class="m-form" ${form ? `data-f="${form}" novalidate` : ''}><div class="m-body">${body}</div>${foot ? `<div class="m-foot">${foot}</div>` : ''}</${tag}></div>`;
   s.hidden = false; $('#app').inert = true; document.body.classList.add('locked'); $('#fab').hidden = true;
@@ -467,15 +469,19 @@ function sheet({ title, body, foot = '', form = '', full = false, focus = '' }) 
   const el = (focus && $(focus)) || $('#sheet .m-body input:not([readonly]), #sheet .m-body select') || $('#sheet .m-foot .btn') || $('#sheet [data-a="close"]');
   el?.focus(); if (focus && el?.select) el.select();
 }
-function closeSheet(fromBack = false) {
+function closeSheet(fromBack = false, byKey = false) {
   const s = $('#sheet'); if (s.hidden) return;
   s.hidden = true; s.innerHTML = ''; SH = null; $('#app').inert = false; document.body.classList.remove('locked');
-  GUARD = LASTP ? { t: performance.now(), x: LASTP.x, y: LASTP.y } : null; // só se foi este clique que fechou
+  GUARD = !fromBack && !byKey && LASTP && performance.now() - LASTP.t < 80 ? { t: performance.now(), x: LASTP.x, y: LASTP.y } : null; // só se foi um clique que fechou
   if (HIST) { HIST = false; if (!fromBack) { HSKIP++; try { history.back(); } catch (e) { HSKIP--; } } }
   const k = OPENER; OPENER = null; render();
   if (!refocus(k)) { const h = $('#main h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
 }
-addEventListener('popstate', () => { if (HSKIP > 0) { HSKIP--; return; } if (!$('#sheet').hidden) closeSheet(true); });
+function pushSheet() { try { history.pushState({ sheet: 1 }, ''); HIST = true; } catch (e) { HIST = false; } }
+addEventListener('popstate', () => {
+  if (HSKIP > 0) { HSKIP--; if (!HSKIP) { if (started) syncHash(); if (!$('#sheet').hidden && !HIST) pushSheet(); } return; } // o "voltar" pedido pelo app chegou; se outra folha abriu nesse meio-tempo, ela ganha a entrada dela agora
+  if (!$('#sheet').hidden) closeSheet(true);
+});
 const focusables = () => [...document.querySelectorAll('#sheet button, #sheet input, #sheet select, #sheet textarea')].filter((el) => !el.disabled && el.offsetParent !== null);
 /** Rodapé das folhas de edição: Salvar e, se o item já existe, Apagar com a confirmação ali mesmo. */
 const saveFoot = (del, label = 'Salvar') => `<div class="normal stack tight"><button class="btn primary block" type="submit">${label}</button>${del ? `<div class="extra">${del.more || ''}<button type="button" class="btn sm danger" data-a="askdel">${del.label || 'Apagar'}</button></div>` : ''}</div>${del ? `<div class="confirm" hidden><p><b>${del.q}</b>${del.note ? ` ${del.note}` : ''}</p><div class="acts"><button type="button" class="btn" data-a="canceldel">Cancelar</button><button type="button" class="btn danger" data-a="${del.a}">${del.label || 'Apagar'}</button></div></div>` : ''}`;
@@ -854,7 +860,7 @@ const FORMS = {
 };
 document.addEventListener('click', (ev) => {
   // Segundo toque no mesmo lugar logo depois de a folha fechar (toque duplo em "Salvar"): não vale para o que ficou embaixo.
-  if (GUARD && ev.detail && performance.now() - GUARD.t < 500 && Math.hypot(ev.clientX - GUARD.x, ev.clientY - GUARD.y) < 30) { ev.preventDefault(); return; }
+  if (GUARD && ev.detail && !ev.target.closest?.('#sheet') && performance.now() - GUARD.t < 500 && Math.hypot(ev.clientX - GUARD.x, ev.clientY - GUARD.y) < 30) { ev.preventDefault(); return; }
   const el = ev.target.closest('[data-a]'); if (!el) { if (ev.target.id === 'sheet') closeSheet(); return; }
   if (el.disabled || el.getAttribute('aria-busy') === 'true') return;
   if (SH?.busy && el.closest('#sheet') && el.dataset.a !== 'close') return; // a folha espera a rede: só dá para fechar
@@ -882,7 +888,7 @@ document.addEventListener('change', async (ev) => {
 // Folha aberta: Esc fecha e o Tab dá a volta dentro dela (o resto da página fica inerte).
 addEventListener('keydown', (e) => {
   if ($('#sheet').hidden) return;
-  if (e.key === 'Escape') { e.preventDefault(); closeSheet(); return; }
+  if (e.key === 'Escape') { e.preventDefault(); closeSheet(false, true); return; }
   if (e.key !== 'Tab') return;
   const f = focusables(); if (!f.length) return;
   const i = f.indexOf(document.activeElement);

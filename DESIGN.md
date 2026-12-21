@@ -573,3 +573,28 @@ aparecem depois que você confere um extrato.", sem botão.
 - Esquecer um: o item sai da lista, a folha continua aberta e a mensagem rápida "Grupo esquecido." traz
   "Desfazer". Esquecer todos: a folha fecha, "Todos os grupos lembrados foram esquecidos." com "Desfazer".
 - Lista vazia dentro da folha: "Nenhuma descrição lembrada.", sem rodapé.
+
+## 14. Acréscimos da implementação (rodada 2)
+
+Decididos ao implementar, com os tokens já existentes. Ficam valendo até o design rever.
+
+- **Compra parcelada travada:** título da folha "Editar compra parcelada"; no topo, `.banner` de informação com a
+  explicação; campo travado com contorno tracejado, fundo transparente e texto `--muted`; o seletor de tipo não
+  aparece; o foco entra no primeiro campo que dá para mudar. Botão de apagar: "Apagar a compra". Confirmações:
+  "Apagar esta compra parcelada? Saem este lançamento e as parcelas que estão em Fixas." (pelo lançamento) e
+  "…Saem as parcelas e o lançamento da 1ª parcela, que está na semana da compra." (por Fixas).
+- **"Quanto custou?":** sem o seletor Gasto / Entrada extra (é sempre gasto).
+- **Guardar e retirar:** seletor `.seg` "Guardar / Retirar" na folha; título "Guardar em {meta}" ou "Retirar de
+  {meta}"; apoio "Guardado hoje: R$ …"; retirada maior que o guardado: "Só há R$ … guardados nesta meta." No cartão,
+  "Retirar" é botão pequeno comum e só aparece com valor guardado.
+- **Fechamento com estouro levado adiante:** "R$ 42,07 descontados da próxima semana." (cartão e mensagem rápida).
+- **Sair com alteração não enviada:** folha "Sair sem enviar?", aviso de atenção "Há N alterações que ainda não
+  foram para a conta. Sair apaga a cópia deste aparelho: o que não foi enviado se perde.", botão principal "Ficar"
+  e botão de perigo "Sair mesmo assim". Falha ao sair: "Não foi possível sair agora. Nada foi apagado deste
+  aparelho. Tente de novo."
+- **Extrato, linha com problema:** etiqueta neutra "não entra" antes do motivo; caixa de marcar desativada.
+- **Entrada:** "Informe o e-mail.", "Confira o e-mail: falta o @ ou o final.", "Informe a senha.", embaixo do campo.
+- **Grupo repetido:** "Já existe um grupo com esse nome." (não diferencia maiúsculas).
+- **Datas:** campo de data de 5 anos atrás a 5 à frente (prazo de meta: até 30); fora disso, "Informe uma data
+  entre AAAA e AAAA."
+- **Mercado (Planos):** rótulo em cima, campo e "Salvar" na mesma linha, os dois com 48; erro embaixo da linha.

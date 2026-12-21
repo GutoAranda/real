@@ -86,6 +86,7 @@ npm test
 
 Abra com `?demo` no endereço para ver o app com dados fictícios, sem entrar na conta e sem salvar nada.
 `?demo=vazio` mostra o primeiro uso, sem nada cadastrado.
+`?demo&lento` faz o Aranda simulado demorar a responder (para conferir os botões que esperam a rede).
 
 Conferência da interface (com o site gerado e servido em outra aba do terminal):
 
@@ -97,6 +98,8 @@ node scripts/sync-dois-aparelhos.cjs 4517      # dois aparelhos contra um servid
 node scripts/troca-de-conta.cjs 4517           # duas contas no mesmo navegador: nada de uma vai para a outra
 node scripts/conferir-compra-parcelada.cjs 4517 # compra parcelada: os dois lados andam juntos
 node scripts/abre-sem-rede.cjs 4517            # abre uma vez, corta a rede e recarrega
+node scripts/capturar.cjs 4517 depois          # capturas das 5 telas e das folhas, 3 tamanhos e 2 temas, em shots/
+node scripts/csp-hash.cjs --gravar             # regrava os hashes da política de conteúdo (depois de mexer num script em linha do index.html)
 ```
 
 O sistema visual (fontes, cores, componentes, textos) está em `DESIGN.md`; o símbolo, em `web/src/assets/`.
@@ -118,3 +121,13 @@ recebeu um PIX; ela vira a anotação do lançamento e pode ser apagada ou edita
 financeiros reais no repositório.
 
 O Real organiza o seu dinheiro; não é consultoria financeira nem de investimentos.
+
+## Política de conteúdo
+
+`web/index.html` traz uma política de conteúdo (`Content-Security-Policy`): só roda script do próprio site, os dois
+trechos em linha entram pelo hash, a rede só fala com o site e com o projeto Supabase (`VITE_SUPABASE_URL`), sem
+objeto e sem `base`. Quem mudar um script em linha roda `node scripts/csp-hash.cjs --gravar`; o teste
+`web/src/csp.test.js` falha se esquecer. Na tela, todo dado passa por `esc()` (texto e atributo) ou `int()`/`pct()`
+(número) antes de entrar no HTML; `scripts/conferir-tela.cjs` (passo 8) prova isso com uma cópia fictícia maliciosa.
+`frame-ancestors` não funciona em `<meta>`: para impedir o app dentro de moldura de outro site seria preciso
+cabeçalho do servidor, que o GitHub Pages não deixa configurar.
