@@ -9,6 +9,14 @@ código de um lado? Muda este arquivo no mesmo commit.
 Escrito em 21/12/2026, sobre o branch `inicio` do Real, o `main` do Aranda (`9d3ca8d`) e o `claude/manga-inicial`
 do Manga (`e4b5c66`). Nos caminhos abaixo, `web/src/...` sem outro nome é do Real.
 
+## Decisão do dono: os três apps ficam no mesmo endereço
+
+Confirmado pelo dono em 21/12/2026: Real, Aranda e Manga serão publicados no mesmo endereço do GitHub Pages, cada um numa pasta. Consequências que valem para os três:
+
+- Os três compartilham o armazenamento do navegador e a sessão. Ao sair de um app, ele limpa também as chaves locais dos outros dois.
+- Uma falha que permita executar código em um app alcança os dados dos três. Validação e escape de tudo que entra de fora valem com o mesmo rigor nos três.
+- Os atalhos entre os apps usam caminho relativo ao mesmo endereço, vindo de configuração.
+
 ## 1. O que o Real faz nos dados dos vizinhos
 
 ### Aranda: tabela `todos` (id bigint, user_id, date, text, done, created_at)
