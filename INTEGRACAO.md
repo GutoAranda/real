@@ -1,0 +1,118 @@
+# Contrato entre Real, Aranda e Manga
+
+Os três apps usam a **mesma conta** e o **mesmo projeto Supabase**. Este arquivo diz, linha por linha, o que cada um
+lê e escreve nos dados do outro, o que cada um guarda no aparelho e o que ainda não foi conferido na conta de verdade.
+
+Regra geral: cada app é dono dos próprios dados. Tocar no dado do vizinho só pelo que está escrito aqui. Mudou o
+código de um lado? Muda este arquivo no mesmo commit.
+
+Escrito em 21/12/2026, sobre o branch `inicio` do Real, o `main` do Aranda (`9d3ca8d`) e o `claude/manga-inicial`
+do Manga (`e4b5c66`). Nos caminhos abaixo, `web/src/...` sem outro nome é do Real.
+
+## 1. O que o Real faz nos dados dos vizinhos
+
+### Aranda: tabela `todos` (id bigint, user_id, date, text, done, created_at)
+
+| # | O que o Real faz | Campos | Onde está |
+|---|---|---|---|
+| A1 | **Lê** as tarefas dos últimos 45 dias, ao entrar e sempre que o app volta para a frente | `id, date, text, done` | `web/src/app.js`, `loadExt` |
+| A2 | Confere o formato do que leu antes de usar ou guardar (id numérico ou de texto simples, data que existe, texto até 200) | os mesmos | `web/src/app.js`, `cleanExt`; `web/src/backup.js`, `idTarefa` |
+| A3 | **Cria** uma tarefa quando você planeja uma atividade com custo e deixa marcado "Criar também como tarefa" | grava `text` (até 200), `date`, `done: false`; `user_id` e `id` vêm do banco | `web/src/app.js`, `createTodo`, chamada por `commitPlan` |
+| A4 | **Cria** a tarefa "Pagar X" a partir de uma fixa que vence na semana | os mesmos de A3; o id da tarefa fica em `fixed.items[].task[AAAA-MM]` | `web/src/app.js`, `createTodo`, chamada pela ação `duetask` |
+| A5 | **Conclui** a tarefa (`done: true`) quando o gasto planejado é salvo, quando você toca "Não gastei" ou quando marca a fixa como paga | atualiza só `done` | `web/src/app.js`, `finishTodo`, chamada por `commitEntry`, `pskip` e `pay` |
+| A6 | Acerta o planejado com a tarefa: nome e data seguem a tarefa; concluída lá, pede o valor aqui; sumiu de lá, avisa | nada é escrito no Aranda | `web/src/logic.js`, `reconcile`; `web/src/app.js`, `applyExt` |
+
+O Real **nunca** apaga tarefa, nunca muda texto ou data de tarefa existente e não toca em `user_settings`
+(`todo_plan`, `todo_recurring`) nem em nenhuma outra tabela do Aranda.
+
+### Manga: tabela `manga_docs`, documento `shop`
+
+| # | O que o Real faz | Campos | Onde está |
+|---|---|---|---|
+| M1 | **Lê** a lista de compras, ao entrar e sempre que o app volta para a frente | `data.items[]`: usa só `when`, `done` e `spent` | `web/src/app.js`, `loadExt` |
+| M2 | Joga fora o resto antes de guardar: nome do item, quantidade e categoria **não ficam** na memória nem no aparelho | fica `{ when, done, spent? }` | `web/src/app.js`, `shopItem` e `cleanExt` |
+| M3 | Cada data com item por comprar vira uma "ida ao mercado" reservada na semana, com valor estimado | nada é escrito no Manga | `web/src/logic.js`, `reconcile` e `marketEstimate` |
+| M4 | Quando os itens de uma data trazem `spent`, a soma aparece como sugestão em "Quanto custou?" | soma de `spent` por `when` | `web/src/logic.js`, `reconcile` (campo `spent` do planejado); `web/src/app.js`, ação `pdone` |
+
+O Real **não escreve nada** no Manga.
+
+## 2. O que Aranda e Manga vão ler do Real (`real_docs`)
+
+Ainda **não existe** no código dos vizinhos: é o combinado para as ordens deles. Eu não recebi o texto dessas ordens;
+o que está aqui é a proposta do lado do Real, para quem for mexer lá conferir antes.
+
+Tabela `real_docs` (`user_id`, `id`, `data` jsonb, `updated_at`), criada por `supabase/2026-12-21-real.sql`, com
+acesso por linha só para o dono. Como a conta é a mesma, Aranda e Manga já conseguem ler sem SQL novo.
+
+| # | Quem lê | O quê | Formato | Quem garante o formato no Real |
+|---|---|---|---|---|
+| R1 | Aranda | Custo planejado de uma tarefa | documento `plan`: em `data.items[]`, o item com `src: "aranda"` e `ref` igual ao `id` da tarefa. `v` = custo em reais; `entry` preenchido = já foi lançado; `skip: true` = "não gastei" | `web/src/app.js`, `commitPlan`; formato conferido em `web/src/backup.js`, `conferirDoc` (item `plano`) |
+| R2 | Aranda | Tarefa "Pagar X" ligada a uma fixa | documento `fixed`: em `data.items[]`, `task` é `{ "AAAA-MM": id da tarefa }`; `v` = valor; `paid["AAAA-MM"]` = data em que foi paga | `web/src/app.js`, ações `duetask` e `pay`; `conferirDoc` (item `fixa`) |
+| R3 | Manga | Valor reservado para uma ida ao mercado | documento `plan`: item com `src: "manga"` e `ref` igual à data (`when`, AAAA-MM-DD). `v` = valor reservado; `entry` preenchido = a compra já foi lançada no Real | `web/src/logic.js`, `reconcile`; `conferirDoc` (item `plano`) |
+| R4 | Manga (escreve no próprio documento) | Quanto custou a compra | no item comprado de `shop.items[]`, `spent`: número em reais, de 0 a 9.999.999,99. O Real soma os `spent` da mesma data. Para informar o total da ida de uma vez, grave o total em um item e deixe os outros sem o campo | lido em `web/src/app.js`, `shopItem`; somado em `web/src/logic.js`, `reconcile` |
+
+Regras para quem lê `real_docs`:
+
+- **Só leitura.** Os documentos do Real carregam carimbos de sincronização (`u`, `del`, `fu`) e são gravados com
+  conferência de `updated_at` (`web/src/logic.js`, `stampDoc` e `mergeDoc`; `web/src/app.js`, `flush`). Quem gravar
+  sem esse cuidado apaga dado ou ressuscita o que foi excluído. Se um dia o vizinho precisar escrever, o caminho é
+  escrever no documento dele e o Real ler (como em R4).
+- Item excluído não aparece em `items` (a marca fica em `del`). Ignore os campos `u`, `del` e `fu`.
+- Valores são números em reais com duas casas; datas são `AAAA-MM-DD`; meses, `AAAA-MM`.
+- O documento pode não existir (conta que nunca abriu o Real): trate como lista vazia.
+
+Sem SQL novo nesta rodada: nada aqui precisa de tabela, coluna ou regra de acesso além do que já existe.
+
+## 3. O que cada app guarda no aparelho
+
+| App | Chave | O que tem | O que acontece ao sair | Onde está |
+|---|---|---|---|---|
+| Real | `localStorage["real:v1"]` | cópia dos documentos (`cfg`, `fixed`, `goals`, `plan`, meses), o **id da conta** dona da cópia (`uid`) e, dos vizinhos, tarefas (`id, date, text, done`) e compras (`when, done, spent`) | **apagada** em toda saída (botão, sessão encerrada em outra aba, sessão vencida). Se outra conta entrar e achar uma cópia que não é dela, apaga sem usar | `web/src/app.js`: `cacheLocal`, `loadLocal`, `leave`, `reset` |
+| Real | `localStorage["real.theme"]` | tema claro ou escuro | fica (não é dado da conta) | `web/src/app.js`, ação `theme`; `web/index.html` |
+| Real | Cache Storage `real-v3` | arquivos do site (página, JS, CSS, fontes, ícones); nenhum dado | fica | `web/public/sw.js` |
+| Real | `localStorage["sb-…-auth-token"]` | sessão do Supabase | removida pela biblioteca ao sair | `web/src/app.js`, `signOut` |
+| Real | modo `?demo` | nada: não lê nem grava dados no aparelho | não se aplica | `web/src/app.js`, `cacheLocal` (primeira linha) e `start` |
+| Aranda | IndexedDB `treinos` (chaves com o id da conta na frente) | réplica de todas as tabelas e a fila de envio | o botão Sair apaga (avisa se há algo não enviado). Saída por outro caminho não apaga, mas a réplica é separada por conta | Aranda `web/src/data/local-db.js`, `wipe`; `web/src/api.js`, `wipeLocal`; `web/src/App.jsx`, `logout` |
+| Aranda | `treinos.theme`, `treinos.unit`, `treinos.rest`, `treinos.lembretes` | preferências, descanso em andamento, lembretes já tocados | ficam | Aranda `web/src/util.js`, `web/src/pages/Workout.jsx`, `web/src/components/PlanReminders.jsx` |
+| Manga | `localStorage["manga:v1"]` | perfil, dias, pesos, cozinha e lista de compras | o botão Sair apaga. **Saída por outro caminho não apaga, e a cópia não diz de que conta é** | Manga `web/src/app.js`, `cacheLocal`, `loadLocal`, ação `logout` |
+| Manga | `localStorage["manga.theme"]` | tema | fica | Manga `web/index.html` |
+
+A sessão do Supabase é uma só por navegador e por endereço. Publicados no mesmo domínio do GitHub Pages, os três
+apps compartilham a sessão: sair de um encerra a sessão dos outros. Não verificado em produção.
+
+## 4. Diferenças e riscos que eu achei lendo o código dos vizinhos
+
+Nada disto foi alterado nesta rodada. São decisões para o CEO.
+
+1. **Data da tarefa concluída.** O Aranda, ao concluir, grava `done: true` **e** `date = hoje`
+   (`web/src/data/store.js`, rota `PUT todos/:id`): a data passa a ser o dia em que foi feita. O Real grava só
+   `done: true` (A5). Tarefa concluída pelo Real fica no histórico do Aranda no dia planejado, não no dia em que
+   foi feita. Acerto sugerido: `finishTodo` gravar também `date`.
+2. **Tarefa aberta com mais de 45 dias.** O Aranda mantém a tarefa visível até ser resolvida, com a data antiga. O
+   Real só lê os últimos 45 dias (A1). Uma tarefa aberta mais antiga, com custo, aparece no Real como "não está
+   mais no Aranda". Acerto sugerido: ler "abertas, de qualquer data, mais as concluídas dos últimos 45 dias".
+3. **Tarefas que se repetem.** O Aranda cria a ocorrência do dia quando o app dele é aberto
+   (`todo_recurring`). O Real só enxerga a ocorrência depois disso; custo em tarefa repetida vale para uma
+   ocorrência só.
+4. **Aranda trabalha com réplica no aparelho.** Tarefa criada pelo Real só aparece no Aranda quando ele sincroniza.
+   E tarefa criada no Aranda sem rede só chega ao Real quando o Aranda enviar.
+5. **Manga não limpa a cópia em saída que não seja pelo botão**, e a cópia não guarda de que conta é: é a mesma
+   falha que o Real tinha (ordens M1 e M2 da segurança). Vale a mesma correção lá.
+6. **Regras apagadas e mapas.** Na mescla entre aparelhos, mapas (`cfg.rules`, `cfg.fixAlias`, `cfg.closes`) são
+   unidos; apagar é gravar `null` na chave. Se o outro aparelho aprender regras depois de você apagar uma e
+   sincronizar por último, a regra apagada pode voltar (vale o mapa mexido por último). Conhecido, não corrigido.
+
+## 5. O que não foi verificado na conta real
+
+Não há acesso à conta nem ao banco. Tudo abaixo foi conferido só com dados fictícios e servidor de mentira
+(`scripts/sync-dois-aparelhos.cjs`, `scripts/troca-de-conta.cjs`) ou no modo `?demo`:
+
+- Se `supabase/2026-12-21-real.sql` já foi rodado no projeto, e se as regras de acesso de `real_docs` estão ativas.
+- Criar e concluir tarefa em `todos` pelo Real (A3, A4, A5): permissão, valor padrão de `user_id`, formato do `id`.
+- Ler `manga_docs` pelo Real (M1) e o formato real de `shop.items` na conta do dono.
+- A conferência por `updated_at` na gravação (`flush`): depende de o banco devolver o carimbo no mesmo formato em que
+  foi lido.
+- O evento de saída do Supabase de verdade (sessão vencida, saída em outro aparelho) disparando a limpeza.
+- Abrir sem rede no endereço publicado (GitHub Pages, em subpasta) e depois de instalar no celular.
+- Nenhum extrato de banco de verdade foi usado: só arquivos fictícios.
+- R1 a R4 não existem no Aranda nem no Manga: são o combinado, não o que roda.

@@ -44,6 +44,22 @@ com o **Supabase** (mesmo projeto e mesma conta do Aranda e do Manga), na tabela
 
 O Real não altera nada no Manga; no Aranda, só cria e conclui tarefas.
 
+O contrato completo entre os três apps (o que cada um lê e escreve, o que fica no aparelho e o que ainda não foi
+conferido na conta de verdade) está em [INTEGRACAO.md](INTEGRACAO.md).
+
+## Cuidados com os dados
+
+- **O que entra é conferido.** Cópia restaurada, dados da conta e cópia do aparelho passam pelo mesmo validador
+  (`conferirDoc`, em `web/src/backup.js`). Na cópia, um item fora do formato recusa o arquivo inteiro; ao ler a conta
+  ou o aparelho, o item ruim é deixado de lado e o app segue.
+- **Valores e datas não são adivinhados.** `1,234.56`, `1e3` e data que não existe (31/02) são recusados com a
+  mensagem embaixo do campo; no extrato, a linha aparece como "com problema" e não vira lançamento.
+- **A cópia do aparelho é da conta que a gravou.** Sair apaga a cópia e a memória; outra conta que entrar no mesmo
+  navegador não herda nada. Do Manga ficam só a data da ida, se foi comprado e quanto custou.
+- **Grupos lembrados do extrato** guardam uma chave curta (até 40 caracteres) e nunca aprendem com PIX ou
+  transferência para pessoa.
+- **Sem internet**, o app abre depois de uma única visita (`web/public/sw.js`).
+
 ## Dois aparelhos
 
 Cada gravação lê o documento que está na conta, mescla **por item** e só então grava; nada é sobrescrito inteiro.
@@ -77,6 +93,10 @@ Conferência da interface (com o site gerado e servido em outra aba do terminal)
 npm run build && npx vite preview web --port 4517
 node scripts/conferir-tela.cjs 4517   # texto mínimo, área de toque, foco, desfazer, extrato, parcelas, cópia
 node scripts/gerar-icones.cjs         # refaz os PNG do ícone a partir de scripts/icone-app.svg
+node scripts/sync-dois-aparelhos.cjs 4517      # dois aparelhos contra um servidor de mentira
+node scripts/troca-de-conta.cjs 4517           # duas contas no mesmo navegador: nada de uma vai para a outra
+node scripts/conferir-compra-parcelada.cjs 4517 # compra parcelada: os dois lados andam juntos
+node scripts/abre-sem-rede.cjs 4517            # abre uma vez, corta a rede e recarrega
 ```
 
 O sistema visual (fontes, cores, componentes, textos) está em `DESIGN.md`; o símbolo, em `web/src/assets/`.
