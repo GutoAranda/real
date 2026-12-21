@@ -6,6 +6,7 @@ import {
   goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, holds, weekStart, payFixed, stampDoc, mergeDoc, sameDoc,
 } from './logic.js';
 import { parseStatement, prepare, importPlan } from './extrato.js';
+import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv } from './backup.js';
 
 /* ---------- utilidades ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -133,6 +134,20 @@ async function initRemote(user) {
   await loadExt(); if (!SH) render();
 }
 addEventListener('online', () => { if (col && dirty.size) flush(); });
+
+/* ---------- cópia de segurança: as regras estão em backup.js; estas três funções são o que a tela chama ---------- */
+const allDocs = () => Object.fromEntries(localIds().map((id) => [id, body(id)]));
+/** Texto da cópia completa (JSON), para baixar como arquivo. */
+function backupText() { return exportarTudo(clone(allDocs()), { quando: new Date().toISOString() }); }
+/** Restaura a partir do texto de uma cópia. Devolve { ok: true, n } ou { ok: false, erro }; recusada, nada muda. */
+function restoreBackup(text) {
+  const r = restaurar(text); if (!r.ok) return r;
+  const next = aplicarCopia(allDocs(), r.docs), ids = Object.keys(next);
+  ids.forEach((id) => put(id, next[id])); save(...ids); // save carimba: o que voltou vence exclusões antigas, o que saiu vira marca
+  return { ok: true, n: ids.length, feito: r.feito };
+}
+/** CSV dos lançamentos entre duas datas (AAAA-MM-DD, inclusivas; vazias = tudo). */
+function entriesCsv(de, ate) { return lancamentosCsv(allEntries(), { de, ate, grupos: groups() }); }
 
 /* ---------- Aranda e Manga ---------- */
 /** Lê as tarefas do Aranda e a lista de compras do Manga e acerta o que está planejado aqui. */
