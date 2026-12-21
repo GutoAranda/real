@@ -164,6 +164,21 @@ export function installmentPurchase({ total, n, d, name = '', g = '', day, newId
 }
 
 /**
+ * Por que uma compra parcelada não pode ser lançada, para a tela mostrar embaixo do campo certo:
+ * { field: 'v' | 'n' | 'd', msg }, ou null se pode. `n` precisa ser inteiro de 2 a 420 (use parseTimes para ler).
+ * Parcela que ficaria menor que R$ 0,01 tem motivo próprio.
+ */
+export function installmentProblem({ total, n, d }) {
+  const cents = Math.round(total * 100);
+  if (!Number.isFinite(cents) || cents <= 0) return { field: 'v', msg: 'Informe o valor total da compra.' };
+  if (total > MAX_MONEY) return { field: 'v', msg: 'O maior valor aceito é R$ 9.999.999,99.' };
+  if (!Number.isInteger(n) || n < 2 || n > 420) return { field: 'n', msg: 'Informe de 2 a 420 parcelas, em número inteiro.' };
+  if (cents < n) return { field: 'v', msg: 'Valor baixo demais para parcelar: cada parcela ficaria menor que R$ 0,01.' };
+  if (!isDate(d)) return { field: 'd', msg: 'Informe uma data que exista.' };
+  return null;
+}
+
+/**
  * Fixas que vencem na semana que contém `k`: [{ id, name, kind, v, d (data do vencimento), ym, paid, no, n }],
  * em ordem de data. Semana que cruza dois meses olha os dois; dia que não existe no mês (31 em mês de 30, 29 a 31 em
  * fevereiro) vence no último dia. Fixa pausada, parcela fora do prazo e primeira parcela já lançada na semana não entram.

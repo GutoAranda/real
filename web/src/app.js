@@ -4,7 +4,7 @@ import { supabase } from './supabase.js';
 import {
   dkey, pkey, addDays, mkey, r2, addMonths, monthsBetween, money, DEFAULT_GROUPS, isDate, isYm, monthDocId, MAX_MONEY, fixedIn, installmentNo, installmentLeft,
   goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, holds, weekStart, payFixed, stampDoc, mergeDoc, sameDoc,
-  weekDues, dueDate, installmentPurchase,
+  weekDues, dueDate, installmentPurchase, installmentProblem, moneyField, parseIntIn, parseDay, parseTimes,
 } from './logic.js';
 import { parseStatement, prepare, importPlan, matchFixed } from './extrato.js';
 import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv, conferirDoc, idTarefa } from './backup.js';
@@ -407,6 +407,7 @@ function valid(rules) {
   let first = null;
   for (const [sel, ok, msg] of rules) {
     const el = $(sel); if (ok || !el) continue;
+    if (!el.id) el.id = `fld-${Math.random().toString(36).slice(2, 8)}`;
     const p = document.createElement('p'); p.className = 'ferr'; p.id = `${el.id}-err`; p.setAttribute('role', 'alert'); p.textContent = msg;
     el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', p.id); el.parentElement.append(p); first ||= el;
   }
@@ -429,10 +430,12 @@ function drawEntry(focus = '') {
   foot: ask ? `<div class="banner warn" role="alert"><span>Parece ser a fixa <b>${esc(ask.name)}</b>, que vence ${relDate(ask.due)}. Ela já saiu da renda do mês: lançar de novo conta o mesmo dinheiro duas vezes.</span></div><button type="button" class="btn primary block" data-a="fixpay">Marcar ${esc(ask.name)} como paga</button><button type="button" class="btn block" data-a="fixno">Lançar mesmo assim</button>`
     : saveFoot(e.id ? { a: 'delentry', q: 'Apagar este lançamento?', note: e.inst ? 'As parcelas desta compra em Fixas também saem.' : '' } : null) });
 }
-function readEntry() { const e = SH.e; e.v = money($('#e-v').value); e.d = $('#e-d').value || today(); e.n = $('#e-n').value.trim(); if ($('#e-q')) e.q = Math.trunc(+$('#e-q').value) || 0; }
+// Valor e inteiros são lidos pelas funções únicas de logic.js (moneyField, parseTimes, parseDay): nada de adivinhar.
+function readEntry() { const e = SH.e; e.v = money($('#e-v').value); e.d = $('#e-d').value || today(); e.n = $('#e-n').value.trim(); if ($('#e-q')) e.q = parseTimes($('#e-q').value) ?? 0; }
 function commitEntry() {
   readEntry(); const e = SH.e, parc = !e.id && !e.pid && e.t !== 'in' && e.parc;
-  if (!valid([['#e-v', e.v > 0, 'Informe o valor.'], ['#e-d', isDate(e.d), 'Informe uma data que exista.'], ['#e-n', !parc || e.n, 'Informe o nome.'], ['#e-q', !parc || (e.q >= 2 && e.q <= 420 && e.v * 100 >= e.q), 'Informe de 2 a 420 parcelas.']])) return;
+  const a = moneyField($('#e-v').value), bad = parc && !a.err ? installmentProblem({ total: a.v, n: e.q, d: e.d }) : null, at = (f) => (bad?.field === f ? bad.msg : '');
+  if (!valid([['#e-v', !a.err && !at('v'), a.err || at('v')], ['#e-d', isDate(e.d) && !at('d'), 'Informe uma data que exista.'], ['#e-n', !parc || e.n, 'Informe o nome.'], ['#e-q', !at('n'), at('n')]])) return;
   if (parc) { // compra parcelada: a 1ª parcela sai da semana; as outras viram uma parcela em Fixas (a conta está em logic.js)
     const r = installmentPurchase({ total: e.v, n: e.q, d: e.d, name: e.n, g: e.g, newId: uid }); if (!r) { valid([['#e-v', false, 'Informe o valor.']]); return; }
     month(mkey(e.d)).entries.push(r.entry); if (r.fixed) S.fixed.items.push(r.fixed);
@@ -464,10 +467,10 @@ function drawPlan(focus = '') {
     ${isNew ? checkRow('toaranda', p.toAranda, 'Criar também como tarefa na Rotina do Aranda') : p.src === 'aranda' ? '<p class="small muted">O nome e a data vêm da tarefa no Aranda: mude por lá e o Real acompanha.</p>' : p.src === 'manga' ? '<p class="small muted">A data vem da lista de compras do Manga. O valor é uma estimativa que você pode ajustar.</p>' : ''}`,
   foot: saveFoot(p.id ? (p.src === 'livre' ? { a: 'delplan', q: 'Apagar este planejado?' } : { a: 'delplan', label: 'Tirar o custo', q: 'Tirar o custo deste item?', note: p.src === 'aranda' ? 'A tarefa continua no Aranda.' : 'A lista de compras continua no Manga.' }) : null) });
 }
-const readPlan = () => { const p = SH.p; p.name = $('#p-n').value.trim(); p.v = money($('#p-v').value); p.d = $('#p-d').value || today(); };
+const readPlan = () => { const p = SH.p; p.name = $('#p-n').value.trim(); p.v = Math.max(0, money($('#p-v').value)); p.d = $('#p-d').value || today(); };
 async function commitPlan() {
-  readPlan(); const p = SH.p; let warn = '';
-  if (!valid([['#p-n', p.name, 'Informe o nome.'], ['#p-d', isDate(p.d), 'Informe uma data que exista.']])) return;
+  readPlan(); const p = SH.p; let warn = ''; const cost = moneyField($('#p-v').value, { min: 0, empty: 0 }); // custo: vazio vale zero; negativo não existe
+  if (!valid([['#p-v', !cost.err, cost.err], ['#p-n', p.name, 'Informe o nome.'], ['#p-d', isDate(p.d), 'Informe uma data que exista.']])) return;
   if (p.id) { Object.assign(S.plan.items.find((x) => x.id === p.id), { v: p.v, g: p.g, ...(p.src === 'livre' ? { name: p.name, d: p.d } : {}) }); }
   else {
     const item = { id: uid(), src: 'livre', name: p.name, d: p.d, v: p.v, g: p.g };
@@ -487,15 +490,15 @@ function drawFixed() {
   sheet({ title: f.id ? 'Editar fixa' : 'Nova fixa', form: 'fixed', body: `
     <div class="chips" role="radiogroup" aria-label="Tipo">${[['conta', 'Conta'], ['assinatura', 'Assinatura'], ['parcela', 'Parcela ou dívida']].map(([k, l]) => `<button type="button" class="chip ${f.kind === k ? 'on' : ''}" data-a="fkind" data-k="${k}" role="radio" aria-checked="${f.kind === k}">${l}</button>`).join('')}</div>
     <label class="field">Nome<input class="inp" id="f-n" value="${esc(f.name)}" maxlength="60"></label>
-    <div class="grid2"><label class="field">${f.kind === 'parcela' ? 'Valor da parcela' : 'Valor por mês'}<input class="inp" id="f-v" inputmode="decimal" value="${inVal(f.v)}" placeholder="0,00" autocomplete="off"></label><label class="field">Dia do vencimento<input class="inp" id="f-d" type="number" inputmode="numeric" min="1" max="31" value="${f.day}"></label></div>
-    ${f.kind === 'parcela' ? `<div class="grid2"><label class="field">Primeira parcela em<input class="inp" id="f-f" type="month" value="${f.first}"></label><label class="field">Número de parcelas<input class="inp" id="f-q" type="number" inputmode="numeric" min="1" max="420" value="${f.n}"></label></div>` : `<label class="field">Vale a partir de<input class="inp" id="f-f" type="month" value="${f.first || ''}"></label>`}
+    <div class="grid2"><label class="field">${f.kind === 'parcela' ? 'Valor da parcela' : 'Valor por mês'}<input class="inp" id="f-v" inputmode="decimal" value="${inVal(f.v)}" placeholder="0,00" autocomplete="off"></label><label class="field">Dia do vencimento<input class="inp" id="f-d" type="number" inputmode="numeric" min="1" max="31" value="${f.day || ''}"></label></div>
+    ${f.kind === 'parcela' ? `<div class="grid2"><label class="field">Primeira parcela em<input class="inp" id="f-f" type="month" value="${f.first}"></label><label class="field">Número de parcelas<input class="inp" id="f-q" type="number" inputmode="numeric" min="1" max="420" value="${f.n || ''}"></label></div>` : `<label class="field">Vale a partir de<input class="inp" id="f-f" type="month" value="${f.first || ''}"></label>`}
     ${f.id && f.kind !== 'parcela' ? checkRow('foff', f.off, 'Pausada (não entra na conta do mês)') : ''}`,
   foot: saveFoot(f.id ? { a: 'delfixed', q: 'Apagar esta fixa?' } : null) });
 }
-function readFixed() { const f = SH.f; f.name = $('#f-n').value.trim(); f.v = money($('#f-v').value); f.day = Math.min(31, Math.max(1, +$('#f-d').value || 1)); f.first = $('#f-f').value || ''; if ($('#f-q')) f.n = Math.max(1, +$('#f-q').value || 1); }
+function readFixed() { const f = SH.f; f.name = $('#f-n').value.trim(); f.v = money($('#f-v').value); f.day = parseDay($('#f-d').value) ?? 0; f.first = $('#f-f').value || ''; if ($('#f-q')) f.n = parseIntIn($('#f-q').value, 1, 420) ?? 0; }
 function commitFixed() {
-  readFixed(); const f = SH.f;
-  if (!valid([['#f-n', f.name, 'Informe o nome.'], ['#f-v', f.v > 0, 'Informe o valor.'], ['#f-f', f.kind === 'parcela' ? isYm(f.first) : !f.first || isYm(f.first), f.kind === 'parcela' ? 'Informe o mês da primeira parcela.' : 'Informe um mês que exista (AAAA-MM).']])) return;
+  readFixed(); const f = SH.f, fv = moneyField($('#f-v').value);
+  if (!valid([['#f-n', f.name, 'Informe o nome.'], ['#f-v', !fv.err, fv.err], ['#f-d', f.day >= 1, 'Informe um dia de 1 a 31, em número inteiro.'], ['#f-q', f.kind !== 'parcela' || f.n >= 1, 'Informe de 1 a 420 parcelas, em número inteiro.'], ['#f-f', f.kind === 'parcela' ? isYm(f.first) : !f.first || isYm(f.first), f.kind === 'parcela' ? 'Informe o mês da primeira parcela.' : 'Informe um mês que exista (AAAA-MM).']])) return;
   const row = { id: f.id || uid(), kind: f.kind, name: f.name, v: f.v, day: f.day, first: f.first, off: !!f.off, paid: f.paid || {} }; if (f.kind === 'parcela') row.n = f.n; if (f.task) row.task = f.task;
   // Parcela criada por compra parcelada (installmentPurchase): mantém o que a conta precisa; mudou o valor, a primeira deixa de ser diferente.
   const was = S.fixed.items.find((x) => x.id === row.id); if (was && row.kind === 'parcela') { if (was.inWeek) row.inWeek = true; if (was.total != null && was.v === row.v && was.n === row.n) { row.total = was.total; if (was.v1 != null) row.v1 = was.v1; } }
@@ -512,8 +515,9 @@ function openGoal(g = {}) { SH = { kind: 'goal', g: { id: null, name: '', target
     <p class="small muted">Com prazo, o Real divide o que falta pelos meses até lá. Com valor por mês, usa esse valor.</p>`,
   foot: saveFoot(x.id ? { a: 'delgoal', q: 'Apagar esta meta?', note: 'O valor guardado deixa de aparecer no Real.', more: `<button type="button" class="btn sm ghost" data-a="goaloff">${x.off ? 'Retomar a meta' : 'Pausar a meta'}</button>` } : null) }); }
 function commitGoal() {
-  const g = SH.g, row = { ...g, id: g.id || uid(), name: $('#g-n').value.trim(), target: money($('#g-t').value), saved: money($('#g-s').value), due: $('#g-d').value || '', pm: money($('#g-p').value) };
-  if (!valid([['#g-n', row.name, 'Informe o nome.'], ['#g-t', row.target > 0, 'Informe o valor.'], ['#g-d', !row.due || isDate(row.due), 'Informe uma data que exista.']])) return;
+  const tg = moneyField($('#g-t').value), sv = moneyField($('#g-s').value, { min: 0, empty: 0 }), pm = moneyField($('#g-p').value, { min: 0, empty: 0 }); // "já guardado" e "por mês": vazio vale zero; negativo não
+  const g = SH.g, row = { ...g, id: g.id || uid(), name: $('#g-n').value.trim(), target: tg.v, saved: sv.v, due: $('#g-d').value || '', pm: pm.v };
+  if (!valid([['#g-n', row.name, 'Informe o nome.'], ['#g-t', !tg.err, tg.err], ['#g-s', !sv.err, sv.err], ['#g-p', !pm.err, pm.err], ['#g-d', !row.due || isDate(row.due), 'Informe uma data que exista.']])) return;
   const i = S.goals.items.findIndex((x) => x.id === row.id); if (i >= 0) S.goals.items[i] = row; else S.goals.items.push(row);
   save('goals'); closeSheet();
 }
@@ -526,7 +530,7 @@ function drawIncome(focus = '') {
     ${SH.list.map((i, n) => `<div class="card flat"><label class="field">Nome<input class="inp" data-i="${n}" data-k="name" value="${esc(i.name)}" maxlength="40"></label><div class="grid2"><label class="field">Valor<input class="inp" data-i="${n}" data-k="v" inputmode="decimal" value="${inVal(i.v)}" placeholder="0,00" autocomplete="off"></label><label class="field">Dia em que cai<input class="inp" data-i="${n}" data-k="day" type="number" inputmode="numeric" min="1" max="31" value="${i.day || ''}"></label></div>${SH.list.length > 1 ? `<div class="row end"><button type="button" class="btn sm danger" data-a="delincome" data-i="${n}">Remover</button></div>` : ''}</div>`).join('')}
     <button type="button" class="btn ghost" data-a="addincome">Outra renda</button>`, foot: saveFoot(null) });
 }
-function readIncome() { document.querySelectorAll('#sheet [data-k]').forEach((el) => { const i = SH.list[+el.dataset.i], k = el.dataset.k; i[k] = k === 'v' ? money(el.value) : k === 'day' ? Math.min(31, Math.max(0, +el.value || 0)) : el.value.trim(); }); }
+function readIncome() { document.querySelectorAll('#sheet [data-k]').forEach((el) => { const i = SH.list[+el.dataset.i], k = el.dataset.k; i[k] = k === 'v' ? Math.max(0, money(el.value)) : k === 'day' ? parseDay(el.value) ?? 0 : el.value.trim(); }); }
 function openGroup(id) { const g = groups().find((x) => x.id === id) || { id: '', name: '', c: `--g${(groups().length % 8) + 1}` }; SH = { kind: 'group', g: { ...g } };
   sheet({ title: g.id ? 'Editar grupo' : 'Novo grupo', form: 'group', body: `<label class="field">Nome<input class="inp" id="gr-n" value="${esc(g.name)}" maxlength="24"></label><div class="chips" id="gr-c" role="radiogroup" aria-label="Cor">${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<button type="button" class="chip ${g.c === `--g${n}` ? 'on' : ''}" data-a="gcolor" data-c="--g${n}" role="radio" aria-checked="${g.c === `--g${n}`}" aria-label="Cor ${n}"><i class="dot solo" style="--c:var(--g${n})"></i></button>`).join('')}</div>`,
     foot: saveFoot(g.id && groups().length > 1 ? { a: 'delgroup', q: 'Apagar este grupo?', note: 'Os lançamentos dele passam a aparecer como Outros.' } : null) }); }
@@ -630,10 +634,16 @@ const ACT = {
 };
 const FORMS = {
   entry: commitEntry, plan: commitPlan, fixed: commitFixed, goal: commitGoal,
-  dep: () => { const g = S.goals.items.find((x) => x.id === SH.id), v = money($('#d-v').value); if (!valid([['#d-v', v, 'Informe o valor.']])) return; g.saved = r2(Math.max(0, (g.saved || 0) + v)); (g.log ||= []).push({ d: today(), v }); g.log = g.log.slice(-60); save('goals'); closeSheet(); toast(v > 0 ? 'Guardado.' : 'Retirada registrada.'); },
-  income: () => { readIncome(); const c = S.cfg || (S.cfg = newCfg()); c.income = SH.list.filter((i) => i.v > 0).map((i) => ({ ...i, name: i.name || 'Renda' })); save('cfg'); closeSheet(); },
+  dep: () => { const g = S.goals.items.find((x) => x.id === SH.id), a = moneyField($('#d-v').value, { min: -MAX_MONEY, zero: false }), v = a.v; if (!valid([['#d-v', !a.err, a.err]])) return; g.saved = r2(Math.min(MAX_MONEY, Math.max(0, (g.saved || 0) + v))); (g.log ||= []).push({ d: today(), v }); g.log = g.log.slice(-60); save('goals'); closeSheet(); toast(v > 0 ? 'Guardado.' : 'Retirada registrada.'); },
+  income: () => {
+    const rules = [...document.querySelectorAll('#sheet [data-k="v"], #sheet [data-k="day"]')].map((el) => { const sel = `#sheet [data-i="${el.dataset.i}"][data-k="${el.dataset.k}"]`;
+      if (el.dataset.k === 'v') { const a = moneyField(el.value, { min: 0, empty: 0 }); return [sel, !a.err, a.err]; }
+      return [sel, el.value.trim() === '' || parseDay(el.value) != null, 'Informe um dia de 1 a 31, ou deixe vazio.']; });
+    if (!valid(rules)) return;
+    readIncome(); const c = S.cfg || (S.cfg = newCfg()); c.income = SH.list.filter((i) => i.v > 0).map((i) => ({ ...i, name: i.name || 'Renda' })); save('cfg'); closeSheet();
+  },
   group: () => { const c = S.cfg || (S.cfg = newCfg()), name = $('#gr-n').value.trim(); if (!valid([['#gr-n', name, 'Informe o nome.']])) return; const g = c.groups.find((x) => x.id === SH.g.id); if (g) Object.assign(g, { name, c: SH.g.c }); else c.groups.push({ id: uid(), name, c: SH.g.c }); save('cfg'); closeSheet(); },
-  market: () => { (S.cfg || (S.cfg = newCfg())).market = money($('#mk').value); S.plan.items.forEach((p) => { if (p.src === 'manga' && holds({ ...p, v: 1 }) && !p.v) p.v = S.cfg.market; }); save('cfg', 'plan'); render(); toast('Valor salvo.'); },
+  market: () => { const a = moneyField($('#mk').value, { min: 0, empty: 0 }); if (a.err) { toast(a.err); $('#mk').focus(); return; } (S.cfg || (S.cfg = newCfg())).market = a.v; S.plan.items.forEach((p) => { if (p.src === 'manga' && holds({ ...p, v: 1 }) && !p.v) p.v = S.cfg.market; }); save('cfg', 'plan'); render(); toast('Valor salvo.'); },
   login: doLogin,
 };
 document.addEventListener('click', (ev) => {
@@ -641,7 +651,7 @@ document.addEventListener('click', (ev) => {
   const fn = ACT[el.dataset.a]; if (fn) { ev.preventDefault(); fn(el.dataset, el); }
 });
 document.addEventListener('submit', (ev) => { const f = ev.target.closest('[data-f]'); if (!f) return; ev.preventDefault(); FORMS[f.dataset.f]?.(); });
-document.addEventListener('input', (ev) => { if (ev.target.getAttribute?.('aria-invalid')) { ev.target.removeAttribute('aria-invalid'); ev.target.removeAttribute('aria-describedby'); ev.target.parentElement.querySelector('.ferr')?.remove(); } if (SH?.kind === 'entry' && (ev.target.id === 'e-v' || ev.target.id === 'e-q' || ev.target.id === 'e-d') && $('#e-ph')) $('#e-ph').textContent = parcHint(money($('#e-v').value), Math.trunc(+$('#e-q').value) || 0, $('#e-d').value || today()); });
+document.addEventListener('input', (ev) => { if (ev.target.getAttribute?.('aria-invalid')) { ev.target.removeAttribute('aria-invalid'); ev.target.removeAttribute('aria-describedby'); ev.target.parentElement.querySelector('.ferr')?.remove(); } if (SH?.kind === 'entry' && (ev.target.id === 'e-v' || ev.target.id === 'e-q' || ev.target.id === 'e-d') && $('#e-ph')) $('#e-ph').textContent = parcHint(money($('#e-v').value), parseTimes($('#e-q').value) ?? 0, $('#e-d').value || today()); });
 const readFile = async (file) => { const buf = await file.arrayBuffer(); let text = new TextDecoder('utf-8', { fatal: false }).decode(buf); if (text.includes('\uFFFD')) text = new TextDecoder('windows-1252').decode(buf); return text; }; // bancos costumam exportar em Latin-1
 document.addEventListener('change', async (ev) => {
   const el = ev.target;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { money, isDate, isYm, monthDocId, weekStart, weekDays, fixedIn, installmentNo, installmentLeft, goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, payFixed, stampDoc, mergeDoc, sameDoc, weekDues, installmentPurchase, installmentValue, closeWeek, reopenWeek } from './logic.js';
+import { money, parseMoney, moneyField, parseIntIn, parseDay, parseTimes, installmentProblem, MAX_MONEY, isDate, isYm, monthDocId, weekStart, weekDays, fixedIn, installmentNo, installmentLeft, goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, payFixed, stampDoc, mergeDoc, sameDoc, weekDues, installmentPurchase, installmentValue, closeWeek, reopenWeek } from './logic.js';
 import { parseCsv, parseOfx, parseDate, readDate, classify, ruleKey, prepare, matchFixed, fixOptions, importPlan } from './extrato.js';
 import { exportarTudo, restaurar } from './backup.js';
 
@@ -494,4 +494,62 @@ test('extrato com data impossível: nenhuma das três linhas vira lançamento, n
   // Valor ilegível também aparece como problema; linha de total (sem data) e de saldo seguem ignoradas.
   const v = parseCsv(['Data;Valor;Descrição', '20/12/2026;1,234.56;Formato americano', ';-99,00;Total', '20/12/2026;500,00;Saldo do dia', '20/12/2026;;Sem valor'].join('\n'));
   assert.deepEqual(v.map((x) => [x.d, x.invalida]), [['2026-12-20', 'Valor que não deu para ler']]);
+});
+
+/* ---------- leitura de valor e de inteiro ---------- */
+
+test('valor digitado: o que é aceito, o que é recusado, o sinal tipográfico e o teto', () => {
+  const sim = { '12,5': 12.5, '12.5': 12.5, '1.234,56': 1234.56, '1.234': 1234, 'R$ 40': 40, 'R$40,00': 40, 'r$ 1.500': 1500, ' 7 ': 7, '0,01': 0.01, '1234,5': 1234.5, '1234.56': 1234.56,
+    '9.999.999,99': 9999999.99, '9999999.99': 9999999.99, '-12,50': -12.5, '\u2212 12,50': -12.5, '\u221212,50': -12.5, 'R$ -40': -40, '-R$ 40': -40, '+5': 5, '0': 0, '-0': 0, '0,00': 0 };
+  for (const [t, v] of Object.entries(sim)) assert.equal(parseMoney(t), v, `"${t}"`);
+  assert.ok(Object.is(parseMoney('-0'), 0)); // nunca "menos zero"
+  const nao = ['1,234.56', '1e3', '0.1+0.2', '', ' ', 'abc', '12a', '12 34', '1.2.3', '1,2,3', '12,345', '12.3456', '1.23,4', ',5', '.5', '5,', '5.', '--5', '-+5', '+-5', '5-', 'R$', 'US$ 5', '12%', '1/2', '0x10', 'Infinity', 'NaN', '１２', '12,5;', '<b>1</b>', '=1+1', '1 000,00',
+    '10.000.000,00', '9.999.999,999', '99999999', '-10000000', null, undefined, {}, [], NaN, Infinity, 1e12];
+  for (const t of nao) assert.equal(parseMoney(t), null, `"${String(t)}"`);
+  assert.equal(parseMoney(12.345), 12.35); assert.equal(parseMoney(MAX_MONEY), MAX_MONEY); // número pronto também serve, dentro do teto
+  // 0.1 + 0.2 em centavos: a soma de valores lidos não acumula erro.
+  assert.equal(Math.round((parseMoney('0,1') + parseMoney('0,2')) * 100), 30);
+  // money: a versão que devolve 0 (conta de apoio), mesma leitura.
+  assert.equal(money('1,234.56'), 0); assert.equal(money('1e3'), 0); assert.equal(money('\u22125'), -5);
+});
+
+test('campo de valor das folhas: mensagem certa para vazio, formato, negativo, zero e teto', () => {
+  assert.deepEqual(moneyField('12,5'), { v: 12.5, err: '' });
+  assert.match(moneyField('').err, /Informe o valor/); assert.match(moneyField('  ').err, /Informe o valor/);
+  assert.match(moneyField('1,234.56').err, /Não entendi/); assert.match(moneyField('1e3').err, /Não entendi/); assert.match(moneyField('0.1+0.2').err, /Não entendi/);
+  assert.match(moneyField('10.000.000,00').err, /maior valor aceito/); assert.match(moneyField('99999999').err, /maior valor aceito/);
+  assert.match(moneyField('-5').err, /negativo/); assert.match(moneyField('\u22125').err, /negativo/);
+  assert.match(moneyField('0').err, /maior que zero/);
+  // Campo opcional que não aceita negativo (custo de plano, "já guardado", "guardar por mês", valor do mercado).
+  const opc = { min: 0, empty: 0 };
+  assert.deepEqual(moneyField('', opc), { v: 0, err: '' }); assert.deepEqual(moneyField('0', opc), { v: 0, err: '' }); assert.deepEqual(moneyField('70', opc), { v: 70, err: '' });
+  assert.match(moneyField('-70', opc).err, /negativo/); assert.match(moneyField('\u2212 70,00', opc).err, /negativo/); assert.match(moneyField('setenta', opc).err, /Não entendi/);
+  // Depósito em meta: aceita retirada (negativo), recusa zero.
+  const dep = { min: -MAX_MONEY, zero: false };
+  assert.deepEqual(moneyField('\u2212200', dep), { v: -200, err: '' }); assert.deepEqual(moneyField('200', dep), { v: 200, err: '' });
+  assert.match(moneyField('0', dep).err, /maior que zero/); assert.match(moneyField('', dep).err, /Informe o valor/);
+  for (const r of [moneyField('x'), moneyField(''), moneyField('-1')]) assert.equal(r.v, null); // com erro nunca há valor para gravar por engano
+});
+
+test('inteiros: dia de 1 a 31 e parcelas de 2 a 420, sem número quebrado', () => {
+  for (const [t, v] of [['1', 1], ['31', 31], [' 5 ', 5], ['05', 5], [15, 15]]) assert.equal(parseDay(t), v, `dia "${t}"`);
+  for (const t of ['0', '32', '5,5', '5.5', '1e1', '-5', '+5', '', ' ', 'cinco', null, undefined, 5.5, NaN, '0x1F', '1 0', '3º']) assert.equal(parseDay(t), null, `dia "${String(t)}"`);
+  for (const [t, v] of [['2', 2], ['420', 420], ['12', 12]]) assert.equal(parseTimes(t), v);
+  for (const t of ['1', '0', '421', '2,5', '2.5', '3.0', '1e2', '-3', '', 'doze', 2.5]) assert.equal(parseTimes(t), null, `parcelas "${String(t)}"`);
+  assert.equal(parseIntIn('7', 0, 6), null); assert.equal(parseIntIn('6', 0, 6), 6); assert.equal(parseIntIn('9999999', 0, 1e9), null); // no máximo 6 algarismos
+});
+
+test('compra parcelada: cada recusa tem o seu motivo, e parcela menor que um centavo não passa', () => {
+  const ok = { total: 100, n: 3, d: '2026-12-21' };
+  assert.equal(installmentProblem(ok), null);
+  assert.deepEqual(installmentProblem({ ...ok, total: 0.05, n: 6 }), { field: 'v', msg: 'Valor baixo demais para parcelar: cada parcela ficaria menor que R$ 0,01.' });
+  assert.equal(installmentProblem({ ...ok, total: 0.06, n: 6 }), null); // seis parcelas de um centavo: passa
+  assert.equal(installmentProblem({ ...ok, total: 4.19, n: 420 }).field, 'v'); assert.equal(installmentProblem({ ...ok, total: 4.2, n: 420 }), null);
+  for (const n of [1, 0, 421, 2.5, NaN, null, '3']) assert.equal(installmentProblem({ ...ok, n }).field, 'n', String(n));
+  for (const total of [0, -10, NaN]) assert.equal(installmentProblem({ ...ok, total }).field, 'v', String(total));
+  assert.match(installmentProblem({ ...ok, total: 1e8 }).msg, /maior valor/);
+  assert.equal(installmentProblem({ ...ok, d: '2026-02-31' }).field, 'd');
+  // O que installmentProblem deixa passar, installmentPurchase lança; o que recusa, não.
+  let i = 0; const newId = () => `i${++i}`;
+  assert.ok(installmentPurchase({ total: 0.06, n: 6, d: ok.d, name: 'x', newId })); assert.equal(installmentPurchase({ total: 0.05, n: 6, d: ok.d, name: 'x', newId }), null);
 });
