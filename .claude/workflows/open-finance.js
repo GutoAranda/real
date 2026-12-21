@@ -38,8 +38,11 @@ const ACHADOS = {
   required: ['aprovado', 'resumo', 'achados'],
 }
 
+// O papel vem do arquivo do agente, para o roteiro funcionar mesmo quando os tipos de agente não estão carregados.
+const ag = (p, o) => agent('Antes de tudo, leia a definição do seu papel em /home/user/real/.claude/agents/' + o.agentType + '.md e siga-a.\n' + p, { label: o.label, phase: o.phase, schema: o.schema })
+
 phase('Projeto')
-const projeto = await agent(`${BASE}
+const projeto = await ag(`${BASE}
 Você é a Rafa (back-end). Tarefa desta fase: projetar, sem construir a tela.
 1. Leia a documentação pública atual da Pluggy (docs.pluggy.ai: autenticação, connect token, items, accounts, transactions, e o repositório github.com/pluggyai/meu-pluggy). Se uma página não abrir, diga qual e siga com o que tiver, marcando como não confirmado.
 2. Escreva /home/user/real/OPEN-FINANCE.md: como o fluxo funciona de ponta a ponta, o contrato da função de servidor (rotas, entrada, saída, erros), o que fica guardado e onde, o que NÃO é guardado, como o consentimento vence e se renova, e o passo a passo do dono (criar conta no Meu Pluggy, conectar bancos, criar a aplicação, guardar a chave como segredo no Supabase, publicar a função). Marque cada afirmação sobre a Pluggy como "confirmado na documentação" ou "não confirmado".
@@ -47,7 +50,7 @@ Você é a Rafa (back-end). Tarefa desta fase: projetar, sem construir a tela.
 Devolva um resumo do contrato e das dúvidas em aberto.`, { label: 'Back-end: contrato', phase: 'Projeto', agentType: 'backend' })
 
 phase('Construção')
-const back = await agent(`${BASE}
+const back = await ag(`${BASE}
 Você é a Rafa (back-end). O contrato está em OPEN-FINANCE.md. Resumo da fase anterior:
 ${projeto}
 
@@ -57,7 +60,7 @@ Construa:
 3. Mesma causa em outros lugares: se achar outro ponto do app que aceita dado de fora sem validar, corrija ou explique.
 Não mexa em tela além do necessário para o módulo existir. Commit por parte. Relate o que foi verificado e o que não foi.`, { label: 'Back-end: função e lógica', phase: 'Construção', agentType: 'backend' })
 
-const front = await agent(`${BASE}
+const front = await ag(`${BASE}
 Você é a Duda (front-end). O back-end entregou:
 ${back}
 
@@ -70,11 +73,11 @@ Rode o app no \`?demo\` e capture em shots/open-finance/ os três tamanhos e os 
 
 phase('Revisão')
 const revs = (await parallel([
-  () => agent(`${BASE}
+  () => ag(`${BASE}
 Você é o Léo (segurança e privacidade). Revise o branch open-finance contra \`inicio\` (git diff inicio...open-finance), sem alterar código. Olhe com rigor: a chave pode vazar por algum caminho (código, log, resposta, erro, histórico do git)? A função confere o JWT e isola por usuário? CORS? O que chega do banco consegue executar código ou travar o app? O que fica guardado é o mínimo? O texto ao dono é honesto sobre quem vê os dados? Teste o que der no \`?demo\` e diga o que não pôde testar.`, { label: 'Segurança', phase: 'Revisão', agentType: 'seguranca-privacidade', schema: ACHADOS }),
-  () => agent(`${BASE}
+  () => ag(`${BASE}
 Você é a Bia (QA). Sem alterar código, use o app do branch open-finance no \`?demo\` como usuária e tente quebrar o fluxo de bancos: buscar duas vezes, misturar com extrato por arquivo, cancelar no meio, função fora do ar, consentimento vencido, 500 lançamentos, descrição enorme, nos três tamanhos e dois temas. Confira as contas à mão. Rode npm test e o build. Relate defeitos reproduzíveis com passos.`, { label: 'QA', phase: 'Revisão', agentType: 'qa', schema: ACHADOS }),
-  () => agent(`${BASE}
+  () => ag(`${BASE}
 Você é o Theus (design). Sem alterar código, revise as telas novas do branch open-finance no \`?demo\` (390, 820, 1280; claro e escuro) contra o DESIGN.md e revise os textos: curtos, claros e honestos sobre privacidade. Aponte só o que importa.`, { label: 'Design', phase: 'Revisão', agentType: 'marketing-design', schema: ACHADOS }),
 ])).filter(Boolean)
 
@@ -82,7 +85,7 @@ phase('Correção')
 const pend = revs.flatMap(r => r.achados || [])
 let correcao = 'Nenhum achado a corrigir.'
 if (pend.length) {
-  correcao = await agent(`${BASE}
+  correcao = await ag(`${BASE}
 Você é a Rafa (back-end), com a Duda no front quando o achado for de tela. Corrija os achados abaixo no branch open-finance, do mais grave ao mais leve. Para cada um: reproduza, corrija, procure a mesma causa em outros lugares e acrescente teste quando der. O que você decidir não corrigir, explique por quê. Refaça as capturas que mudarem. npm test antes de cada commit.
 
 Achados:
@@ -94,7 +97,7 @@ Devolva uma lista: achado, corrigido ou não, evidência.`, { label: 'Correçõe
 }
 
 phase('Relatório')
-return await agent(`${BASE}
+return await ag(`${BASE}
 Você é a Claudia (CEO). Leia OPEN-FINANCE.md, o diff do branch open-finance e os relatos abaixo; rode npm test e o build você mesma. Decida se a etapa está pronta para o dono avaliar e escreva /home/user/real/RELATORIO-OPEN-FINANCE.md (commit no branch), em linguagem simples, começando pela conclusão: o que foi feito, o que foi verificado e como, o que NÃO foi verificado (tudo que depende da conta na Pluggy e do Supabase do dono), os riscos, o passo a passo do dono e o que você recomenda. Não suavize.
 
 Construção (back-end): ${back}
