@@ -1,5 +1,39 @@
 # Pendências do Real
 
+## Rodada 2, front-end (21/12/2026)
+
+Estado depois das ordens D1 e F1 a F8, conferido no modo demonstração (`?demo`), com dados fictícios, sobre o build
+de produção servido por `vite preview`. O que vem depois deste bloco é a auditoria da rodada 1, mantida como estava.
+
+**Atenção: houve novo envio ao GitHub.** Enquanto o front-end estava parado no meio da rodada, o trabalho parcial
+foi posto em commit (`7248f4c`) e enviado: `git reflog show origin/inicio` mostra um quinto "update by push", em
+`7248f4c`. O front-end não fez esse envio. A regra da rodada era nenhum push; o dono precisa saber e dizer se foi a
+pedido dele. O `main` não foi tocado.
+
+| Ordem | Status | Evidência |
+|---|---|---|
+| D1 DESIGN.md | Feito | Seções 4, 5, 7, 8, 9 e 10 atualizadas; 12 (Fechamento da semana) e 13 (Grupos lembrados) novas; 14 registra o que a implementação acrescentou. |
+| F1 Segurança na tela | Feito | Todo dado passa por `esc()`, `int()` ou `pct()`; política de conteúdo no `index.html`, travada por `csp.test.js`. Passo 8 do roteiro: cópia fictícia com HTML em id e em dia é recusada; posta direto na memória, 5 telas e 10 folhas não executam nada. |
+| F2 Impacto | Feito | Respiro de 160 px medido no fim da rolagem (celular e tablet); símbolo com borda no escuro; "+ Lançar" escuro na barra lateral; "− R$" no prefixo. |
+| F3 Acabamento | Feito | Passo 10 do roteiro; captura dos seis dígitos refeita sem a mensagem por cima. |
+| F4 Defeitos do QA | Feito | Um passo por item (a) a (h), mais a Entrada. |
+| F5 Telas novas e Sair | Feito, com uma parte sem prova | Fechamento e Grupos lembrados exercitados no demo, com o livre conferido. O aviso de "Sair" e o erro do `signOut` não rodam no demo (não há conta): conferidos só por leitura do código e pelo roteiro `troca-de-conta.cjs`, que segue passando. |
+| F6 Cosméticos | Feito | Contraste medido: 6,43:1 no claro e 5,97:1 no escuro; sinal "− R$" medido nas 5 telas. |
+| F7 MERCADO.md | Feito, sem fonte conferida | A lista existe, mas nenhuma fonte foi aberta: tudo está marcado como suposição. |
+| F8 Conferência final | Feito, menos o "nenhum push" | Ver o aviso acima. |
+
+O que continua aberto depois desta rodada:
+
+1. Dono confirma os envios para `origin/inicio` (agora cinco).
+2. Aprovação visual do dono pelas capturas `r2-antes-*` e `r2-depois-*` em `shots/`.
+3. Conferir as fontes do MERCADO.md.
+4. Mudanças no Aranda e no Manga: seguem sem alteração.
+5. "Sair" com alteração não enviada e falha do `signOut`: testar com conta de verdade.
+6. Guardar a sobra numa meta com prazo muda o valor mensal dela e, por isso, o livre da semana seguinte sobe um pouco (no demo, de 57,93 para 60,41). É a conta certa, mas a tela não explica. Dono: design.
+7. Regra apagada em "Grupos lembrados" pode voltar pelo outro aparelho (decisão 4 do back-end, não corrigida).
+8. Depois de fechar uma folha, o app desfaz uma entrada do histórico do navegador. Trocar o endereço à mão nos 60 ms seguintes pode cair na tela anterior. Só o roteiro automático consegue ser tão rápido; ficou uma pausa nele.
+9. A política de conteúdo libera estilo em linha (`style-src 'unsafe-inline'`), porque as barras usam `style=""` para a largura. Script continua restrito.
+
 Auditoria da rodada 1, feita em 21/12/2026 no modo demonstração (`?demo`), sobre o commit `d620d29` do branch `inicio`.
 
 O que eu mesmo rodei:
