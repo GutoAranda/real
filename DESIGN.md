@@ -91,7 +91,7 @@ Nenhum texto abaixo de 12 px. `body { font: 400 16px/1.5 var(--body) }`.
 | Título de cartão (`h2`) | Jost | 20 / 1.2 | 500 | -0.005em | cartões |
 | Título de seção (`.section-title`) | Jost | 19 / 1.2 | 500 | 0 | entre grupos de cartões |
 | Número principal (`.hero .big`) | Jost | `clamp(48px, 40px + 2vw, 56px)` / 1 | 500 | -0.02em | "Livre nesta semana" |
-| Prefixo "R$" do número principal | Jost | 0.5em / 1 | 400 | 0 | 6 px à direita, alinhado pela base |
+| Prefixo "R$" do número principal | Jost | 0.5em / 1 | 400 | 0 | 6 px à direita, alinhado pela base. É o único uso de Jost 400 (aprovado na rodada 2). Na semana estourada o sinal vai dentro do prefixo: "− R$" |
 | Número de cartão (`.stat b`, totais) | Jost | 24 / 1.1 | 500 | -0.01em | total das fixas, guardado na meta, trio do cartão principal |
 | Valor em linha (`.val`) | Jost | 16 / 1.3 | 500 | 0 | valor de cada item de lista |
 | Campo de valor grande (`.amt`) | Jost | 32 / 1.2 | 500 | -0.01em | valor em Lançar, Guardar, Custo real |
@@ -107,11 +107,21 @@ Nenhum texto abaixo de 12 px. `body { font: 400 16px/1.5 var(--body) }`.
 | Navegação na barra lateral | Figtree | 15 / 1.2 | 600 | 0 | |
 | Estado de sincronização | Figtree | 12.5 / 1.3 | 500 | 0 | rodapé da barra lateral |
 
+**Tamanhos reduzidos (aprovados na rodada 2).** Servem para valor grande não quebrar nem cortar em 390 px:
+- Número principal com mais de 9 caracteres (contando pontos, vírgula e, no estouro, o sinal e o espaço: "100.000,00"
+  tem 10): classe `.big.long`, **40 px** fixos no lugar do `clamp`. O prefixo continua 0.5em (20 px).
+- Trio do cartão principal: quando qualquer um dos três valores passa de 9 caracteres ("R$ 150.000" tem 10), os três
+  números passam de 20 px para **16 px** (classe `.trio.tight`). Os rótulos seguem em 12 px.
+
 ## 5. Espaçamento, raios, sombras
 
 - **Base 4 px.** Valores permitidos: 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 32, 36, 40, 64.
-- Página no celular e no tablet: `padding: calc(20px + safe-top) 16px calc(104px + safe-bottom)`,
-  `max-width: 720px`, centralizada. A partir de 900 px: `padding: 36px 40px 64px`, `max-width: 1180px`.
+- Página no celular e no tablet (até 899 px): `padding: calc(20px + safe-top) 16px calc(160px + safe-bottom)`,
+  `max-width: 720px`, centralizada. Os **160 px** de baixo são a barra (61) + o intervalo até o "+ Lançar" (31) + o
+  botão (52) + 16 de folga: no fim da rolagem o último item de qualquer lista fica inteiro acima do botão
+  flutuante (com 104 px o botão cobria o último cartão). Em "Mês e ajustes" o botão flutuante não aparece, mas o
+  respiro é o mesmo, para a página não mudar de altura entre telas.
+  A partir de 900 px: `padding: 36px 40px 64px`, `max-width: 1180px`.
 - Entre cartões e blocos (`.stack`): 16. Entre itens próximos (`.stack.tight`): 8. Em linha (`.row`): 10.
 - Cartão: padding 18 (cartão principal: 22). Dentro do cartão, entre título e conteúdo: 12.
 - Item de lista: `padding: 12px 2px`, intervalo 12, altura mínima 52, linha de 1 px `--border` entre itens
@@ -223,16 +233,24 @@ no `body` (hoje rola dentro de `#scroll` com `body { overflow: hidden }`); a nav
   Figtree 600 16 px, sombra `0 8px 22px rgba(0,0,0,.22)`, `right: 16px`,
   `bottom: calc(92px + safe-bottom)`, `z-index: 25`. Aparece nas quatro telas; some com folha aberta.
 - "Mês e ajustes" continua no botão de ícone à direita do título (ícone de controles).
+- **Símbolo no tema escuro:** o hexágono verde `#1F5E39` sobre `--bg` escuro `#3C4047` dá 1,35:1 e some. No
+  tema escuro, o símbolo de 28 px (cabeçalho da Semana no celular) e o de 32 px (barra lateral) usam
+  `real-mark.svg`, com a borda creme, e não o `real-mark-small.svg`. No claro, abaixo de 48 px, segue o pequeno
+  sem borda. Implementação: os dois SVG vão no HTML (`.mark.lt` e `.mark.dk`) e o CSS mostra um só por tema;
+  vale para o tema escolhido à mão e para o automático. O favicon não muda.
 - No tablet (820), o conteúdo fica em uma coluna de 720 px; as grades `.grid` (ver telas) já dão duas colunas.
 
 **A partir de 900 px (PC):**
 - Barra lateral fixa à esquerda, 248 px (`--side`), `background: var(--surface)`, linha à direita de 1 px
   `--border`, `padding: 26px 16px 20px`, em coluna.
-- De cima para baixo: marca (símbolo 32 + "Real" 23 px, `padding: 0 12px 22px`); botão principal
-  "+ Lançar" em largura total (altura 44), 16 px abaixo dele os quatro destinos; no rodapé
+- De cima para baixo: marca (símbolo 32 + "Real" 23 px, `padding: 0 12px 22px`); botão "+ Lançar" em largura
+  total (altura 44), como **pílula escura** (`background: var(--text); color: var(--bg)`, sem sombra; ao passar o
+  mouse `opacity: .88`), igual ao flutuante do celular: o verde fica só para a ação principal da tela (decisão da
+  rodada 2: antes havia dois botões verdes no PC). 16 px abaixo dele os quatro destinos; no rodapé
   (`margin-top: auto`), "Mês e ajustes" como destino e, abaixo, o estado da sincronização.
 - Destino: linha com ícone 22 + rótulo 15 px, `padding: 11px 14px`, intervalo 12, raio 14. Passar o mouse:
-  `--surface-2`. Ativo: `background: var(--accent-soft); color: var(--accent-strong)`.
+  `--surface-2`. Ativo: `background: var(--accent-soft); color: var(--ok-ink)` (no claro é o mesmo verde
+  `#1F5E39`, 6,43:1; no escuro `--accent-strong` dava 4,29:1 e passa a `#F1F2F3`, 5,97:1).
 - O botão flutuante não aparece (o Lançar está na barra lateral).
 - Conteúdo com `padding-left: 248px` e grades de duas colunas (`.cols`: `1.25fr 1fr`, intervalo 16).
 
@@ -262,8 +280,11 @@ barra, trio de números.
   o livre. A diferença entre os trechos é de textura, não de cor (o dourado sobre o verde dava 2,06:1).
 - Trio (Valor da semana, Gasto, Reservado): rótulo 12 px com o quadradinho da legenda (10 x 10, raio 3, com o
   mesmo preenchimento do trecho); número em Jost 500 20 px.
+- Trecho da barra com valor maior que zero tem `min-width: 4px` (um gasto pequeno não some); com valor zero o
+  trecho não é desenhado.
 - **Estourado** (livre negativo), classe `.hero.neg`: `background: var(--danger-soft); color: var(--text)`;
-  só o número principal em `--danger`; trilho `color-mix(in srgb, var(--text) 16%, transparent)`, trechos em
+  só o número principal em `--danger`, com o sinal dentro do prefixo: `<small>− R$</small>242,07` (0.5em, peso
+  400, `--danger`). O número fica sozinho em tamanho cheio; trilho `color-mix(in srgb, var(--text) 16%, transparent)`, trechos em
   `--text`. Sai o salmão fixo `#FFB29E` de hoje.
 - Botões dentro do cartão verde: comum `background: color-mix(in srgb, var(--accent-ink) 18%, transparent);
   color: inherit`; principal `background: var(--surface); color: var(--accent-strong)` (no escuro,
@@ -279,6 +300,10 @@ borda.
 - Pequeno (`.sm`): altura mínima 36, `padding: 6px 14px`, 14 px. Para "Feito", "Guardar", "Definir custo"
   dentro de listas; a área de toque sobe para 44 com `::after { inset: -4px 0 }`.
 - Largura total (`.block`) no botão final das folhas.
+- **Lançar é sempre a pílula escura** (`background: var(--text); color: var(--bg)`), flutuante até 899 px e na
+  barra lateral a partir de 900 px. Nunca verde, nunca `.primary`.
+- Botão que espera a rede ("+ Tarefa", "Salvar" de um plano que cria tarefa no Aranda): fica desativado e com
+  `aria-busy="true"` até a resposta; o rótulo não muda.
 - Desativado: `opacity: .45`; o principal desativado é sólido: `--surface-3` com texto `--muted`.
 - Hoje o botão padrão é azul-noite `#1D2A3A` com Jost: passa a ser o comum cinza, e só a ação principal fica
   verde.
@@ -340,7 +365,13 @@ com quebra de linha permitida (hoje não quebra e corta frases longas), `--shado
 **Estado vazio (`.empty`):** bloco centralizado, `background: var(--surface-2)`, raio 20,
 `padding: 32px 16px`; uma frase em 16 px `--text`, uma de apoio em 14 px `--muted` e, quando há o que fazer,
 um botão. Dentro de um cartão que já tem título, o vazio é só a frase de apoio (14 px, `--muted`,
-`padding: 12px 0`), sem bloco.
+`padding: 12px 0`), sem bloco. **Sem botão repetido:** quando o cabeçalho da tela já tem a mesma ação (Planos:
+"Planejar atividade"; Fixas: "Nova fixa"; Metas: "Nova meta"), o estado vazio fica só com as duas frases.
+
+**Opção de escolha única em folha (`.opt`):** linha inteira clicável, `role="radio"`, altura mínima 56,
+`padding: 12px 14px`, raio 12, `background: var(--surface-2)`, intervalo 12; à esquerda a caixa de marcar de 26;
+título 16 / 1.3 `--text` e, embaixo, apoio 14 / 1.45 `--muted`. Escolhida: `box-shadow: inset 0 0 0 2px
+var(--accent)` e a caixa preenchida. Entre opções: 8.
 
 ## 9. Tom de voz e microtextos
 
@@ -379,6 +410,18 @@ extenso e curtas: "hoje", "amanhã", "quarta, 23 dez", "dezembro de 2026".
 | Aranda fora do ar ao salvar | Sem conexão com o Aranda agora: ficou só aqui no Real. | Salvo no Real. A tarefa não foi criada no Aranda: sem conexão agora. |
 | Validação | Informe nome e valor. | (mensagem embaixo do campo que falta) Informe o nome. / Informe o valor. |
 | Rodapé do Mês | O Real organiza o seu dinheiro; não é consultoria financeira nem de investimentos. | sem mudança |
+| Fixas, acima do total (rodada 2) | (sem rótulo) | Fixas do mês |
+| Fixas, linha da conta | vence dia 5 | Vence dia 5 |
+| Mês, linha da renda | cai dia 5 | Cai dia 5 |
+| Mês, dia em que a semana começa | dom, seg, ter… | Dom, Seg, Ter… |
+| Lançar, caixa de parcelar | Parcelar em N vezes | Parcelar a compra |
+| Metas, último movimento | último: R$ 500,00 em 1 dez (ao lado dos botões) | Último depósito: R$ 500,00 em 1 dez (linha de apoio acima dos botões; retirada: "Última retirada: …") |
+| Metas, retirar | Use um valor negativo para registrar uma retirada. | Seletor "Guardar / Retirar" na folha e botão "Retirar" no cartão; o valor é sempre positivo |
+| Itens de lista, segunda linha | Quarta, 23 dez · 3 itens na lista · Mercado | Qua, 23 dez · 3 itens (dia abreviado; o item do Manga não repete o grupo) |
+| Extrato, botão final com fixas | Lançar 1 item · R$ 18,50 e marcar 1 fixa como paga | Botão: "Lançar 1 item · R$ 18,50". Acima dele, fora da rolagem, a linha de apoio: "1 fixa será marcada como paga." Só fixas: botão "Marcar 1 fixa como paga" |
+| Cópia de segurança | …guarde em lugar seguro. | …guarde em lugar seguro e não envie por mensagem. |
+| Valor negativo, em todo o app | -R$ 50,00 / − R$ 50,00 | sempre "− R$ 50,00" (sinal de menos tipográfico, espaço, R$) |
+| Título da semana em outro ano | 28 dez a 3 jan | 28 dez a 3 jan 2027 (o ano entra quando o fim da semana não é no ano atual) |
 
 Ficam como estão: "Livre nesta semana", "R$ 8,28 por dia até domingo.", "Valor da semana", "Gasto",
 "Reservado", "Feito", "Não gastei", "Guardar", "Entrada extra", "É a mesma conta do Aranda e do Manga.",
@@ -405,8 +448,11 @@ com sombra; Jost em 500; botões, chips e etiquetas em Figtree; navegação de q
 - Pendências ("Quanto custou?"): `.banner` de atenção com os dois botões na segunda linha.
 - Primeiro uso (sem renda): cartão verde com "Quanto entra por mês?" em 24 px e botão principal invertido
   (sai o botão dourado com cor fixa `#1D2A3A`); "Como funciona" vira lista numerada em 14 px.
-- PC: duas colunas. Esquerda: cartão do livre, pendências, lançamentos. Direita: gasto por dia, reservado,
-  por grupo. Tablet: uma coluna de 720 px.
+- PC: duas colunas, em duas faixas, para a ordem do código ser a mesma do celular (leitor de tela e Tab seguem
+  a tela). Faixa 1: esquerda, cartão do livre, fechamento, pendências e "Vence nesta semana"; direita, gasto por
+  dia e reservado. Faixa 2: esquerda, lançamentos; direita, por grupo. Entre as faixas, 16. Tablet: uma coluna de
+  720 px. Ordem no celular e no código: livre, fechamento, pendências, vence nesta semana, gasto por dia,
+  reservado, lançamentos, por grupo.
 
 **Planos**
 - Cabeçalho com `h1` "Planos" e, à direita, o botão principal "Planejar atividade". O cartão só com texto
@@ -428,7 +474,7 @@ com sombra; Jost em 500; botões, chips e etiquetas em Figtree; navegação de q
   apoio, botão pequeno principal "Guardar" (só um botão verde por cartão).
 - Tablet e PC: metas em grade de duas ou três colunas (mesma grade das Fixas).
 - Sem metas: bloco de estado vazio "Nenhuma meta ainda." / "Defina um valor e um prazo, ou quanto guardar por
-  mês." com o botão "Nova meta".
+  mês.", sem botão (o cabeçalho já tem "Nova meta"). O mesmo vale para Planos ("Planejar atividade").
 
 **Mês e ajustes**
 - Cabeçalho: voltar não é necessário (é destino da barra lateral no PC e botão de controles no celular);
@@ -465,3 +511,65 @@ com sombra; Jost em 500; botões, chips e etiquetas em Figtree; navegação de q
   com 40 caracteres, valor de seis dígitos no cartão principal em 390 px (não pode quebrar nem cortar).
 - Não há valor de cor fora das variáveis da seção 6 no CSS nem em `style=""` no `app.js` (hoje há
   `#1D2A3A`, `#FFB29E` e `var(--coin)` em linha).
+
+## 12. Fechamento da semana (tela nova, rodada 2)
+
+A conta está em `closeWeek` e `reopenWeek` (`logic.js`). A tela só mostra o resultado e grava a escolha.
+
+**Onde aparece**
+- **Na semana atual**, quando a semana passada terminou, não foi fechada e teve pelo menos um lançamento:
+  `.banner` de informação (`--info-soft`), logo abaixo do cartão do livre. Texto: "A semana passada terminou com
+  **R$ 87,93** de sobra." ou "A semana passada passou **R$ 42,07** do valor." Na segunda linha, à direita, um botão
+  pequeno comum: "Fechar a semana".
+- **Numa semana encerrada** (navegando com as setas): cartão "Fechamento", na mesma posição. Aberta: apoio "Decida
+  o que fazer com a sobra desta semana." (estouro: "…com o que passou do valor nesta semana.") e botão pequeno
+  comum "Fechar a semana". Fechada: apoio com o resultado ("Fechada em 21 dez. R$ 87,93 levados para a próxima
+  semana." / "…R$ 87,93 guardados em Reserva de emergência." / "…Nada foi levado.") e botão pequeno discreto
+  "Reabrir".
+- Semana atual ou futura: nada aparece.
+
+**Folha "Fechamento da semana"** (folha padrão da seção 8; 560 px no PC)
+- Linha de apoio (14, `--muted`): o período, "Semana de 14 a 20 dez".
+- Bloco do resultado: `.card.flat`, `padding: 18px`, centralizado, intervalo 4. Rótulo 14 / 1.45 `--muted`
+  ("Sobrou" ou "Passou do valor da semana"); número em Jost 500 32 / 1.2, `-0.01em`, `tabular-nums` ("R$ 87,93" em
+  `--text`; estouro "− R$ 42,07" em `--danger`); abaixo, 14 `--muted`: "Valor da semana R$ 679,23 · gasto R$ 591,30".
+- Pergunta (rótulo 14 / 500 `--muted`): "O que fazer com a sobra?" (estouro: "O que fazer com o que passou?").
+- Três opções `.opt` (`role="radiogroup"`), nenhuma marcada ao abrir (o app não escolhe pela pessoa):
+  1. "Levar para a próxima semana". Apoio: "Os R$ 87,93 somam ao valor da próxima semana." (estouro: "Os R$ 42,07
+     saem do valor da próxima semana.")
+  2. "Guardar numa meta". Apoio: "Os R$ 87,93 entram no guardado da meta." Só aparece com sobra maior que zero.
+     Sem metas: opção desativada, com o apoio "Você ainda não tem metas." Escolhida, abre logo abaixo os chips das
+     metas (`role="radiogroup"`, rótulo "Meta"); com uma meta só, ela já vem marcada.
+  3. "Não levar". Apoio: "A sobra fica na conta e a próxima semana começa do valor dela." (estouro: "A próxima
+     semana começa do valor dela, sem desconto.")
+- Rodapé, fora da rolagem: botão principal de largura total "Fechar a semana". Sem opção: mensagem embaixo das
+  opções, `role="alert"`, "Escolha o que fazer." Meta não escolhida: "Escolha a meta."
+- Depois de fechar: mensagem rápida "Semana fechada. R$ 87,93 levados para a próxima semana." (ou "…guardados em
+  {meta}." / "Semana fechada. Nada foi levado."), com "Desfazer". O "Valor da semana" da semana seguinte passa a
+  incluir o que veio.
+- O app não recomenda destino: os três têm o mesmo peso visual e nenhum é o padrão.
+
+## 13. Grupos lembrados (tela nova, rodada 2)
+
+O que a conferência do extrato aprendeu (`cfg.rules`: descrição → grupo; `cfg.fixAlias`: descrição → fixa). A
+pessoa vê tudo o que está guardado e apaga quando quiser.
+
+**Cartão em "Mês e ajustes"**, na coluna da direita, depois de "Grupos de gasto": título "Grupos lembrados"; apoio
+"Ao conferir o extrato, o Real lembra em que grupo você pôs cada descrição. Há 3 descrições lembradas." (uma: "Há 1
+descrição lembrada."); botão comum "Ver e apagar". Sem nenhuma: só o apoio "Nenhuma descrição lembrada ainda. Elas
+aparecem depois que você confere um extrato.", sem botão.
+
+**Folha "Grupos lembrados"** (folha padrão; o corpo rola)
+- Apoio (14, `--muted`): "O Real usa estas descrições para sugerir o grupo na próxima conferência do extrato.
+  Apagar não mexe nos lançamentos já feitos."
+- Lista (`.li`): ponto do grupo (10 x 10), a descrição como está guardada (16 / 1.3, quebra de linha permitida) e,
+  embaixo, o nome do grupo (14, `--muted`); à direita, botão pequeno comum "Esquecer"
+  (`aria-label="Esquecer {descrição}"`).
+- Se houver ligações com fixas: título de seção (19 px) "Fixas reconhecidas" e a mesma lista, com o apoio "Paga a
+  fixa {nome}" (fixa apagada: "Fixa que não existe mais").
+- Rodapé, fora da rolagem: botão comum de perigo, largura total, "Esquecer todos". Confirmação na própria folha:
+  "**Esquecer todos os grupos lembrados?** O Real volta a sugerir o grupo só pelas palavras da descrição." com
+  "Cancelar" e "Esquecer todos".
+- Esquecer um: o item sai da lista, a folha continua aberta e a mensagem rápida "Grupo esquecido." traz
+  "Desfazer". Esquecer todos: a folha fecha, "Todos os grupos lembrados foram esquecidos." com "Desfazer".
+- Lista vazia dentro da folha: "Nenhuma descrição lembrada.", sem rodapé.
