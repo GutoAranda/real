@@ -1,0 +1,105 @@
+export const meta = {
+  name: 'real-open-finance',
+  description: 'Equipe acrescenta ao Real a entrada de lançamentos por Open Finance (Meu Pluggy), em branch separado, com revisão de segurança e QA',
+  phases: [
+    { title: 'Projeto', detail: 'back-end lê a documentação e escreve o contrato' },
+    { title: 'Construção', detail: 'função de servidor, lógica testada e tela' },
+    { title: 'Revisão', detail: 'segurança, QA e design' },
+    { title: 'Correção', detail: 'achados dos revisores' },
+    { title: 'Relatório', detail: 'CEO decide e reporta ao dono' },
+  ],
+}
+
+const BASE = `
+Projeto: Real, app pessoal de finanças em /home/user/real (JS puro, Vite, site estático no GitHub Pages, dados no Supabase do dono, tabela real_docs). Leia README.md, DESIGN.md, PENDENCIAS.md e o código antes de agir.
+
+Etapa: entrada de lançamentos por Open Finance, usando a agregadora Pluggy no modo pessoal "Meu Pluggy" (o dono conecta as próprias contas). O dono pediu esta etapa. A importação por arquivo (CSV/OFX) continua existindo.
+
+Regras que não se discutem:
+- Trabalhe só no branch \`open-finance\`, criado a partir de \`inicio\`. Se ele não existir, crie; se existir, use. Nada de push, nada em \`main\`. Rode \`npm test\` antes de cada commit. Commits em português, sem citar modelo de IA.
+- A chave secreta da Pluggy (client secret) NUNCA entra no código, em commit, em arquivo .env versionado, em log nem no navegador. Ela vive só como segredo de uma função de servidor (Supabase Edge Function). Não invente chave, id de cliente nem endereço; use nomes de variável.
+- A função de servidor só atende usuário autenticado do Supabase (confere o JWT) e só devolve dados para o dono da sessão. Nada de endpoint aberto.
+- Ninguém aqui tem conta na Pluggy nem acesso ao Supabase do dono: nada disso pode ser testado de verdade. Use dados fictícios e simulação no \`?demo\`. Diga no relato, sem enfeite, o que foi verificado e o que não foi. Não afirme como fato o que veio só da documentação.
+- Proibido procurar ou usar dados financeiros reais do dono (existe uma conversa antiga com extratos: não toque).
+- Lançamento vindo do banco passa pela mesma conferência do extrato (grupo sugerido, duplicado, conta fixa reconhecida) e só vira gasto depois de o dono confirmar. Tudo que chega de fora passa pelo validador estrito já existente e por esc() antes de ir para a tela.
+- Guarde o mínimo: do banco só data, valor, descrição e um id da transação para não duplicar. Nada de saldo, número de conta, CPF ou dados de terceiros além do que a descrição já traz.
+- Mudança visual vale para 390, 820 e 1280 px, claro e escuro, seguindo o DESIGN.md.
+`
+
+const ACHADOS = {
+  type: 'object',
+  properties: {
+    aprovado: { type: 'boolean' },
+    resumo: { type: 'string' },
+    achados: { type: 'array', items: { type: 'object', properties: {
+      gravidade: { type: 'string' }, onde: { type: 'string' }, problema: { type: 'string' }, correcao: { type: 'string' },
+    }, required: ['gravidade', 'problema'] } },
+  },
+  required: ['aprovado', 'resumo', 'achados'],
+}
+
+phase('Projeto')
+const projeto = await agent(`${BASE}
+Você é a Rafa (back-end). Tarefa desta fase: projetar, sem construir a tela.
+1. Leia a documentação pública atual da Pluggy (docs.pluggy.ai: autenticação, connect token, items, accounts, transactions, e o repositório github.com/pluggyai/meu-pluggy). Se uma página não abrir, diga qual e siga com o que tiver, marcando como não confirmado.
+2. Escreva /home/user/real/OPEN-FINANCE.md: como o fluxo funciona de ponta a ponta, o contrato da função de servidor (rotas, entrada, saída, erros), o que fica guardado e onde, o que NÃO é guardado, como o consentimento vence e se renova, e o passo a passo do dono (criar conta no Meu Pluggy, conectar bancos, criar a aplicação, guardar a chave como segredo no Supabase, publicar a função). Marque cada afirmação sobre a Pluggy como "confirmado na documentação" ou "não confirmado".
+3. Faça commit do arquivo no branch open-finance.
+Devolva um resumo do contrato e das dúvidas em aberto.`, { label: 'Back-end: contrato', phase: 'Projeto', agentType: 'backend' })
+
+phase('Construção')
+const back = await agent(`${BASE}
+Você é a Rafa (back-end). O contrato está em OPEN-FINANCE.md. Resumo da fase anterior:
+${projeto}
+
+Construa:
+1. A função de servidor em supabase/functions/ (Deno/TypeScript), conforme o contrato: confere o JWT do Supabase, lê a chave de variáveis de ambiente, fala com a Pluggy e devolve só o mínimo. Sem dependência desnecessária. CORS restrito à origem configurada por variável.
+2. Um módulo puro em web/src/ que transforma a resposta da função nas mesmas linhas que o extrato já usa (reaproveite prepare/importPlan/matchFixed), com id de transação para não importar duas vezes, e testes com dados fictícios cobrindo: duplicado entre banco e arquivo, estorno, transação pendente, valor de entrada e de saída, descrição maliciosa, resposta malformada, conta fixa reconhecida.
+3. Mesma causa em outros lugares: se achar outro ponto do app que aceita dado de fora sem validar, corrija ou explique.
+Não mexa em tela além do necessário para o módulo existir. Commit por parte. Relate o que foi verificado e o que não foi.`, { label: 'Back-end: função e lógica', phase: 'Construção', agentType: 'backend' })
+
+const front = await agent(`${BASE}
+Você é a Duda (front-end). O back-end entregou:
+${back}
+
+Construa a tela, seguindo o DESIGN.md:
+1. Em "Mês e ajustes", uma seção "Bancos": estado (não configurado, conectado, consentimento vencido, erro), botão para buscar lançamentos e texto curto e honesto dizendo que os dados passam pela Pluggy e pelo servidor do dono. Se a função não estiver configurada, a seção explica o que falta e aponta para OPEN-FINANCE.md, sem erro na tela.
+2. "Buscar do banco" abre a MESMA folha de conferência do extrato, com os lançamentos do banco. Nada vira gasto sem confirmação.
+3. No \`?demo\`, simule o banco com dados fictícios para a tela poder ser vista inteira.
+4. Acessibilidade das folhas igual ao resto do app.
+Rode o app no \`?demo\` e capture em shots/open-finance/ os três tamanhos e os dois temas, antes e depois. Sem erro no console. Commit e relato do que foi verificado.`, { label: 'Front-end: tela Bancos', phase: 'Construção', agentType: 'frontend' })
+
+phase('Revisão')
+const revs = (await parallel([
+  () => agent(`${BASE}
+Você é o Léo (segurança e privacidade). Revise o branch open-finance contra \`inicio\` (git diff inicio...open-finance), sem alterar código. Olhe com rigor: a chave pode vazar por algum caminho (código, log, resposta, erro, histórico do git)? A função confere o JWT e isola por usuário? CORS? O que chega do banco consegue executar código ou travar o app? O que fica guardado é o mínimo? O texto ao dono é honesto sobre quem vê os dados? Teste o que der no \`?demo\` e diga o que não pôde testar.`, { label: 'Segurança', phase: 'Revisão', agentType: 'seguranca-privacidade', schema: ACHADOS }),
+  () => agent(`${BASE}
+Você é a Bia (QA). Sem alterar código, use o app do branch open-finance no \`?demo\` como usuária e tente quebrar o fluxo de bancos: buscar duas vezes, misturar com extrato por arquivo, cancelar no meio, função fora do ar, consentimento vencido, 500 lançamentos, descrição enorme, nos três tamanhos e dois temas. Confira as contas à mão. Rode npm test e o build. Relate defeitos reproduzíveis com passos.`, { label: 'QA', phase: 'Revisão', agentType: 'qa', schema: ACHADOS }),
+  () => agent(`${BASE}
+Você é o Theus (design). Sem alterar código, revise as telas novas do branch open-finance no \`?demo\` (390, 820, 1280; claro e escuro) contra o DESIGN.md e revise os textos: curtos, claros e honestos sobre privacidade. Aponte só o que importa.`, { label: 'Design', phase: 'Revisão', agentType: 'marketing-design', schema: ACHADOS }),
+])).filter(Boolean)
+
+phase('Correção')
+const pend = revs.flatMap(r => r.achados || [])
+let correcao = 'Nenhum achado a corrigir.'
+if (pend.length) {
+  correcao = await agent(`${BASE}
+Você é a Rafa (back-end), com a Duda no front quando o achado for de tela. Corrija os achados abaixo no branch open-finance, do mais grave ao mais leve. Para cada um: reproduza, corrija, procure a mesma causa em outros lugares e acrescente teste quando der. O que você decidir não corrigir, explique por quê. Refaça as capturas que mudarem. npm test antes de cada commit.
+
+Achados:
+${JSON.stringify(pend, null, 1)}
+
+Devolva uma lista: achado, corrigido ou não, evidência.`, { label: 'Correções', phase: 'Correção', agentType: 'backend' })
+} else {
+  log('Revisores não apontaram achados.')
+}
+
+phase('Relatório')
+return await agent(`${BASE}
+Você é a Claudia (CEO). Leia OPEN-FINANCE.md, o diff do branch open-finance e os relatos abaixo; rode npm test e o build você mesma. Decida se a etapa está pronta para o dono avaliar e escreva /home/user/real/RELATORIO-OPEN-FINANCE.md (commit no branch), em linguagem simples, começando pela conclusão: o que foi feito, o que foi verificado e como, o que NÃO foi verificado (tudo que depende da conta na Pluggy e do Supabase do dono), os riscos, o passo a passo do dono e o que você recomenda. Não suavize.
+
+Construção (back-end): ${back}
+Construção (front-end): ${front}
+Revisões: ${JSON.stringify(revs, null, 1)}
+Correções: ${correcao}
+
+Devolva o conteúdo do relatório.`, { label: 'CEO: relatório', phase: 'Relatório', agentType: 'ceo' })
