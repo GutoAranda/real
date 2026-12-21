@@ -1,10 +1,37 @@
 // Deixa o app abrir sem internet: guarda a página e os arquivos do site.
 // Os dados (Supabase) não passam por aqui; o próprio app cuida deles.
-const CACHE = 'real-v2';
+const CACHE = 'real-v3';
+// Ícones e manifesto têm nome fixo. O JS, o CSS e as fontes têm nome novo a cada versão: são descobertos na
+// instalação, lendo a página (JS e CSS) e o CSS (fontes).
+const FIXOS = ['./manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
+
+/** Guarda tudo de que o app precisa para abrir, já na instalação: uma única visita com rede basta. */
+async function guardarTudo() {
+  const cache = await caches.open(CACHE), aqui = self.location.origin;
+  const pagina = await fetch('./', { cache: 'no-cache' });
+  if (!pagina.ok) throw new Error('página indisponível');
+  const html = await pagina.clone().text();
+  await cache.put('./', pagina);
+  const doSite = (ref, base) => { try { const u = new URL(ref, base); return u.origin === aqui ? u.href : null; } catch (e) { return null; } };
+  // Essenciais: sem o JS e o CSS a página guardada não funciona, então a instalação falha e é tentada de novo depois.
+  const essenciais = new Set(), extras = new Set(FIXOS.map((f) => doSite(f, self.registration.scope)));
+  for (const m of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
+    const u = doSite(m[1], self.registration.scope);
+    if (u && /\.(js|css)(\?|$)/.test(u)) essenciais.add(u); else if (u && /\.(svg|png|webmanifest|woff2)(\?|$)/.test(u)) extras.add(u);
+  }
+  await Promise.all([...essenciais].map(async (u) => {
+    const r = await fetch(u, { cache: 'no-cache' });
+    if (!r.ok) throw new Error(`arquivo indisponível: ${u}`);
+    if (u.includes('.css')) for (const f of (await r.clone().text()).matchAll(/url\(\s*["']?([^"')]+\.woff2)["']?\s*\)/g)) { const w = doSite(f[1], u); if (w) extras.add(w); }
+    await cache.put(u, r);
+  }));
+  // Fontes e ícones: se um faltar, o app abre do mesmo jeito (com a fonte do aparelho).
+  await Promise.all([...extras].filter(Boolean).map(async (u) => { try { const r = await fetch(u); if (r.ok) await cache.put(u, r); } catch (e) { /* fica para a próxima visita */ } }));
+}
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './icon.svg', './icon-192.png', './manifest.webmanifest'])));
+  event.waitUntil(guardarTudo());
 });
 
 self.addEventListener('activate', (event) => {
@@ -30,40 +57,15 @@ self.addEventListener('fetch', (event) => {
         if (fresh.ok) cache.put('./', fresh.clone());
         return fresh;
       } catch {
-        return (await cache.match('./')) ?? Response.error();
+        return (await cache.match('./', { ignoreVary: true })) ?? Response.error();
       }
     }
     // Demais arquivos têm nome único por versão: o que já está guardado nunca muda.
-    const hit = await cache.match(req);
+    // ignoreVary: o que foi guardado na instalação serve a qualquer pedido do mesmo endereço (o servidor manda "Vary").
+    const hit = await cache.match(req, { ignoreVary: true });
     if (hit) return hit;
     const fresh = await fetch(req);
     if (fresh.ok) cache.put(req, fresh.clone());
     return fresh;
-  })());
-});
-
-// ---------- Notificações ----------
-self.addEventListener('push', (event) => {
-  let data = {};
-  try { data = event.data?.json() ?? {}; } catch { /* conteúdo inesperado: mostra um aviso genérico */ }
-  event.waitUntil(self.registration.showNotification(data.title || 'Real', {
-    body: data.body || '',
-    tag: data.tag, // um aviso novo do mesmo assunto substitui o anterior, em vez de empilhar
-    icon: './icon-192.png',
-    badge: './icon-192.png',
-    data: { url: data.url || '#/' },
-  }));
-});
-
-// Tocar no aviso abre o app (ou traz a janela já aberta) na tela correspondente.
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  const target = new URL(`./${event.notification.data?.url ?? ''}`, self.registration.scope).href;
-  event.waitUntil((async () => {
-    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const open = windows.find((c) => c.url.startsWith(self.registration.scope));
-    if (!open) return self.clients.openWindow(target);
-    await open.focus();
-    return open.navigate(target).catch(() => {});
   })());
 });
