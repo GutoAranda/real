@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { money, weekStart, weekDays, fixedIn, installmentNo, installmentLeft, goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, payFixed, stampDoc, mergeDoc, sameDoc, weekDues, installmentPurchase, installmentValue, closeWeek, reopenWeek } from './logic.js';
-import { parseCsv, parseOfx, parseDate, classify, ruleKey, prepare, matchFixed, fixOptions, importPlan } from './extrato.js';
+import { money, isDate, isYm, monthDocId, weekStart, weekDays, fixedIn, installmentNo, installmentLeft, goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, payFixed, stampDoc, mergeDoc, sameDoc, weekDues, installmentPurchase, installmentValue, closeWeek, reopenWeek } from './logic.js';
+import { parseCsv, parseOfx, parseDate, readDate, classify, ruleKey, prepare, matchFixed, fixOptions, importPlan } from './extrato.js';
+import { exportarTudo, restaurar } from './backup.js';
 
 const ctx = {
   cfg: { ws: 1, income: [{ v: 6000 }] },
@@ -450,4 +451,47 @@ test('fechamento da semana: levar para a próxima, guardar numa meta, zerar e es
   assert.equal(closeWeek(sobra, '2026-12-08', { to: 'outro', today: hoje }), null);
   assert.equal(closeWeek(sobra, '2026-12-08', { to: 'goal', goal: 'nao-existe', today: hoje }), null);
   assert.equal(reopenWeek(sobra, '2026-12-08'), null);
+});
+
+/* ---------- data impossível ---------- */
+
+test('datas de verdade: dia e mês conferidos, inclusive fevereiro e ano bissexto', () => {
+  for (const k of ['2026-12-31', '2028-02-29', '2026-02-28', '2026-01-01']) assert.equal(isDate(k), true, k);
+  for (const k of ['2026-02-31', '2026-02-29', '2026-21-12', '2026-99-45', '2026-00-10', '2026-12-00', '2026-12-32', '2026-12-1', '26-12-01', '', null, 20261231, '2026-12-31T10:00', '<b>']) assert.equal(isDate(k), false, String(k));
+  assert.equal(isYm('2026-12'), true); for (const m of ['2026-21', '2026-00', '2026-13', '2026-1', 202612, '']) assert.equal(isYm(m), false, String(m));
+  assert.equal(monthDocId('2026-12-31'), 'm-2026-12');
+  for (const k of ['2026-21-12', '2026-02-31', '2026-99-45', '', undefined]) assert.equal(monthDocId(k), null, String(k));
+  // Leitura da data do extrato: mesmo rigor, e nada de trocar dia por mês.
+  assert.deepEqual(readDate('31/12/2026'), { d: '2026-12-31' }); assert.deepEqual(readDate('29/02/2028'), { d: '2028-02-29' });
+  for (const t of ['31/02/2026', '45/99/2026', '12/21/2026', '29/02/2026', '00/01/2026', '2026-21-12', '20261232', '31/12/0026']) { assert.equal(parseDate(t), null, t); assert.match(readDate(t).erro, /não existe/, t); }
+  assert.match(readDate('amanhã').erro, /não deu para ler/); assert.ok(!/[<>]/.test(readDate('<img src=x>').erro));
+  // Compra parcelada com data impossível não sai: não cria lançamento nem fixa num mês que não existe.
+  let n = 0; assert.equal(installmentPurchase({ total: 100, n: 3, d: '2026-21-12', name: 'x', newId: () => `i${++n}` }), null);
+});
+
+test('extrato com data impossível: nenhuma das três linhas vira lançamento, nenhum mês 21 é criado e a cópia segue restaurável', () => {
+  const csv = ['Data;Valor;Descrição', '31/02/2026;-50,00;Padaria Fictícia', '45/99/2026;-20,00;Loja Inventada', '12/21/2026;-30,00;Posto Imaginário', '21/12/2026;-18,50;Lanchonete Exemplo'].join('\n');
+  const rows = parseCsv(csv);
+  assert.equal(rows.length, 4); // nada some: as três inválidas voltam para a conferência mostrar
+  assert.deepEqual(rows.map((r) => [r.d, !!r.invalida]), [[null, true], [null, true], [null, true], ['2026-12-21', false]]);
+  assert.match(rows[0].invalida, /não existe: 31\/02\/2026/); assert.equal(rows[2].v, 30);
+  const prep = prepare(rows, [], {}, { fixed: [{ id: 'f1', kind: 'conta', name: 'Padaria', v: 50, day: 28 }] });
+  assert.deepEqual(prep.map((r) => r.on), [false, false, false, true]);
+  assert.equal(prep[0].fix, undefined); // linha inválida não casa com fixa
+  // Mesmo que a tela marque as inválidas à força, não entram.
+  let n = 0; const plan = importPlan(prep.map((r) => ({ ...r, on: true, touched: true })), { groups: ['outros'], newId: () => `x${++n}` });
+  assert.deepEqual(plan.entries.map((e) => [e.d, e.v]), [['2026-12-21', 18.5]]);
+  assert.deepEqual(plan.pay, []);
+  // O que o app faz com o resultado: um documento por mês, só de data que existe.
+  const docs = { cfg: { groups: [{ id: 'outros', name: 'Outros', c: '--g8' }], rules: plan.rules } };
+  for (const e of plan.entries) { const id = monthDocId(e.d); assert.ok(id); (docs[id] ||= { entries: [] }).entries.push(e); }
+  assert.deepEqual(Object.keys(docs).sort(), ['cfg', 'm-2026-12']);
+  const r = restaurar(exportarTudo(docs));
+  assert.equal(r.ok, true, r.erro); assert.deepEqual(r.docs, docs);
+  // OFX: mesma regra.
+  const ofx = '<OFX><STMTTRN><DTPOSTED>20260231<TRNAMT>-10.00<MEMO>Mercado Ficticio</STMTTRN><STMTTRN><DTPOSTED>20261221120000[-3:BRT]<TRNAMT>-12.00<MEMO>Feira Exemplo</STMTTRN></OFX>';
+  assert.deepEqual(parseOfx(ofx).map((x) => [x.d, !!x.invalida, x.v]), [[null, true, 10], ['2026-12-21', false, 12]]);
+  // Valor ilegível também aparece como problema; linha de total (sem data) e de saldo seguem ignoradas.
+  const v = parseCsv(['Data;Valor;Descrição', '20/12/2026;1,234.56;Formato americano', ';-99,00;Total', '20/12/2026;500,00;Saldo do dia', '20/12/2026;;Sem valor'].join('\n'));
+  assert.deepEqual(v.map((x) => [x.d, x.invalida]), [['2026-12-20', 'Valor que não deu para ler']]);
 });

@@ -38,7 +38,8 @@ const S = { cfg: null, fixed: { items: [] }, goals: { items: [] }, plan: { items
 const C = () => S.cfg || newCfg();
 const groups = () => C().groups;
 const grp = (id) => groups().find((g) => g.id === id) || { id, name: 'Outros', c: '--g8' };
-const month = (ym) => S.months[ym] || (S.months[ym] = { entries: [] });
+// Mês que não existe (data impossível) nunca vira documento: quem pede recebe uma lista solta, que não é guardada.
+const month = (ym) => (isYm(ym) ? S.months[ym] || (S.months[ym] = { entries: [] }) : { entries: [] });
 const allEntries = () => Object.values(S.months).flatMap((m) => m.entries || []);
 const gc = (c) => (/^--g[1-8]$/.test(c) ? c : '--g8'); // a cor do grupo vem dos dados: só entra no HTML se for uma das oito variáveis
 const ctx = () => ({ cfg: C(), fixed: S.fixed.items, goals: S.goals.items, plan: S.plan.items, entries: allEntries() });
@@ -431,7 +432,7 @@ function drawEntry(focus = '') {
 function readEntry() { const e = SH.e; e.v = money($('#e-v').value); e.d = $('#e-d').value || today(); e.n = $('#e-n').value.trim(); if ($('#e-q')) e.q = Math.trunc(+$('#e-q').value) || 0; }
 function commitEntry() {
   readEntry(); const e = SH.e, parc = !e.id && !e.pid && e.t !== 'in' && e.parc;
-  if (!valid([['#e-v', e.v > 0, 'Informe o valor.'], ['#e-n', !parc || e.n, 'Informe o nome.'], ['#e-q', !parc || (e.q >= 2 && e.q <= 420 && e.v * 100 >= e.q), 'Informe de 2 a 420 parcelas.']])) return;
+  if (!valid([['#e-v', e.v > 0, 'Informe o valor.'], ['#e-d', isDate(e.d), 'Informe uma data que exista.'], ['#e-n', !parc || e.n, 'Informe o nome.'], ['#e-q', !parc || (e.q >= 2 && e.q <= 420 && e.v * 100 >= e.q), 'Informe de 2 a 420 parcelas.']])) return;
   if (parc) { // compra parcelada: a 1ª parcela sai da semana; as outras viram uma parcela em Fixas (a conta está em logic.js)
     const r = installmentPurchase({ total: e.v, n: e.q, d: e.d, name: e.n, g: e.g, newId: uid }); if (!r) { valid([['#e-v', false, 'Informe o valor.']]); return; }
     month(mkey(e.d)).entries.push(r.entry); if (r.fixed) S.fixed.items.push(r.fixed);
@@ -466,7 +467,7 @@ function drawPlan(focus = '') {
 const readPlan = () => { const p = SH.p; p.name = $('#p-n').value.trim(); p.v = money($('#p-v').value); p.d = $('#p-d').value || today(); };
 async function commitPlan() {
   readPlan(); const p = SH.p; let warn = '';
-  if (!valid([['#p-n', p.name, 'Informe o nome.']])) return;
+  if (!valid([['#p-n', p.name, 'Informe o nome.'], ['#p-d', isDate(p.d), 'Informe uma data que exista.']])) return;
   if (p.id) { Object.assign(S.plan.items.find((x) => x.id === p.id), { v: p.v, g: p.g, ...(p.src === 'livre' ? { name: p.name, d: p.d } : {}) }); }
   else {
     const item = { id: uid(), src: 'livre', name: p.name, d: p.d, v: p.v, g: p.g };
@@ -494,7 +495,7 @@ function drawFixed() {
 function readFixed() { const f = SH.f; f.name = $('#f-n').value.trim(); f.v = money($('#f-v').value); f.day = Math.min(31, Math.max(1, +$('#f-d').value || 1)); f.first = $('#f-f').value || ''; if ($('#f-q')) f.n = Math.max(1, +$('#f-q').value || 1); }
 function commitFixed() {
   readFixed(); const f = SH.f;
-  if (!valid([['#f-n', f.name, 'Informe o nome.'], ['#f-v', f.v > 0, 'Informe o valor.'], ['#f-f', f.kind !== 'parcela' || f.first, 'Informe o mês da primeira parcela.']])) return;
+  if (!valid([['#f-n', f.name, 'Informe o nome.'], ['#f-v', f.v > 0, 'Informe o valor.'], ['#f-f', f.kind === 'parcela' ? isYm(f.first) : !f.first || isYm(f.first), f.kind === 'parcela' ? 'Informe o mês da primeira parcela.' : 'Informe um mês que exista (AAAA-MM).']])) return;
   const row = { id: f.id || uid(), kind: f.kind, name: f.name, v: f.v, day: f.day, first: f.first, off: !!f.off, paid: f.paid || {} }; if (f.kind === 'parcela') row.n = f.n; if (f.task) row.task = f.task;
   // Parcela criada por compra parcelada (installmentPurchase): mantém o que a conta precisa; mudou o valor, a primeira deixa de ser diferente.
   const was = S.fixed.items.find((x) => x.id === row.id); if (was && row.kind === 'parcela') { if (was.inWeek) row.inWeek = true; if (was.total != null && was.v === row.v && was.n === row.n) { row.total = was.total; if (was.v1 != null) row.v1 = was.v1; } }
@@ -512,7 +513,7 @@ function openGoal(g = {}) { SH = { kind: 'goal', g: { id: null, name: '', target
   foot: saveFoot(x.id ? { a: 'delgoal', q: 'Apagar esta meta?', note: 'O valor guardado deixa de aparecer no Real.', more: `<button type="button" class="btn sm ghost" data-a="goaloff">${x.off ? 'Retomar a meta' : 'Pausar a meta'}</button>` } : null) }); }
 function commitGoal() {
   const g = SH.g, row = { ...g, id: g.id || uid(), name: $('#g-n').value.trim(), target: money($('#g-t').value), saved: money($('#g-s').value), due: $('#g-d').value || '', pm: money($('#g-p').value) };
-  if (!valid([['#g-n', row.name, 'Informe o nome.'], ['#g-t', row.target > 0, 'Informe o valor.']])) return;
+  if (!valid([['#g-n', row.name, 'Informe o nome.'], ['#g-t', row.target > 0, 'Informe o valor.'], ['#g-d', !row.due || isDate(row.due), 'Informe uma data que exista.']])) return;
   const i = S.goals.items.findIndex((x) => x.id === row.id); if (i >= 0) S.goals.items[i] = row; else S.goals.items.push(row);
   save('goals'); closeSheet();
 }
@@ -533,18 +534,18 @@ function openGroup(id) { const g = groups().find((x) => x.id === id) || { id: ''
 /* extrato */
 function openImport(rows, name) { SH = { kind: 'imp', rows, name }; drawImport(); }
 function drawImport() {
-  const rows = SH.rows, on = rows.filter((r) => r.on), dup = rows.filter((r) => r.dup).length;
+  const rows = SH.rows, on = rows.filter((r) => r.on && !r.invalida), dup = rows.filter((r) => r.dup).length, bad = rows.filter((r) => r.invalida).length;
   const ent = on.filter((r) => !r.fix), fix = on.filter((r) => r.fix && !r.fix.paid), sum = ent.filter((r) => r.dir === 'out').reduce((a, r) => a + r.v, 0);
   const go = [ent.length ? `Lançar ${ent.length} ${ent.length === 1 ? 'item' : 'itens'} · ${brl(sum)}` : '', fix.length ? `${ent.length ? 'marcar' : 'Marcar'} ${fix.length} ${fix.length === 1 ? 'fixa como paga' : 'fixas como pagas'}` : ''].filter(Boolean).join(' e ') || 'Nada marcado';
-  sheet({ title: 'Conferir extrato', full: true, focus: '#sheet [data-a="impck"]', body: `<p class="small muted">${rows.length} ${rows.length === 1 ? 'linha lida' : 'linhas lidas'}${dup ? ` · ${dup} já ${dup > 1 ? 'lançadas' : 'lançada'}` : ''}. Marque o que entra e acerte o grupo; o Real lembra a escolha na próxima vez.</p>
-    <div class="list">${rows.map((r, i) => `<div class="imp ${r.on ? '' : 'off'}"><button class="check ${r.on ? 'on' : ''}" data-a="impck" data-i="${i}" role="checkbox" aria-checked="${r.on}" aria-label="Incluir: ${esc(r.desc || 'Sem descrição')}">${r.on ? '✓' : ''}</button><span class="li-t"><span class="nm">${esc(r.desc || 'Sem descrição')}</span><small>${cap(dm(r.d))}${r.dup ? ' · já lançado' : ''}${r.dir === 'in' ? ' · entrada' : ''}</small></span><span class="val ${r.dir === 'in' ? 'in' : ''}">${r.dir === 'in' ? '+ ' : ''}${brl(r.v)}</span>
+  sheet({ title: 'Conferir extrato', full: true, focus: '#sheet [data-a="impck"]', body: `<p class="small muted">${rows.length} ${rows.length === 1 ? 'linha lida' : 'linhas lidas'}${dup ? ` · ${dup} já ${dup > 1 ? 'lançadas' : 'lançada'}` : ''}${bad ? ` · ${bad} com problema, que ${bad > 1 ? 'não entram' : 'não entra'}` : ''}. Marque o que entra e acerte o grupo; o Real lembra a escolha na próxima vez.</p>
+    <div class="list">${rows.map((r, i) => r.invalida ? `<div class="imp off"><button class="check" disabled aria-label="Linha com problema, não entra: ${esc(r.desc || 'Sem descrição')}"></button><span class="li-t"><span class="nm">${esc(r.desc || 'Sem descrição')}</span><small>${esc(r.invalida)}. Lance à mão, se for o caso.</small></span><span class="val">${r.v ? brl(r.v) : ''}</span></div>` : `<div class="imp ${r.on ? '' : 'off'}"><button class="check ${r.on ? 'on' : ''}" data-a="impck" data-i="${i}" role="checkbox" aria-checked="${r.on}" aria-label="Incluir: ${esc(r.desc || 'Sem descrição')}">${r.on ? '✓' : ''}</button><span class="li-t"><span class="nm">${esc(r.desc || 'Sem descrição')}</span><small>${cap(dm(r.d))}${r.dup ? ' · já lançado' : ''}${r.dir === 'in' ? ' · entrada' : ''}</small></span><span class="val ${r.dir === 'in' ? 'in' : ''}">${r.dir === 'in' ? '+ ' : ''}${brl(r.v)}</span>
       ${r.fix ? `<div class="sec"><span class="tag ok">${r.fix.paid ? `✓ ${esc(r.fix.name)} já está paga` : `Marcar ${esc(r.fix.name)} como paga`}</span><button type="button" class="link" data-a="impnofix" data-i="${i}">Lançar mesmo assim</button></div>` : r.on && r.dir === 'out' ? `<select data-imp="${i}" aria-label="Grupo de ${esc(r.desc || 'Sem descrição')}">${groups().map((g) => `<option value="${g.id}" ${g.id === r.g ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>` : ''}</div>`).join('')}</div>`,
   foot: `<button class="btn primary block" data-a="impgo" ${on.length ? '' : 'disabled'}>${go}</button>` });
 }
 function commitImport() {
   // A regra está em importPlan (extrato.js): linha que paga uma fixa marca a fixa como paga e não vira lançamento.
   const c = S.cfg || (S.cfg = newCfg()); const r = importPlan(SH.rows, { groups: groups().map((g) => g.id), newId: uid });
-  const yms = new Set(r.entries.map((e) => mkey(e.d)));
+  const yms = new Set(r.entries.map((e) => mkey(e.d))); // importPlan só devolve lançamento com data que existe
   r.entries.forEach((e) => month(mkey(e.d)).entries.push(e));
   Object.assign(c.rules, r.rules); if (Object.keys(r.alias).length) c.fixAlias = { ...(c.fixAlias || {}), ...r.alias };
   if (r.pay.length) S.fixed.items = payFixed(S.fixed.items, r.pay);
@@ -621,7 +622,7 @@ const ACT = {
   delgroup: () => { const c = S.cfg || (S.cfg = newCfg()), r = takeOut(c.groups, SH.g.id); save('cfg'); closeSheet(); toast('Grupo apagado.', undo(() => { putBack((S.cfg || c).groups, r); save('cfg'); })); },
   ws: (d) => { (S.cfg || (S.cfg = newCfg())).ws = +d.i; save('cfg'); render(); },
   theme: (d) => { try { if (d.t === 'auto') { localStorage.removeItem('real.theme'); document.documentElement.removeAttribute('data-theme'); } else { localStorage.setItem('real.theme', d.t); document.documentElement.setAttribute('data-theme', d.t); } } catch (e) { /* sem armazenamento */ } render(); },
-  impck: (d) => { const r = SH.rows[+d.i]; r.on = !r.on; drawImport(); }, impnofix: (d) => { const r = SH.rows[+d.i]; delete r.fix; r.on = true; drawImport(); $(`#sheet [data-imp="${d.i}"]`)?.focus(); }, impgo: () => commitImport(),
+  impck: (d) => { const r = SH.rows[+d.i]; if (r.invalida) return; r.on = !r.on; drawImport(); }, impnofix: (d) => { const r = SH.rows[+d.i]; delete r.fix; r.on = true; drawImport(); $(`#sheet [data-imp="${d.i}"]`)?.focus(); }, impgo: () => commitImport(),
   export: () => { download(`real-copia-${today()}.json`, backupText(), 'application/json'); toast('Cópia baixada. Guarde o arquivo em lugar seguro.'); },
   exportcsv: () => { download(`real-lancamentos-${today()}.csv`, entriesCsv('', ''), 'text/csv;charset=utf-8'); toast('Planilha baixada.'); },
   restorego: () => { const r = restoreBackup(SH.text); closeSheet(); if (r.ok) { applyExt(!!S.ext.todos, !!S.ext.shop); render(); } toast(r.ok ? 'Cópia restaurada.' : r.erro); },
@@ -653,7 +654,7 @@ document.addEventListener('change', async (ev) => {
     else {
       const rows = parseStatement(text);
       if (!rows.length) toast('Nenhum lançamento encontrado nesse arquivo. Tente o CSV ou o OFX do banco.');
-      else openImport(prepare(rows.sort((a, b) => (a.d < b.d ? 1 : -1)), allEntries(), C().rules, { fixed: S.fixed.items, alias: C().fixAlias }), file.name);
+      else openImport(prepare(rows.sort((a, b) => (!a.d !== !b.d ? (a.d ? 1 : -1) : a.d < b.d ? 1 : -1)), allEntries(), C().rules, { fixed: S.fixed.items, alias: C().fixAlias }), file.name);
     }
   } catch (e) { toast('Não foi possível ler o arquivo.'); }
   el.value = '';

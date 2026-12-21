@@ -1,18 +1,26 @@
 // Leitura de extrato (CSV ou OFX) feita no próprio aparelho: o arquivo não é enviado a lugar nenhum.
 // Do extrato só saem data, valor, sentido (saída ou entrada) e descrição.
-import { money, r2, mkey, addMonths, dayDiff, fixedIn, dueDate } from './logic.js';
+import { parseMoney, r2, mkey, addMonths, dayDiff, fixedIn, dueDate, isDate } from './logic.js';
 
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
-/** Data em AAAA-MM-DD a partir de "31/12/2026", "2026-12-31", "31-12-26" ou "20261231...". */
-export function parseDate(s) {
-  const t = String(s ?? '').trim();
-  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/) || t.match(/^(\d{4})(\d{2})(\d{2})/);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-  m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/);
-  if (m) return `${m[3].length === 2 ? `20${m[3]}` : m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
-  return null;
+/**
+ * Lê a data de uma linha de extrato. Devolve { d: 'AAAA-MM-DD' } ou { erro: motivo }.
+ * Formatos: "31/12/2026", "31-12-26", "31.12.2026" (sempre dia/mês, como os bancos daqui escrevem), "2026-12-31"
+ * e "20261231..." (OFX). O dia e o mês são conferidos de verdade: 31/02, 45/99 e 12/21 não existem e não são
+ * "consertados" (12/21 não vira 21 de dezembro: num arquivo dia/mês isso seria adivinhar).
+ */
+export function readDate(s) {
+  const t = String(s ?? '').trim(), show = t.slice(0, 20).replace(/[^\d/.\- :T]/g, '?');
+  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})(?!\d)/) || t.match(/^(\d{4})(\d{2})(\d{2})/), d = null;
+  if (m) d = `${m[1]}-${m[2]}-${m[3]}`;
+  else if ((m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?!\d)/))) d = `${m[3].length === 2 ? `20${m[3]}` : m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  if (!d) return { erro: t ? `Data que não deu para ler: ${show}` : 'Linha sem data' };
+  if (!isDate(d) || d < '1990-01-01' || d > '2100-12-31') return { erro: `Data que não existe: ${show}` };
+  return { d };
 }
+/** Data em AAAA-MM-DD, ou null se o texto não é uma data que existe. Ver readDate. */
+export const parseDate = (s) => readDate(s).d ?? null;
 
 /** Separa uma linha de CSV respeitando aspas. */
 export function splitCsv(line, sep) {
@@ -37,6 +45,9 @@ const COLS = {
 /**
  * CSV de banco ou de cartão. Devolve [{ d, v, dir: 'out' | 'in', desc }].
  * Extrato de conta: valor negativo é saída. Fatura de cartão (coluna "title"/"category" ou sem nenhum negativo): positivo é gasto.
+ * Linha com data impossível ou valor ilegível NÃO some nem é adivinhada: volta com `invalida` (o motivo, em texto para
+ * a pessoa) e `d: null`, para a conferência mostrar. Ela nunca vira lançamento (ver prepare e importPlan).
+ * Linha sem data nenhuma (totais, rodapé), de saldo ou de valor zero continua sendo ignorada.
  */
 export function parseCsv(text) {
   const lines = String(text).replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim());
@@ -51,24 +62,26 @@ export function parseCsv(text) {
   const card = head.includes('title') || head.includes('category') || head.includes('categoria');
   const raw = [];
   for (const r of rows.slice(hi + 1)) {
-    const d = parseDate(r[cd]); const v = money(r[cv]);
-    const desc = (cx >= 0 ? r[cx] : r.filter((_, i) => i !== cd && i !== cv).join(' ')).replace(/\s+/g, ' ').trim();
-    if (!d || !v || /^saldo\b/i.test(desc)) continue;
-    raw.push({ d, v, desc });
+    const dt = readDate(r[cd]), v = parseMoney(r[cv] ?? '');
+    const desc = (cx >= 0 ? r[cx] ?? '' : r.filter((_, i) => i !== cd && i !== cv).join(' ')).replace(/\s+/g, ' ').trim();
+    if (!/\d/.test(r[cd] ?? '') || v === 0 || /^saldo\b/i.test(desc)) continue; // sem data, sem valor ou linha de saldo
+    const invalida = dt.erro || (v == null ? (/\d/.test(r[cv] ?? '') ? 'Valor que não deu para ler' : '') : '');
+    if (v == null && !invalida) continue; // célula de valor vazia: não é movimento
+    raw.push({ d: dt.d ?? null, v: v ?? 0, desc, ...(invalida ? { invalida } : {}) });
   }
   const positiveIsOut = card || !raw.some((r) => r.v < 0);
-  return raw.map((r) => ({ d: r.d, v: r2(Math.abs(r.v)), dir: (r.v > 0) === positiveIsOut ? 'out' : 'in', desc: r.desc }));
+  return raw.map(({ v, ...r }) => ({ ...r, v: r2(Math.abs(v)), dir: (v > 0) === positiveIsOut ? 'out' : 'in' }));
 }
 
-/** OFX (o formato "Money" que os bancos exportam). */
+/** OFX (o formato "Money" que os bancos exportam). Data impossível volta como linha `invalida`, igual ao CSV. */
 export function parseOfx(text) {
   const out = [];
   for (const block of String(text).split(/<STMTTRN>/i).slice(1)) {
     const tag = (t) => (block.match(new RegExp(`<${t}>([^<\\r\\n]*)`, 'i'))?.[1] ?? '').trim();
-    const d = parseDate(tag('DTPOSTED')); const v = parseFloat(tag('TRNAMT').replace(',', '.'));
+    const dt = readDate(tag('DTPOSTED')); const v = parseFloat(tag('TRNAMT').replace(',', '.'));
     const desc = (tag('MEMO') || tag('NAME')).replace(/\s+/g, ' ');
-    if (!d || !Number.isFinite(v) || !v || /^saldo\b/i.test(desc)) continue;
-    out.push({ d, v: r2(Math.abs(v)), dir: v < 0 ? 'out' : 'in', desc });
+    if (!Number.isFinite(v) || !v || /^saldo\b/i.test(desc) || (dt.erro && !tag('DTPOSTED'))) continue;
+    out.push({ d: dt.d ?? null, v: r2(Math.abs(v)), dir: v < 0 ? 'out' : 'in', desc, ...(dt.erro ? { invalida: dt.erro } : {}) });
   }
   return out;
 }
@@ -154,11 +167,12 @@ export function fixOptions(row, fixed = []) {
  * "marcar a fixa como paga" em vez de lançar: a fixa já saiu da renda na conta do mês, e lançar de novo contaria duas vezes.
  * Linha já lançada (dup) tem precedência e não recebe `fix`. Linha de fixa que já estava paga vem desmarcada.
  * opts.alias: ligações aprendidas (ver matchFixed).
+ * Linha `invalida` (data impossível, valor ilegível) vem desmarcada, sem grupo sugerido e sem par; marcar não adianta.
  */
-
 export function prepare(rows, entries, rules = {}, opts = {}) {
   const used = new Set(), usedFix = new Set();
   return rows.map((r) => {
+    if (r.invalida || !isDate(r.d)) return { ...r, d: isDate(r.d) ? r.d : null, invalida: r.invalida || 'Data que não existe', g: 'outros', dup: false, on: false };
     const dup = findDup(r, entries, used);
     if (dup) used.add(dup.id);
     const fix = dup ? null : matchFixed(r, opts.fixed || [], usedFix, { alias: opts.alias });
@@ -179,7 +193,7 @@ export function prepare(rows, entries, rules = {}, opts = {}) {
 export function importPlan(rows, { groups = [], newId }) {
   const entries = [], pay = [], rules = {}, alias = {};
   for (const r of rows) {
-    if (!r.on) continue;
+    if (!r.on || r.invalida || !isDate(r.d) || !(r.v > 0)) continue; // linha inválida nunca vira lançamento, nem marcada
     if (r.fix) {
       if (!r.fix.paid) pay.push({ id: r.fix.id, ym: r.fix.ym, d: r.d });
       if (r.fixTouched && ruleKey(r.desc)) alias[ruleKey(r.desc)] = r.fix.id;

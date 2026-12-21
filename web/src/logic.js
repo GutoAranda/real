@@ -147,12 +147,13 @@ export function installmentLeft(item, ym) {
  * - fixed: a parcela para Fixas (valor, 1 de n, termina em first + n - 1), marcada `inWeek` para a primeira não
  *   contar duas vezes. As parcelas 2..n entram na conta dos meses seguintes como qualquer fixa.
  * Centavos: todas as parcelas valem o total dividido e truncado; a diferença vai na primeira (`v1`), de modo que
- * a soma é exatamente o total. Com n = 1 não há fixa: é um lançamento comum. Entrada inválida devolve null.
+ * a soma é exatamente o total. Com n = 1 não há fixa: é um lançamento comum. Entrada inválida (inclusive data que
+ * não existe) devolve null; o motivo, para a tela, vem de installmentProblem.
  * day: dia do vencimento das próximas (padrão: o dia da compra). newId: gerador de id.
  */
 export function installmentPurchase({ total, n, d, name = '', g = '', day, newId }) {
   const cents = Math.round(total * 100);
-  if (!Number.isFinite(cents) || cents <= 0 || !Number.isInteger(n) || n < 1 || n > 420 || cents < n || !d) return null;
+  if (!Number.isFinite(cents) || cents <= 0 || !Number.isInteger(n) || n < 1 || n > 420 || cents < n || !isDate(d)) return null;
   const entry = { id: newId(), d, v: cents / 100, g, n: name, t: 'out' };
   if (n === 1) return { entry, fixed: null };
   const each = Math.floor(cents / n), firstCents = cents - each * (n - 1);
