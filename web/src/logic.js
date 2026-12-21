@@ -64,6 +64,17 @@ export function installmentLeft(item, ym) {
   return { end, left: r2(left) };
 }
 
+/** Dia em que a fixa vence em `ym` (AAAA-MM-DD). Dia 31 em mês de 30 (ou 29, 30 e 31 em fevereiro) cai no último dia do mês. */
+export const dueDate = (item, ym) => `${ym}-${pad(Math.min(Math.max(1, Math.trunc(item.day) || 1), daysInMonth(ym)))}`;
+
+/** Marca fixas como pagas sem tocar nas demais. pay: [{ id, ym, d }]. Devolve uma lista nova. */
+export function payFixed(fixed, pay) {
+  return fixed.map((f) => {
+    const mine = pay.filter((p) => p.id === f.id);
+    return mine.length ? { ...f, paid: { ...(f.paid || {}), ...Object.fromEntries(mine.map((p) => [p.ym, p.d])) } } : f;
+  });
+}
+
 /* ---------- metas ---------- */
 
 /** Quanto separar para a meta em `ym`: o valor fixado por mês, ou o que falta dividido pelos meses até a data. */

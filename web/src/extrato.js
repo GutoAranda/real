@@ -1,6 +1,6 @@
 // Leitura de extrato (CSV ou OFX) feita no próprio aparelho: o arquivo não é enviado a lugar nenhum.
 // Do extrato só saem data, valor, sentido (saída ou entrada) e descrição.
-import { money, r2 } from './logic.js';
+import { money, r2, mkey, addMonths, dayDiff, fixedIn, dueDate } from './logic.js';
 
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
@@ -102,12 +102,92 @@ export function findDup(row, entries, used = new Set()) {
   return entries.find((e) => !used.has(e.id) && (e.t === 'in') === (row.dir === 'in') && Math.abs(e.v - row.v) < 0.005 && Math.abs(Date.parse(e.d) - t) <= 3 * 864e5) ?? null;
 }
 
-/** Prepara as linhas para conferência: grupo sugerido, se já está lançada e se entra marcada. */
-export function prepare(rows, entries, rules = {}) {
-  const used = new Set();
+/* ---------- extrato x fixas ---------- */
+
+// Palavras que aparecem em quase toda linha de extrato ou nome de conta e por isso não identificam nada.
+const VAGAS = new Set(['pagamento', 'pagto', 'pag', 'pgto', 'conta', 'contas', 'debito', 'deb', 'credito', 'automatico', 'aut', 'compra', 'pix', 'ted', 'doc', 'boleto', 'fatura', 'mensalidade', 'parcela', 'transferencia', 'enviada', 'enviado', 'para', 'por', 'com', 'dos', 'das', 'the']);
+/** Palavras que identificam um nome ou uma descrição: sem acento, sem número, com 3 letras ou mais e fora da lista de vagas. */
+export const words = (s) => norm(s).split(/[^a-z]+/).filter((w) => w.length >= 3 && !VAGAS.has(w));
+
+export const FIX_TOL = { pct: 0.05, abs: 2, days: 5 };
+
+/**
+ * Fixa do mês que esta linha de saída parece pagar. Casa por três sinais ao mesmo tempo:
+ * valor (diferença de até 5% ou R$ 2, o que for maior), dia (até 5 dias do vencimento, antes ou depois,
+ * inclusive virando o mês) e nome (ao menos uma palavra em comum).
+ * Devolve { id, ym, name, due, v, paid } ou null. `paid` = a fixa já estava marcada como paga nesse mês:
+ * a linha é o mesmo pagamento e também não deve virar gasto. Entre várias candidatas, prefere a não paga,
+ * depois o valor mais próximo, depois o dia mais próximo. `used` evita casar duas linhas com a mesma fixa do mês.
+ * opts.alias: { chave da descrição (ruleKey): id da fixa } aprendido quando a pessoa liga uma linha a uma fixa à mão;
+ * vale no lugar da palavra em comum (ex.: fixa "Luz" paga a "ENEL DISTRIBUICAO"). opts.anyName: dispensa o nome
+ * (para a tela oferecer as fixas possíveis de uma linha; nunca usado na sugestão automática).
+ */
+export function matchFixed(row, fixed = [], used = new Set(), opts = {}) {
+  if (row.dir !== 'out' || !(row.v > 0)) return null;
+  const ws = new Set(words(row.desc)), aliasId = opts.alias?.[ruleKey(row.desc)];
+  let best = null;
+  const better = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
+  for (const f of fixed) {
+    if (!f?.id || !(opts.anyName || aliasId === f.id || words(f.name).some((w) => ws.has(w)))) continue;
+    for (const ym of [addMonths(mkey(row.d), -1), mkey(row.d), addMonths(mkey(row.d), 1)]) {
+      const v = fixedIn(f, ym);
+      if (!(v > 0) || used.has(`${f.id}|${ym}`)) continue;
+      const dv = r2(Math.abs(row.v - v)), due = dueDate(f, ym), dd = Math.abs(dayDiff(due, row.d));
+      if (dv > r2(Math.max(v * FIX_TOL.pct, FIX_TOL.abs)) || dd > FIX_TOL.days) continue;
+      const paid = !!f.paid?.[ym], rank = [paid ? 1 : 0, dv, dd];
+      if (!best || better(rank, best.rank)) best = { rank, hit: { id: f.id, ym, name: f.name, due, v, paid } };
+    }
+  }
+  return best?.hit ?? null;
+}
+
+/** Fixas que uma linha poderia pagar olhando só valor e dia (sem nome), para a pessoa escolher à mão. */
+export function fixOptions(row, fixed = []) {
+  const out = [], used = new Set();
+  for (;;) { const h = matchFixed(row, fixed, used, { anyName: true }); if (!h) return out; used.add(`${h.id}|${h.ym}`); out.push(h); }
+}
+
+
+/**
+ * Prepara as linhas para conferência: grupo sugerido, se já está lançada e se entra marcada.
+ * Com `opts.fixed` (as fixas), a linha que paga uma fixa do mês ganha `fix` (ver matchFixed) e a sugestão passa a ser
+ * "marcar a fixa como paga" em vez de lançar: a fixa já saiu da renda na conta do mês, e lançar de novo contaria duas vezes.
+ * Linha já lançada (dup) tem precedência e não recebe `fix`. Linha de fixa que já estava paga vem desmarcada.
+ * opts.alias: ligações aprendidas (ver matchFixed).
+ */
+
+export function prepare(rows, entries, rules = {}, opts = {}) {
+  const used = new Set(), usedFix = new Set();
   return rows.map((r) => {
     const dup = findDup(r, entries, used);
     if (dup) used.add(dup.id);
-    return { ...r, g: classify(r.desc, rules), dup: !!dup, on: !dup && r.dir === 'out' };
+    const fix = dup ? null : matchFixed(r, opts.fixed || [], usedFix, { alias: opts.alias });
+    if (fix) usedFix.add(`${fix.id}|${fix.ym}`);
+    const out = { ...r, g: classify(r.desc, rules), dup: !!dup, on: !dup && r.dir === 'out' && !fix?.paid };
+    if (fix) out.fix = fix;
+    return out;
   });
+}
+
+/**
+ * O que a confirmação do extrato faz, sem tela: das linhas marcadas (`on`), as que têm `fix` marcam a fixa como paga
+ * (na data da linha) e NÃO viram lançamento; as demais viram lançamento. Para recusar a sugestão e lançar como gasto,
+ * a tela apaga `fix` da linha. groups: ids de grupo válidos, o primeiro é o padrão.
+ * Linha ligada a uma fixa à mão (`fixTouched`) ensina a ligação: volta em `alias` para guardar em cfg.fixAlias.
+ * Devolve { entries, pay: [{ id, ym, d }], rules: { chave: grupo } (só de linhas com `touched`), alias: { chave: id da fixa } }.
+ */
+export function importPlan(rows, { groups = [], newId }) {
+  const entries = [], pay = [], rules = {}, alias = {};
+  for (const r of rows) {
+    if (!r.on) continue;
+    if (r.fix) {
+      if (!r.fix.paid) pay.push({ id: r.fix.id, ym: r.fix.ym, d: r.d });
+      if (r.fixTouched && ruleKey(r.desc)) alias[ruleKey(r.desc)] = r.fix.id;
+      continue;
+    }
+    const g = groups.includes(r.g) ? r.g : groups[0] ?? 'outros';
+    entries.push({ id: newId(), d: r.d, v: r.v, g: r.dir === 'in' ? '' : g, n: String(r.desc || '').slice(0, 80), t: r.dir === 'in' ? 'in' : 'out', x: 1 });
+    if (r.dir === 'out' && r.touched) rules[ruleKey(r.desc)] = g;
+  }
+  return { entries, pay, rules, alias };
 }

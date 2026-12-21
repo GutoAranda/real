@@ -3,9 +3,9 @@
 import { supabase } from './supabase.js';
 import {
   dkey, pkey, addDays, mkey, r2, addMonths, monthsBetween, money, DEFAULT_GROUPS, fixedIn, installmentNo, installmentLeft,
-  goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, holds, weekStart,
+  goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, holds, weekStart, payFixed,
 } from './logic.js';
-import { parseStatement, prepare, ruleKey } from './extrato.js';
+import { parseStatement, prepare, importPlan } from './extrato.js';
 
 /* ---------- utilidades ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -352,19 +352,19 @@ function openImport(rows, name) { SH = { kind: 'imp', rows, name }; drawImport()
 function drawImport() {
   const rows = SH.rows, on = rows.filter((r) => r.on), dup = rows.filter((r) => r.dup).length;
   openSheet(`${shHead('Conferir extrato')}<p class="mut sm">${rows.length} linhas lidas${dup ? ` · ${dup} já ${dup > 1 ? 'lançadas' : 'lançada'}` : ''}. Marque o que entra e acerte o grupo; o Real lembra a escolha na próxima vez.</p>
-    <div class="sh-b">${rows.map((r, i) => `<div class="imp ${r.on ? '' : 'off'}"><button class="ckb ${r.on ? 'on' : ''}" data-a="impck" data-i="${i}" role="checkbox" aria-checked="${r.on}" aria-label="Incluir">${r.on ? '✓' : ''}</button><span class="nm">${esc(r.desc || 'Sem descrição')}<small class="mut xs" style="display:block">${dm(r.d)}${r.dup ? ' · já lançado' : ''}${r.dir === 'in' ? ' · entrada' : ''}</small></span><span class="val ${r.dir === 'in' ? 'in' : ''}">${r.dir === 'in' ? '+ ' : ''}${brl(r.v)}</span>${r.on && r.dir === 'out' ? `<select data-imp="${i}" aria-label="Grupo">${groups().map((g) => `<option value="${g.id}" ${g.id === r.g ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>` : ''}</div>`).join('')}</div>
-    <button class="btn" data-a="impgo" ${on.length ? '' : 'disabled'}>Lançar ${on.length} ${on.length === 1 ? 'linha' : 'linhas'} · ${brl(on.filter((r) => r.dir === 'out').reduce((a, r) => a + r.v, 0))}</button>`, true);
+    <div class="sh-b">${rows.map((r, i) => `<div class="imp ${r.on ? '' : 'off'}"><button class="ckb ${r.on ? 'on' : ''}" data-a="impck" data-i="${i}" role="checkbox" aria-checked="${r.on}" aria-label="Incluir">${r.on ? '✓' : ''}</button><span class="nm">${esc(r.desc || 'Sem descrição')}<small class="mut xs" style="display:block">${dm(r.d)}${r.dup ? ' · já lançado' : ''}${r.dir === 'in' ? ' · entrada' : ''}${r.fix ? (r.fix.paid ? ` · fixa ${esc(r.fix.name)} já paga` : ` · marca a fixa ${esc(r.fix.name)} como paga`) : ''}</small>${r.fix ? `<button type="button" class="link xs" data-a="impnofix" data-i="${i}">Não é essa conta: lançar como gasto</button>` : ''}</span><span class="val ${r.dir === 'in' ? 'in' : ''}">${r.dir === 'in' ? '+ ' : ''}${brl(r.v)}</span>${r.on && r.dir === 'out' && !r.fix ? `<select data-imp="${i}" aria-label="Grupo">${groups().map((g) => `<option value="${g.id}" ${g.id === r.g ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>` : ''}</div>`).join('')}</div>
+    <button class="btn" data-a="impgo" ${on.length ? '' : 'disabled'}>Confirmar ${on.length} ${on.length === 1 ? 'linha' : 'linhas'} · ${brl(on.filter((r) => r.dir === 'out' && !r.fix).reduce((a, r) => a + r.v, 0))} em gastos</button>`, true);
 }
 function commitImport() {
-  const c = S.cfg || (S.cfg = newCfg()); const yms = new Set(); let n = 0;
-  for (const r of SH.rows) {
-    if (!r.on) continue;
-    const g = groups().some((x) => x.id === r.g) ? r.g : groups()[0].id;
-    month(mkey(r.d)).entries.push({ id: uid(), d: r.d, v: r.v, g: r.dir === 'in' ? '' : g, n: r.desc.slice(0, 80), t: r.dir === 'in' ? 'in' : 'out', x: 1 });
-    if (r.dir === 'out' && r.touched) c.rules[ruleKey(r.desc)] = g;
-    yms.add(mkey(r.d)); n++;
-  }
-  save('cfg', ...[...yms].map((y) => `m-${y}`)); closeSheet(); toast(`${n} ${n === 1 ? 'lançamento importado' : 'lançamentos importados'}.`);
+  // A regra está em importPlan (extrato.js): linha que paga uma fixa marca a fixa como paga e não vira lançamento.
+  const c = S.cfg || (S.cfg = newCfg()); const r = importPlan(SH.rows, { groups: groups().map((g) => g.id), newId: uid });
+  const yms = new Set(r.entries.map((e) => mkey(e.d)));
+  r.entries.forEach((e) => month(mkey(e.d)).entries.push(e));
+  Object.assign(c.rules, r.rules); if (Object.keys(r.alias).length) c.fixAlias = { ...(c.fixAlias || {}), ...r.alias };
+  if (r.pay.length) S.fixed.items = payFixed(S.fixed.items, r.pay);
+  save('cfg', ...(r.pay.length ? ['fixed'] : []), ...[...yms].map((y) => `m-${y}`)); closeSheet();
+  const n = r.entries.length, k = r.pay.length;
+  toast([n ? `${n} ${n === 1 ? 'lançamento importado' : 'lançamentos importados'}` : '', k ? `${k} ${k === 1 ? 'fixa marcada como paga' : 'fixas marcadas como pagas'}` : ''].filter(Boolean).join(' · ') || 'Nada a lançar.');
 }
 
 /* ---------- ações ---------- */
@@ -400,7 +400,7 @@ const ACT = {
   delgroup: () => { const c = S.cfg || (S.cfg = newCfg()); c.groups = c.groups.filter((g) => g.id !== SH.g.id); save('cfg'); closeSheet(); },
   ws: (d) => { (S.cfg || (S.cfg = newCfg())).ws = +d.i; save('cfg'); render(); },
   theme: (d) => { try { if (d.t === 'auto') { localStorage.removeItem('real.theme'); document.documentElement.removeAttribute('data-theme'); } else { localStorage.setItem('real.theme', d.t); document.documentElement.setAttribute('data-theme', d.t); } } catch (e) { /* sem armazenamento */ } render(); },
-  impck: (d) => { const r = SH.rows[+d.i]; r.on = !r.on; drawImport(); }, impgo: () => commitImport(),
+  impck: (d) => { const r = SH.rows[+d.i]; r.on = !r.on; drawImport(); }, impnofix: (d) => { const r = SH.rows[+d.i]; delete r.fix; r.on = true; drawImport(); }, impgo: () => commitImport(),
   logout: async () => { await supabase.auth.signOut(); try { localStorage.removeItem(LS); } catch (e) { /* nada */ } location.reload(); },
 };
 const FORMS = {
@@ -426,7 +426,7 @@ document.addEventListener('change', async (ev) => {
     if (text.includes('\uFFFD')) text = new TextDecoder('windows-1252').decode(buf); // bancos costumam exportar em Latin-1
     const rows = parseStatement(text);
     if (!rows.length) { toast('Não encontrei lançamentos nesse arquivo. Use CSV ou OFX.'); return; }
-    openImport(prepare(rows.sort((a, b) => (a.d < b.d ? 1 : -1)), allEntries(), C().rules), file.name);
+    openImport(prepare(rows.sort((a, b) => (a.d < b.d ? 1 : -1)), allEntries(), C().rules, { fixed: S.fixed.items, alias: C().fixAlias }), file.name);
   } catch (e) { toast('Não foi possível ler o arquivo.'); }
   el.value = '';
 });

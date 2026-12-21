@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { money, weekStart, weekDays, fixedIn, installmentNo, installmentLeft, goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate } from './logic.js';
-import { parseCsv, parseOfx, parseDate, classify, ruleKey, prepare } from './extrato.js';
+import { money, weekStart, weekDays, fixedIn, installmentNo, installmentLeft, goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, payFixed } from './logic.js';
+import { parseCsv, parseOfx, parseDate, classify, ruleKey, prepare, matchFixed, fixOptions, importPlan } from './extrato.js';
 
 const ctx = {
   cfg: { ws: 1, income: [{ v: 6000 }] },
@@ -163,4 +163,96 @@ test('extrato: grupo sugerido, regra aprendida e linha já lançada', () => {
   const rows = [{ d: '2026-10-07', v: 20, dir: 'out', desc: 'Padaria' }, { d: '2026-10-07', v: 20, dir: 'out', desc: 'Padaria' }, { d: '2026-10-08', v: 500, dir: 'in', desc: 'Depósito' }];
   const out = prepare(rows, [{ id: 'e', d: '2026-10-06', v: 20 }]);
   assert.deepEqual(out.map((r) => [r.dup, r.on, r.g]), [[true, false, 'comida'], [false, true, 'comida'], [false, false, 'outros']]);
+});
+
+/* ---------- B1: extrato reconhece fixas ---------- */
+
+// Dados fictícios. A fixa "Academia" (R$ 120, dia 10) já saiu da renda na conta do mês. Se a linha do extrato
+// que a paga virar lançamento, o mesmo dinheiro sai duas vezes: uma do mês e outra da semana.
+test('extrato: linha que paga uma fixa do mês não entra como gasto da semana', () => {
+  const fixed = [{ id: 'f1', kind: 'assinatura', name: 'Academia', v: 120, day: 10, paid: {} }];
+  const base = { cfg: { ws: 1, income: [{ v: 3100 }] }, fixed, goals: [] };
+  const rows = [
+    { d: '2026-12-10', v: 120, dir: 'out', desc: 'DEB AUTOMATICO ACADEMIA CENTRO' },
+    { d: '2026-12-10', v: 35.5, dir: 'out', desc: 'Padaria da esquina' },
+  ];
+  const prep = prepare(rows, [], {}, { fixed });
+  // Confirmação como a tela faz: o que está marcado e não é pagamento de fixa vira lançamento.
+  const entries = prep.filter((r) => r.on && !r.fix).map((r, i) => ({ id: `e${i}`, d: r.d, v: r.v, g: r.g, t: r.dir === 'in' ? 'in' : 'out' }));
+  const w = weekInfo({ ...base, entries }, '2026-12-10', '2026-12-10');
+  assert.equal(w.spent, 35.5); // só a padaria; a academia já está nas fixas
+  assert.deepEqual(prep.map((r) => r.fix?.id ?? null), ['f1', null]);
+});
+
+test('extrato x fixas: confirmar marca a fixa como paga e não mexe no gasto da semana; linha sem par segue igual', () => {
+  const fixed = [
+    { id: 'f1', kind: 'assinatura', name: 'Academia', v: 120, day: 10, paid: {} },
+    { id: 'f2', kind: 'conta', name: 'Aluguel', v: 1700, day: 5, paid: { '2026-12': '2026-12-05' } },
+  ];
+  const base = { cfg: { ws: 1, income: [{ v: 6200 }] }, goals: [] };
+  const rows = [
+    { d: '2026-12-10', v: 120, dir: 'out', desc: 'ACADEMIA CENTRO' },
+    { d: '2026-12-10', v: 35.5, dir: 'out', desc: 'Padaria da esquina' },
+    { d: '2026-12-05', v: 1700, dir: 'out', desc: 'PIX ALUGUEL DEZEMBRO' }, // fixa já marcada como paga
+    { d: '2026-12-11', v: 500, dir: 'in', desc: 'Depósito' },
+  ];
+  const sem = prepare(rows, [], {});
+  const com = prepare(rows, [], {}, { fixed });
+  assert.deepEqual(com[1], sem[1]); // linha sem par: idêntica ao comportamento anterior
+  assert.deepEqual(com[3], sem[3]);
+  assert.deepEqual(com.map((r) => [r.on, r.fix?.id ?? null, r.fix?.paid ?? null]), [[true, 'f1', false], [true, null, null], [false, 'f2', true], [false, null, null]]);
+  let n = 0;
+  const plan = importPlan(com, { groups: ['mercado', 'comida', 'outros'], newId: () => `n${++n}` });
+  assert.deepEqual(plan.pay, [{ id: 'f1', ym: '2026-12', d: '2026-12-10' }]);
+  assert.deepEqual(plan.entries, [{ id: 'n1', d: '2026-12-10', v: 35.5, g: 'comida', n: 'Padaria da esquina', t: 'out', x: 1 }]);
+  const pago = payFixed(fixed, plan.pay);
+  assert.equal(pago[0].paid['2026-12'], '2026-12-10');
+  assert.deepEqual(fixed[0].paid, {}); // a lista original não é alterada
+  assert.equal(pago[1], fixed[1]);
+  // O gasto da semana é o mesmo com e sem a linha da academia no arquivo, e a conta do mês não muda ao pagar.
+  const semAcademia = importPlan(prepare([rows[1]], [], {}, { fixed }), { groups: ['comida'], newId: () => 'x' });
+  const w1 = weekInfo({ ...base, fixed: pago, entries: plan.entries }, '2026-12-10', '2026-12-10');
+  const w0 = weekInfo({ ...base, fixed, entries: semAcademia.entries }, '2026-12-10', '2026-12-10');
+  assert.equal(w1.spent, 35.5);
+  assert.equal(w1.free, w0.free);
+  // Recusar a sugestão: sem `fix`, a linha volta a ser lançamento.
+  const recusa = com.map((r) => ({ ...r })); delete recusa[0].fix;
+  assert.equal(importPlan(recusa, { groups: ['outros'], newId: () => 'y' }).entries.length, 2);
+});
+
+test('extrato x fixas: tolerâncias de valor, dia e nome', () => {
+  const fx = (o) => [{ id: 'f', kind: 'conta', name: 'Internet Fibra', v: 100, day: 10, paid: {}, ...o }];
+  const row = (o) => ({ d: '2026-12-10', v: 100, dir: 'out', desc: 'FIBRA TELECOM', ...o });
+  assert.equal(matchFixed(row(), fx()).id, 'f');
+  assert.equal(matchFixed(row({ v: 105 }), fx()).id, 'f'); // 5%
+  assert.equal(matchFixed(row({ v: 105.01 }), fx()), null);
+  assert.equal(matchFixed(row({ v: 22 }), fx({ v: 20 })).id, 'f'); // R$ 2 vale mais que 5% em conta pequena
+  assert.equal(matchFixed(row({ v: 22.01 }), fx({ v: 20 })), null);
+  assert.equal(matchFixed(row({ d: '2026-12-15' }), fx()).id, 'f'); // 5 dias depois
+  assert.equal(matchFixed(row({ d: '2026-12-05' }), fx()).id, 'f'); // 5 dias antes
+  assert.equal(matchFixed(row({ d: '2026-12-16' }), fx()), null);
+  assert.equal(matchFixed(row({ desc: 'OUTRA EMPRESA' }), fx()), null); // sem palavra em comum
+  assert.equal(matchFixed(row({ desc: 'PAGAMENTO DE CONTA' }), fx({ name: 'Conta de luz' })), null); // palavra vaga não conta
+  assert.equal(matchFixed(row({ dir: 'in' }), fx()), null);
+  assert.equal(matchFixed(row(), fx({ off: true })), null); // pausada não pesa no mês
+  // Vencimento no dia 2 pago no fim do mês anterior, e dia 31 em mês de 30 dias.
+  assert.deepEqual([matchFixed(row({ d: '2026-11-29' }), fx({ day: 2 })).ym, matchFixed(row({ d: '2026-11-29' }), fx({ day: 2 })).due], ['2026-12', '2026-12-02']);
+  assert.equal(matchFixed(row({ d: '2026-11-30' }), fx({ day: 31 })).due, '2026-11-30');
+  // Parcela fora do prazo não casa; dentro, casa.
+  const parc = { kind: 'parcela', first: '2026-10', n: 2 };
+  assert.equal(matchFixed(row(), fx(parc)), null);
+  assert.equal(matchFixed(row({ d: '2026-11-10' }), fx(parc)).ym, '2026-11');
+  // Duas linhas iguais no mesmo mês: só a primeira paga a fixa; a segunda segue como gasto.
+  const dupla = prepare([row(), row()], [], {}, { fixed: fx() });
+  assert.deepEqual(dupla.map((r) => !!r.fix), [true, false]);
+  // Linha já lançada à mão continua tratada como "já lançada".
+  assert.equal(prepare([row()], [{ id: 'e', d: '2026-12-10', v: 100 }], {}, { fixed: fx() })[0].fix, undefined);
+  // Ligação feita à mão é lembrada pela descrição e vale no lugar do nome.
+  const luz = [{ id: 'l', kind: 'conta', name: 'Luz', v: 180, day: 12, paid: {} }];
+  const conta = { d: '2026-12-12', v: 176.4, dir: 'out', desc: 'DISTRIBUIDORA NORTE 12/12' };
+  assert.equal(matchFixed(conta, luz), null);
+  assert.deepEqual(fixOptions(conta, luz).map((h) => h.id), ['l']);
+  const aprendido = importPlan([{ ...conta, on: true, fix: fixOptions(conta, luz)[0], fixTouched: true }], { newId: () => 'z' });
+  assert.deepEqual([aprendido.entries.length, aprendido.pay.length], [0, 1]);
+  assert.equal(matchFixed({ ...conta, d: '2027-01-11', desc: 'DISTRIBUIDORA NORTE 11/01' }, luz, new Set(), { alias: aprendido.alias }).ym, '2027-01');
 });
