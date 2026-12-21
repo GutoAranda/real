@@ -1,0 +1,21 @@
+{
+  "name": "tostao",
+  "version": "1.0.0",
+  "private": true,
+  "description": "App pessoal de finanças: o dinheiro da semana, as contas fixas, as parcelas e as metas",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "vite web",
+    "build": "vite build web",
+    "test": "node --test web/src/*.test.js"
+  },
+  "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.0",
+    "@fontsource-variable/jost": "^5.3.0",
+    "@supabase/supabase-js": "^2.120.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.7"
+  }
+}

@@ -1,0 +1,186 @@
+// Regras e contas do Tostão, sem tela e sem rede (testadas em logic.test.js).
+//
+// O método: a renda do mês paga primeiro o que é fixo (contas, assinaturas, parcelas) e o que vai para as metas.
+// O que sobra é o dinheiro livre do mês, repartido por dia; cada semana recebe a soma dos seus dias.
+// Dentro da semana, o livre é: valor da semana + entradas extras - gasto - reservado para o que está planejado.
+
+export const pad = (n) => String(n).padStart(2, '0');
+export const dkey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const pkey = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+export const addDays = (k, n) => { const d = pkey(k); d.setDate(d.getDate() + n); return dkey(d); };
+export const dayDiff = (a, b) => Math.round((pkey(b) - pkey(a)) / 864e5);
+export const mkey = (k) => k.slice(0, 7);
+export const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
+export const daysInMonth = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(y, m, 0).getDate(); };
+/** Meses de `a` até `b` (AAAA-MM); negativo se `b` vem antes. */
+export const monthsBetween = (a, b) => { const [ya, ma] = a.split('-').map(Number); const [yb, mb] = b.split('-').map(Number); return (yb - ya) * 12 + (mb - ma); };
+export const addMonths = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+
+/** Primeiro dia da semana que contém `k`. `ws` = dia em que a semana começa (0 = domingo, 1 = segunda). */
+export const weekStart = (k, ws = 1) => addDays(k, -((pkey(k).getDay() - ws + 7) % 7));
+export const weekDays = (k, ws = 1) => { const s = weekStart(k, ws); return Array.from({ length: 7 }, (_, i) => addDays(s, i)); };
+
+/** Lê um valor digitado em reais: "1.234,56", "1234.56", "12,5", "R$ 40". */
+export function money(s) {
+  let t = String(s ?? '').replace(/[^\d.,-]/g, '');
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  const v = parseFloat(t);
+  return Number.isFinite(v) ? r2(v) : 0;
+}
+
+export const DEFAULT_GROUPS = [
+  { id: 'mercado', name: 'Mercado', c: '--g1' },
+  { id: 'comida', name: 'Comer fora', c: '--g2' },
+  { id: 'transporte', name: 'Transporte', c: '--g3' },
+  { id: 'casa', name: 'Casa', c: '--g4' },
+  { id: 'saude', name: 'Saúde', c: '--g5' },
+  { id: 'lazer', name: 'Lazer', c: '--g6' },
+  { id: 'compras', name: 'Compras', c: '--g7' },
+  { id: 'outros', name: 'Outros', c: '--g8' },
+];
+
+/* ---------- fixas: contas, assinaturas e parcelas ---------- */
+
+/** Número da parcela que cai em `ym` (1..n), ou 0 se a compra ainda não começou ou já acabou. */
+export function installmentNo(item, ym) {
+  if (item.kind !== 'parcela' || !item.first) return 0;
+  const i = monthsBetween(item.first, ym) + 1;
+  return i >= 1 && i <= (item.n || 0) ? i : 0;
+}
+/** Quanto esta fixa pesa em `ym`. */
+export function fixedIn(item, ym) {
+  if (item.off) return 0;
+  if (item.kind === 'parcela') return installmentNo(item, ym) ? item.v : 0;
+  if (item.first && ym < item.first) return 0;
+  if (item.end && ym > item.end) return 0;
+  return item.v;
+}
+/** Parcelas: quanto falta pagar a partir de `ym` (inclusive, se ainda não paga) e em que mês termina. */
+export function installmentLeft(item, ym) {
+  const end = addMonths(item.first, (item.n || 1) - 1);
+  let left = 0;
+  for (let m = ym < item.first ? item.first : ym; m <= end; m = addMonths(m, 1)) if (!item.paid?.[m]) left += item.v;
+  return { end, left: r2(left) };
+}
+
+/* ---------- metas ---------- */
+
+/** Quanto separar para a meta em `ym`: o valor fixado por mês, ou o que falta dividido pelos meses até a data. */
+export function goalMonthly(goal, ym) {
+  const left = (goal.target || 0) - (goal.saved || 0);
+  if (goal.off || left <= 0) return 0;
+  if (goal.pm > 0) return r2(Math.min(goal.pm, left));
+  if (!goal.due) return 0;
+  return r2(left / Math.max(1, monthsBetween(ym, mkey(goal.due)) + 1));
+}
+
+/* ---------- mês e semana ---------- */
+
+/** A conta do mês: renda - fixas - metas = livre. */
+export function monthPlan({ cfg, fixed = [], goals = [] }, ym) {
+  const income = r2((cfg?.income || []).reduce((a, i) => a + (i.v || 0), 0));
+  const fix = r2(fixed.reduce((a, f) => a + fixedIn(f, ym), 0));
+  const goal = r2(goals.reduce((a, g) => a + goalMonthly(g, ym), 0));
+  return { income, fixed: fix, goals: goal, free: r2(income - fix - goal) };
+}
+export const dayRate = (ctx, k) => monthPlan(ctx, mkey(k)).free / daysInMonth(mkey(k));
+
+/** Planejado que ainda segura dinheiro: sem lançamento ligado e não descartado. */
+export const holds = (p) => !p.entry && !p.skip && p.v > 0;
+
+/**
+ * Retrato da semana que contém `k`.
+ * ctx: { cfg, fixed, goals, plan (itens planejados), entries (lançamentos: { d, v, g, t }) }; t = 'in' é entrada extra.
+ */
+export function weekInfo(ctx, k, today) {
+  const ws = ctx.cfg?.ws ?? 1;
+  const days = weekDays(k, ws);
+  const [start, end] = [days[0], days[6]];
+  const allow = r2(days.reduce((a, d) => a + dayRate(ctx, d), 0));
+  const byDay = Object.fromEntries(days.map((d) => [d, 0]));
+  const byGroup = {};
+  let spent = 0, extra = 0;
+  for (const e of ctx.entries || []) {
+    if (e.d < start || e.d > end) continue;
+    if (e.t === 'in') { extra += e.v; continue; }
+    spent += e.v; byDay[e.d] += e.v; byGroup[e.g] = (byGroup[e.g] || 0) + e.v;
+  }
+  const held = (ctx.plan || []).filter((p) => holds(p) && p.d >= start && p.d <= end);
+  const reserved = held.reduce((a, p) => a + p.v, 0);
+  const free = r2(allow + extra - spent - reserved);
+  // Dias que ainda contam para "por dia": de hoje ao fim da semana (semana futura: todos; passada: nenhum).
+  const daysLeft = today > end ? 0 : today < start ? 7 : dayDiff(today, end) + 1;
+  return {
+    start, end, days, allow, extra: r2(extra), spent: r2(spent), reserved: r2(reserved), free, daysLeft,
+    perDay: daysLeft ? r2(free / daysLeft) : 0, byDay, byGroup, held,
+  };
+}
+
+/** Ritmo do mês até `today`: quanto do livre do mês já foi gasto contra o que o calendário previa. */
+export function monthPace(ctx, ym, today) {
+  const plan = monthPlan(ctx, ym);
+  const n = daysInMonth(ym);
+  const passed = mkey(today) > ym ? n : mkey(today) < ym ? 0 : pkey(today).getDate();
+  let spent = 0;
+  for (const e of ctx.entries || []) if (mkey(e.d) === ym) spent += e.t === 'in' ? -e.v : e.v;
+  const expected = r2((plan.free / n) * passed);
+  return { ...plan, spent: r2(spent), expected, ahead: r2(expected - spent), left: r2(plan.free - spent) };
+}
+
+/* ---------- integração: Aranda (tarefas) e Manga (idas ao mercado) ---------- */
+
+/**
+ * Acerta os itens planejados com o que está nos outros apps. Não apaga nada: o que sumiu de lá fica marcado
+ * para a pessoa decidir (lançar o gasto ou descartar).
+ * todos: tarefas do Aranda [{ id, date, text, done }] ou null se não deu para ler.
+ * shop: itens da lista de compras do Manga [{ when, done }] ou null. est: valor estimado de uma ida ao mercado.
+ */
+export function reconcile(items, { todos, shop, today, est = 0, newId }) {
+  let changed = false;
+  const out = items.map((p) => ({ ...p }));
+  const set = (p, patch) => { for (const [key, v] of Object.entries(patch)) if (p[key] !== v) { p[key] = v; changed = true; } };
+
+  if (todos) {
+    const byId = new Map(todos.map((t) => [String(t.id), t]));
+    for (const p of out) {
+      if (p.src !== 'aranda' || p.entry || p.skip) continue;
+      const t = byId.get(String(p.ref));
+      if (!t) set(p, { gone: true });
+      else set(p, { name: t.text, d: t.date, done: !!t.done, gone: false });
+    }
+  }
+  if (shop) {
+    // Uma ida ao mercado = uma data da lista. Data vencida com item por comprar conta como hoje, como no Manga.
+    const trips = new Map();
+    for (const i of shop) {
+      if (!i.when) continue;
+      const t = trips.get(i.when) || { n: 0, open: 0 };
+      t.n++; if (!i.done) t.open++;
+      trips.set(i.when, t);
+    }
+    for (const p of out) {
+      if (p.src !== 'manga' || p.entry || p.skip) continue;
+      const t = trips.get(p.ref);
+      if (!t) set(p, { done: true });
+      else set(p, { n: t.n, done: t.open === 0, d: t.open && p.ref < today ? today : p.ref });
+    }
+    for (const [when, t] of trips) {
+      if (!t.open || out.some((p) => p.src === 'manga' && p.ref === when)) continue;
+      out.push({ id: newId(), src: 'manga', ref: when, name: 'Ida ao mercado', d: when < today ? today : when, v: est, g: 'mercado', n: t.n, done: false });
+      changed = true;
+    }
+  }
+  return { items: out, changed };
+}
+
+/** Planejados que pedem uma decisão: feitos ou sumidos no outro app, ou com a data já passada. */
+export const pending = (items, today) => items.filter((p) => !p.entry && !p.skip && (p.done || p.gone || p.d < today));
+
+/** Valor típico de uma ida ao mercado: mediana das últimas idas lançadas; sem histórico, o valor informado. */
+export function marketEstimate(entries, fallback = 0) {
+  const vs = entries.filter((e) => e.plan === 'manga' && e.v > 0).sort((a, b) => (a.d < b.d ? 1 : -1)).slice(0, 6).map((e) => e.v).sort((a, b) => a - b);
+  if (!vs.length) return fallback;
+  const mid = vs.length >> 1;
+  return r2(vs.length % 2 ? vs[mid] : (vs[mid - 1] + vs[mid]) / 2);
+}
