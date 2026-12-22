@@ -40,7 +40,8 @@ const ver = async (w, p) => { const r = await pedir(w, p), j = await r.json().ca
 
 console.log('== Porta (OF-C16, OF-C17, OF-C18): [HTTP, código, chamadas ao Supabase, chamadas à Pluggy] ==');
 // P1 a P4: projeto comum (a chave do ambiente serve). Quem manda uma `apikey` qualquer não pode mudar a resposta.
-linha('P1', 'sem sessão válida + apikey inventada (projeto comum): continua "entre de novo"', [401, 'sem_sessao', 2, 0], await ver(mundo(), { token: T_LIXO, apikey: 'chave-inventada-por-quem-ataca-000' }));
+// P1: desde OF-S01 é uma conferência só: a chave do ambiente serviu e a recusa foi da sessão, então a `apikey` do pedido nem é usada.
+linha('P1', 'sem sessão válida + apikey inventada (projeto comum): continua "entre de novo", com uma conferência só', [401, 'sem_sessao', 1, 0], await ver(mundo(), { token: T_LIXO, apikey: 'chave-inventada-por-quem-ataca-000' }));
 linha('P2', 'outra conta + apikey inventada: continua fora, sem segunda conferência', [403, 'nao_e_o_dono', 1, 0], await ver(mundo(), { token: T_OUTRO, apikey: 'chave-inventada-por-quem-ataca-000' }));
 linha('P3', 'dono + apikey inventada: passa (a do ambiente serviu), uma conferência só', [200, '', 1, 3], await ver(mundo(), { apikey: 'chave-inventada-por-quem-ataca-000' }));
 // P5 a P7: projeto com as chaves antigas desligadas (só a NOVA serve).

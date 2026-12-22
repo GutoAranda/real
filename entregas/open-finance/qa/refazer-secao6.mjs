@@ -4,9 +4,15 @@
 // back-end (renda 5.000,00; Aluguel 1.500,00 no dia 5; Luz 200,00 no dia 12), e a conta está escrita ao lado de cada um.
 // Não chama rede, não toca em código de produção: só lê web/src/of.js e web/src/logic.js.
 //
+// Item 11 do quadro: as regras aprovadas depois da primeira versão entraram aqui, com a conta refeita à mão ao lado. São OF-R4 (valor pago ou
+// renda que muda no meio do mês: a semana que passou fica como estava, e a diferença se divide pelos dias da semana de hoje até o fim do mês),
+// C7-01 (gasto que parece um plano: pesa só o gasto, inteiro, e o plano deixa de ser separado), F6-B2 (plano de mesmo valor e outro grupo:
+// pergunta) e C8 (renda confirma sozinha só com valor igual no centavo; fatura até 5 dias). Nenhuma conferência saiu.
+// Os dias que recebem a diferença, com hoje em 20/01: de segunda 18/01 a 31/01 são 14; a semana leva 7 deles.
+//
 // Conta-base, à mão: livre do mês de janeiro/2027 = 5.000,00 − 1.500,00 − 200,00 = 3.300,00.
 // Janeiro tem 31 dias; a semana de 18 a 24/01 (segunda a domingo) vale 3.300,00 × 7 / 31 = 745,1613 → 745,16.
-import { decidir, aplicar, receber, responder, filaNaSemana, pergunta } from '../../../web/src/of.js';
+import { decidir, aplicar, receber, responder, filaNaSemana, bancoNaSemana, pergunta } from '../../../web/src/of.js';
 import { weekInfo, monthPlan } from '../../../web/src/logic.js';
 import { livreComFila } from '../../../web/src/of-tela.js';
 import { maskDocs } from '../../../web/src/mascara.js';
@@ -24,8 +30,11 @@ const base = (x = {}) => ({
 const roda = (e, rows) => aplicar(e, decidir(e, rows, { today: HOJE }), { today: HOJE, agora: 9000 }).estado;
 const dec = (e, rows) => decidir(e, rows, { today: HOJE });
 const sem = (e, k = HOJE) => weekInfo({ cfg: e.cfg, fixed: e.fixed, goals: e.goals, plan: e.plan, entries: e.entries }, k, HOJE);
-/** O Livre que a tela mostra: weekInfo menos o que a fila pesa (a mesma composição de web/src/app.js, linha 442). */
-const tela = (e, k = HOJE) => { const w = sem(e, k); return livreComFila(w, filaNaSemana(e.of, w.start, w.end, e.plan, e.fixed)); };
+/** O Livre que a tela mostra, com a mesma composição do app (`ctx` e `doBancoEm`, em web/src/app.js): o plano em dúvida sai do separado, a fila desconta. */
+const tela = (e, k = HOJE) => {
+  const w = weekInfo({ cfg: e.cfg, fixed: e.fixed, goals: e.goals, plan: e.plan, entries: e.entries, conferir: (a, b) => bancoNaSemana(e, a, b) }, k, HOJE);
+  return livreComFila(w, filaNaSemana(e.of, w.start, w.end, e.plan, e.fixed));
+};
 const mes = (e) => monthPlan({ cfg: e.cfg, fixed: e.fixed, goals: e.goals }, '2027-01').free;
 
 const linhas = []; let atual = null;
@@ -136,7 +145,9 @@ linha('6', 'Crédito no cartão com op de pagamento e o débito de mesmo valor n
   const d3 = roda(base(), [L('2027-01-19', 1234.56, 'PAGAMENTO RECEBIDO', { dir: 'in', ref: CARTAO, op: 'PAGAMENTO' }), L('2027-01-16', 1234.56, 'PAGAMENTO FATURA CARTAO EXEMPLO')]);
   igual('3 dias de distância (borda da tabela): não vira gasto', 0, d3.of.fila.length);
   const d5 = roda(base(), [L('2027-01-19', 1234.56, 'PAGAMENTO RECEBIDO', { dir: 'in', ref: CARTAO, op: 'PAGAMENTO' }), L('2027-01-14', 1234.56, 'PAGAMENTO FATURA CARTAO EXEMPLO')]);
-  diverge('OF-R2-02', 'débito 5 dias antes do crédito: a tabela diz "até 3 dias" (iria para a fila)', 'fila', d5.of.fila.length ? 'fila' : 'não gasto, sozinho');
+  diverge('OF-R2-02', 'débito 5 dias antes do crédito (borda da tabela, "até 5 dias"): não vira gasto', 'não gasto, sozinho', d5.of.fila.length ? 'fila' : 'não gasto, sozinho');
+  const d6 = roda(base(), [L('2027-01-19', 1234.56, 'PAGAMENTO RECEBIDO', { dir: 'in', ref: CARTAO, op: 'PAGAMENTO' }), L('2027-01-13', 1234.56, 'PAGAMENTO FATURA CARTAO EXEMPLO')]);
+  igual('6 dias antes: passa da borda, o débito vai para a fila', ['fatura'], d6.of.fila.map((x) => x.m));
 }
 // ---- 7: cara de fatura sem o crédito
 linha('7', 'Débito com cara de fatura sem o crédito: fila (fatura), pesa como "pode não ser gasto"; a resposta ensina');
@@ -173,9 +184,9 @@ linha('10', 'D1: entrada de empresa já ensinada como a renda X, primeira do mê
   igual('destino', 'renda', dec(e, [r])[0].destino);
   igual('semana de 04/01: 745,16 antes e depois; nenhum lançamento (se virasse entrada seria 5.745,16)', [745.16, 745.16, 0], [tela(e, '2027-01-05').free, tela(f, '2027-01-05').free, f.entries.length]);
   const d1 = dec(e, [L('2027-01-05', 5001.5, 'EMPRESA EXEMPLO LTDA', { dir: 'in' })])[0];
-  diverge('OF-R2-01', 'veio 5.001,50 (R$ 1,50 acima): a tabela diz que até 5% ou R$ 2 confirma a renda', 'renda', d1.destino === 'fila' ? `fila (${d1.m})` : d1.destino);
+  diverge('OF-R2-01', 'veio 5.001,50 (R$ 1,50 acima): só confirma sozinha a renda igual no centavo; pergunta', 'fila (renda_valor)', d1.destino === 'fila' ? `fila (${d1.m})` : d1.destino);
   const d2 = dec(e, [L('2027-01-05', 5200, 'EMPRESA EXEMPLO LTDA', { dir: 'in' })])[0];
-  diverge('OF-R2-01', 'veio 5.200,00 (4% acima): a tabela diz que até 5% ou R$ 2 confirma a renda', 'renda', d2.destino === 'fila' ? `fila (${d2.m})` : d2.destino);
+  diverge('OF-R2-01', 'veio 5.200,00 (4% acima): pergunta', 'fila (renda_valor)', d2.destino === 'fila' ? `fila (${d2.m})` : d2.destino);
 }
 linha('10b', 'Mesma entrada com valor fora da tolerância: fila (renda_valor) com a diferença; "atualizar" muda a renda');
 {
@@ -183,7 +194,8 @@ linha('10b', 'Mesma entrada com valor fora da tolerância: fila (renda_valor) co
   igual('motivo e diferença: 5.300,00 − 5.000,00 = 300,00 acima', ['renda_valor', 300], [d.m, d.sug.dif]);
   igual('enquanto espera, livre 745,16', 745.16, tela(f, '2027-01-05').free);
   const g = responder(f, r.of, { tipo: 'renda', inc: 'i1', modo: 'atualizar' }, { today: HOJE, agora: 9400 }).estado;
-  igual('"atualizar": renda 5.300,00; livre do mês 3.600,00; semana 3.600 × 7 / 31 = 812,90', [5300, 3600, 812.9], [g.cfg.income[0].v, mes(g), tela(g, '2027-01-05').free]);
+  igual('"atualizar": renda 5.300,00; livre do mês 3.600,00; a semana de 04/01, que passou, segue 745,16', [5300, 3600, 745.16], [g.cfg.income[0].v, mes(g), tela(g, '2027-01-05').free]);
+  igual('"atualizar", semana de hoje: 745,16 + 300,00 × 7 / 14 = 895,16', 895.16, tela(g).free);
   const h = responder(f, r.of, { tipo: 'renda', inc: 'i1', modo: 'confirmar' }, { today: HOJE, agora: 9400 }).estado;
   igual('"confirmar": renda segue 5.000,00; semana 745,16; nenhum lançamento', [5000, 745.16, 0], [h.cfg.income[0].v, tela(h, '2027-01-05').free, h.entries.length]);
 }
@@ -228,7 +240,8 @@ linha('12', 'D4: conta fixa reconhecida: marca como paga e guarda o valor pago; 
   igual('destino (1.560,00 está a 60,00 de 1.500,00; tolerância 5% = 75,00)', 'fixa', d.destino);
   igual('paga no dia, valor pago guardado, nenhum lançamento', ['2027-01-05', 1560, 0], [f.fixed[0].paid['2027-01'], f.fixed[0].pv['2027-01'], f.entries.length]);
   igual('livre do MÊS cai 60,00: 3.300,00 → 3.240,00', [3300, 3240], [mes(e), mes(f)]);
-  igual('semana (ver a anomalia D4): 745,16 → 3.240 × 7 / 31 = 731,61', [745.16, 731.61], [tela(e).free, tela(f).free]);
+  igual('semana de hoje: 745,16 − 60,00 × 7 / 14 = 715,16', [745.16, 715.16], [tela(e).free, tela(f).free]);
+  igual('a semana de 04/01, que passou, segue 745,16', [745.16, 745.16], [tela(e, '2027-01-05').free, tela(f, '2027-01-05').free]);
   igual('fevereiro não muda: 3.300,00', 3300, monthPlan({ cfg: f.cfg, fixed: f.fixed, goals: [] }, '2027-02').free);
   igual('76,00 acima (fora dos 5%): não marca sozinho', 'fila', dec(e, [L('2027-01-05', 1576, 'ALUGUEL IMOBILIARIA EXEMPLO LTDA')])[0].destino);
   igual('6 dias depois do vencimento: não marca como fixa', false, dec(e, [L('2027-01-11', 1500, 'ALUGUEL IMOBILIARIA EXEMPLO LTDA')])[0].destino === 'fixa');
@@ -239,7 +252,7 @@ linha('12b', 'D5: mesma fixa com valor fora da tolerância: fila (fixa_valor) co
   igual('"Luz" de 200,00 e débito de 260,00: fila, "veio 60,00 acima"', ['fixa_valor', 60], [d.m, d.sug.dif]);
   igual('enquanto espera pesa só o que passa da fixa: 745,16 − 60,00 = 685,16', [685.16, 60], [t.free, t.conferir]);
   const g = responder(f, r.of, { tipo: 'fixa', id: 'f2', ym: '2027-01' }, { today: HOJE, agora: 9600 }).estado;
-  igual('"é, só neste mês": livre do mês 3.300,00 − 60,00 = 3.240,00; semana 731,61; nenhum lançamento', [3240, 731.61, 0], [mes(g), tela(g, '2027-01-12').free, g.entries.length]);
+  igual('"é, só neste mês": livre do mês 3.300,00 − 60,00 = 3.240,00; a semana de 11/01, que passou, 745,16; a de hoje 745,16 − 30,00 = 715,16; nenhum lançamento', [3240, 745.16, 715.16, 0], [mes(g), tela(g, '2027-01-12').free, tela(g).free, g.entries.length]);
 }
 linha('12c', 'Duas fixas que servem: fila (fixa_qual); a resposta ensina o apelido');
 {
@@ -260,13 +273,15 @@ linha('13', 'Planejado: grupo ensinado igual ao do plano, mesma semana, valor at
   igual('ida de 300,00 paga a 309,90 (tolerância 15,00): plano fechado', 'plano', dec(e, [r])[0].destino);
   igual('depois: 745,16 − 309,90 = 435,26 (caiu só 9,90); reservado 0', [435.26, 0, 309.9], [tela(f).free, sem(f).reserved, sem(f).spent]);
   igual('outra semana (27/01): não fecha o plano, entra como gasto comum', 'entra', dec(e, [L('2027-01-27', 309.9, 'MERCADO EXEMPLO')])[0].destino);
-  igual('grupo ensinado diferente do plano (posto = transporte): não fecha', 'entra', dec(e, [L('2027-01-20', 309.9, 'POSTO EXEMPLO')])[0].destino);
+  const po = L('2027-01-20', 309.9, 'POSTO EXEMPLO'), dpo = dec(e, [po])[0], fpo = roda(e, [po]);
+  igual('grupo ensinado diferente do plano (posto = transporte): não fecha, pergunta', ['fila', 'plano_valor', 0], [dpo.destino, dpo.m, fpo.entries.length]);
+  igual('enquanto espera pesa só o gasto: 745,16 − 309,90 = 435,26', [435.26, 309.9], [tela(fpo).free, tela(fpo).conferir]);
 }
 linha('13b', 'Planejado com valor fora da tolerância e pelo menos metade: fila (plano_valor); dois planos: plano_qual');
 {
   const e = base({ plan: [PL()] }), r = L('2027-01-20', 380, 'MERCADO EXEMPLO'), d = dec(e, [r])[0], f = roda(e, [r]), t = tela(f);
   igual('380,00 contra 300,00: fila, 80,00 acima', ['plano_valor', 80], [d.m, d.sug.dif]);
-  igual('na fila pesa só o que passa do reservado: 445,16 − 80,00 = 365,16', [365.16, 80], [t.free, t.conferir]);
+  igual('na fila pesa só o gasto, inteiro, e o plano deixa de ser separado: 745,16 − 380,00 = 365,16', [365.16, 380], [t.free, t.conferir]);
   const g = responder(f, r.of, { tipo: 'plano', plan: 'pl1' }, { today: HOJE, agora: 9800 }).estado;
   igual('respondida: 745,16 − 380,00 = 365,16 (o mesmo número de antes da resposta)', 365.16, tela(g).free);
   igual('menos da metade (140,00): não é o plano; entra como gasto e a reserva fica: 745,16 − 300,00 − 140,00 = 305,16', ['entra', 305.16], [dec(e, [L('2027-01-20', 140, 'MERCADO EXEMPLO')])[0].destino, tela(roda(e, [L('2027-01-20', 140, 'MERCADO EXEMPLO')])).free]);
@@ -328,13 +343,14 @@ linha('D6', 'Exemplo do parágrafo D6: valor da semana 700,00, gasto 310,00, res
   igual('descontando tudo: 270,00 − 614,90 = −344,90', -344.9, Math.round((sem(f).free - 614.9) * 100) / 100);
 }
 // ---- Anomalia D4 (os números do texto)
-linha('D4', 'Anomalia: renda 3.000,00, fixa 1.200,00 paga a 1.260,00 em 20/01: a semana de 04/01 muda de 406,45 para 392,90');
+linha('D4', 'Anomalia, resolvida pela OF-R4: renda 3.000,00, fixa 1.200,00 paga a 1.260,00 em 20/01: a semana de 04/01 fica em 406,45');
 {
   const e = base({ cfg: { income: [{ id: 'i1', name: 'Salário', v: 3000, day: 5 }] }, fixed: [{ id: 'f1', kind: 'conta', name: 'Aluguel', v: 1200, day: 20, first: '', paid: {} }] });
   const f = roda(e, [L('2027-01-20', 1260, 'ALUGUEL IMOBILIARIA EXEMPLO LTDA')]);
-  igual('antes: 1.800 × 7 / 31 = 406,45; depois: 1.740 × 7 / 31 = 392,90 (13,55 a menos), na semana de 04/01, já passada', [406.45, 392.9, 13.55], [sem(e, '2027-01-04').allow, sem(f, '2027-01-04').allow, Math.round((sem(e, '2027-01-04').allow - sem(f, '2027-01-04').allow) * 100) / 100]);
+  igual('1.800 × 7 / 31 = 406,45 antes e depois (0,00 de diferença), na semana de 04/01, já passada', [406.45, 406.45, 0], [sem(e, '2027-01-04').allow, sem(f, '2027-01-04').allow, Math.round((sem(e, '2027-01-04').allow - sem(f, '2027-01-04').allow) * 100) / 100]);
   const fechada = { ...e, cfg: { ...e.cfg, closes: { '2027-01-04': { to: 'zero', v: 406.45 } } } }, f2 = roda(fechada, [L('2027-01-20', 1260, 'ALUGUEL IMOBILIARIA EXEMPLO LTDA')]);
-  igual('com a semana de 04/01 FECHADA o banco ainda marca sozinho e ela muda para 392,90 (defeito aberto, decisão 1 da Claudia, ordem OF-R4)', ['fixa', 392.9], [dec(fechada, [L('2027-01-20', 1260, 'ALUGUEL IMOBILIARIA EXEMPLO LTDA')])[0].destino, sem(f2, '2027-01-04').allow]);
+  igual('na semana de hoje: 406,45 − 60,00 × 7 / 14 = 376,45', 376.45, sem(f).allow);
+  igual('com a semana de 04/01 FECHADA o banco marca sozinho e ela segue 406,45', ['fixa', 406.45], [dec(fechada, [L('2027-01-20', 1260, 'ALUGUEL IMOBILIARIA EXEMPLO LTDA')])[0].destino, sem(f2, '2027-01-04').allow]);
 }
 
 // ---- saída
