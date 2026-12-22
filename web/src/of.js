@@ -11,7 +11,7 @@
 // Do banco ficam guardados só o id da transação, a data, o valor e a descrição (com documento, e-mail e telefone de
 // terceiros já escondidos). As pistas (situação, tipo de operação, parcela, "é conta minha") só acompanham o item
 // enquanto ele espera na fila e somem quando ele é resolvido.
-import { r2, mkey, isDate, addDays, addMonths, dayDiff, weekStart, daysInMonth, dateRange, MAX_MONEY, DEFAULT_GROUPS, dueDate, installmentNo, installmentValue, payFixed, unpayFixed, setFixed, setIncome, alive, normalIn, holds, paidHint, reservedKey, isTomb, purchaseLocked } from './logic.js';
+import { r2, mkey, isDate, addDays, addMonths, dayDiff, weekStart, daysInMonth, dateRange, MAX_MONEY, DEFAULT_GROUPS, dueDate, installmentNo, installmentValue, fixedIn, payFixed, unpayFixed, setFixed, setIncome, alive, normalIn, holds, paidHint, reservedKey, isTomb, purchaseLocked } from './logic.js';
 import { classify, ruleKey, aliasKey, matchFixed, personTransfer, words, FIX_TOL, setRule, removeRule } from './extrato.js';
 import { maskDocs, norm, INVISIVEL, semInvisivel } from './mascara.js';
 
@@ -152,16 +152,16 @@ export function linhas(contas) {
   return out.sort(ordem);
 }
 /** Item guardado na fila -> linha. */
-export const linhaDe = (f) => ({ of: f.id, d: f.d, v: f.v, dir: f.t, desc: f.n || '', st: f.st || 'ok', op: f.op || '', parc: f.pn ? { n: f.pn, de: f.pd } : null, meu: !!f.meu, amb: !!f.amb, ref: f.ref || '', tipo: f.tp || 'conta', ...(f.nd ? { nd: 1 } : {}), ...(f.bd ? { bd: f.bd } : {}) });
+export const linhaDe = (f) => ({ of: f.id, d: f.d, v: f.v, dir: f.t, desc: f.n || '', st: f.st || 'ok', op: f.op || '', parc: f.pn ? { n: f.pn, de: f.pd } : null, meu: !!f.meu, amb: !!f.amb, ref: f.ref || '', tipo: f.tp || 'conta', ...(f.nd ? { nd: 1 } : {}), ...(f.nb ? { nb: f.nb } : {}), ...(f.bd ? { bd: f.bd } : {}) });
 /** Linha -> item da fila. `m`: motivo da dúvida. */
-const itemDe = (row, m, extra = {}) => ({ id: row.of, d: row.d, v: row.v, t: row.dir, n: row.desc, m, ref: row.ref, tp: row.tipo, st: row.st, ...(row.op ? { op: row.op } : {}), ...(row.parc ? { pn: row.parc.n, pd: row.parc.de } : {}), ...(row.meu ? { meu: 1 } : {}), ...(row.amb ? { amb: 1 } : {}), ...(row.nd ? { nd: 1 } : {}), ...(row.bd ? { bd: row.bd } : {}), ...extra });
+const itemDe = (row, m, extra = {}) => ({ id: row.of, d: row.d, v: row.v, t: row.dir, n: row.desc, m, ref: row.ref, tp: row.tipo, st: row.st, ...(row.op ? { op: row.op } : {}), ...(row.parc ? { pn: row.parc.n, pd: row.parc.de } : {}), ...(row.meu ? { meu: 1 } : {}), ...(row.amb ? { amb: 1 } : {}), ...(row.nd ? { nd: 1 } : {}), ...(row.nb ? { nb: row.nb } : {}), ...(row.bd ? { bd: row.bd } : {}), ...extra });
 
 /* ---------- 3. entra sozinho ou vai para a fila ---------- */
 
 /** Motivos de fila. `conta`: como o item pesa no Livre enquanto espera (decisão D6): 'conferir', 'fora' ou 'nada'. */
 export const MOTIVOS = {
   grupo: 'conferir', pessoa: 'conferir', fixa_valor: 'conferir', fixa_qual: 'nada', parcela: 'conferir', parcelar: 'conferir', plano_valor: 'conferir', desfeito: 'conferir',
-  dup: 'fora', meu: 'fora', fatura: 'fora', sinal: 'fora', plano_qual: 'nada', fixa_fechada: 'nada', estorno: 'nada', entrada: 'nada', renda_valor: 'nada', fechada: 'nada', mudou: 'nada', sumiu: 'nada',
+  dup: 'fora', meu: 'fora', fatura: 'fora', sinal: 'fora', plano_qual: 'conferir', fixa_fechada: 'nada', estorno: 'nada', entrada: 'nada', renda_valor: 'nada', fechada: 'nada', mudou: 'nada', sumiu: 'nada',
 };
 /** Tipos de anotação em `of.visto`: transferência sua, fatura, rendimento, estorno, compra estornada, ignorado, fixa paga, salário. */
 export const VISTOS = ['tr', 'fa', 'rd', 'es', 'ec', 'ig', 'fx', 'sal', 'ap']; // 'ap': lançamento do banco que o dono apagou à mão (não volta na busca seguinte)
@@ -179,7 +179,8 @@ export function ensinado(desc, cfg) {
 const docOf = (of) => ({ ini: '', cur: {}, fila: [], visto: {}, esp: {}, rend: {}, nao: {}, plc: {}, ...(isObj(of) ? of : {}) });
 /** O valor do gasto é o do plano? É a única regra de "valor próximo": 5%, no mínimo R$ 2, do valor pago que o Manga informou ou do planejado. */
 const alvoDoPlano = (p) => paidHint(p) || p.v;
-const valorDoPlano = (v, p) => Math.abs(v - alvoDoPlano(p)) <= r2(Math.max(alvoDoPlano(p) * FIX_TOL.pct, FIX_TOL.abs));
+const cents = (v) => Math.round(v * 100);
+const valorDoPlano = (v, p) => Math.abs(cents(v) - cents(alvoDoPlano(p))) <= cents(r2(Math.max(alvoDoPlano(p) * FIX_TOL.pct, FIX_TOL.abs))); // em centavos inteiros: no limite exato a vírgula do computador errava (BIA-7)
 const idLanc = (id) => `of-${id.replace(/-/g, '')}`;
 const fechada = (cfg, d) => !!cfg?.closes?.[weekStart(d, cfg?.ws ?? 1)]?.to;
 /**
@@ -253,8 +254,8 @@ export function decidir(estado, rows, opts = {}) {
     if (par.has(r.of)) return { linha: r, destino: 'visto', k: 'tr', par: par.get(r.of) };
 
     // Possível duplicado de lançamento feito à mão ou importado de arquivo (decisão D3).
-    if (!r.nd) {
-      const cands = entries.filter((e) => !e.of && !usados.has(e.id) && (e.t === 'in') === (r.dir === 'in') && Math.abs(e.v - r.v) < 0.005 && Math.abs(dayDiff(e.d, r.d)) <= 3);
+    if (!r.nd || r.nb) { // `nb`: os lançamentos que o dono já disse que não são este; um feito depois ainda pode ser
+      const cands = entries.filter((e) => !e.of && !(r.nb || []).includes(e.id) && !usados.has(e.id) && (e.t === 'in') === (r.dir === 'in') && Math.abs(e.v - r.v) < 0.005 && Math.abs(dayDiff(e.d, r.d)) <= 3);
       if (cands.length === 1 && (cands[0].d === r.d || (ensinado(r.desc, cfg) && ensinado(r.desc, cfg) === cands[0].g))) { usados.add(cands[0].id); return { linha: r, destino: 'casa', entry: cands[0].id }; }
       if (cands.length) return fila(r, 'dup', { entries: cands.map((e) => e.id) });
     }
@@ -345,14 +346,15 @@ export function decidir(estado, rows, opts = {}) {
     // Planejado da semana e ida ao mercado: mesmo grupo ENSINADO, mesma semana, valor dentro da tolerância.
     if (g) {
       const semana = weekStart(r.d, ws);
-      const cands = plan.filter((p) => holds(p) && !usadosPlano.has(p.id) && isDate(p.d) && weekStart(p.d, ws) === semana && (p.g || (p.src === 'manga' ? 'mercado' : '')) === g);
+      const cands = plan.filter((p) => holds(p) && !usadosPlano.has(p.id) && !(p.nb || []).includes(r.of) && isDate(p.d) && weekStart(p.d, ws) === semana && (p.g || (p.src === 'manga' ? 'mercado' : '')) === g);
       const alvo = alvoDoPlano, dentro = (p) => valorDoPlano(r.v, p);
       if (cands.length === 1 && dentro(cands[0])) { if (fechada(cfg, r.d)) return fila(r, 'fechada', { g }); usadosPlano.add(cands[0].id); return { linha: r, destino: 'plano', plan: cands[0].id, g }; }
       if (cands.length > 1 && cands.some(dentro)) return fila(r, 'plano_qual', { planos: cands.map((p) => p.id), g });
       if (cands.length === 1 && r.v >= alvo(cands[0]) / 2) return fila(r, 'plano_valor', { plan: cands[0].id, g, dif: r2(r.v - alvo(cands[0])) });
     }
-    if (pessoa) return fila(r, 'pessoa'); // pagamento a pessoa nunca entra sozinho nem ensina regra: a chave guardaria o nome de alguém
-    const sem = weekStart(r.d, ws), pl = plan.filter((p) => holds(p) && !usadosPlano.has(p.id) && isDate(p.d) && weekStart(p.d, ws) === sem && valorDoPlano(r.v, p));
+    const sem = weekStart(r.d, ws), pl = plan.filter((p) => holds(p) && !usadosPlano.has(p.id) && !(p.nb || []).includes(r.of) && isDate(p.d) && weekStart(p.d, ws) === sem && valorDoPlano(r.v, p));
+    // Pagamento a pessoa nunca entra sozinho nem ensina regra: a chave guardaria o nome de alguém. Se parece um plano, a pergunta diz qual (BIA-3).
+    if (pessoa) return pl.length > 1 ? fila(r, 'plano_qual', { planos: pl.map((p) => p.id) }) : fila(r, 'pessoa', pl.length ? { plan: pl[0].id } : {});
     if (g) {
       if (fechada(cfg, r.d)) return fila(r, 'fechada', { g });
       // Grupo ensinado, mas há plano da semana com este valor em OUTRO grupo ou sem grupo (o custo digitado no Aranda nasce sem): entrar
@@ -360,6 +362,8 @@ export function decidir(estado, rows, opts = {}) {
       if (pl.length > 1) return fila(r, 'plano_qual', { planos: pl.map((p) => p.id), g });
       return pl.length ? fila(r, 'plano_valor', { plan: pl[0].id, g, dif: r2(r.v - alvoDoPlano(pl[0])) }) : { linha: r, destino: 'entra', g };
     }
+    // Sem grupo ensinado e mais de um plano com este valor: "de qual plano é?" (BIA-4).
+    if (pl.length > 1) return fila(r, 'plano_qual', { planos: pl.map((p) => p.id) });
     // Sem grupo ensinado: fila, com o palpite por palavra já no botão (D2) e, se houver um só planejado da semana com
     // esse valor, a sugestão de fechá-lo.
     return fila(r, 'grupo', { g: classify(r.desc, cfg.rules), ...(pl.length === 1 ? { plan: pl[0].id } : {}) });
@@ -389,13 +393,13 @@ const daConta = (r) => (REF.test(String(r.ref)) ? { ofc: r.ref } : {});
  * trazido depois (F6-L3; limparApagados, em of-tela.js). Quem nunca apagou não tem nenhum dos dois campos.
  */
 const geracao = (of) => (of?.apg > 0 ? { ofg: of.apg } : {});
-const novoLanc = (r, g, agora, of, extra = {}) => ({ id: idLanc(r.of), d: r.d, v: r.v, g: r.dir === 'in' ? '' : g, n: maskDocs(r.desc || '').slice(0, 80), t: r.dir === 'in' ? 'in' : 'out', of: r.of, ofa: agora, ...daConta(r), ...geracao(of), ...(r.st === 'pend' ? { ofp: 1 } : {}), ...(r.bd ? { ofd: r.bd } : {}), ...extra });
+const novoLanc = (r, g, agora, of, extra = {}) => ({ id: idLanc(r.of), d: r.d, v: r.v, g: r.dir === 'in' ? '' : g, n: maskDocs(r.desc || '').slice(0, 80), t: r.dir === 'in' ? 'in' : 'out', of: r.of, ofa: agora, ...daConta(r), ...geracao(of), ...(r.st === 'pend' ? { ofp: 1 } : {}), ...(r.bd ? { ofd: r.bd } : {}), ...(r.nb ? { nb: r.nb } : {}), ...extra });
 const visto = (r, k, agora, extra = {}) => ({ d: r.d, v: r.v, k, n: maskDocs(r.desc || '').slice(0, 80), a: agora, ...(r.tipo === 'cartao' ? { c: 1 } : {}), ...(r.dir === 'in' ? { e: 1 } : {}), ...extra });
 /** O sentido de uma anotação de `visto`. `e` = entrada; anotação de antes desse campo: o tipo diz, e transferência sem ele conta como saída. */
 const sentido = (v) => (v.e || ['sal', 'es', 'rd'].includes(v.k) || (v.k === 'fa' && v.c) ? 'in' : 'out');
 const semId = (lista, id) => lista.filter((x) => x.id !== id);
 /** O plano (`p`) ou a conta (`fi`) de que o peso de uma dúvida depende, para guardar no item da fila. `p`: o plano que o app sugere. */
-const ligado = ({ m, sug }) => (['plano_valor', 'grupo'].includes(m) && sug?.plan ? { p: sug.plan } : m === 'fixa_valor' && sug?.id ? { fi: sug.id } : {});
+const ligado = ({ m, sug }) => (['plano_valor', 'grupo', 'pessoa'].includes(m) && sug?.plan ? { p: sug.plan } : m === 'fixa_valor' && sug?.id ? { fi: sug.id } : {});
 /** Como a fixa estava no mês antes de o banco marcá-la: { pa: dia em que o dono a marcou como paga, pv0: valor pago que ele anotou, pf0: o dia em que esse valor chegou }, ou {} se não estava paga. */
 function pagaAntes(fixed, id, ym) {
   const f = fixed.find((x) => x?.id === id), dia = isObj(f?.paid) && Object.hasOwn(f.paid, ym) ? f.paid[ym] : null;
@@ -524,7 +528,7 @@ export function casarFila(estado, opts = {}) {
   for (const d of decidir({ ...estado, of }, soltos.map(linhaDe).sort(ordem), { today: opts.today, daFila: true })) {
     const f = porId.get(d.linha.of); let q = duvida(d, f);
     // "De que grupo é?" depende do plano sugerido (C7-01): criado, mudado ou apagado o plano, o item passa a guardar o de agora.
-    const sugere = !!f.p || (f.m === 'grupo' && q.m === 'grupo');
+    const sugere = !!f.p || (['grupo', 'pessoa'].includes(f.m) && q.m === f.m);
     if (!DEPENDE.includes(q.m) && !DEPENDE.includes(f.m) && !sugere) continue;
     // A conta ou o plano sumiu e a semana do gasto já fechou: "fechada" não pesa, e o gasto deixaria de contar em qualquer lugar.
     if (q.m === 'fechada' && f.m !== 'dup') q = { m: 'grupo', sug: q.sug };
@@ -651,11 +655,13 @@ export function responder(estado, id, resp, opts = {}) {
   let e = { ...estado, entries: [...(estado.entries || [])], fixed: [...(estado.fixed || [])], plan: [...(estado.plan || [])], cfg: { ...(estado.cfg || {}) }, of: { ...of0, fila: semId(of0.fila, id), visto: { ...of0.visto } } };
   const ensinaGrupo = (g) => { if (r.dir === 'out' && !pessoa && k && !reservedKey(k)) { e.cfg.rules = setRule(e.cfg.rules || {}, k, g); e.of.nao = semChave(e.of.nao, k); } }; // é gasto: "não é gasto", dito antes, deixa de valer
   const t = resp.tipo;
+  /** Vira lançamento e leva os lançamentos e as contas que a pergunta mostrava e o dono disse que não são: não voltam em "É o que já entrou?". */
+  const lanca = (g, extra) => { const { sug = {} } = pergunta(estado, id, opts) || {}, nb = junta(r.nb, [...(sug.entries || []), sug.id, ...(sug.fixas || []).map((x) => x.id)]); return novoLanc(nb ? { ...r, nb } : r, g, agora, e.of, extra); };
   if (f.m === 'mudou' || f.m === 'sumiu') {
     const i = e.entries.findIndex((x) => x.of === id);
     if (i < 0) return { estado: e, resumo: null }; // o lançamento já não existe: a pergunta só sai da fila
     if (t === 'manter' && f.m === 'mudou') e.entries[i] = { ...e.entries[i], ofx: 1 }; // fica como o dono deixou, e o app não pergunta de novo
-    else if (t === 'manter') { const { of: _o, ofa, ofm, ofp, ofc, ofd, ofv, ofg, ...resto } = e.entries[i]; e.entries[i] = resto; e.of.visto[id] = { d: f.d, v: f.v, k: 'ig', n: (f.n || '').slice(0, 80), a: agora, ...(f.t === 'in' ? { e: 1 } : {}) }; } // o banco não o conhece mais: vira lançamento do dono
+    else if (t === 'manter') { const { of: _o, ofa, ofm, ofp, ofc, ofd, ofv, ofg, nb, nbu, ...resto } = e.entries[i]; e.entries[i] = resto; e.of.visto[id] = { d: f.d, v: f.v, k: 'ig', n: (f.n || '').slice(0, 80), a: agora, ...(f.t === 'in' ? { e: 1 } : {}) }; } // o banco não o conhece mais: vira lançamento do dono
     else if (t === 'atualizar' && f.m === 'mudou') { const { ofp, ofd, ofv, ...resto } = e.entries[i]; e.entries[i] = { ...resto, d: f.d, v: f.v, ...(f.st === 'pend' ? { ofp: 1 } : {}) }; }
     else if (t === 'apagar') { const x = e.entries[i]; e.entries.splice(i, 1); e.plan = e.plan.map((p) => (p.entry === x.id ? (({ entry, ...resto }) => resto)(p) : p)); e.of.visto[id] = { d: x.d, v: x.v, k: 'ig', n: (x.n || '').slice(0, 80), a: agora, ...(x.t === 'in' ? { e: 1 } : {}) }; }
     else return null;
@@ -665,13 +671,13 @@ export function responder(estado, id, resp, opts = {}) {
     if (r.dir !== 'out' || !grupos(e.cfg).includes(resp.g)) return null;
     const { sug } = pergunta(estado, id, opts); // o plano que a pergunta mostrava, e o dono disse que é outro gasto: não volta como "É o que já entrou?"
     e.plan = naoEh(e.plan, [sug.plan, ...(sug.planos || [])], id);
-    e.entries.push(novoLanc(r, resp.g, agora, e.of)); ensinaGrupo(resp.g);
+    e.entries.push(lanca(resp.g)); ensinaGrupo(resp.g);
   } else if (t === 'mesmo') {
     const i = e.entries.findIndex((x) => x.id === resp.entry && !x.of);
     if (i < 0) return null;
     e.entries[i] = { ...e.entries[i], of: r.of, ofa: agora, ofm: 1, ...daConta(r), ...geracao(e.of), ...(r.st === 'pend' ? { ofp: 1 } : {}) };
   } else if (t === 'outro') {
-    e.of.fila = [...e.of.fila, { ...f, nd: 1 }]; // não é duplicado: volta para a decisão sem a pergunta
+    const { sug = {} } = pergunta(estado, id, opts) || {}, nb = junta(f.nb, sug.entries); e.of.fila = [...e.of.fila, { ...f, nd: 1, ...(nb ? { nb } : {}) }]; // não é duplicado: volta para a decisão sem a pergunta
   } else if (t === 'fixa') {
     const fx = alive(e.fixed).find((x) => x.id === resp.id);
     if (r.dir !== 'out' || !fx || !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(resp.ym))) return null;
@@ -682,9 +688,9 @@ export function responder(estado, id, resp, opts = {}) {
     const ak = aliasKey(r.desc);
     if (!pessoa && ak && !reservedKey(ak)) e.cfg.fixAlias = setRule(e.cfg.fixAlias || {}, ak, fx.id);
   } else if (t === 'plano') {
-    const p = e.plan.find((x) => x.id === resp.plan), g = resp.g || p?.g || (p?.src === 'manga' ? 'mercado' : '');
+    const p = e.plan.find((x) => x.id === resp.plan), g = resp.g || p?.g || (p?.src === 'manga' ? 'mercado' : classify(r.desc, estado.cfg?.rules));
     if (r.dir !== 'out' || !p || !holds(p) || !grupos(e.cfg).includes(g)) return null;
-    const l = novoLanc(r, g, agora, e.of, { plan: p.src || 'livre' });
+    const l = lanca(g, { plan: p.src || 'livre' });
     e.entries.push(l); e.plan = e.plan.map((x) => (x.id === p.id ? { ...x, entry: l.id } : x)); ensinaGrupo(g);
   } else if (t === 'nao') {
     if (!['tr', 'fa', 'ig'].includes(resp.k)) return null;
@@ -694,7 +700,7 @@ export function responder(estado, id, resp, opts = {}) {
   } else if (t === 'renda') {
     const inc = alive(e.cfg.income).find((i) => i.id === resp.inc);
     if (r.dir !== 'in') return null;
-    if (resp.modo === 'extra') e.entries.push(novoLanc(r, '', agora, e.of));
+    if (resp.modo === 'extra') e.entries.push(lanca(''));
     else if (resp.modo === 'ignorar') { e.of.visto[id] = visto(r, 'ig', agora); if (!pessoa && k && !reservedKey(k) && resp.sempre) e.of.nao = { ...e.of.nao, [k]: 'ig' }; }
     else if ((resp.modo === 'confirmar' || resp.modo === 'atualizar') && inc) {
       if (resp.modo === 'atualizar') e.cfg.income = setIncome(e, alive(e.cfg.income).map((i) => (i.id === inc.id ? { ...i, v: r.v } : i)), isDate(opts.today) ? opts.today : r.d);
@@ -718,13 +724,13 @@ export function responder(estado, id, resp, opts = {}) {
  */
 export function desfazer(estado, id) {
   const of = docOf(estado.of), e = { ...estado, entries: [...(estado.entries || [])], fixed: [...(estado.fixed || [])], plan: [...(estado.plan || [])], of: { ...of, fila: [...of.fila], visto: { ...of.visto } } };
-  const naFila = (x) => { e.of.fila = [...semId(e.of.fila, id), { id, d: x.d, v: x.v, t: x.t === 'in' ? 'in' : 'out', n: x.n || '', m: 'desfeito', ref: '', tp: x.c ? 'cartao' : 'conta', st: x.ofp ? 'pend' : 'ok', fx: 1, ...(x.ofd && !x.ofm ? { bd: x.ofd } : {}) }]; };
+  const naFila = (x) => { e.of.fila = [...semId(e.of.fila, id), { id, d: x.d, v: x.v, t: x.t === 'in' ? 'in' : 'out', n: x.n || '', m: 'desfeito', ref: '', tp: x.c ? 'cartao' : 'conta', st: x.ofp ? 'pend' : 'ok', fx: 1, ...(x.ofd && !x.ofm ? { bd: x.ofd } : {}), ...(x.nb?.length ? { nb: x.nb } : {}) }]; };
   const i = e.entries.findIndex((x) => x.of === id);
   if (i >= 0) {
     const x = e.entries[i];
-    if (x.ofm) { const { of: _o, ofa, ofm, ofp, ofc, ofd, ofv, ofg, ...resto } = x; e.entries[i] = resto; } // era do dono: fica, sem a ligação
+    if (x.ofm) { const { of: _o, ofa, ofm, ofp, ofc, ofd, ofv, ofg, nb, nbu, ...resto } = x; e.entries[i] = resto; } // era do dono: fica, sem a ligação
     else { e.entries.splice(i, 1); const era = e.plan.filter((p) => p.entry === x.id).map((p) => p.id); e.plan = naoEh(e.plan.map((p) => (p.entry === x.id ? (({ entry, ...resto }) => resto)(p) : p)), era, id); }
-    naFila(x); return e;
+    naFila(x.ofm ? { ...x, nb: junta(x.nb, [x.id]) } : x); return e; // desligou do que ele fez à mão: é outro, e a pergunta não volta
   }
   const v = own(of.visto, id);
   if (!v) return null;
@@ -734,7 +740,7 @@ export function desfazer(estado, id) {
   if (v.k === 'es' && v.r) { const c = own(of.visto, v.r); if (c?.k === 'ec') { e.entries.push({ id: idLanc(v.r), d: c.d, v: c.v, g: c.g || '', n: c.n || '', t: 'out', of: v.r, ofa: c.a || 0, ...geracao(e.of) }); delete e.of.visto[v.r]; } }
   if (v.k === 'ec') return null; // a compra estornada volta desfazendo o estorno
   delete e.of.visto[id];
-  naFila({ d: v.d, v: v.v, t: sentido(v), n: v.n, c: v.c });
+  naFila({ d: v.d, v: v.v, t: sentido(v), n: v.n, c: v.c, ...(v.k === 'fx' && typeof v.r === 'string' ? { nb: [v.r.split('|')[0]] } : {}) }); // não é esta conta: a pergunta não volta
   return e;
 }
 
@@ -795,111 +801,183 @@ export function mudarDia(estado, id, d, { today } = {}) {
 
 /** Anota nos planos `ids` que a transação `tx` NÃO é deles (`nb`, no próprio plano: viaja com ele para o outro aparelho). */
 const naoEh = (plan, ids, tx) => plan.map((p) => (ids.includes(p.id) && !(p.nb || []).includes(tx) ? { ...p, nb: [...(p.nb || []), tx].slice(-NB_MAX) } : p));
-/** Quantas transações um plano guarda como "é outro". */
+/** Quantos "é outro" um plano, um lançamento do banco ou um item da fila guarda. */
 export const NB_MAX = 50;
+/** A lista `nb` com mais estes ids, sem repetir e sem vazio; undefined se não sobra nenhum. */
+const junta = (nb, ids) => { const l = [...new Set([...(nb || []), ...(ids || [])].filter(Boolean))].slice(-NB_MAX); return l.length ? l : undefined; };
 /**
- * O plano (livre, custo do Aranda ou ida do Manga) chegou DEPOIS de um gasto do banco já lançado sozinho, sem plano ligado, na mesma
- * semana e com o valor próximo (valorDoPlano). Pode ser o mesmo dinheiro ou outro: o app pergunta "É o que já entrou?" e, até a
- * resposta, pesa só o gasto (bancoNaSemana). Devolve as perguntas da semana de `start` a `end`, uma por plano:
- *   { plan: id do plano, id: transação, entry: id do lançamento, d, v, n: dia, valor e descrição do gasto, g: grupo do gasto, dif: gasto menos plano }
- * Cada gasto explica um plano só e cada plano, um gasto só: o par de valor mais próximo, depois o de dia mais próximo. "É outro" (`nb`)
- * passa ao par seguinte, se houver. Plano que já está numa pergunta da fila não ganha a segunda.
- * A resposta é responderJaEntrou. Com o banco desligado não há pergunta.
+ * Par um para um: cada gasto com um candidato, cada candidato com um gasto. `arestas`: [{ g, c, ... }], da melhor para a pior. Primeiro o par
+ * mais próximo; depois, se sobrou gasto que ainda caberia trocando os pares, troca (valores em cadeia, BIA-4). Devolve Map de g para a aresta.
  */
-export function jaEntrouNaSemana(estado, start, end) {
-  const of = docOf(estado.of), plan = estado.plan || [], dentro = (d) => isDate(d) && d >= start && d <= end;
-  const planos = of.ini ? plan.filter((p) => holds(p) && dentro(p.d)) : [];
-  if (!planos.length) return [];
-  const usados = new Set(), dist = (v, p) => Math.round(Math.abs(v - alvoDoPlano(p)) * 100);
-  for (const f of of.fila) if (f.t === 'out' && f.p && dentro(f.d) && MOTIVOS[f.m] === 'conferir') usados.add(f.p);
-  // "Qual dos planejados?" não pesa porque um deles já separa o valor: esse um tem de continuar separado.
-  for (const f of of.fila) if (f.t === 'out' && f.m === 'plano_qual' && dentro(f.d)) { const p = planos.filter((x) => !usados.has(x.id) && valorDoPlano(f.v, x)).sort((a, b) => dist(f.v, a) - dist(f.v, b) || (a.id < b.id ? -1 : 1))[0]; if (p) usados.add(p.id); }
-  const ligados = new Set(plan.map((p) => p.entry).filter(Boolean)), pares = [];
-  for (const x of estado.entries || []) {
-    if (!x.of || x.ofm || x.plan || x.t === 'in' || !dentro(x.d) || ligados.has(x.id)) continue;
-    for (const p of planos) if (!usados.has(p.id) && valorDoPlano(x.v, p) && !(p.nb || []).includes(x.of)) pares.push({ x, p, c: dist(x.v, p), dias: Math.abs(dayDiff(x.d, p.d)) });
-  }
-  pares.sort((a, b) => a.c - b.c || a.dias - b.dias || (a.x.of !== b.x.of ? (a.x.of < b.x.of ? -1 : 1) : a.p.id < b.p.id ? -1 : 1));
-  const gastos = new Set(), out = [];
-  for (const { x, p } of pares) {
-    if (usados.has(p.id) || gastos.has(x.of)) continue;
-    usados.add(p.id); gastos.add(x.of);
-    out.push({ plan: p.id, id: x.of, entry: x.id, d: x.d, v: x.v, n: x.n || '', g: x.g || '', dif: r2(x.v - alvoDoPlano(p)) });
-  }
-  return out;
+function emparelhar(arestas) {
+  const de = new Map(), por = new Map(), de_g = new Map();
+  for (const a of arestas) { if (!de_g.has(a.g)) de_g.set(a.g, []); de_g.get(a.g).push(a); if (!de.has(a.g) && !por.has(a.c)) { de.set(a.g, a); por.set(a.c, a.g); } }
+  const cabe = (g, v) => de_g.get(g).some((a) => { if (v.has(a.c)) return false; v.add(a.c); if (por.has(a.c) && !cabe(por.get(a.c), v)) return false; de.set(g, a); por.set(a.c, g); return true; });
+  for (const g of de_g.keys()) if (!de.has(g)) cabe(g, new Set());
+  return de;
 }
-/** Todas as perguntas "É o que já entrou?", de qualquer semana, na ordem do dia do plano. Mesmo formato de jaEntrouNaSemana. */
+const LIDAS = new Map(); // descrição -> palavras: a mesma descrição é lida a cada desenho da tela
+const palavras = (s) => { let w = LIDAS.get(s); if (!w) { if (LIDAS.size > 5000) LIDAS.clear(); w = new Set(words(s)); LIDAS.set(s, w); } return w; };
+/**
+ * As contas (e o mês de cada uma) que este gasto pode ter pago, pela mesma regra de quando ele chega (`decidir`): nome ou apelido, até 5 dias do
+ * vencimento e valor até 5% ou R$ 2; sem nenhuma assim, a única de mesmo nome ainda não paga, com qualquer valor. Conta que outro pagamento do
+ * banco já quitou não serve. [{ id, ym, v (o que a conta já tira do mês), dd }].
+ */
+function contasDe(g, fixed, cfg, quitadas) {
+  const ws = palavras(g.n), perto = [], longe = []; let alias;
+  for (const f of fixed) {
+    if (!f?.id || f.x || g.nb.includes(f.id)) continue;
+    if (alias === undefined) alias = own(cfg?.fixAlias, aliasKey(g.n)) ?? own(cfg?.fixAlias, ruleKey(g.n)) ?? '';
+    if (alias !== f.id && ![...palavras(f.name || '')].some((w) => ws.has(w))) continue;
+    for (const ym of [mkey(g.d), addMonths(mkey(g.d), -1), addMonths(mkey(g.d), 1)]) {
+      const v = fixedIn(f, ym), dd = Math.abs(dayDiff(dueDate(f, ym), g.d)), por = quitadas.get(`${f.id}|${ym}`), paga = !!f.paid?.[ym];
+      if (!(v > 0) || dd > FIX_TOL.days || (paga && por && por !== g.id)) continue;
+      if (cents(r2(Math.abs(g.v - v))) <= cents(r2(Math.max(v * FIX_TOL.pct, FIX_TOL.abs))) || por === g.id) perto.push({ id: f.id, ym, v, dd });
+      else if (!paga && !f.off && f.kind !== 'parcela') longe.push({ id: f.id, ym, v, dd });
+    }
+  }
+  return perto.length ? perto : longe.length === 1 ? longe : [];
+}
+const LEITURAS = new WeakMap();
+/**
+ * O mesmo dinheiro contado uma vez só. Cada gasto do banco, já lançado ou esperando na fila, é comparado com o que o Real já desconta por outro
+ * caminho, nesta ordem: a CONTA do mês, o lançamento feito À MÃO e o PLANO da semana. Cada conta, lançamento ou plano explica um gasto só: o que
+ * passa disso pesa inteiro (BIA-5). Até o dono responder:
+ *   conta   a conta já saiu do mês: do gasto pesa só o que passa do valor dela;
+ *   à mão   pesa o que o dono lançou, e o do banco não;
+ *   plano   pesa o gasto, e o plano não é separado.
+ * Assim, responder "é o mesmo" não muda o número. Não depende da ordem de chegada nem de quantos aparelhos: é refeito a cada leitura.
+ * Devolve [{ id, d, v, n, f (item da fila) ou x (lançamento), conta, mao, plano, conferir, fora, vale }], pesos em centavos (`vale`: do lançamento).
+ */
+function leitura(estado) {
+  const { of: of0, entries, plan = [], fixed = [], cfg } = estado, ja = LEITURAS.get(estado);
+  if (ja && ja.de.every((x, i) => x === [of0, entries, plan, fixed][i])) return ja.gs;
+  const of = docOf(of0), lanc = entries || [], quitadas = new Map(), donos = new Map();
+  for (const [id, v] of Object.entries(of.visto)) if (v?.k === 'fx') quitadas.set(v.r, id);
+  for (const p of plan) if (p.entry) donos.set(p.entry, p.id);
+  const gs = of.fila.filter((f) => isDate(f.d) && f.m !== 'mudou' && f.m !== 'sumiu').map((f) => ({ id: f.id, d: f.d, v: f.v, n: f.n || '', t: f.t, m: f.m, f, nb: f.nb || [] }));
+  if (of.ini) for (const x of lanc) if (x.of && isDate(x.d)) gs.push({ id: x.of, d: x.d, v: x.v, n: x.n || '', t: x.t === 'in' ? 'in' : 'out', m: '', x, nb: x.nb || [] });
+  const ordena = (l) => l.sort((a, b) => (a.c1 - b.c1) || (a.g.x ? 1 : 0) - (b.g.x ? 1 : 0) || a.dv - b.dv || a.dd - b.dd || (a.g.id !== b.g.id ? (a.g.id < b.g.id ? -1 : 1) : a.c < b.c ? -1 : 1));
+
+  // 1. a conta do mês
+  let ar = [];
+  for (const g of gs) {
+    if (g.t !== 'out') continue;
+    let l = [];
+    if (g.m === 'fixa_valor' && g.f.fi) {
+      const fx = fixed.find((x) => x?.id === g.f.fi && !x.off && x.kind !== 'parcela' && x.v > 0);
+      const m = mkey(g.d), ym = fx && ([m, addMonths(m, -1), addMonths(m, 1)].find((y) => !fx.paid?.[y] && Math.abs(dayDiff(dueDate(fx, y), g.d)) <= FIX_TOL.days) || m);
+      if (fx) l = [{ id: fx.id, ym, v: normalIn(fx, ym), dd: 0 }];
+    } else if (g.x || g.m === 'fixa_qual' || g.m === 'desfeito') l = contasDe(g, fixed, cfg, quitadas);
+    if (g.m === 'fixa_qual' && !l.length) g.conta = { id: '', v: g.v }; // parcelas iguais: o valor está dentro de uma delas
+    for (const k of l) ar.push({ g, c: `${k.id}|${k.ym}`, k, c1: 0, dv: Math.abs(cents(g.v) - cents(k.v)), dd: k.dd });
+  }
+  for (const [g, a] of emparelhar(ordena(ar))) g.conta = a.k;
+
+  // 2. o lançamento feito à mão: mesmo valor, até 3 dias (a regra de "possível duplicado", D3)
+  const aMao = new Map(); ar = [];
+  for (const e of lanc) if (!e.of && isDate(e.d)) { const k = `${e.t === 'in' ? 'in' : 'out'}|${cents(e.v)}`; if (!aMao.has(k)) aMao.set(k, []); aMao.get(k).push(e); }
+  for (const g of gs) {
+    if (g.conta || !(g.x || g.m === 'dup' || g.m === 'desfeito')) continue;
+    if (g.m === 'dup' && !entries) { g.mao = {}; continue; } // sem a lista de lançamentos, vale o que a dúvida diz
+    for (const e of aMao.get(`${g.t}|${cents(g.v)}`) || []) {
+      const dd = Math.abs(dayDiff(e.d, g.d));
+      if (dd > 3 || g.nb.includes(e.id) || (g.x?.ofm && e.gem !== g.id) || (g.x && donos.has(g.x.id) && donos.has(e.id))) continue;
+      ar.push({ g, c: e.id, e, c1: 0, dv: 0, dd });
+    }
+  }
+  for (const [g, a] of emparelhar(ordena(ar))) g.mao = a.e;
+
+  // 3. o plano da mesma semana, de valor próximo (valorDoPlano), ou o que a pergunta da fila já mostra (`p`)
+  const abertos = plan.filter((p) => holds(p) && isDate(p.d)); ar = [];
+  if (abertos.length) {
+    const soltos = gs.filter((g) => g.t === 'out' && !g.conta && !g.mao && (g.x ? !g.x.ofm && !g.x.plan && !donos.has(g.x.id) : MOTIVOS[g.m] === 'conferir' || g.m === 'dup' || g.m === 'fixa_qual'));
+    for (const p of abertos) {
+      const s = weekStart(p.d, cfg?.ws ?? 1), fim = addDays(s, 6);
+      for (const g of soltos) { const eh = g.f?.p === p.id; if (g.d >= s && g.d <= fim && (eh || valorDoPlano(g.v, p)) && !(p.nb || []).includes(g.id)) ar.push({ g, c: p.id, p, c1: eh ? 0 : 1, dv: Math.abs(cents(g.v) - cents(alvoDoPlano(p))), dd: Math.abs(dayDiff(g.d, p.d)) }); }
+    }
+  }
+  for (const [g, a] of emparelhar(ordena(ar))) g.plano = a.p;
+
+  for (const g of gs) {
+    const c = cents(g.v), resta = g.conta ? Math.max(0, c - cents(g.conta.v)) : g.mao ? 0 : c; g.conferir = 0; g.fora = 0;
+    if (g.x) { g.vale = resta; continue; }
+    if (g.t !== 'out') continue;
+    if (g.m === 'dup') { if (g.mao) g.fora = c; else g.conferir = c; } // mais gastos do que lançamentos à mão: o que sobra é gasto
+    else if (g.m === 'fixa_qual' || MOTIVOS[g.m] === 'conferir') g.conferir = resta;
+    else if (MOTIVOS[g.m] !== 'nada') g.fora = c;
+  }
+  LEITURAS.set(estado, { de: [of0, entries, plan, fixed], gs }); return gs;
+}
+/**
+ * As perguntas "É o que já entrou?": gasto do banco JÁ LANÇADO que parece um plano, uma conta ou um lançamento feito à mão. Uma por gasto:
+ *   { plan | conta e ym | mao: com o que parece, id: transação, entry: id do lançamento, d, v, n: dia, valor e descrição, g: grupo, dif: gasto menos plano ou conta }
+ * "É outro" (`nb`: no plano, os gastos; no gasto, as contas e os lançamentos) passa ao par seguinte, se houver. A resposta é responderJaEntrou.
+ * Com o banco desligado não há pergunta. Na ordem do dia do plano; depois as outras, na ordem do dia do gasto.
+ */
 export function jaEntrou(estado) {
-  const plan = (estado.plan || []).filter((p) => holds(p) && isDate(p.d)).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.id < b.id ? -1 : 1));
-  const pos = new Map(plan.map((p, i) => [p.id, i]));
-  return [...new Set(plan.map((p) => weekStart(p.d, estado.cfg?.ws ?? 1)))].flatMap((s) => jaEntrouNaSemana(estado, s, addDays(s, 6))).sort((a, b) => pos.get(a.plan) - pos.get(b.plan));
+  const dia = (q) => (q.plan ? `0${estado.plan.find((p) => p.id === q.plan).d}` : `1${q.d}`);
+  return leitura(estado).filter((g) => g.x && (g.plano || g.conta || g.mao)).map((g) => ({
+    ...(g.plano ? { plan: g.plano.id } : g.conta ? { conta: g.conta.id, ym: g.conta.ym } : { mao: g.mao.id }), id: g.id, entry: g.x.id, d: g.d, v: g.v, n: g.n, g: g.x.g || '', dif: g.mao ? 0 : r2(g.v - (g.plano ? alvoDoPlano(g.plano) : g.conta.v)),
+  })).sort((a, b) => { const x = dia(a), y = dia(b); return x !== y ? (x < y ? -1 : 1) : (a.plan || a.id) < (b.plan || b.id) ? -1 : 1; });
 }
+/** O gasto do banco que parece este plano, e por isso o plano não está separado: { id, n, fila (espera na fila, e não já lançado) }, ou null. */
+export function gastoDoPlano(estado, plan) { const g = leitura(estado).find((x) => x.plano?.id === plan); return g ? { id: g.id, n: g.n, fila: !g.x } : null; }
 /**
- * A resposta a "É o que já entrou?". `q`: { plan, id } de jaEntrou. `resp`: 'mesmo' (o gasto fecha o plano, com o valor pago; o grupo do
- * gasto não muda) ou 'outro' (são dois gastos, os dois pesam, e a pergunta deste par não volta).
- * Devolve o estado novo, ou null se a pergunta já não vale (o plano fechou, o gasto saiu ou ganhou outro plano).
+ * A resposta a "É o que já entrou?". `q`: uma pergunta de jaEntrou. `resp`: 'mesmo' ou 'outro' (os dois pesam, e a pergunta deste par não volta).
+ * 'mesmo': o plano fecha com o valor pago, e o grupo do gasto não muda; a conta fica paga com o valor que veio (o Real aprende o nome), e o gasto
+ * deixa de ser lançamento; do lançamento feito à mão fica o que o dono fez, ligado ao banco. opts: { today, agora }.
+ * Devolve o estado novo, ou null se a pergunta já não vale.
  */
-export function responderJaEntrou(estado, q, resp) {
-  const plan = estado.plan || [], p = plan.find((x) => x.id === q?.plan), x = (estado.entries || []).find((y) => y.of && y.of === q?.id);
-  if (!p || !holds(p) || !x || x.ofm || x.t === 'in' || x.plan || plan.some((y) => y.entry === x.id)) return null;
+export function responderJaEntrou(estado, q, resp, opts = {}) {
+  const plan = estado.plan || [], entries = estado.entries || [], x = entries.find((y) => y.of && y.of === q?.id && (!q.entry || y.id === q.entry));
+  if (!x || !['mesmo', 'outro'].includes(resp)) return null;
+  const solta = (p, y = {}) => { const { entry, ...resto } = p; return { ...resto, ...y }; };
+  if (q.conta || q.mao) {
+    const g = leitura(estado).find((y) => y.x === x); if (!g || (q.conta ? g.conta?.id !== q.conta || g.conta.ym !== q.ym : g.conta || g.mao?.id !== q.mao)) return null;
+    if (resp === 'outro') return { ...estado, entries: entries.map((y) => (y === x ? { ...x, nb: junta(x.nb, [q.conta || q.mao]) } : y)) };
+    if (q.conta) { // o plano que este gasto fechava é a mesma conta: fica resolvido, sem lançamento
+      const { ofm, ...semMao } = x; return corrigir({ ...estado, entries: entries.map((y) => (y === x ? semMao : y)), plan: plan.map((p) => (p.entry === x.id ? solta(p, { skip: true }) : p)) }, x.of, { tipo: 'fixa', id: q.conta, ym: q.ym }, opts)?.estado || null;
+    }
+    const m = g.mao, fica = x.ofm ? x : (({ nb, nbu, ...b }) => ({ ...m, ...b, ofm: 1, ...(m.plan || x.plan ? { plan: m.plan || x.plan } : {}) }))(camposDoBanco(x)), sai = x.ofm ? m : x;
+    return { ...estado, entries: entries.filter((y) => y !== sai).map((y) => (y.id === fica.id ? fica : y)), plan: plan.map((p) => (p.entry === sai.id ? { ...p, entry: fica.id } : p)) };
+  }
+  const p = plan.find((y) => y.id === q.plan);
+  if (!p || !holds(p) || x.ofm || x.t === 'in' || x.plan || plan.some((y) => y.entry === x.id)) return null;
   if (resp === 'outro') return { ...estado, plan: naoEh(plan, [p.id], x.of) };
-  if (resp !== 'mesmo') return null;
-  return { ...estado, plan: plan.map((y) => (y === p ? { ...y, entry: x.id } : y)), entries: estado.entries.map((y) => (y === x ? { ...y, plan: p.src || 'livre' } : y)) };
+  return { ...estado, plan: plan.map((y) => (y === p ? { ...y, entry: x.id } : y)), entries: entries.map((y) => (y === x ? { ...y, plan: p.src || 'livre' } : y)) };
 }
 /**
- * O que a semana precisa saber do banco (é o `ctx.conferir` de weekInfo): o peso da fila (filaNaSemana) mais, em `planos`, os planos à
- * espera de "É o que já entrou?". Eles não são separados até a resposta: pesa só o gasto. Vale para hoje, semana passada e fechamento.
+ * O que a semana de `start` a `end` precisa saber do banco (é o `ctx.conferir` de weekInfo). Vale para hoje, semana passada e fechamento:
+ *   conferir: saídas da fila que são gasto (só falta o grupo, o valor ou de qual plano são): descontam do livre;
+ *   fora: saídas cuja dúvida é "isto é gasto?" (ficam fora da conta, numa linha própria);
+ *   n: quantos itens da fila caem na semana. Entrada na fila não soma em lugar nenhum;
+ *   planos: só quando há: ids dos planos à espera de resposta, que não são separados;
+ *   vale: só quando há: Map de lançamento do banco -> quanto ele pesa até a resposta, quando parece uma conta ou um lançamento feito à mão.
  */
 export function bancoNaSemana(estado, start, end) {
-  const f = filaNaSemana(estado.of, start, end, estado.plan || [], estado.fixed || []), ids = jaEntrouNaSemana(estado, start, end).map((q) => q.plan);
-  return ids.length ? { ...f, planos: [...new Set([...(f.planos || []), ...ids])] } : f;
+  let conferir = 0, fora = 0, n = 0; const planos = new Set(), vale = new Map(), na = (d) => d >= start && d <= end;
+  for (const f of docOf(estado.of).fila) if (na(f.d)) n++;
+  for (const g of leitura(estado)) {
+    if (g.x) { if (g.vale !== cents(g.v)) vale.set(g.x.id, g.vale / 100); } else if (na(g.d)) { conferir += g.conferir; fora += g.fora; }
+    if (g.plano && na(g.d)) planos.add(g.plano.id);
+  }
+  return { conferir: conferir / 100, fora: fora / 100, n, ...(planos.size ? { planos: [...planos] } : {}), ...(vale.size ? { vale } : {}) };
 }
+/** O mesmo para o mês `ym`, para o Mês (é o `ctx.conferirMes` de monthPace), que não separa dinheiro de plano: { conferir, vale? }. */
+export const bancoNoMes = (estado, ym) => bancoNaSemana(estado, `${ym}-01`, `${ym}-31`);
 
 /* ---------- 6. o que a tela precisa saber ---------- */
 
 /** A atualização mais antiga entre as conexões que informam a hora, inclusive a que venceu: até quando TODOS os bancos estão contados. null se nenhuma informa. */
 export function emDiaAte(conexoes) { return (conexoes || []).map((c) => c.bancoAtualizouEm).filter(Boolean).sort()[0] || null; }
 
-/**
- * Quanto a fila pesa na semana de `start` a `end` (decisão D6):
- *   conferir: saídas que são gasto com certeza e só esperam o grupo ou o valor (descontam do Livre);
- *   fora: saídas cuja dúvida é "isto é gasto?" (ficam fora da conta, numa linha própria);
- *   n: quantos itens da fila caem na semana. Entrada na fila não soma em lugar nenhum.
- *   planos: só quando há: ids dos planos que o app sugere para esses gastos ("É o plano?" e "Parece o plano").
- * Plano e gasto que o app sugere serem o mesmo não pesam os dois (C7-01): até o dono responder pesa só o gasto do banco,
- * inteiro, e quem faz a conta (weekInfo) deixa de separar o plano. Assim, responder "É o plano" não muda o número. Dois gastos
- * com o mesmo plano sugerido: os dois pesam, e o plano deixa de ser separado uma vez só.
- * "Qual dos planejados?" não pesa (o valor está dentro do que um deles já reserva).
- * Fixa é igual (achado B1): o valor da fixa já saiu do mês em Fixas. De "é a Luz, com outro valor?" (`fixa_valor`, que
- * guarda a fixa em `fi`) só pesa o que passa do valor da fixa (R$ 296,40 numa fixa de R$ 240,00: R$ 56,40); abaixo do
- * valor, nada. "Qual das fixas?" (`fixa_qual`) não pesa: o valor está dentro do que uma delas já tirou do mês.
- * Se a fixa não existe mais (ou o item não diz qual é), pesa o valor inteiro.
- */
-export function filaNaSemana(of, start, end, plan = [], fixed = [], mes = false) {
-  const doc = docOf(of);
-  const planos = new Set();
-  let conferir = 0, fora = 0, n = 0;
-  for (const f of doc.fila) {
-    if (!(f.d >= start && f.d <= end)) continue;
-    n++;
-    if (f.t !== 'out') continue;
-    const c = Math.round(f.v * 100);
-    const peso = mes && f.m === 'plano_qual' ? 'conferir' : MOTIVOS[f.m] || 'fora';
-    if (peso === 'fora') fora += c;
-    if (peso !== 'conferir') continue;
-    if (f.p && plan.some((x) => x.id === f.p && holds(x) && x.d >= start && x.d <= end)) planos.add(f.p);
-    const fx = f.m === 'fixa_valor' && f.fi ? fixed.find((x) => x?.id === f.fi && !x.off && x.kind !== 'parcela' && x.v > 0) : null; // a fixa já saiu do mês
-    conferir += Math.max(0, c - (fx ? Math.round(normalIn(fx, mkey(f.d)) * 100) : 0));
-  }
-  return { conferir: conferir / 100, fora: fora / 100, n, ...(planos.size ? { planos: [...planos] } : {}) };
-}
-/**
- * O gasto do banco sem resposta no mês `ym`, em reais, para o Mês (monthPace). É a regra da semana, menos num ponto: o Mês não
- * separa dinheiro de plano, então "qual dos planos?" também pesa inteiro aqui (na semana, um dos planos já o separa).
- */
-export const filaNoMes = (of, ym, fixed = []) => filaNaSemana(of, `${ym}-01`, `${ym}-31`, [], fixed, true).conferir;
+/** O peso da fila numa semana, só com o documento do banco, os planos e as contas (bancoNaSemana sabe também dos lançamentos). */
+export const filaNaSemana = (of, start, end, plan = [], fixed = []) => bancoNaSemana({ of, plan, fixed }, start, end);
+/** O mesmo, no mês `ym`, em reais. */
+export const filaNoMes = (of, ym, fixed = []) => filaNaSemana(of, `${ym}-01`, `${ym}-31`, [], fixed).conferir;
 
-const CAMPOS_BANCO = ['of', 'ofa', 'ofp', 'ofm', 'ofx', 'ofc', 'ofd', 'ofv', 'ofg'];
+const CAMPOS_BANCO = ['of', 'ofa', 'ofp', 'ofm', 'ofx', 'ofc', 'ofd', 'ofv', 'ofg', 'nb', 'nbu'];
 /** Os campos que ligam um lançamento ao banco (id da transação, quando entrou e as marcas), para a edição não os perder (achado A2). */
 export function camposDoBanco(e) {
   const out = {};

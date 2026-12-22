@@ -712,7 +712,8 @@ export const holds = (p) => !p.entry && !p.skip && p.v > 0;
  * É gasto certo: sai do que sobra em TODO lugar (semana de hoje, passada, o que passa para a seguinte e o fechamento). Aqui ele
  * volta em `conferir`, e `sobra` = free - conferir é o que a tela mostra; `free` segue sendo só o que já foi lançado.
  * Pode devolver só o valor ou { conferir, planos }: `planos` são os ids dos planos que o app já sugere para um desses gastos. Até o
- * dono responder pesa só o gasto (C7-01): esses planos saem de `held` e de `reserved` e voltam em `noBanco`.
+ * dono responder pesa só o gasto (C7-01): esses planos saem de `held` e de `reserved` e voltam em `noBanco`. E `vale`: quanto pesa o
+ * lançamento do banco que parece uma conta do mês ou um lançamento feito à mão, para o mesmo dinheiro não sair duas vezes (BIA-1 e BIA-2).
  */
 export function weekInfo(ctx, k, today, depth = 0) {
   const ws = ctx.cfg?.ws ?? 1;
@@ -723,14 +724,15 @@ export function weekInfo(ctx, k, today, depth = 0) {
   const byDay = Object.fromEntries(days.map((d) => [d, 0]));
   // O id do grupo vem dos dados: a soma é feita num Map, que não tem chave herdada ("constructor", "__proto__").
   const groupSum = new Map();
+  const banco = ctx.conferir?.(start, end), comBanco = new Set(Array.isArray(banco?.planos) ? banco.planos : []);
   let spent = 0, extra = 0;
   for (const e of ctx.entries || []) {
     if (e.d < start || e.d > end) continue;
-    if (e.t === 'in') { extra += e.v; continue; }
-    spent += e.v; byDay[e.d] += e.v; groupSum.set(e.g, (groupSum.get(e.g) || 0) + e.v);
+    const v = pesa(e, banco);
+    if (e.t === 'in') { extra += v; continue; }
+    spent += v; byDay[e.d] += v; groupSum.set(e.g, (groupSum.get(e.g) || 0) + v);
   }
   const byGroup = Object.fromEntries(groupSum);
-  const banco = ctx.conferir?.(start, end), comBanco = new Set(Array.isArray(banco?.planos) ? banco.planos : []);
   const daSemana = (ctx.plan || []).filter((p) => holds(p) && p.d >= start && p.d <= end);
   const held = daSemana.filter((p) => !comBanco.has(p.id)), noBanco = daSemana.filter((p) => comBanco.has(p.id));
   const reserved = held.reduce((a, p) => a + p.v, 0);
@@ -755,6 +757,8 @@ export function weekInfo(ctx, k, today, depth = 0) {
 export const FIX_TO = ['next', 'zero'];
 /** A escolha guardada para a semana que começa em `start` (cfg.over = { início da semana: 'next' | 'zero' }), ou null. */
 const overChoice = (cfg, start) => { const m = cfg?.over, v = m != null && typeof m === 'object' && Object.hasOwn(m, start) ? m[start] : null; return FIX_TO.includes(v) ? v : null; };
+/** Quanto o lançamento `e` pesa: o valor dele, ou o que o banco diz em `vale` (Map de id -> reais) enquanto espera "É o que já entrou?". */
+const pesa = (e, banco) => banco?.vale?.get?.(e.id) ?? e.v;
 const fila = (o) => { const c = Number(o?.conferir); return Number.isFinite(c) && c > 0 ? r2(c) : 0; };
 
 /**
@@ -869,19 +873,20 @@ export function reopenWeek(ctx, k) {
 /**
  * Ritmo do mês até `today`: quanto do livre do mês já foi gasto contra o que o calendário previa.
  * ctx.conferirMes (opcional): (ym) -> gasto do banco daquele mês que ainda espera resposta (filaNoMes, em of.js). Como na Semana,
- * é gasto certo: já está em `spent`, `ahead` e `left`, e volta à parte em `conferir`.
+ * é gasto certo: já está em `spent`, `ahead` e `left`, e volta à parte em `conferir`. Pode devolver só o valor ou { conferir, vale } (bancoNoMes).
  */
 export function monthPace(ctx, ym, today) {
   const plan = monthPlan(ctx, ym, isDate(today) ? mkey(today) : undefined);
   const n = daysInMonth(ym);
   const passed = mkey(today) > ym ? n : mkey(today) < ym ? 0 : pkey(today).getDate();
+  const banco = ctx.conferirMes?.(ym);
   let spent = 0;
-  for (const e of ctx.entries || []) if (mkey(e.d) === ym) spent += e.t === 'in' ? -e.v : e.v;
+  for (const e of ctx.entries || []) if (mkey(e.d) === ym) spent += e.t === 'in' ? -pesa(e, banco) : pesa(e, banco);
   // O previsto até hoje é a soma do que cada dia vale (não mais livre/dias x dias passados): assim a fixa que o banco
   // trouxe acima do normal no dia 20 não refaz, para trás, o previsto dos dias 1 a 17 (mesma regra de weekAllow).
   const now = isDate(today) ? mkey(today) : undefined;
   const expected = passed ? fracToMoney(daysFrac(ctx, Array.from({ length: passed }, (_, i) => `${ym}-${pad(i + 1)}`), now)) : 0;
-  const conferir = fila({ conferir: ctx.conferirMes?.(ym) });
+  const conferir = fila(typeof banco === 'number' ? { conferir: banco } : banco);
   spent += conferir;
   return { ...plan, spent: r2(spent), conferir, expected, ahead: r2(expected - spent), left: r2(plan.free - spent) };
 }
