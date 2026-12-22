@@ -29,6 +29,8 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
   const ctx = async (n, th = 'light') => { const c = await b.newContext({ viewport: { width: SIZES[n][0], height: SIZES[n][1] }, deviceScaleFactor: 2, colorScheme: th, locale: 'pt-BR', acceptDownloads: true }); const p = await c.newPage(); await p.clock.install({ time: HOJE }); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); }); p.on('pageerror', (e) => errs.push(e.message)); return p; };
   const open = async (p, v, q = 'demo') => { await p.waitForTimeout(60); await p.goto(`http://localhost:${PORT}/?${q}#${v}`); await p.waitForTimeout(120); await p.reload(); await p.waitForSelector('#main h1'); await p.waitForTimeout(450); };
   const vis = (p, sel) => p.locator(`${sel}:visible`).first();
+  // O "Lançar" da barra de baixo fica onde aparece o "Salvar" da folha: a guarda de toque duplo (500 ms) vale ali, então o roteiro espera antes de tocar.
+  const lancar = async (p) => { await p.waitForTimeout(550); await vis(p, '[data-a="add"]').click(); };
   const free = async (p) => money(await p.locator('.hero .big').innerText());
   const toastTxt = (p) => p.locator('#toast').innerText();
   const done = (p, txt) => p.evaluate((t) => window.__realDemo.tarefas().find((x) => x.text === t).done, txt);
@@ -141,7 +143,7 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     await vis(p, '[data-a="go"][data-v="planos"]').click(); assert(!(await p.locator('#main').innerText()).includes('Pagar Luz'), 'a tarefa de pagar não aparece como tarefa sem custo');
     ok(`F9b (${n}): "Vence nesta semana" marca pago ali mesmo e cria a tarefa "Pagar X" (simulada); livre inalterado (${f0})`);
     // (c) parcelar
-    await open(p, 'semana'); await vis(p, '[data-a="add"]').click(); await p.fill('#e-v', '100'); await p.click('[data-a="eparc"]'); await p.fill('#e-q', '3'); await p.click('#sheet button[type=submit]');
+    await open(p, 'semana'); await lancar(p); await p.fill('#e-v', '100'); await p.click('[data-a="eparc"]'); await p.fill('#e-q', '3'); await p.click('#sheet button[type=submit]');
     assert.deepStrictEqual(await p.locator('#sheet [role="alert"]').allInnerTexts(), ['Informe o nome.']); await p.fill('#e-n', 'Fone de ouvido');
     assert(T(await p.locator('#e-ph').innerText()).startsWith('Desta semana sai só a 1ª parcela, de R$ 33,34. As outras 2, de R$ 33,33')); await shot(p, `f9c-parcelar-${n}`);
     await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' }); assert.strictEqual(await free(p), 24.59, 'livre = 57,93 - 33,34');
@@ -151,7 +153,7 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     // (d) exportar e restaurar
     await open(p, 'mes'); const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-a="export"]')]); const file = path.join(shots, `copia-ficticia-${n}.json`); await dl.saveAs(file);
     const copia = JSON.parse(fs.readFileSync(file, 'utf8')); assert.strictEqual(copia.app, 'real'); assert(copia.docs.cfg && copia.docs.fixed);
-    await vis(p, '[data-a="go"][data-v="semana"]').click(); const fa = await free(p); await vis(p, '[data-a="add"]').click(); await p.fill('#e-v', '20'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' }); assert.strictEqual(await free(p), Math.round((fa - 20) * 100) / 100);
+    await vis(p, '[data-a="go"][data-v="semana"]').click(); const fa = await free(p); await lancar(p); await p.fill('#e-v', '20'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' }); assert.strictEqual(await free(p), Math.round((fa - 20) * 100) / 100);
     await vis(p, n === 'pc' ? '#side [data-v="mes"]' : '[data-a="go"][data-v="mes"]').click(); await p.setInputFiles('#bkp', file); await p.waitForSelector('#sheet .modal'); assert.strictEqual(await p.locator('#sh-t').innerText(), 'Restaurar esta cópia?'); await shot(p, `f9d-restaurar-${n}`);
     await p.click('#sheet .btn[data-a="close"]'); await vis(p, '[data-a="go"][data-v="semana"]').click(); assert.strictEqual(await free(p), Math.round((fa - 20) * 100) / 100, 'cancelar não restaura');
     await vis(p, n === 'pc' ? '#side [data-v="mes"]' : '[data-a="go"][data-v="mes"]').click(); await p.setInputFiles('#bkp', file); await p.click('[data-a="restorego"]'); assert.strictEqual(await toastTxt(p), 'Cópia restaurada.');
@@ -162,12 +164,12 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     ok(`F9d (${n}): exportar baixa a cópia; restaurar pede confirmação, cancelar não muda nada, confirmar volta o livre para ${fa}; arquivo estranho é recusado`);
     await p.context().close(); }
   { // conta que já é fixa, lançada à mão: o Real pergunta antes de contar duas vezes
-    const p = await ctx('cel'); await open(p, 'semana'); const f0 = await free(p); await vis(p, '[data-a="add"]').click(); await p.fill('#e-v', '240'); await p.fill('#e-n', 'Luz'); await p.click('#sheet button[type=submit]');
+    const p = await ctx('cel'); await open(p, 'semana'); const f0 = await free(p); await lancar(p); await p.fill('#e-v', '240'); await p.fill('#e-n', 'Luz'); await p.click('#sheet button[type=submit]');
     assert((await p.locator('#sheet .banner').innerText()).includes('Parece ser a fixa Luz e internet')); await shot(p, 'conferir-fixa-a-mao-cel'); await p.click('[data-a="fixpay"]'); assert.strictEqual(await free(p), f0);
     assert.strictEqual(await p.locator('.card', { hasText: 'Vence nesta semana' }).locator('.check').getAttribute('aria-checked'), 'true'); ok('lançar à mão uma conta que é fixa: pergunta e marca como paga sem contar duas vezes'); await p.context().close(); }
 
   /* 6. estados difíceis, em 390 px (e o cartão estourado nos dois temas) */
-  for (const th of ['light', 'dark']) { const p = await ctx('cel', th); await open(p, 'semana'); await vis(p, '[data-a="add"]').click(); await p.fill('#e-v', '300'); await p.fill('#e-n', 'Conserto do carro'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
+  for (const th of ['light', 'dark']) { const p = await ctx('cel', th); await open(p, 'semana'); await lancar(p); await p.fill('#e-v', '300'); await p.fill('#e-n', 'Conserto do carro'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
     assert(await p.locator('.hero.neg').count()); assert((await p.locator('.hero .sub').innerText()).includes('acima do valor da semana')); assert.strictEqual(await free(p), -242.07); await shot(p, `conferir-estourada-cel-${th}`); await p.context().close(); }
   ok('semana estourada: cartão em --danger-soft com a frase "acima do valor da semana"');
   { const p = await ctx('cel'); await open(p, 'semana', 'demo=vazio'); assert((await p.locator('.hero').innerText()).includes('Quanto entra por mês?')); await shot(p, 'conferir-primeiro-uso-cel');
@@ -176,7 +178,7 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     // seis dígitos e nome de 40 caracteres
     await open(p, 'mes', 'demo=vazio'); await vis(p, '[data-a="income"]').click(); await p.fill('input[data-k="v"]', '600000'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
     await vis(p, '[data-a="go"][data-v="semana"]').click(); const nome = 'Presente de aniversário da tia Margarida'; assert.strictEqual(nome.length, 40);
-    await vis(p, '[data-a="add"]').click(); await p.fill('#e-v', '18,90'); await p.fill('#e-n', nome); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
+    await lancar(p); await p.fill('#e-v', '18,90'); await p.fill('#e-n', nome); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
     await vis(p, '[data-a="newplan"]').click(); await p.fill('#p-n', nome); await p.fill('#p-v', '1234,56'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
     assert((await p.locator('.sub').innerText()) !== '', 'ok'); assert(Math.abs(await free(p)) >= 100000, 'livre de seis dígitos');
     const fit = await p.evaluate(() => { const fits = (el) => el.scrollWidth <= el.clientWidth + 1; const big = document.querySelector('.hero .big'), hero = document.querySelector('.hero'); const r = big.getBoundingClientRect(), h = hero.getBoundingClientRect(); const range = document.createRange(); range.selectNodeContents(big); const t = range.getBoundingClientRect();
@@ -254,7 +256,7 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
         return { side: v('#side .brand .mark'), lancar: cs.backgroundColor === hex(root.getPropertyValue('--text')) && cs.color === hex(root.getPropertyValue('--bg')), verde: [...document.querySelectorAll('#side .btn.primary')].length }; });
       assert.deepStrictEqual(s, { side: [th === 'dark' ? 'borda' : 'pequeno'], lancar: true, verde: 0 }, `${th}: símbolo e "+ Lançar" da barra lateral`); await p.context().close();
       const c = await ctx('cel', th); await open(c, 'semana'); assert.deepStrictEqual(await c.evaluate(() => [...document.querySelectorAll('.page-head .mark')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => `${e.classList.contains('dk') ? 'borda' : 'pequeno'} ${e.getBoundingClientRect().width}`)), [`${th === 'dark' ? 'borda' : 'pequeno'} 28`]); await c.context().close(); }
-    const p = await ctx('cel'); await open(p, 'semana'); await vis(p, '[data-a="add"]').click(); await p.fill('#e-v', '300'); await p.fill('#e-n', 'Conserto do carro'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
+    const p = await ctx('cel'); await open(p, 'semana'); await lancar(p); await p.fill('#e-v', '300'); await p.fill('#e-n', 'Conserto do carro'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
     const pre = await p.evaluate(() => { const s = document.querySelector('.hero.neg .big small'), b = document.querySelector('.hero.neg .big'), cs = getComputedStyle(s), d = document.createElement('i'); d.style.color = 'var(--danger)'; document.body.append(d); const dg = getComputedStyle(d).color; d.remove(); return { txt: s.textContent, peso: cs.fontWeight, meio: Math.abs(parseFloat(cs.fontSize) / parseFloat(getComputedStyle(b).fontSize) - 0.5) < 0.01, cor: cs.color === dg, resto: b.textContent.replace(s.textContent, '') }; });
     assert.deepStrictEqual(pre, { txt: '− R$', peso: '400', meio: true, cor: true, resto: '242,07' });
     ok('F2: símbolo com borda creme no escuro (28 e 32 px) e pequeno no claro; "+ Lançar" da barra lateral em pílula escura, sem verde; estouro com "− R$" no prefixo (0,5em, 400, --danger)'); await p.context().close(); }
@@ -271,7 +273,7 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     assert(await p.evaluate(() => [...document.querySelectorAll('.hbar i')].every((i) => i.getBoundingClientRect().width >= 4)), 'trecho da barra com pelo menos 4 px');
     t = await txt('metas'); assert(/Último depósito: R\$ 500,00 em \d+ [a-z]{3}/.test(t)); assert(await p.evaluate(() => { const c = [...document.querySelectorAll('#main .card')].find((x) => x.textContent.includes('Último depósito')); return [...c.querySelectorAll('p')].find((x) => x.textContent.startsWith('Último')).getBoundingClientRect().bottom <= c.querySelector('[data-a="deposit"]').getBoundingClientRect().top; }), '"Último depósito" fica acima dos botões');
     t = await txt('mes'); assert(/Cai dia 5/.test(t)); assert.deepStrictEqual(await p.locator('[data-a="ws"]').allInnerTexts(), ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']);
-    await open(p, 'semana'); await vis(p, '[data-a="add"]').click(); assert((await p.locator('[data-a="eparc"]').innerText()).includes('Parcelar a compra')); await p.keyboard.press('Escape');
+    await open(p, 'semana'); await lancar(p); assert((await p.locator('[data-a="eparc"]').innerText()).includes('Parcelar a compra')); await p.keyboard.press('Escape');
     for (const [v, acao] of [['planos', 'newplan'], ['fixas', 'newfixed'], ['metas', 'newgoal']]) { await open(p, v, 'demo=vazio'); assert.strictEqual(await p.locator(`#main [data-a="${acao}"]`).count(), 1, `${v} vazio: a ação aparece uma vez só (no cabeçalho)`); assert.strictEqual(await p.locator('#main .empty .btn').count(), 0); }
     // extrato: o botão diz só o que vira lançamento; a linha das fixas fica acima dele, fora da rolagem
     await open(p, 'mes'); const d0 = await hojeBR(p), d10 = `10${d0.slice(2)}`; await p.setInputFiles('#stmt', { name: 'extrato-ficticio.csv', mimeType: 'text/csv', buffer: csvOf([`${d0};PADARIA EXEMPLO;-18,50`, `${d0};POSTO EXEMPLO;-90,00`, `${d10};ACADEMIA EXEMPLO FIT;-120,00`]) }); await p.waitForSelector('#sheet .modal');
@@ -307,7 +309,7 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     assert.strictEqual(await p.locator('#main .card', { hasText: 'Viagem de julho' }).locator('[data-a="withdraw"]').count(), 1);
     ok('F4f: "Retirar" é ação própria (botão no cartão e seletor na folha), com valor positivo e sem passar do guardado');
     // (g) compra parcelada: campos travados com explicação; confirmação certa nos dois sentidos
-    await open(p, 'semana'); await vis(p, '[data-a="add"]').click(); await p.fill('#e-v', '100'); await p.fill('#e-n', 'Geladeira fictícia'); await p.click('[data-a="eparc"]'); await p.fill('#e-q', '3'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
+    await open(p, 'semana'); await lancar(p); await p.fill('#e-v', '100'); await p.fill('#e-n', 'Geladeira fictícia'); await p.click('[data-a="eparc"]'); await p.fill('#e-q', '3'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
     await p.locator('[data-a="editentry"]', { hasText: 'Geladeira fictícia (1 de 3)' }).click(); await p.waitForSelector('#sheet .modal');
     let tr = await p.evaluate(() => ({ t: document.getElementById('sh-t').textContent, v: document.getElementById('e-v').readOnly, d: document.getElementById('e-d').readOnly, n: document.getElementById('e-n').readOnly, foco: document.activeElement.id, seg: document.querySelectorAll('#sheet .seg').length, exp: document.getElementById(document.getElementById('e-v').getAttribute('aria-describedby'))?.textContent.includes('ficam travados') }));
     assert.deepStrictEqual(tr, { t: 'Editar compra parcelada', v: true, d: true, n: false, foco: 'e-n', seg: 0, exp: true }); await shot(p, 'r2-f4-compra-travada-cel');
@@ -366,7 +368,7 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     await vis(p, '#nav [data-v="semana"]').click(); await vis(p, '[data-a="wk"][data-n="0"]').click(); await p.locator('#wk-close [data-a="closewk"]').click(); await p.locator('.opt[data-t="zero"]').click(); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' }); assert(T(await toastTxt(p)).startsWith('Semana fechada. Nada foi levado.')); assert.strictEqual(await free(p), f0); assert.strictEqual(await semana(), v0); assert.strictEqual(await p.locator('#wk-close').count(), 0);
     await p.locator('#toast button').click(); assert.strictEqual(await p.locator('#wk-close').count(), 1, 'desfazer reabre a semana');
     // estouro: a semana passada passa do valor e o desconto vai para esta
-    await vis(p, '[data-a="wk"][data-n="-7"]').click(); await p.waitForTimeout(600); /* o "Lançar" da barra fica onde estava o "Salvar": a guarda de toque duplo (500 ms) vale ali */ await vis(p, '[data-a="add"]').click(); await p.fill('#e-v', '200'); await p.fill('#e-n', 'Conserto fictício'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' }); const est = await free(p); assert.strictEqual(est, Math.round((sobra - 200) * 100) / 100);
+    await vis(p, '[data-a="wk"][data-n="-7"]').click(); await lancar(p); await p.fill('#e-v', '200'); await p.fill('#e-n', 'Conserto fictício'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' }); const est = await free(p); assert.strictEqual(est, Math.round((sobra - 200) * 100) / 100);
     assert(T(await p.locator('#wk-close').innerText()).includes('o que passou do valor')); await p.locator('#wk-close [data-a="closewk"]').click(); assert.deepStrictEqual(await p.locator('#sheet .opt .nm').allInnerTexts(), ['Levar para a próxima semana', 'Não levar'], 'estouro não vai para meta'); assert.strictEqual(T(await p.locator('#cl-v').innerText()).replace(/\s/g, ' '), `− R$ ${(-est).toFixed(2).replace('.', ',')}`);
     await p.locator('.opt[data-t="next"]').click(); await shot(p, 'r2-f5-fechamento-estouro-cel'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' }); assert(T(await toastTxt(p)).includes('descontados da próxima semana.'));
     await vis(p, '[data-a="wk"][data-n="0"]').click(); assert.strictEqual(await free(p), Math.round((f0 + est) * 100) / 100, 'o estouro descontou desta semana');
@@ -388,7 +390,7 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
   /* 13. F6: cosméticos */
   { const p = await ctx('cel');
     // segundo toque depois de salvar não cai no que está embaixo
-    await open(p, 'semana'); const n0 = await p.locator('[data-a="editentry"]').count(); await vis(p, '[data-a="add"]').click(); await p.fill('#e-v', '11'); const bx = await p.locator('#sheet button[type=submit]').boundingBox(); const alvo = await p.evaluate(() => { const n = document.getElementById('nav').getBoundingClientRect(); return n.top; });
+    await open(p, 'semana'); const n0 = await p.locator('[data-a="editentry"]').count(); await lancar(p); await p.fill('#e-v', '11'); const bx = await p.locator('#sheet button[type=submit]').boundingBox(); const alvo = await p.evaluate(() => { const n = document.getElementById('nav').getBoundingClientRect(); return n.top; });
     assert(bx.y + bx.height / 2 > alvo - 40, 'o "Salvar" fica sobre a barra de baixo (é o caso do defeito)'); await p.mouse.click(bx.x + bx.width * 0.37, bx.y + bx.height / 2, { clickCount: 2, delay: 40 }); await p.waitForTimeout(250);
     assert.deepStrictEqual(await p.evaluate(() => ({ h: location.hash, folha: document.getElementById('sheet').hidden, atual: document.querySelector('#nav [aria-current]').dataset.v })), { h: '#semana', folha: true, atual: 'semana' }, 'toque duplo em Salvar: continua na Semana, sem folha nova'); assert.strictEqual(await p.locator('[data-a="editentry"]').count(), n0 + 1, 'um lançamento só');
     await p.waitForTimeout(450); await vis(p, '#nav [data-v="planos"]').click(); assert.strictEqual(await p.locator('#main h1').innerText(), 'Planos', 'depois de meio segundo a barra responde normalmente');
@@ -396,12 +398,12 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     await open(p, 'mes'); await p.locator('[data-a="editgroup"][data-id=""]').click(); await p.fill('#gr-n', '  mercado '); await p.click('#sheet button[type=submit]'); assert.deepStrictEqual(await p.locator('#sheet [role="alert"]').allInnerTexts(), ['Já existe um grupo com esse nome.']); await p.fill('#gr-n', 'Pets'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
     await p.locator('[data-a="editgroup"]', { hasText: 'Pets' }).click(); await p.fill('#gr-n', 'LAZER'); await p.click('#sheet button[type=submit]'); assert.deepStrictEqual(await p.locator('#sheet [role="alert"]').allInnerTexts(), ['Já existe um grupo com esse nome.']); await p.fill('#gr-n', 'Pets'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' }); // o próprio nome pode
     // data com mínimo e máximo; título com o ano
-    await open(p, 'semana'); await vis(p, '[data-a="add"]').click(); const ano = new Date().getFullYear(); assert.deepStrictEqual(await p.evaluate(() => { const d = document.getElementById('e-d'); return [d.min, d.max]; }), [`${ano - 5}-01-01`, `${ano + 5}-12-31`]);
+    await open(p, 'semana'); await lancar(p); const ano = new Date().getFullYear(); assert.deepStrictEqual(await p.evaluate(() => { const d = document.getElementById('e-d'); return [d.min, d.max]; }), [`${ano - 5}-01-01`, `${ano + 5}-12-31`]);
     await p.fill('#e-v', '10'); await p.evaluate(() => { document.getElementById('e-d').value = '1900-01-01'; }); await p.click('#sheet button[type=submit]'); assert.deepStrictEqual(await p.locator('#sheet [role="alert"]').allInnerTexts(), [`Informe uma data entre ${ano - 5} e ${ano + 5}.`]); await p.keyboard.press('Escape');
     await p.clock.install({ time: new Date(ano, 11, 30, 12) }); await open(p, 'semana'); const t1 = await p.locator('#main h1').innerText(); assert(new RegExp(` ${ano + 1}$`).test(t1), `semana que vira o ano mostra o ano: "${t1}"`); await vis(p, '[data-a="wk"][data-n="-7"]').click(); assert(!/\d{4}$/.test(await p.locator('#main h1').innerText()), 'semana no ano atual não mostra o ano'); await shot(p, 'r2-f6-titulo-com-ano-cel');
     ok('F6: toque duplo em "Salvar" não aciona a barra de baixo; grupo com nome repetido é recusado; data com mínimo e máximo; título da semana com o ano quando vira o ano'); await p.context().close(); }
   { // sinal de negativo em um formato só, medido em todas as telas com valores negativos na tela
-    const p = await ctx('pc'); await open(p, 'semana'); await vis(p, '[data-a="add"]').click(); await p.fill('#e-v', '4000'); await p.fill('#e-n', 'Gasto fictício grande'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
+    const p = await ctx('pc'); await open(p, 'semana'); await lancar(p); await p.fill('#e-v', '4000'); await p.fill('#e-n', 'Gasto fictício grande'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
     await vis(p, '#side [data-v="metas"]').click(); await p.locator('[data-a="withdraw"]').first().click(); await p.fill('#d-v', '50'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
     let neg = 0; for (const v of VIEWS) { await vis(p, `#side [data-v="${v}"]`).click(); const t = (await p.locator('#main').innerText()).replace(/\u00a0/g, ' '); const ruim = t.match(/-\s?R\$|R\$\s?[-−]|[-−]\d|[-−]R\$|−\s{2,}R\$/g); assert.strictEqual(ruim, null, `${v}: sinal fora do formato (${ruim})`); neg += (t.match(/− R\$/g) || []).length; }
     assert(neg >= 4, `valores negativos conferidos: ${neg}`);
@@ -530,7 +532,7 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
   /* 19. F5: textos e casos de borda */
   { const p = await ctx('cel'); await open(p, 'semana');
     // parcelar em 2 vezes
-    await vis(p, '[data-a="add"]').click(); await p.fill('#e-v', '100'); await p.click('[data-a="eparc"]'); await p.fill('#e-q', '2'); let h = T(await p.locator('#e-ph').innerText()); assert(/A outra, de R\$ 50,00, entra em Fixas a partir de /.test(h) && !/outras/.test(h), `2 vezes: "${h}"`); await shot(p, 'r3-f5-parcelar-em-2-cel');
+    await lancar(p); await p.fill('#e-v', '100'); await p.click('[data-a="eparc"]'); await p.fill('#e-q', '2'); let h = T(await p.locator('#e-ph').innerText()); assert(/A outra, de R\$ 50,00, entra em Fixas a partir de /.test(h) && !/outras/.test(h), `2 vezes: "${h}"`); await shot(p, 'r3-f5-parcelar-em-2-cel');
     await p.fill('#e-q', '3'); h = T(await p.locator('#e-ph').innerText()); assert(/As outras 2, de R\$ 33,33, entram em Fixas/.test(h), `3 vezes: "${h}"`);
     await p.fill('#e-q', '2'); await p.fill('#e-n', 'Compra fictícia'); await p.click('#sheet button[type=submit]'); assert.strictEqual(await toastTxt(p), '1ª de 2 parcelas lançada. A outra está em Fixas.');
     // meta sem previsão que dê para mostrar: a frase inteira, pelos estados de goalEta
@@ -578,7 +580,7 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     ok('R3 F5 (c): extrato com 4 linhas descartadas (aspas sem fechar, valor zero, vazio e em texto): as 4 aparecem na contagem e na lista, com o motivo; total e saldo seguem fora'); await p.context().close(); }
   { // valores de oito dígitos em 390 px: rótulo do gráfico e trio da Semana
     for (const th of ['light', 'dark']) { const p = await ctx('cel', th); await open(p, 'semana');
-      for (const v of ['9999999,99', '9999999,99', '12345,40']) { await vis(p, '[data-a="add"]').click(); await p.fill('#e-v', v); await p.fill('#e-n', 'Valor fictício enorme'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' }); if (await p.locator('#sheet [data-a="fixno"]').count()) await p.click('[data-a="fixno"]'); await p.waitForTimeout(520); }
+      for (const v of ['9999999,99', '9999999,99', '12345,40']) { await lancar(p); await p.fill('#e-v', v); await p.fill('#e-n', 'Valor fictício enorme'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' }); if (await p.locator('#sheet [data-a="fixno"]').count()) await p.click('[data-a="fixno"]'); await p.waitForTimeout(520); }
       await p.evaluate(() => { document.getElementById('toast').hidden = true; });
       const r = await p.evaluate(() => { const box = (e) => { const x = document.createRange(); x.selectNodeContents(e); return x.getBoundingClientRect(); };
         const tr = [...document.querySelectorAll('.trio > div')].map((d) => ({ s: box(d.querySelector('span')), b: box(d.querySelector('b')), d: d.getBoundingClientRect(), txt: d.querySelector('b').textContent }));
@@ -591,7 +593,7 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
       assert(r.dias.some((t) => /^\d{1,3} mi$/.test(T(t))), `rótulo abreviado: ${r.dias}`); assert.deepStrictEqual(r.diasFora, [], 'rótulo do dia cabe na coluna dele'); assert(!r.dias.some((t) => /\d{4}/.test(t)), `nenhum rótulo com quatro algarismos colados: ${r.dias}`);
       await shot(p, `r3-f5-oito-digitos-cel-${th}`);
       if (th === 'light') { // o separador de milhar no rótulo, com um valor que cabe na coluna
-        await open(p, 'semana'); await vis(p, '[data-a="add"]').click(); await p.fill('#e-v', '12345,40'); await p.fill('#e-n', 'Valor fictício'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' }); await p.evaluate(() => { document.getElementById('toast').hidden = true; });
+        await open(p, 'semana'); await lancar(p); await p.fill('#e-v', '12345,40'); await p.fill('#e-n', 'Valor fictício'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' }); await p.evaluate(() => { document.getElementById('toast').hidden = true; });
         const ds = await p.evaluate(() => [...document.querySelectorAll('.days > div')].map((d) => { const s = d.querySelector('small'), x = document.createRange(); x.selectNodeContents(s); const r = x.getBoundingClientRect(), c = d.getBoundingClientRect(); return { t: s.textContent, cabe: r.left >= c.left - 0.5 && r.right <= c.right + 0.5 }; }).filter((d) => d.t));
         assert(ds.some((d) => /^1\d\.\d{3}$/.test(d.t)), `rótulo com separador de milhar: ${ds.map((d) => d.t)}`); assert(ds.every((d) => d.cabe), 'cabe na coluna'); await shot(p, 'r3-f5-rotulo-milhar-cel-light'); }
       await p.context().close(); }
@@ -673,7 +675,7 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
       await nav('fixas'); await vis(p, '[data-a="newfixed"]').click(); await p.fill('#f-n', N60); await p.fill('#f-v', '50'); await salvar(); assert.deepStrictEqual(await fora(p), { out: [], over: 0, body: 0 }, `${size} fixas`);
       await nav('planos'); await vis(p, '[data-a="newplan"]').click(); await p.fill('#p-n', N60); await p.fill('#p-v', '20'); await salvar(); await nav('planos'); assert.deepStrictEqual(await fora(p), { out: [], over: 0, body: 0 }, `${size} planos`);
       await nav('mes'); await p.locator('[data-a="editgroup"][data-id=""]').click(); await p.fill('#gr-n', G24); await salvar(); assert.deepStrictEqual(await fora(p), { out: [], over: 0, body: 0 }, `${size} mês`);
-      await nav('semana'); await vis(p, '[data-a="add"]').click(); await p.fill('#e-v', '12'); await p.fill('#e-n', N60); assert.deepStrictEqual(await fora(p), { out: [], over: 0, body: 0 }, `${size} folha Lançar com o grupo de 24 letras`); await p.locator('#sheet .chip', { hasText: G24 }).click(); await salvar();
+      await nav('semana'); await lancar(p); await p.fill('#e-v', '12'); await p.fill('#e-n', N60); assert.deepStrictEqual(await fora(p), { out: [], over: 0, body: 0 }, `${size} folha Lançar com o grupo de 24 letras`); await p.locator('#sheet .chip', { hasText: G24 }).click(); await salvar();
       assert.deepStrictEqual(await fora(p), { out: [], over: 0, body: 0 }, `${size} semana`); await p.screenshot({ path: path.join(shots, `r4-d4-nome-sem-espaco-${size}-semana.png`), fullPage: true });
       // o mesmo nome dentro de uma folha: título de "Guardar em…" e a opção de meta no fechamento da semana
       await vis(p, '[data-a="closewk"]').click(); await p.locator('#sheet .opt[data-t="goal"]').click(); assert(await p.locator('#sheet .chip', { hasText: N60 }).count(), 'a meta de nome longo é uma opção'); assert.deepStrictEqual(await fora(p), { out: [], over: 0, body: 0 }, `${size} fechamento`);
@@ -685,18 +687,18 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     const p = await ctx('cel'); await open(p, 'semana'); await vis(p, '#nav [data-v="fixas"]').click();
     const est = () => p.evaluate(() => ({ hash: location.hash, cur: document.querySelector('#nav [aria-current="page"]')?.dataset.v, folha: !document.getElementById('sheet').hidden, v: document.getElementById('e-v')?.value ?? null }));
     const ir = async (h) => { await p.evaluate((x) => { location.hash = x; }, h); await p.waitForTimeout(350); }, voltar = async () => { await p.goBack(); await p.waitForTimeout(350); };
-    await vis(p, '[data-a="add"]').click(); await p.waitForSelector('#sheet .modal'); await p.locator('#e-v').pressSequentially('9,99'); await ir('#metas');
+    await lancar(p); await p.waitForSelector('#sheet .modal'); await p.locator('#e-v').pressSequentially('9,99'); await ir('#metas');
     assert.deepStrictEqual(await est(), { hash: '#fixas', cur: 'fixas', folha: true, v: '9,99' }, 'com 9,99 digitado, a folha fica, o valor fica e o endereço volta'); assert.strictEqual(T(await toastTxt(p)), 'Salve ou feche esta folha antes de trocar de tela.');
     await ir('#mes'); assert.deepStrictEqual(await est(), { hash: '#fixas', cur: 'fixas', folha: true, v: '9,99' }, 'de novo: continua igual');
     await voltar(); assert.deepStrictEqual(await est(), { hash: '#fixas', cur: 'fixas', folha: false, v: null }, 'um "voltar" fecha a folha e a tela é a mesma');
     await voltar(); assert.deepStrictEqual(await est(), { hash: '#semana', cur: 'semana', folha: false, v: null }, 'o "voltar" seguinte vai para a tela anterior');
     // folha vazia: fecha, vai para a tela pedida e UM "voltar" volta à tela anterior
-    await vis(p, '#nav [data-v="fixas"]').click(); await vis(p, '[data-a="add"]').click(); await p.waitForSelector('#sheet .modal'); await ir('#metas');
+    await vis(p, '#nav [data-v="fixas"]').click(); await lancar(p); await p.waitForSelector('#sheet .modal'); await ir('#metas');
     assert.deepStrictEqual(await est(), { hash: '#metas', cur: 'metas', folha: false, v: null }, 'folha vazia: fecha e a tela pedida aparece');
     await voltar(); assert.deepStrictEqual(await est(), { hash: '#fixas', cur: 'fixas', folha: false, v: null }, 'um único "voltar" volta à tela anterior (sem entrada morta)');
     await voltar(); assert.deepStrictEqual(await est(), { hash: '#semana', cur: 'semana', folha: false, v: null });
     // o app segue normal depois disso: abrir e fechar folha, trocar de tela
-    await vis(p, '[data-a="add"]').click(); await p.waitForSelector('#sheet .modal'); await p.keyboard.press('Escape'); await p.waitForTimeout(250); await vis(p, '#nav [data-v="planos"]').click(); assert.deepStrictEqual(await est(), { hash: '#planos', cur: 'planos', folha: false, v: null });
+    await lancar(p); await p.waitForSelector('#sheet .modal'); await p.keyboard.press('Escape'); await p.waitForTimeout(250); await vis(p, '#nav [data-v="planos"]').click(); assert.deepStrictEqual(await est(), { hash: '#planos', cur: 'planos', folha: false, v: null });
     ok('R4 D5: com Lançar aberto e 9,99 digitado, trocar para #metas mantém a folha e o valor e devolve o endereço; com a folha vazia, ela fecha, a tela muda e um único "voltar" volta à tela anterior'); await p.context().close(); }
 
   await b.close();
