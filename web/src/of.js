@@ -141,7 +141,7 @@ const itemDe = (row, m, extra = {}) => ({ id: row.of, d: row.d, v: row.v, t: row
 
 /** Motivos de fila. `conta`: como o item pesa no Livre enquanto espera (decisão D6): 'conferir', 'fora' ou 'nada'. */
 export const MOTIVOS = {
-  grupo: 'conferir', pessoa: 'conferir', fixa_valor: 'conferir', fixa_qual: 'conferir', parcela: 'conferir', parcelar: 'conferir', plano_valor: 'conferir', desfeito: 'conferir',
+  grupo: 'conferir', pessoa: 'conferir', fixa_valor: 'conferir', fixa_qual: 'nada', parcela: 'conferir', parcelar: 'conferir', plano_valor: 'conferir', desfeito: 'conferir',
   dup: 'fora', meu: 'fora', fatura: 'fora', sinal: 'fora', plano_qual: 'nada', estorno: 'nada', entrada: 'nada', renda_valor: 'nada', fechada: 'nada', mudou: 'nada', sumiu: 'nada', auto: 'nada',
 };
 /** Tipos de anotação em `of.visto`: transferência sua, fatura, rendimento, estorno, compra estornada, ignorado, fixa paga, salário. */
@@ -349,7 +349,7 @@ export function aplicar(estado, decisoes, opts = {}) {
     if (d.destino === 'ignora') { n.ignorados++; cv.ignorado += c(r.v); continue; }
     delete e.of.esp[r.of];
     if (d.destino === 'espera') { e.of.esp[r.of] = r.d; n.espera++; cv.espera += c(r.v); continue; }
-    if (d.destino === 'fila') { paraFila(r, d.m, d.m === 'plano_valor' && d.sug?.plan ? { p: d.sug.plan } : {}); continue; }
+    if (d.destino === 'fila') { paraFila(r, d.m, d.m === 'plano_valor' && d.sug?.plan ? { p: d.sug.plan } : d.m === 'fixa_valor' && d.sug?.id ? { fi: d.sug.id } : {}); continue; }
     if (obs) { paraFila(r, 'auto', { a: d.destino }); continue; }
     if (d.destino === 'entra') { e.entries.push(novoLanc(r, d.g, agora)); n.entrou++; cv.entrou += c(r.v); }
     else if (d.destino === 'plano') {
@@ -583,8 +583,12 @@ export function desfazer(estado, id) {
  *   n: quantos itens da fila caem na semana. Entrada na fila não soma em lugar nenhum.
  * Planejado que já reserva dinheiro não é descontado duas vezes: de "é a ida ao mercado, com outro valor?" só entra o
  * que passa do reservado; "qual dos planejados?" não pesa (o valor está dentro do que um deles já reserva).
+ * Fixa é igual (achado B1): o valor da fixa já saiu do mês em Fixas. De "é a Luz, com outro valor?" (`fixa_valor`, que
+ * guarda a fixa em `fi`) só pesa o que passa do valor da fixa (R$ 296,40 numa fixa de R$ 240,00: R$ 56,40); abaixo do
+ * valor, nada. "Qual das fixas?" (`fixa_qual`) não pesa: o valor está dentro do que uma delas já tirou do mês.
+ * Se a fixa não existe mais (ou o item não diz qual é), pesa o valor inteiro.
  */
-export function filaNaSemana(of, start, end, plan = []) {
+export function filaNaSemana(of, start, end, plan = [], fixed = []) {
   let conferir = 0, fora = 0, n = 0;
   for (const f of docOf(of).fila) {
     if (!(f.d >= start && f.d <= end)) continue;
@@ -594,7 +598,8 @@ export function filaNaSemana(of, start, end, plan = []) {
     if (peso === 'fora') fora += Math.round(f.v * 100);
     if (peso !== 'conferir') continue;
     const p = f.m === 'plano_valor' && f.p ? plan.find((x) => x.id === f.p && holds(x)) : null; // o planejado já segura o valor dele
-    conferir += Math.max(0, Math.round(f.v * 100) - (p ? Math.round(p.v * 100) : 0));
+    const fx = f.m === 'fixa_valor' && f.fi ? fixed.find((x) => x?.id === f.fi && !x.off && x.kind !== 'parcela' && x.v > 0) : null; // a fixa já saiu do mês
+    conferir += Math.max(0, Math.round(f.v * 100) - (p ? Math.round(p.v * 100) : 0) - (fx ? Math.round(fx.v * 100) : 0));
   }
   return { conferir: conferir / 100, fora: fora / 100, n };
 }

@@ -85,7 +85,8 @@ const ITEM = {
     !ou(f.st, (t) => t === 'ok' || t === 'pend') && 'item da fila com situação desconhecida', !ou(f.op, (o) => OPS.includes(o)) && 'item da fila com operação desconhecida',
     !((falta(f.pn) && falta(f.pd)) || (Number.isInteger(f.pn) && Number.isInteger(f.pd) && f.pn >= 1 && f.pd >= 2 && f.pn <= f.pd && f.pd <= 420)) && 'item da fila com parcela fora do formato',
     ['meu', 'amb', 'fx', 'nd'].some((k) => !ou(f[k], um)) && 'item da fila com marca fora do formato',
-    !ou(f.a, (a) => DESTINOS_AUTO.includes(a)) && 'item da fila com destino desconhecido', !ou(f.p, idValido) && 'item da fila ligado a um planejado fora do formato'),
+    !ou(f.a, (a) => DESTINOS_AUTO.includes(a)) && 'item da fila com destino desconhecido', !ou(f.p, idValido) && 'item da fila ligado a um planejado fora do formato',
+    !ou(f.fi, idValido) && 'item da fila ligado a uma fixa fora do formato'),
 };
 const REF12 = /^[0-9a-f]{12}$/, ISO_MS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const um = (v) => v === 1 || v === true;

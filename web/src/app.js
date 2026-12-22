@@ -431,7 +431,7 @@ function vSemana() {
   const pend = pending(S.plan.items, t), total = w.allow + w.extra + w.carry;
   // Com o banco ligado, o que está na fila pesa no livre como manda a decisão D6 (livreComFila, em of-tela.js): o gasto certo
   // que só espera o grupo é descontado ("A conferir"); o que pode nem ser gasto aparece à parte e não mexe na conta.
-  const L = livreComFila(w, ofOn() ? filaNaSemana(S.of, w.start, w.end, S.plan.items) : null);
+  const L = livreComFila(w, ofOn() ? filaNaSemana(S.of, w.start, w.end, S.plan.items, S.fixed.items) : null);
   const base = Math.max(total, w.spent + w.reserved + L.conferir, 1);
   const label = cur ? 'Livre nesta semana' : w.end < t ? 'Sobrou na semana' : 'Livre na semana';
   const sub = L.free < 0 ? `${brl(-L.free)} acima do valor da semana.` : cur && w.daysLeft > 1 ? `${brl(L.perDay)} por dia até ${WDF[pkey(w.end).getDay()]}.` : cur ? 'Último dia da semana.' : w.end < t ? 'Semana encerrada.' : 'Semana ainda não começou.';
