@@ -1,7 +1,7 @@
 conferir-of: passou
-código conferido: 58c6ec8
+código conferido: bc9f5af + alterações ainda não registradas
 relógio fixo: 22/12/2026 10:00 (America/Sao_Paulo); banco fictício de web/src/of-tela.js; nenhuma rede além do próprio site
-capturas: 132 em shots/open-finance/ (3 tamanhos x 2 temas x 22 cenas); folhas de contato em entregas/open-finance/frontend/contato-{cel,tab,pc}.jpg
+capturas: 150 em shots/open-finance/ (3 tamanhos x 2 temas x 25 cenas); folhas de contato em entregas/open-finance/frontend/contato-{cel,tab,pc}.jpg
 em cada cena: console sem erro, nenhum pedido para fora, sem aviso sobre o conteúdo, nada fixo cobrindo valor ou botão (topo e fim da rolagem), contraste >= 4,5:1, alvo de toque, letra >= 12 px, descrição com HTML como texto
 menor contraste medido por cena:
   01-bancos-desligado: 5.04:1
@@ -21,6 +21,9 @@ menor contraste medido por cena:
   15-o-que-o-real-sabe: 5.04:1
   22-bancos-comecar: 5.04:1
   16-fixas-acima-do-normal: 5.04:1
+  23-fechar-semana-com-fila: 5.04:1
+  24-fechar-semana-observando: 5.04:1
+  25-fechar-semana-sem-fila: 5.04:1
   17-semana-consentimento-vencido: 5.04:1
   18-bancos-consentimento-vencido: 5.04:1
   19-bancos-erro: 5.04:1
@@ -37,4 +40,7 @@ Perguntas do primeiro uso (demonstração, mês fictício de 35 lançamentos):
   Pergunta 8 de 9: Transferência entre contas suas? [É, não é gasto]
   Pergunta 9 de 9: É o mesmo que você lançou em 19 dez? [É o mesmo | Não, é outro gasto]
 Cartão principal no exemplo D6: Livre nesta semana R$155,10 R$ 25,85 por dia até domingo. Valor da semana R$ 700 Gasto R$ 310 Reservado R$ 120 A conferir R$ 114,90: gasto que veio do banco e espera a sua resposta. Já saiu do livre. R$ 500,00 esperando sua resposta, fora da conta.
+Aviso antes de fechar a semana (automação ligada): Há 2 lançamentos do banco desta semana para conferir, somando R$ 630,00. Eles não estão na conta abaixo. Se você fechar agora, a resposta que der depois ainda pode mudar o resultado desta semana. Conferir antes
+Aviso antes de fechar a semana (só observando): Há 12 lançamentos do banco desta semana para conferir, somando R$ 2.076,80 em saídas e R$ 2.633,76 em entradas. Eles não estão na conta abaixo. Se você fechar agora, a resposta que der depois ainda pode mudar o resultado desta semana. Conferir antes
+Cartão da semana com a fixa acima do normal: Academia veio R$ 4,90 acima do normal. Valor da semana: de R$ 759,23 para R$ 756,11.
 não conferido por este roteiro: Pluggy, Supabase e sessão de verdade; celular de verdade; leitor de tela.
