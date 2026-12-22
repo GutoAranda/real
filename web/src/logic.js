@@ -289,22 +289,69 @@ export function payFixed(fixed, pay) {
 const toCents = (x) => Math.round((Number(x) || 0) * 100);
 /** Meses de `ym` até o mês do prazo, contando os dois (pelo menos 1: prazo vencido vale "tudo agora"). */
 const monthsToDue = (goal, ym) => Math.max(1, monthsBetween(ym, mkey(goal.due)) + 1);
+/** Linha do histórico da meta que dá para usar: data de verdade e valor numérico. O resto é ignorado. */
+const logOk = (l) => typeof l?.d === 'string' && isDate(l.d) && Number.isFinite(l.v);
 /**
- * Quanto separar para a meta em `ym`: o valor fixado por mês, ou o que falta dividido pelos meses até a data.
- * Com prazo, a parcela é arredondada PARA CIMA no centavo (R$ 1.000,00 em 3 meses = 333,34, não 333,33): arredondada
- * para baixo, faltaria um centavo no fim e a meta só fecharia um mês depois do prazo. Ela nunca passa do que falta, e
- * é refeita a cada mês com o que falta e os meses que restam; por isso a última parcela pode ser menor.
- * O mês de `ym` sempre conta aqui, com ou sem depósito nele: este é o valor que sai da renda do mês (monthPlan).
+ * Quanto havia guardado na meta quando `ym` começou: o guardado de hoje menos tudo o que o histórico (`log`) registra de
+ * `ym` em diante (depósitos, retiradas e sobras de semana). Sem histórico, é o guardado de hoje. Nunca negativo.
+ * O histórico guarda os últimos 60 movimentos: além disso a conta de meses antigos perde precisão (o mês atual só
+ * perderia com mais de 60 movimentos no mesmo mês).
  */
-export function goalMonthly(goal, ym) {
-  const left = r2((goal.target || 0) - (goal.saved || 0));
+export function goalSavedAt(goal, ym) {
+  const since = (goal.log || []).reduce((a, l) => a + (logOk(l) && mkey(l.d) >= ym ? l.v : 0), 0);
+  return Math.max(0, r2((goal.saved || 0) - since));
+}
+/**
+ * A parcela de um mês, dado o guardado no começo dele: o valor fixado por mês, ou o que falta dividido pelos meses até
+ * a data. Com prazo, é arredondada PARA CIMA no centavo (R$ 1.000,00 em 3 meses = 333,34, não 333,33): arredondada para
+ * baixo, faltaria um centavo no fim e a meta só fecharia um mês depois do prazo. Nunca passa do que falta.
+ */
+function goalShare(goal, saved, ym) {
+  const left = r2((goal.target || 0) - saved);
   if (goal.off || left <= 0) return 0;
   if (goal.pm > 0) return r2(Math.min(goal.pm, left));
   if (!goal.due) return 0;
   return Math.min(left, Math.ceil(toCents(left) / monthsToDue(goal, ym)) / 100);
 }
-/** Quanto entrou na meta em `ym`, pelo histórico (depósitos menos retiradas do mês; nunca negativo). */
-export const goalMonthDeposits = (goal, ym) => Math.max(0, r2((goal.log || []).reduce((a, l) => a + (typeof l?.d === 'string' && mkey(l.d) === ym && Number.isFinite(l.v) ? l.v : 0), 0)));
+/**
+ * Quanto a meta tira da renda em `ym` (é o valor que entra em monthPlan). `now` é o mês de hoje (sem ele, vale `ym`).
+ *
+ * A parcela do mês é decidida com o que havia guardado NO COMEÇO do mês (goalSavedAt) e não muda mais dentro dele:
+ * guardar, retirar ou mandar a sobra de uma semana para a meta não mexe no livre do mês nem no valor da semana.
+ * Antes (até a rodada 4) a conta usava o guardado de hoje, e guardar a parcela fazia a reserva cair e o livre subir:
+ * renda de 3.000, meta de 1.000 até fev/27, em dezembro: reserva 333,34 e livre 2.666,66; depois de guardar os 333,34
+ * a reserva ia a 222,22 e o livre a 2.777,78. Agora fica em 333,34 e 2.666,66 o mês inteiro.
+ *
+ * Mês depois de `now`: a conta supõe que a parcela de cada mês até lá foi guardada inteira, nem mais nem menos. Assim
+ * a semana que atravessa a virada também não muda com o depósito. Quando o mês vira, vale o guardado de verdade: quem
+ * guardou a mais passa a ter parcela menor, quem guardou a menos (ou retirou) passa a ter parcela maior.
+ * Mês antes de `now`: o guardado no começo daquele mês, pelo histórico.
+ * Meta pausada não reserva nada, na hora (pausar é decisão sobre o plano, não é guardar).
+ */
+export function goalMonthly(goal, ym, now = ym) {
+  if (!(ym > now)) return goalShare(goal, goalSavedAt(goal, ym), ym);
+  let saved = goalSavedAt(goal, now);
+  for (let m = now, i = 0; m < ym && i < 1200; m = addMonths(m, 1), i++) {
+    const v = goalShare(goal, saved, m);
+    if (!(v > 0)) break;
+    saved = r2(saved + v);
+  }
+  return goalShare(goal, saved, ym);
+}
+/**
+ * Quanto entrou na meta em `ym` por "Guardar" e "Retirar" (depósitos menos retiradas do mês; nunca negativo).
+ * A sobra de semana mandada para a meta (linha com `wk`) não conta: ela é dinheiro a mais, não a parcela do mês.
+ */
+export const goalMonthDeposits = (goal, ym) => Math.max(0, r2((goal.log || []).reduce((a, l) => a + (logOk(l) && !l.wk && mkey(l.d) === ym ? l.v : 0), 0)));
+/**
+ * Quanto da parcela de `ym` ainda falta guardar: a parcela do mês menos o que já entrou nele, sem passar do que falta
+ * para a meta. É o valor que a folha "Guardar" sugere; zero quando a parcela do mês já foi guardada (a folha abre com
+ * o campo vazio em vez de sugerir uma segunda parcela).
+ */
+export function goalMonthRest(goal, ym) {
+  const left = Math.max(0, r2((goal.target || 0) - (goal.saved || 0)));
+  return Math.min(left, Math.max(0, r2(goalMonthly(goal, ym) - goalMonthDeposits(goal, ym))));
+}
 
 /** Maior previsão que vira data na tela: 50 anos. Além disso a conta não diz nada de útil. */
 export const ETA_MAX_MONTHS = 600;
@@ -327,13 +374,14 @@ export const ETA_MAX_MONTHS = 600;
 export function goalEta(goal, ym) {
   const left = r2((goal.target || 0) - (goal.saved || 0));
   if (left <= 0) return { state: 'done' };
-  const pm = goalMonthly(goal, ym);
+  // `pm` é o ritmo com o que falta hoje; a parcela deste mês (goalMonthly) foi decidida no começo dele.
+  const pm = goalShare(goal, goal.saved || 0, ym);
   if (!(pm > 0)) return { state: 'none' };
   const leftC = toCents(left), depC = toCents(goalMonthDeposits(goal, ym));
   // Parcelas de `pmC` até fechar `leftC`; `shareC` é a parcela deste mês, da qual `depC` já foi guardado.
   const count = (pmC, shareC) => { const rem = Math.max(0, shareC - depC); return rem >= leftC ? 1 : 1 + Math.ceil((leftC - rem) / pmC); };
   let months;
-  if (goal.pm > 0) months = count(toCents(pm), toCents(goal.pm));
+  if (goal.pm > 0) months = count(toCents(pm), toCents(goalMonthly(goal, ym)));
   else { const n = monthsToDue(goal, ym); months = leftC >= n ? n : Math.min(n, count(1, 1)); }
   if (!(months <= ETA_MAX_MONTHS)) return { state: 'far', years: ETA_MAX_MONTHS / 12 };
   return { state: 'ym', ym: addMonths(ym, months - 1), months };
@@ -361,14 +409,14 @@ export function goalDeposit(goal, v, today) {
 
 /* ---------- mês e semana ---------- */
 
-/** A conta do mês: renda - fixas - metas = livre. */
-export function monthPlan({ cfg, fixed = [], goals = [] }, ym) {
+/** A conta do mês: renda - fixas - metas = livre. `now` é o mês de hoje (ver goalMonthly); sem ele, vale `ym`. */
+export function monthPlan({ cfg, fixed = [], goals = [] }, ym, now = ym) {
   const income = r2((cfg?.income || []).reduce((a, i) => a + (i.v || 0), 0));
   const fix = r2(fixed.reduce((a, f) => a + fixedIn(f, ym), 0));
-  const goal = r2(goals.reduce((a, g) => a + goalMonthly(g, ym), 0));
+  const goal = r2(goals.reduce((a, g) => a + goalMonthly(g, ym, now), 0));
   return { income, fixed: fix, goals: goal, free: r2(income - fix - goal) };
 }
-export const dayRate = (ctx, k) => monthPlan(ctx, mkey(k)).free / daysInMonth(mkey(k));
+export const dayRate = (ctx, k, now) => monthPlan(ctx, mkey(k), now).free / daysInMonth(mkey(k));
 
 /** Planejado que ainda segura dinheiro: sem lançamento ligado e não descartado. */
 export const holds = (p) => !p.entry && !p.skip && p.v > 0;
@@ -386,7 +434,8 @@ export function weekInfo(ctx, k, today, depth = 0) {
   const ws = ctx.cfg?.ws ?? 1;
   const days = weekDays(k, ws);
   const [start, end] = [days[0], days[6]];
-  const allow = r2(days.reduce((a, d) => a + dayRate(ctx, d), 0));
+  const now = isDate(today) ? mkey(today) : undefined; // o mês de hoje fixa a parcela das metas (ver goalMonthly)
+  const allow = r2(days.reduce((a, d) => a + dayRate(ctx, d, now), 0));
   const byDay = Object.fromEntries(days.map((d) => [d, 0]));
   // O id do grupo vem dos dados: a soma é feita num Map, que não tem chave herdada ("constructor", "__proto__").
   const groupSum = new Map();
@@ -446,7 +495,7 @@ export function reopenWeek(ctx, k) {
 
 /** Ritmo do mês até `today`: quanto do livre do mês já foi gasto contra o que o calendário previa. */
 export function monthPace(ctx, ym, today) {
-  const plan = monthPlan(ctx, ym);
+  const plan = monthPlan(ctx, ym, isDate(today) ? mkey(today) : undefined);
   const n = daysInMonth(ym);
   const passed = mkey(today) > ym ? n : mkey(today) < ym ? 0 : pkey(today).getDate();
   let spent = 0;

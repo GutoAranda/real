@@ -35,7 +35,11 @@ com o **Supabase** (mesmo projeto e mesma conta do Aranda e do Manga), na tabela
   falta dividido pelos meses até lá, arredondada para cima no centavo (R$ 1.000,00 em 3 meses = R$ 333,34), e a
   previsão é o próprio prazo: nunca passa dele. Com valor por mês, o mês atual conta na previsão só enquanto a
   parcela dele não foi guardada: se você já guardou a parcela deste mês, a contagem do que falta começa no mês que
-  vem. O que sai da renda do mês não muda com o depósito (`goalMonthly` e `goalEta`, em `web/src/logic.js`).
+  vem. A parcela do mês é decidida com o que havia guardado no começo dele e não muda mais dentro do mês: guardar,
+  retirar ou mandar a sobra de uma semana para a meta não mexe no livre do mês nem no valor da semana, e a folha
+  "Guardar" sugere só o que ainda falta da parcela (vazia quando ela já foi guardada). Quando o mês vira, a parcela
+  é refeita com o guardado de verdade (`goalMonthly`, `goalMonthRest` e `goalEta`, em `web/src/logic.js`; prova em
+  `web/src/rodada5.test.js`).
 
 ## Integração
 
@@ -173,6 +177,7 @@ node scripts/gerar-icones.cjs         # refaz os PNG do ícone a partir de scrip
 node scripts/sync-dois-aparelhos.cjs 4517      # dois aparelhos contra um servidor de mentira
 node scripts/troca-de-conta.cjs 4517           # duas contas no mesmo navegador: nada de uma vai para a outra
 node scripts/conferir-compra-parcelada.cjs 4517 # compra parcelada: os dois lados andam juntos
+node scripts/conferir-guardar.cjs 4517          # guardar a parcela da meta não muda o livre; a folha não sugere segunda parcela
 node scripts/abre-sem-rede.cjs 4517            # abre uma vez, corta a rede e recarrega
 node scripts/tres-apps.cjs                     # os TRÊS apps juntos em /real/, /treinos/ e /manga/ (monta e serve sozinho; ver INTEGRACAO.md, seção 6)
                                                # roda em todo fecho de rodada e é condição para publicar

@@ -1,0 +1,154 @@
+// Rodada 5, ordem R5-03: guardar a parcela do mês não muda o livre do mês nem o valor da semana.
+// Os dois exemplos têm a conta refeita à mão em entregas/rodada-5/backend/R5-03-conta-a-mao.md.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { goalMonthly, goalMonthRest, goalSavedAt, goalEta, goalDeposit, monthPlan, weekInfo, closeWeek, reopenWeek, addMonths, r2 } from './logic.js';
+
+const guardar = (ctx, id, v, dia) => ({ ...ctx, goals: ctx.goals.map((g) => (g.id === id ? goalDeposit(g, v, dia).goal : g)) });
+
+test('R5-03 exemplo 1: renda 3.000, meta de 1.000 até fev/27; guardar os 333,34 não muda livre nem semana', () => {
+  const hoje = '2026-12-22', ym = '2026-12';
+  const antes = { cfg: { income: [{ v: 3000 }], ws: 1 }, fixed: [], goals: [{ id: 'm', target: 1000, saved: 0, due: '2027-02-28' }], plan: [], entries: [] };
+  // 1.000,00 / 3 meses (dez, jan, fev) = 333,333... -> 333,34 (para cima no centavo). Livre: 3.000,00 - 333,34 = 2.666,66.
+  assert.deepEqual(monthPlan(antes, ym, ym), { income: 3000, fixed: 0, goals: 333.34, free: 2666.66 });
+  // Semana de 21 a 27/12 (toda em dezembro, 31 dias): 2.666,66 / 31 x 7 = 602,149... -> 602,15.
+  assert.equal(weekInfo(antes, hoje, hoje).allow, 602.15);
+  assert.equal(goalMonthRest(antes.goals[0], ym), 333.34);
+
+  const depois = guardar(antes, 'm', 333.34, hoje);
+  assert.equal(depois.goals[0].saved, 333.34);
+  assert.equal(goalMonthly(depois.goals[0], ym), 333.34, 'a reserva do mês continua 333,34 (antes caía para 222,22)');
+  assert.deepEqual(monthPlan(depois, ym, ym), { income: 3000, fixed: 0, goals: 333.34, free: 2666.66 }, 'o livre continua 2.666,66 (antes subia para 2.777,78)');
+  assert.equal(weekInfo(depois, hoje, hoje).allow, 602.15, 'a semana continua 602,15 (antes subia para 627,24)');
+  assert.equal(goalMonthRest(depois.goals[0], ym), 0, 'a folha Guardar não sugere segunda parcela no mesmo mês');
+  // A semana que atravessa a virada (28/12 a 03/01) também não muda: 4 dias de dezembro a 2.666,66/31 e 3 dias de
+  // janeiro a 2.666,67/31 (janeiro: faltam 666,66 em 2 meses = 333,33; livre 2.666,67). 344,0852 + 258,0648 = 602,15.
+  assert.equal(goalMonthly(antes.goals[0], '2027-01', ym), 333.33);
+  assert.equal(goalMonthly(depois.goals[0], '2027-01', ym), 333.33);
+  assert.equal(weekInfo(antes, '2026-12-28', hoje).allow, 602.15);
+  assert.equal(weekInfo(depois, '2026-12-28', hoje).allow, 602.15);
+  // Virou o mês: janeiro pede 333,33 e fevereiro 333,33. 333,34 + 333,33 + 333,33 = 1.000,00.
+  const jan = guardar(depois, 'm', goalMonthRest(depois.goals[0], '2027-01'), '2027-01-10');
+  assert.equal(goalMonthly(jan.goals[0], '2027-01'), 333.33);
+  const fev = guardar(jan, 'm', goalMonthRest(jan.goals[0], '2027-02'), '2027-02-10');
+  assert.equal(fev.goals[0].saved, 1000);
+  assert.deepEqual(goalEta(fev.goals[0], '2027-02'), { state: 'done' });
+});
+
+test('R5-03 exemplo 2 (valor fixo por mês): renda 4.250, fixa 1.200, meta de 5.000 com 4.400 guardados a 450 por mês', () => {
+  const hoje = '2027-03-10', ym = '2027-03';
+  const antes = { cfg: { income: [{ v: 4250 }], ws: 1 }, fixed: [{ id: 'f', name: 'Aluguel', v: 1200, day: 5 }], goals: [{ id: 'm', target: 5000, saved: 4400, pm: 450 }], plan: [], entries: [] };
+  // Faltam 600,00; a parcela é 450,00. Livre: 4.250,00 - 1.200,00 - 450,00 = 2.600,00.
+  assert.deepEqual(monthPlan(antes, ym, ym), { income: 4250, fixed: 1200, goals: 450, free: 2600 });
+  // Semana de 08 a 14/03 (toda em março, 31 dias): 2.600,00 / 31 x 7 = 587,096... -> 587,10.
+  assert.equal(weekInfo(antes, hoje, hoje).allow, 587.1);
+
+  const depois = guardar(antes, 'm', 450, hoje);
+  // Antes da correção: faltariam 150,00, a reserva cairia para 150,00 e o livre subiria para 2.900,00 (semana 654,84).
+  assert.deepEqual(monthPlan(depois, ym, ym), { income: 4250, fixed: 1200, goals: 450, free: 2600 });
+  assert.equal(weekInfo(depois, hoje, hoje).allow, 587.1);
+  assert.equal(goalMonthRest(depois.goals[0], ym), 0);
+  // Abril: só faltam 150,00, então a parcela é 150,00 (livre 2.900,00), com ou sem o depósito de março já feito.
+  assert.equal(monthPlan(antes, '2027-04', ym).free, 2900);
+  assert.equal(monthPlan(depois, '2027-04', ym).free, 2900);
+  assert.deepEqual(goalEta(depois.goals[0], ym), { state: 'ym', ym: '2027-04', months: 2 });
+});
+
+test('R5-03 invariante: nenhum movimento do mês de hoje (guardar, retirar, a mais, a menos) muda o livre de mês nenhum nem semana nenhuma', () => {
+  const hoje = '2026-12-22', now = '2026-12';
+  const metas = [
+    { id: 'm', target: 1000, saved: 0, due: '2027-02-28' },
+    { id: 'm', target: 1000, saved: 250.55, due: '2027-06-30' },
+    { id: 'm', target: 5000, saved: 4400, pm: 450 },
+    { id: 'm', target: 12000, saved: 3400, pm: 500, log: [{ d: '2026-12-02', v: 500 }] },
+    { id: 'm', target: 800, saved: 100, due: '2026-10-01' }, // prazo vencido
+    { id: 'm', target: 0.05, saved: 0, due: '2027-12-31' },
+    { id: 'm', target: 300, saved: 300, pm: 50 }, // já cumprida: retirar não cria reserva no meio do mês
+  ];
+  const meses = ['2026-11', '2026-12', '2027-01', '2027-02', '2027-03'];
+  const semanas = ['2026-11-30', '2026-12-22', '2026-12-28', '2027-01-20', '2027-02-26'];
+  for (const g0 of metas) {
+    const ctx0 = { cfg: { income: [{ v: 3000 }], ws: 1 }, fixed: [{ id: 'f', v: 700, day: 5 }], goals: [g0], plan: [], entries: [] };
+    const foto = (c) => JSON.stringify([meses.map((m) => monthPlan(c, m, now)), semanas.map((k) => weekInfo(c, k, hoje).allow)]);
+    const base = foto(ctx0), parcela = goalMonthly(g0, now);
+    for (const v of [parcela, r2(parcela / 2), r2(parcela + 123.45), 0.01, 1e6, -0.01, -50, -(g0.saved || 0)]) {
+      const r = goalDeposit(g0, v, hoje);
+      if (r.err) continue; // movimento recusado (valor zero, retirada maior que o guardado): nada muda mesmo
+      const ctx = { ...ctx0, goals: [r.goal] };
+      assert.equal(foto(ctx), base, `${JSON.stringify(g0)} com ${v}`);
+      // Dois movimentos seguidos no mês também não mudam nada.
+      const r2o = goalDeposit(r.goal, 10, hoje);
+      if (!r2o.err) assert.equal(foto({ ...ctx0, goals: [r2o.goal] }), base);
+      // A sugestão da folha nunca passa do que falta para a meta, nem fica negativa.
+      const resto = goalMonthRest(r.goal, now), falta = Math.max(0, r2(r.goal.target - r.goal.saved));
+      assert.ok(resto >= 0 && resto <= falta, `sugestão ${resto}, falta ${falta}`);
+    }
+  }
+});
+
+test('R5-03: sobra de semana mandada para a meta não muda a conta do mês e não conta como parcela; reabrir desfaz', () => {
+  const hoje = '2026-12-22', now = '2026-12';
+  const ctx = { cfg: { income: [{ v: 3000 }], ws: 1 }, fixed: [], goals: [{ id: 'm', target: 1000, saved: 0, due: '2027-02-28' }], plan: [], entries: [{ d: '2026-12-15', v: 500, g: 'x' }] };
+  const livre = monthPlan(ctx, now, now).free, semana = weekInfo(ctx, hoje, hoje).allow;
+  const f = closeWeek(ctx, '2026-12-15', { to: 'goal', goal: 'm', today: hoje });
+  assert.equal(f.v, 102.15); // 602,15 da semana - 500,00 gastos
+  const fechado = { ...ctx, cfg: { ...ctx.cfg, closes: f.closes }, goals: f.goals };
+  assert.equal(fechado.goals[0].saved, 102.15);
+  assert.equal(monthPlan(fechado, now, now).free, livre);
+  assert.equal(weekInfo(fechado, hoje, hoje).allow, semana);
+  assert.equal(goalMonthRest(fechado.goals[0], now), 333.34, 'a sobra é dinheiro a mais: a parcela do mês continua por guardar');
+  const r = reopenWeek(fechado, '2026-12-15');
+  assert.equal(r.goals[0].saved, 0); assert.equal(goalSavedAt(r.goals[0], now), 0);
+  assert.equal(monthPlan({ ...fechado, goals: r.goals }, now, now).free, livre);
+  // Quem guardou a mais em dezembro tem parcela menor em janeiro, quando o mês vira: faltam 564,51 em 2 meses = 282,26.
+  const comParcela = goalDeposit(fechado.goals[0], 333.34, hoje).goal;
+  assert.equal(goalMonthly(comParcela, '2027-01', '2027-01'), 282.26);
+});
+
+test('R5-03: seguir a sugestão da folha mês a mês fecha a meta no prazo, e as parcelas somam o alvo', () => {
+  for (const g0 of [{ target: 1000, saved: 0, due: '2027-02-28' }, { target: 1000, saved: 0, due: '2056-12-31' }, { target: 100, saved: 0.01, due: '2029-07-15' }, { target: 9999999.99, saved: 0, due: '2056-12-31' }, { target: 5000, saved: 4400, pm: 450 }, { target: 777.77, saved: 0, pm: 100 }]) {
+    let g = { ...g0 }, m = '2026-12', soma = 0, n = 0;
+    while (g.saved < g.target) {
+      const v = goalMonthRest(g, m); assert.ok(v > 0, `${JSON.stringify(g0)} em ${m}`);
+      assert.equal(v, goalMonthly(g, m), 'sem depósito no mês, a sugestão é a parcela inteira');
+      g = goalDeposit(g, v, `${m}-15`).goal; soma = r2(soma + v);
+      assert.equal(goalMonthRest(g, m), 0, 'guardou a parcela: não há segunda sugestão no mês');
+      assert.equal(goalMonthly(g, m), v, 'e a reserva do mês não muda');
+      if (g.saved < g.target) m = addMonths(m, 1); assert.ok(++n < 700);
+    }
+    assert.equal(g.saved, g0.target); assert.equal(r2(g0.saved + soma), g0.target, 'nenhum centavo perdido');
+    if (g0.due) assert.equal(m, g0.due.slice(0, 7), JSON.stringify(g0));
+  }
+});
+
+test('R5-03 bordas: guardado em partes, histórico estragado, meta pausada, mês passado e virada de ano', () => {
+  const ym = '2026-12', g = { id: 'm', target: 1000, saved: 0, due: '2027-02-28' };
+  // Em partes: 100,00 e depois 233,34. A sugestão é sempre o que falta da parcela.
+  const p1 = goalDeposit(g, 100, '2026-12-05').goal; assert.equal(goalMonthRest(p1, ym), 233.34);
+  const p2 = goalDeposit(p1, 233.34, '2026-12-20').goal; assert.equal(goalMonthRest(p2, ym), 0);
+  // Guardou e retirou no mês: a parcela volta a estar por guardar; a reserva do mês não muda em nenhum momento.
+  const p3 = goalDeposit(p2, -333.34, '2026-12-21').goal; assert.equal(goalMonthRest(p3, ym), 333.34);
+  for (const x of [g, p1, p2, p3]) assert.equal(goalMonthly(x, ym), 333.34);
+  // Histórico com lixo (tipo errado, data impossível, HTML, valor não numérico): a linha é ignorada, a conta não quebra.
+  const lixo = { ...g, saved: 200, log: [null, 7, 'x', { d: '2026-12-99', v: 50 }, { d: '<b>2026-12-01</b>', v: 50 }, { d: 20261201, v: 50 }, { d: '2026-12-01', v: '50' }, { d: '2026-12-01', v: NaN }, { d: '2026-12-01', v: Infinity }, { d: '2026-12-03', v: 200 }] };
+  assert.equal(goalSavedAt(lixo, ym), 0); assert.equal(goalMonthly(lixo, ym), 333.34); assert.equal(goalMonthRest(lixo, ym), 133.34);
+  assert.equal(goalSavedAt({ saved: 10, log: [{ d: '2026-12-03', v: 500 }] }, ym), 0, 'nunca negativo');
+  assert.equal(goalSavedAt({ saved: 10 }, ym), 10); assert.equal(goalSavedAt({}, ym), 0);
+  // Pausada: não reserva nada, na hora. Cumprida no começo do mês: zero.
+  assert.equal(goalMonthly({ ...p1, off: true }, ym), 0); assert.equal(goalMonthRest({ ...p1, off: true }, ym), 0);
+  assert.equal(goalMonthly({ target: 500, saved: 500, pm: 50 }, ym), 0);
+  // Mês passado visto de hoje: novembro usa o guardado do começo de novembro (os depósitos de nov e dez saem da conta).
+  const nov = { target: 1200, saved: 700, pm: 300, log: [{ d: '2026-11-10', v: 300 }, { d: '2026-12-10', v: 300 }] };
+  assert.equal(goalSavedAt(nov, '2026-11'), 100); assert.equal(goalSavedAt(nov, '2026-12'), 400); assert.equal(goalSavedAt(nov, '2027-01'), 700);
+  assert.deepEqual(['2026-11', '2026-12', '2027-01', '2027-02', '2027-03'].map((m) => goalMonthly(nov, m, ym)), [300, 300, 300, 200, 0]);
+  // Sem `now`, o mês pedido vale como o de hoje (compatível com as chamadas antigas).
+  assert.equal(goalMonthly(g, '2027-01'), 500); assert.equal(goalMonthly(g, '2027-01', ym), 333.33);
+});
+
+test('R5-03: a folha Guardar (app.js) sugere o que falta da parcela do mês, não a parcela de novo', () => {
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  const linha = app.split('\n').find((l) => l.startsWith('function openDeposit('));
+  assert.match(linha, /inVal\(goalMonthRest\(g, mkey\(today\(\)\)\)\)/);
+  assert.doesNotMatch(linha, /goalMonthly\(/);
+});
