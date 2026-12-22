@@ -153,14 +153,16 @@ test('R5-03: a folha Guardar (app.js) sugere o que falta da parcela do mês, nã
   assert.doesNotMatch(linha, /goalMonthly\(/);
 });
 
-// PENDENTE (decisão da Claudia): a folha "Editar meta" tem o campo "Já guardado", que troca o guardado sem passar pelo
-// histórico. Quem registra o depósito por ali ainda vê o livre subir: no exemplo 1, de 2.666,66 para 2.777,78.
-// Recomendação do Rafa: a folha gravar a diferença no histórico (como um Guardar ou Retirar). Este teste passa quando
-// a edição do guardado deixar rastro; até lá fica marcado como pendente e não derruba o npm test.
-test('R5-03 pendente: trocar o "Já guardado" na folha Editar meta não deveria mudar o livre do mês', { todo: 'aguarda decisão: a folha Editar meta grava a diferença no histórico?' }, () => {
+// Era o teste pendente (todo) da R5-03. Passou a valer com a R5-03a: a folha Editar meta grava a diferença no histórico
+// (goalSetSaved). O teste antigo montava a meta editada SEM a linha no histórico, que é justamente o que a folha deixou
+// de gravar; agora monta o que a folha grava. Sem histórico não há como a conta distinguir "editou hoje" de "já estava
+// guardado no começo do mês" (meta nova com valor guardado), então aquele formato continua mudando a parcela, de propósito.
+test('R5-03: trocar o "Já guardado" na folha Editar meta não muda o livre do mês', () => {
   const ym = '2026-12', ctx = { cfg: { income: [{ v: 3000 }] }, fixed: [], goals: [{ id: 'm', target: 1000, saved: 0, due: '2027-02-28' }] };
-  const editado = { ...ctx, goals: [{ ...ctx.goals[0], saved: 333.34 }] }; // o que saveGoal (app.js) grava hoje: sem linha no histórico
+  const editado = { ...ctx, goals: [{ ...ctx.goals[0], ...goalSetSaved(ctx.goals[0], 333.34, '2026-12-22') }] }; // o que commitGoal (app.js) grava
+  assert.equal(editado.goals[0].saved, 333.34);
   assert.equal(monthPlan(editado, ym, ym).free, monthPlan(ctx, ym, ym).free);
+  assert.equal(monthPlan(editado, ym, ym).free, 2666.66);
 });
 
 // R5-03a (achado da Bia, bloqueio): a folha "Editar meta" grava a diferença do "Já guardado" no histórico (goalSetSaved).
