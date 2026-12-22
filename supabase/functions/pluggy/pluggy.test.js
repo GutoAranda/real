@@ -74,8 +74,8 @@ test('OF-06 fecha por padrão: sem REAL_DONO_ID ninguém passa, nem o dono; a re
 test('OF-06 segredo que falta ou está trocado: 503 com NOMES, nunca valores; sem chamar a Pluggy', async () => {
   const w = mundo({ env: { API_KEY_PLUGGY: '', PLUGGY_ITEM_IDS: '' } }), r = await pedir(w, 'estado', {}), txt = await r.text();
   assert.equal(r.status, 503); assert.deepEqual(JSON.parse(txt).falta, ['API_KEY_PLUGGY', 'PLUGGY_ITEM_IDS']);
-  // Client Secret trocado pela chave temporária (JWT) ou pelo Client ID; itemId que não é UUID; origem com caminho.
-  const e = { API_KEY_PLUGGY: 'eyJhbGciOi.ficticio.ficticio', PLUGGY_ITEM_IDS: 'meu-banco', PLUGGY_CLIENT_ID: 'abc', REAL_ORIGEM: 'https://site.exemplo.test/real' };
+  // Client Secret trocado pela chave temporária (JWT); Client ID com o Client Secret dentro; itemId que não é UUID; origem com caminho.
+  const e = { API_KEY_PLUGGY: 'eyJhbGciOi.ficticio.ficticio', PLUGGY_ITEM_IDS: 'meu-banco', PLUGGY_CLIENT_ID: 'pluggy_sk_ficticio_no_lugar_errado', REAL_ORIGEM: 'https://site.exemplo.test/real' };
   const w2 = mundo({ env: e }), r2 = await pedir(w2, 'estado', {}), t2 = await r2.text();
   assert.deepEqual(JSON.parse(t2).formato.sort(), ['API_KEY_PLUGGY', 'PLUGGY_CLIENT_ID', 'PLUGGY_ITEM_IDS', 'REAL_ORIGEM']);
   for (const v of Object.values(e)) assert.ok(!t2.includes(v), 'valor de segredo na resposta');
