@@ -46,17 +46,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await ctx.route('**/*', (r) => handler(r, dev));
     const page = await ctx.newPage(); const errs = []; page.on('pageerror', (e) => errs.push(String(e)));
     await page.goto(`http://localhost:${PORT}/`); await page.fill('#lg-e', 'pessoa@exemplo.test'); await page.fill('#lg-p', 'senha-ficticia'); await page.click('form[data-f=login] button[type=submit]');
-    await page.waitForSelector('#nav button'); await sleep(600);
+    await page.waitForSelector('#main h1'); await sleep(600); // C4: no primeiro uso a barra não aparece; a tela pergunta só a renda
     return { page, errs, dev };
   };
-  const add = async (d, v) => { await d.page.click('#fab'); await d.page.fill('#e-v', String(v)); await d.page.click('form[data-f=entry] button[type=submit]'); };
-  const del = async (d, v) => { await d.page.evaluate((v) => { const b = [...document.querySelectorAll('[data-a=editentry]')].find((x) => x.textContent.includes(`${v},00`)); b.click(); }, v); await d.page.click('[data-a=askdel]'); await d.page.click('[data-a=delentry]'); };
+  const add = async (d, v) => { await d.page.click('#nav [data-a=add]'); /* C3: Lançar mora na barra */ await d.page.fill('#e-v', String(v)); await d.page.click('form[data-f=entry] button[type=submit]'); await sleep(700); /* a guarda de toque duplo ignora meio segundo depois de a folha fechar */ };
+  const del = async (d, v) => { await d.page.evaluate(() => { location.hash = 'gastos'; }); await d.page.waitForSelector('#c-ent'); /* C3: os lançamentos ficam em "O que você gastou" */ await sleep(100); await d.page.evaluate((v) => { const b = [...document.querySelectorAll('[data-a=editentry]')].find((x) => x.textContent.includes(`${v},00`)); b.click(); }, v); await d.page.click('[data-a=askdel]'); await d.page.click('[data-a=delentry]'); };
   const wake = (d) => d.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   const local = (d) => d.page.evaluate(() => { const o = JSON.parse(localStorage.getItem('real:v1')); return Object.values(o.months).flatMap((m) => m.entries.map((e) => e.v)).sort((a, b) => a - b); });
   const server = () => [...table.entries()].filter(([k]) => k.startsWith('m-')).flatMap(([, r]) => r.data.entries.map((e) => e.v)).sort((a, b) => a - b);
 
   const A = await open('A');
-  await A.page.click('[data-a=income]'); await A.page.fill('input[data-k=v]', '3100'); await A.page.click('form[data-f=income] button[type=submit]');
+  await A.page.fill('#pr-v', '3100'); await A.page.click('form[data-f=first] button[type=submit]'); await A.page.waitForSelector('#resposta'); // C4: primeiro uso novo
   await add(A, 10); await add(A, 20); await sleep(1200);
   assert.deepEqual(server(), [10, 20], 'A gravou');
   const B = await open('B');
