@@ -894,6 +894,19 @@ export function monthPace(ctx, ym, today) {
  * '' se o id da tarefa não couber no formato: aí quem chama sorteia um.
  */
 export const idDaTarefa = (ref) => (/^[A-Za-z0-9_-]{1,37}$/.test(String(ref)) ? `ar-${ref}` : '');
+/** Como um plano foi resolvido: o id do lançamento, 'skip' ("não gastei") ou '' (em aberto). */
+const fechado = (p) => (p?.src ? p.entry || (p.skip ? 'skip' : '') : '');
+/**
+ * Plano já lançado ou "não gastei" não reabre porque o outro lado mudou o valor sem saber (item 7): o Aranda mudava o custo depois do lançamento
+ * ainda não enviado, o item dele era o mais novo, a ligação se perdia, e a semana descontava o gasto e o plano. Prepara o documento `a` para a
+ * mescla com `b`: item em aberto de `a`, mais novo que o mesmo item resolvido em `b`, passa a ser o resolvido. Só reabre quem se soltou de
+ * propósito, no Real: esse diz em `so` do que se soltou (stampDoc). Não altera o que recebe.
+ */
+export function fechadoFica(a, b) {
+  if (!Array.isArray(a?.items) || !Array.isArray(b?.items)) return a;
+  const por = new Map(b.items.filter(fechado).map((p) => [p.id, p])), volta = (p) => { const c = por.get(p.id); return c && !fechado(p) && p.so !== fechado(c) && (p.u || 0) >= (c.u || 0) ? { ...c, ...(p.u ? { u: p.u } : {}) } : p; };
+  const items = a.items.map(volta); return items.some((p, i) => p !== a.items[i]) ? { ...a, items } : a;
+}
 /**
  * Uma tarefa do Aranda, ou uma ida ao mercado do Manga, tem um planejado só. Dois aparelhos (ou versões antigas, que sorteavam o id) podem
  * ter criado um cada: depois da mescla fica um. Se um já foi lançado ou está como "não gastei", ele responde pela tarefa e os abertos saem;
@@ -1187,6 +1200,7 @@ export const sameDoc = (a, b) => canon(a) === canon(b);
  * Carimba o que mudou entre `prev` (o documento como estava no último carimbo; pode faltar) e `cur` (como está agora):
  * item novo ou alterado ganha `u = now`, item que sumiu vira marca em `del`, campo alterado ganha `fu[campo] = now`.
  * Item que voltou (desfazer, restaurar cópia) ganha `u` novo e deixa de estar em `del`. Não altera `cur`; devolve outro.
+ * Plano que deixa de estar lançado ou de "não gastei" guarda em `so` do que se soltou (ver fechadoFica).
  */
 export function stampDoc(prev, cur, now) {
   if (!isObj(cur)) return cur;
@@ -1205,7 +1219,8 @@ export function stampDoc(prev, cur, now) {
         let u = Math.max(it.u || 0, ou);
         if (!old || !sameDoc(noU(old), noU(it))) { u = Math.max(now, ou + 1, del[id] ? del[id] + 1 : 0); changed = true; }
         if (del[id] != null && del[id] < u) delete del[id];
-        return u ? { ...it, u } : { ...it };
+        const solto = old && fechado(old) && !fechado(it) ? { so: fechado(old) } : {}; // plano que se soltou do lançamento: ver fechadoFica
+        return u ? { ...it, ...solto, u } : { ...it, ...solto };
       });
       for (const [id, old] of before) if (!seen.has(id)) { del[id] = Math.max(now, (old.u || 0) + 1, del[id] || 0); changed = true; }
       if (b !== undefined) out[key] = items;

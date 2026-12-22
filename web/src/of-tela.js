@@ -1,7 +1,7 @@
 // Open Finance na tela: o que a tela mostra e é conta, ordem ou escolha de texto, em função pura (testado em
 // of-tela.test.js). A regra de "entra sozinho x fila" continua em of.js; aqui só se lê o resultado dela.
 // Também mora aqui o banco FICTÍCIO da demonstração (?demo&banco): nomes, lojas, valores e ids inventados.
-import { r2, mkey, addDays, addMonths, dayDiff, isDate, weekStart, weekDays, weekAllow, payFixed, paidFrom, pad, normalIn, dueDate, installmentNo, mergeDoc, umPorRef } from './logic.js';
+import { r2, mkey, addDays, addMonths, dayDiff, isDate, weekStart, weekDays, weekAllow, payFixed, paidFrom, pad, normalIn, dueDate, installmentNo, mergeDoc, umPorRef, fechadoFica } from './logic.js';
 
 const isObj = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
 
@@ -227,11 +227,11 @@ export function limparApagados(estado) {
 }
 /**
  * A mescla de dois aparelhos, por documento: a comum (mergeDoc, em logic.js) mais o ajuste de cada um. `of`: chave apagada de um mapa não volta
- * (mesclaOf). Plano: tarefa ou ida ao mercado com um item em cada aparelho fica com um só (umPorRef). Mês: semVezAntiga.
+ * (mesclaOf). Plano: tarefa ou ida ao mercado com um item em cada aparelho fica com um só (umPorRef), e o já lançado não reabre (fechadoFica). Mês: semVezAntiga.
  */
 export function mesclar(id, a, b) {
   if (id === 'of') return mesclaOf(mergeDoc(a, b), a, b);
-  if (id === 'plan') return umPorRef(mergeDoc(a, b));
+  if (id === 'plan') return umPorRef(mergeDoc(fechadoFica(a, b), fechadoFica(b, a)));
   return id.startsWith('m-') ? mergeDoc(semVezAntiga(a, b), semVezAntiga(b, a)) : mergeDoc(a, b);
 }
 /** Mescla de um mês: o mesmo lançamento do banco em duas vezes diferentes (apagado e buscado de novo): vale o da vez mais nova, não o carimbo. */
