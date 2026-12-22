@@ -412,3 +412,75 @@ test('OF-C15: o validador do app recusa descrição e nome de banco com caracter
   const linhas = parseStatement('Data;Descrição;Valor\n10/12/2026;LOJA\u202EOLEP MER\u200BCADO;-12,00\n');
   assert.deepEqual(linhas.map((r) => r.desc), ['LOJAOLEP MERCADO']);
 });
+
+/* ---------- ordem C8: achados das revisões do banco ---------- */
+
+const { desfazer, apagadoPeloDono, arrumar, entrouDesde, conferirItem } = await import('./of.js');
+const { maskDocs: mascara, semInvisivel: limpa } = await import('./mascara.js');
+const { personTransfer: ehPessoa } = await import('./extrato.js');
+const REG = () => ({ ...base().cfg, rules: { 'livraria exemplo': 'lazer', 'mercado exemplo': 'mercado' } });
+
+test('OF-R2-03: estorno só desfaz sozinho a compra da MESMA conta; noutra conta, ou compra de antes de o Real guardar a conta, pergunta', () => {
+  const compra = (ref) => roda(base({ cfg: REG() }), [L('2027-01-18', 199.9, 'LIVRARIA EXEMPLO', { ref })]).estado;
+  const est = (ref) => L('2027-01-20', 199.9, 'ESTORNO LIVRARIA EXEMPLO', { dir: 'in', op: 'ESTORNO', ref });
+  const e = compra(CARTAO); assert.equal(e.entries[0].ofc, CARTAO); assert.equal(conferirDoc('m-2027-01', { entries: e.entries }).fora.length, 0);
+  assert.equal(conferirDoc('m-2027-01', { entries: [{ ...e.entries[0], ofc: '<b>' }] }).fora.length, 1);
+  assert.equal(decidir(e, [est(CARTAO)], { today: HOJE })[0].destino, 'estorno');
+  const o = decidir(e, [est(CONTA)], { today: HOJE })[0]; assert.deepEqual([o.destino, o.m, o.sug.entries], ['fila', 'estorno', [e.entries[0].id]], 'a pergunta já traz a compra');
+  const { ofc, ...velha } = e.entries[0]; assert.equal(decidir({ ...e, entries: [velha] }, [est(CARTAO)], { today: HOJE })[0].destino, 'fila');
+  // Compra e estorno no mesmo lote, em contas diferentes: também pergunta, e a compra fica.
+  const j = roda(base({ cfg: REG() }), [L('2027-01-18', 199.9, 'LIVRARIA EXEMPLO', { ref: CARTAO }), est(CONTA)]).estado; assert.deepEqual([j.entries.length, j.of.fila[0].m], [1, 'estorno']);
+});
+
+test('OF-R2-07: "reembolso" ou "estorno" que pode vir de pessoa pergunta, em vez de desfazer a compra de mesmo valor', () => {
+  const e = roda(base({ cfg: REG() }), [L('2027-01-18', 80, 'LIVRARIA EXEMPLO')]).estado;
+  for (const [desc, op] of [['REEMBOLSO FULANO DE TAL', 'PIX'], ['PIX RECEBIDO FULANO DE TAL REEMBOLSO', 'PIX'], ['REEMBOLSO FULANO DE TAL', ''], ['DEVOLUCAO TED BELTRANO', 'TED'], ['ESTORNO FULANO DE TAL ***.***.***-**', 'ESTORNO'], ['REEMBOLSO EXEMPLO', 'OUTROS']]) {
+    const r = roda(e, [L('2027-01-20', 80, desc, { dir: 'in', op })]).estado;
+    assert.deepEqual([r.entries.length, r.of.fila[0]?.m], [1, 'estorno'], desc); assert.deepEqual(filaNaSemana(r.of, ...SEM), { conferir: 0, fora: 0, aprovar: 0, n: 1 }, 'não soma nem desconta');
+  }
+  assert.equal(roda(e, [L('2027-01-20', 80, 'ESTORNO LIVRARIA EXEMPLO', { dir: 'in', op: 'ESTORNO' })]).estado.entries.length, 0, 'o banco disse que é estorno: desfaz');
+});
+
+test('OF-R2-04: CPF que a função já escondeu continua sendo pessoa: fila sempre, e o nome nunca vira regra; CNPJ escondido é empresa', () => {
+  for (const cpf of ['123.456.789-00', '123 456 789 00', '12345678900', '000012345678900', '***.456.789-**']) {
+    const d = mascara(`FULANO DE TAL ${cpf}`), e = roda(base(), [L('2027-01-19', 70, d)]).estado;
+    assert.ok(!/456/.test(d) || cpf.startsWith('*'), d); assert.equal(ehPessoa(d), true, d); assert.equal(e.of.fila[0]?.m, 'pessoa', d);
+    const r = responder(e, e.of.fila[0].id, { tipo: 'grupo', g: 'lazer' }, { today: HOJE, agora: 1 }).estado;
+    assert.deepEqual(r.cfg.rules, base().cfg.rules, d); assert.equal(decidir(r, [L('2027-01-20', 250, d)], { today: HOJE })[0].m, 'pessoa');
+  }
+  const regra = { ...base(), cfg: REG() };
+  assert.equal(decidir(regra, [L('2027-01-19', 70, mascara('MERCADO EXEMPLO 123.456.789-00'))], { today: HOJE })[0].m, 'pessoa', 'loja ensinada com CPF na descrição');
+  for (const d of [mascara('MERCADO EXEMPLO 12.345.678/0001-90'), 'MERCADO EXEMPLO **** **** **** 1234', 'MERCADO EXEMPLO ****']) assert.equal(ehPessoa(d), false, d);
+});
+
+test('OF-S03: nenhum caractere que não se vê, forma larga ou algarismo de outra escrita leva um CPF para fora da máscara; o validador recusa o que não veio limpo', () => {
+  const faixa = { min: '2021-01-01', max: '2027-12-31' }, item = (desc) => ({ id: uuid(1), d: HOJE, v: 1, t: 'out', desc, st: 'ok', op: '', parc: null, meu: false, amb: false });
+  const familia = /[\p{Default_Ignorable_Code_Point}\p{Bidi_Control}\p{Cf}]/u; let n = 0;
+  for (let cp = 0x80; cp <= 0xE0FFF; cp++) {
+    if (cp >= 0xD800 && cp <= 0xDFFF) continue; const ch = String.fromCodePoint(cp); if (!familia.test(ch)) continue; n++;
+    const t = `PIX 123.4${ch}56.789-00 FULANO`; if (mascara(limpa(t)) !== 'PIX ***.***.***-** FULANO' || conferirItem(item(t), faixa) === '') assert.fail(`U+${cp.toString(16)}`);
+  }
+  assert.ok(n > 4000);
+  const larga = (s) => s.replace(/\d/g, (d) => String.fromCodePoint(0xFF10 + +d)), arabe = (s) => s.replace(/\d/g, (d) => String.fromCodePoint(0x0660 + +d)), negrito = (s) => s.replace(/\d/g, (d) => String.fromCodePoint(0x1D7CE + +d));
+  for (const t of [larga('123.456.789-00'), arabe('123.456.789-00'), negrito('123.456.789-00'), '123.456.789\u201100', '123\u00A0456\u00A0789\u00A000', '12\u03013.456.789-00', '123\u2800.456.789-00']) {
+    assert.equal(mascara(limpa(`FULANO ${t}`)).replace(/[^*]/g, '').length, 11, escape(t)); assert.notEqual(conferirItem(item(`FULANO ${t}`), faixa), '', escape(t));
+  }
+  for (const t of ['PÃO DE AÇÚCAR ÇÃO ÀÉÎÕÜ R$ 10', 'LOJA – EXEMPLO', '']) { assert.equal(limpa(t), t); assert.equal(conferirItem(item(t), faixa), ''); }
+  assert.equal(limpa(limpa('ﬁ ﷺ １２ x²')), limpa('ﬁ ﷺ １２ x²'), 'rodar duas vezes dá o mesmo');
+});
+
+test('OF-S06: do lançamento do banco que o dono apagou à mão fica só id, dia e valor; o que versão anterior gravou é limpo', () => {
+  const e = roda(base(), [L('2027-01-19', 8.9, 'PADARIA EXEMPLO', { id: uuid(1) })]).estado, of = apagadoPeloDono(e.of, e.entries[0], { agora: 9 });
+  assert.deepEqual(Object.keys(of.visto[uuid(1)]).sort(), ['a', 'd', 'k', 'v']);
+  assert.equal(conferirDoc('of', of).fora.length, 0);
+  const velho = { ...of, visto: { [uuid(1)]: { ...of.visto[uuid(1)], n: 'FULANO' }, [uuid(2)]: { d: HOJE, v: 1, k: 'ig', n: 'LOJA', a: 1 } } };
+  assert.deepEqual(arrumar(velho, HOJE).visto, { [uuid(1)]: of.visto[uuid(1)], [uuid(2)]: velho.visto[uuid(2)] }); assert.equal(velho.visto[uuid(1)].n, 'FULANO');
+});
+
+test('C8, sentido do que não é gasto: a lista "Do banco" sabe o que é crédito, e desfazer um crédito não vira gasto na fila', () => {
+  const s = L('2027-01-19', 800, 'PIX ENVIADO CONTA EXEMPLO', { op: 'PIX', id: uuid(1) }), c = L('2027-01-19', 800, 'PIX RECEBIDO CONTA EXEMPLO', { op: 'PIX', dir: 'in', ref: POUPANCA, id: uuid(2) });
+  const e = roda(base(), [s, c]).estado; assert.equal(conferirDoc('of', e.of).fora.length, 0);
+  assert.deepEqual(entrouDesde(e, 0).map((x) => [x.id, x.dir]).sort(), [[uuid(1), 'out'], [uuid(2), 'in']]);
+  const u = desfazer(e, uuid(2)); assert.equal(u.of.fila[0].t, 'in'); assert.equal(filaNaSemana(u.of, ...SEM).conferir, 0, 'antes: os R$ 800,00 que entraram saíam do Livre');
+  assert.equal(desfazer(e, uuid(1)).of.fila[0].t, 'out');
+});

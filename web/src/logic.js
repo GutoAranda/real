@@ -132,6 +132,90 @@ export const DEFAULT_GROUPS = [
   { id: 'outros', name: 'Outros', c: '--g8' },
 ];
 
+/* ---------- o que valia antes: trocar um valor à mão não refaz semana que já terminou ---------- */
+// Regra da Claudia: "valor de semana que já terminou não muda sozinho". Trocar à mão o valor de uma conta, de uma renda ou
+// de uma meta (e também pausar, apagar ou criar) refazia todas as semanas de todos os meses, até as fechadas (OF-R4-A1).
+// Agora o item guarda em `was` o que valia antes de cada troca: [{ d: dia da troca, ...campos que fazem o valor }], do mais
+// antigo para o mais novo. Meses anteriores ao da troca usam o que valia neles; no mês da troca, a diferença cai do
+// começo da semana da troca até o fim do mês (ver monthShifts). Item sem `was` (todo dado antigo) vale como sempre valeu.
+// Quem grava passa por setFixed, removeFixed, setIncome, setGoal e removeGoal; escrever o campo direto perde a proteção.
+
+const CAMPOS_VALOR = ['v', 'off', 'kind', 'first', 'end', 'n', 'v1', 'inWeek', 'target', 'pm', 'due'];
+/** Trocas guardadas por item. Passando disso, as mais antigas saem. */
+export const WAS_MAX = 60;
+/** Só os campos que fazem o valor, sem os vazios (desligado, sem mês, sem prazo): serve para guardar e para comparar. */
+const retrato = (it) => Object.fromEntries(CAMPOS_VALOR.filter((k) => it[k] || (k === 'v' && it[k] === 0)).map((k) => [k, it[k]]));
+const trocas = (it) => (Array.isArray(it?.was) ? it.was.filter((w) => w != null && typeof w === 'object' && isDate(w.d)) : []);
+/** O item com os valores de um retrato no lugar dos de hoje (o resto, como o que foi pago, fica). */
+const comRetrato = (it, w) => { const { was, ...out } = it; for (const k of CAMPOS_VALOR) { delete out[k]; if (Object.hasOwn(w, k)) out[k] = w[k]; } return out; };
+/** O item como ele valia em `ym` (no mês de uma troca, já com ela). Sem trocas, é o próprio item. */
+export function inForce(item, ym) {
+  if (!item?.was) return item;
+  const w = trocas(item).find((x) => mkey(x.d) > ym);
+  if (w) return comRetrato(item, w);
+  const { was, ...out } = item; return out;
+}
+/** O valor normal do item em `ym`: o que estava cadastrado naquele mês, e não o de hoje. */
+export const normalIn = (item, ym) => Number(inForce(item, ym)?.v) || 0;
+/** O primeiro dia (1 a 31) de `ym` que pertence à semana do dia `d`; 1 se a semana começou antes do mês. */
+const diaAberto = (d, ym, ws) => { const ini = weekStart(d, ws); return ini <= `${ym}-01` ? 1 : Number(ini.slice(8)); };
+/**
+ * Os itens que a pessoa ainda tem. O que foi apagado fica na lista marcado com `x`, sem nome, só para as semanas que já
+ * terminaram não mudarem: a tela que LISTA contas, rendas ou metas passa por aqui; a que SOMA usa a lista inteira.
+ */
+export const alive = (items = []) => items.filter((i) => !i?.x);
+/** Alguma semana já foi fechada: a pessoa usa o app há mais de uma semana, e item criado agora não vale para trás. */
+const emUso = (cfg) => Object.values(cfg?.closes || {}).some((c) => c?.to);
+/** `novo` com a história de `prev` mais esta troca. Duas trocas na mesma semana contam como uma; desfazer a troca a apaga. */
+function comHistoria(prev, novo, today, ws) {
+  const { was, ...out } = novo, h = trocas(prev), u = h.at(-1);
+  if (JSON.stringify(retrato(prev)) !== JSON.stringify(retrato(out)) && isDate(today)) {
+    if (!(u && (u.d >= today || (mkey(u.d) === mkey(today) && weekStart(u.d, ws) === weekStart(today, ws))))) h.push({ d: today, ...retrato(prev) });
+    else { const { d, ...era } = u; if (JSON.stringify(era) === JSON.stringify(retrato(out))) h.pop(); }
+  }
+  return h.length ? { ...out, was: h.slice(-WAS_MAX) } : out;
+}
+function guarda(items = [], cfg, novo, today) {
+  const ws = cfg?.ws ?? 1, i = items.findIndex((x) => x.id === novo.id);
+  const prev = i >= 0 ? items[i] : emUso(cfg) ? { ...novo, was: undefined, off: true } : null;
+  const it = prev ? comHistoria(prev, novo, today, ws) : novo;
+  return i >= 0 ? items.map((x, j) => (j === i ? it : x)) : [...items, it];
+}
+/** Tira o item. Se ele já valeu em semana que terminou, fica a marca sem nome (ver alive); senão, sai de vez. */
+function tira(items = [], cfg, id, today, nome) {
+  const prev = items.find((x) => x.id === id);
+  if (!prev || prev.x) return items;
+  const { name, task, buy, total, g, ...resto } = prev, it = comHistoria(prev, { ...resto, name: nome, off: true, x: 1 }, today, cfg?.ws ?? 1);
+  const valeu = !prev.off || trocas(prev).length ? trocas(it).some((w) => !w.off) : false;
+  return valeu ? items.map((x) => (x.id === id ? it : x)) : items.filter((x) => x.id !== id);
+}
+/**
+ * Grava uma conta fixa (nova ou editada; também pausar e retomar) sem mudar semana que já terminou.
+ * ctx: { cfg, fixed }. `novo`: a conta inteira como deve ficar (o `was` dela é ignorado: vale o da gravada).
+ * Devolve a lista nova; não altera nada. Conta nova só ganha proteção se alguma semana já foi fechada: na primeira
+ * configuração do app ela vale para o mês inteiro. Desfazer: grave de volta a lista de antes.
+ */
+export const setFixed = (ctx, novo, today) => guarda(ctx.fixed, ctx.cfg, novo, today);
+/** Apaga uma conta fixa sem mudar semana que já terminou. Devolve a lista nova (ver alive). Desfazer: a lista de antes. */
+export const removeFixed = (ctx, id, today) => tira(ctx.fixed, ctx.cfg, id, today, 'Conta apagada');
+/** O mesmo para uma meta. ctx: { cfg, goals }. */
+export const setGoal = (ctx, novo, today) => guarda(ctx.goals, ctx.cfg, novo, today);
+export const removeGoal = (ctx, id, today) => tira(ctx.goals, ctx.cfg, id, today, 'Meta apagada');
+/**
+ * Grava a lista de rendas da folha "Renda" sem mudar semana que já terminou. ctx: { cfg }. `lista`: as rendas como devem
+ * ficar (sem as apagadas); a que existia e não está nela sai como em removeFixed. Devolve a lista para pôr em cfg.income.
+ */
+export function setIncome(ctx, lista, today) {
+  const antes = ctx.cfg?.income || [], primeira = !alive(antes).length, ids = new Set(lista.map((i) => i.id));
+  let out = antes;
+  for (const i of alive(antes)) if (!ids.has(i.id)) out = tira(out, ctx.cfg, i.id, today, 'Renda apagada');
+  for (const i of lista) out = guarda(out, primeira ? { ws: ctx.cfg?.ws } : ctx.cfg, i, today);
+  const pos = new Map(lista.map((i, n) => [i.id, n])); // a ordem é a da folha; as apagadas vão para o fim
+  return [...out].sort((a, b) => (pos.get(a.id) ?? 1e6) - (pos.get(b.id) ?? 1e6));
+}
+/** Quanto a renda vale em `ym` (renda apagada: 0 do mês em que saiu em diante). */
+const rendaEm = (i, ym) => { const it = inForce(i, ym); return it.off ? 0 : Number(it.v) || 0; };
+
 /* ---------- fixas: contas, assinaturas e parcelas ---------- */
 
 /** Número da parcela que cai em `ym` (1..n), ou 0 se a compra ainda não começou ou já acabou. */
@@ -141,12 +225,16 @@ export function installmentNo(item, ym) {
   return i >= 1 && i <= (item.n || 0) ? i : 0;
 }
 /** Valor da parcela número `i`. A primeira pode ser diferente (`v1`) para a soma fechar o total da compra nos centavos. */
-export const installmentValue = (item, i) => (i === 1 && item.v1 != null ? item.v1 : item.v);
+export function installmentValue(item, i) {
+  const it = item.was && isYm(item.first) ? inForce(item, addMonths(item.first, i - 1)) : item;
+  return i === 1 && it.v1 != null ? it.v1 : it.v;
+}
 /**
  * Quanto esta fixa pesa em `ym`. Em compra parcelada lançada na hora (`inWeek`), a primeira parcela já saiu do
  * dinheiro da semana da compra, como lançamento; por isso não pesa de novo na conta do mês.
  */
-export function fixedIn(item, ym) {
+export function fixedIn(fixa, ym) {
+  const item = inForce(fixa, ym); // o que valia naquele mês
   if (item.off) return 0;
   if (item.kind === 'parcela') { const i = installmentNo(item, ym); return !i || (i === 1 && item.inWeek) ? 0 : installmentValue(item, i); }
   if (item.first && ym < item.first) return 0;
@@ -165,7 +253,7 @@ export function paidValue(item, ym) {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_MONEY ? r2(v) : null;
 }
 /** Diferença entre o pago e o valor normal da fixa em `ym` (positivo = veio acima). 0 sem valor pago guardado. */
-export const paidOver = (item, ym) => { const p = paidValue(item, ym); return p == null ? 0 : r2(p - (Number(item.v) || 0)); };
+export const paidOver = (item, ym) => { const p = paidValue(item, ym); return p == null ? 0 : r2(p - normalIn(item, ym)); };
 /**
  * Dia do mês (1 a 31) a partir do qual a diferença entre o valor pago e o valor normal conta em `ym`: o primeiro dia da
  * semana em que o pagamento chegou do banco. `pf[ym]` (gravado por payFixed) guarda o dia em que chegou; o começo da
@@ -177,8 +265,8 @@ export const paidOver = (item, ym) => { const p = paidValue(item, ym); return p 
 export function paidFrom(item, ym, ws = 1) {
   const d = item?.pf && typeof item.pf === 'object' && Object.hasOwn(item.pf, ym) ? item.pf[ym] : null;
   if (typeof d !== 'string' || !isDate(d) || !isYm(ym)) return 1;
-  const fim = `${ym}-${pad(daysInMonth(ym))}`, ini = weekStart(d > fim ? fim : d, ws);
-  return ini <= `${ym}-01` ? 1 : Number(ini.slice(8));
+  const fim = `${ym}-${pad(daysInMonth(ym))}`;
+  return diaAberto(d > fim ? fim : d, ym, ws);
 }
 /** Parcelas: quanto falta pagar a partir de `ym` (inclusive, se ainda não paga) e em que mês termina. */
 export function installmentLeft(item, ym) {
@@ -284,7 +372,7 @@ export function installmentProblem({ total, n, d }) {
 export function weekDues(fixed = [], k, ws = 1) {
   const days = weekDays(k, ws), [start, end] = [days[0], days[6]], out = [];
   for (const ym of new Set([mkey(start), mkey(end)])) {
-    for (const f of fixed) {
+    for (const f of alive(fixed)) {
       const v = fixedIn(f, ym), d = dueDate(f, ym);
       if (!(v > 0) || d < start || d > end) continue;
       const row = { id: f.id, name: f.name, kind: f.kind, v, d, ym, paid: !!f.paid?.[ym] };
@@ -388,7 +476,8 @@ function goalShare(goal, saved, ym) {
  * Mês antes de `now`: o guardado no começo daquele mês, pelo histórico.
  * Meta pausada não reserva nada, na hora (pausar é decisão sobre o plano, não é guardar).
  */
-export function goalMonthly(goal, ym, now = ym) {
+export function goalMonthly(meta, ym, now = ym) {
+  const goal = inForce(meta, ym > now ? now : ym); // o que a meta pedia naquele mês
   if (!(ym > now)) return goalShare(goal, goalSavedAt(goal, ym), ym);
   let saved = goalSavedAt(goal, now);
   for (let m = now, i = 0; m < ym && i < 1200; m = addMonths(m, 1), i++) {
@@ -487,18 +576,19 @@ export function goalSetSaved(prev, saved, today) {
 
 /** A conta do mês: renda - fixas - metas = livre. `now` é o mês de hoje (ver goalMonthly); sem ele, vale `ym`. */
 export function monthPlan({ cfg, fixed = [], goals = [] }, ym, now = ym) {
-  const income = r2((cfg?.income || []).reduce((a, i) => a + (i.v || 0), 0));
+  const income = r2((cfg?.income || []).reduce((a, i) => a + rendaEm(i, ym), 0));
   const fix = r2(fixed.reduce((a, f) => a + fixedIn(f, ym), 0));
   const goal = r2(goals.reduce((a, g) => a + goalMonthly(g, ym, now), 0));
   return { income, fixed: fix, goals: goal, free: r2(income - fix - goal) };
 }
 
 /**
- * Diferenças que NÃO se espalham pelo mês inteiro: [{ c, from, id?, name? }]. `c` (centavos) é quanto o livre do mês ficou
+ * Diferenças que NÃO se espalham pelo mês inteiro: [{ c, from }]. `c` (centavos) é quanto o livre do mês ficou
  * menor (positivo) ou maior (negativo) por causa de algo que chegou com o mês andando; `from` é o dia do mês (2 a 31) a
  * partir do qual essa diferença conta. Antes de `from` cada dia vale o que valia antes; de `from` ao fim do mês a
  * diferença é repartida por igual. O livre do mês (monthPlan) continua sendo a soma de todos os dias.
- * Regra (ordem OF-R4, decisões 1 e 2 da Claudia): valor de semana que já começou não muda sozinho.
+ * Regra (ordem OF-R4, decisões 1 e 2 da Claudia; ordem C8 para a troca à mão): valor de semana que já terminou não muda sozinho.
+ *   0. Troca à mão (`was`): conta do primeiro dia da semana aberta no dia da troca.
  *   1. Fixa paga pelo banco com valor diferente do normal: conta do primeiro dia da semana aberta quando chegou (paidFrom).
  *      Com `from` = 1 (mês inteiro) a diferença já está no livre do mês e não entra aqui.
  *   2. Virada do mês (metas): até o último dia do mês anterior a conta supunha a parcela guardada inteira; no dia 1 vale o
@@ -509,21 +599,43 @@ export function monthPlan({ cfg, fixed = [], goals = [] }, ym, now = ym) {
  *      regra) conta como já existente na virada; meta nova leva `ini` = mês em que foi criada (app.js, commitGoal).
  */
 export const TURN_FROM = '2027-01';
+/**
+ * Os degraus do valor de um item dentro de `ym`: [{ from, c }], `c` = quanto subiu (centavos) a partir do dia `from` (2 a 31).
+ * `valor(item, veio)` diz quanto um retrato do item vale no mês, antes ou depois de chegar o pagamento com valor.
+ * `chegou`: o dia desse pagamento (paidFrom), ou 0; depois dele, trocar o valor normal não muda mais nada no mês, só pausar ou apagar. O valor final é o de monthPlan.
+ */
+function degraus(item, ym, ws, valor, chegou = 0) {
+  const w = trocas(item).filter((x) => mkey(x.d) === ym);
+  if (!w.length && !(chegou > 1)) return [];
+  const passos = w.map((x, i) => ({ from: diaAberto(x.d, ym, ws), it: i + 1 < w.length ? comRetrato(item, w[i + 1]) : inForce(item, ym) }));
+  if (chegou) passos.push({ from: chegou, pago: true });
+  passos.sort((a, b) => a.from - b.from);
+  let it = w.length ? comRetrato(item, w[0]) : inForce(item, ym), veio = false;
+  const vale = () => toCents(valor(it, veio)), out = [];
+  let era = vale();
+  for (const p of passos) {
+    if (p.pago) veio = true; else it = p.it;
+    const c = vale() - era; era += c;
+    if (c && p.from > 1) out.push({ from: p.from, c });
+  }
+  return out;
+}
 function monthShifts({ cfg, fixed = [], goals = [] }, ym, now = ym) {
   const out = [], ws = cfg?.ws ?? 1;
   for (const f of fixed) {
-    const from = paidFrom(f, ym, ws);
-    if (from < 2 || f.off || (f.first && ym < f.first) || (f.end && ym > f.end)) continue;
-    const pago = paidValue(f, ym);
-    const c = pago == null ? 0 : toCents(pago) - toCents(f.v);
-    if (c) out.push({ c, from, id: f.id, name: f.name });
+    const pago = paidValue(inForce(f, ym), ym) != null;
+    if (pago || f.was) out.push(...degraus(f, ym, ws, (it, veio) => fixedIn(veio ? it : { ...it, pv: undefined }, ym), pago ? paidFrom(f, ym, ws) : 0));
   }
+  for (const i of cfg?.income || []) if (i.was) for (const s of degraus(i, ym, ws, (it) => (it.off ? 0 : it.v))) out.push({ from: s.from, c: -s.c });
+  if (!(ym > now)) for (const g of goals) if (g.was) out.push(...degraus(g, ym, ws, (it) => goalShare(it, goalSavedAt(g, ym), ym)));
   if (ym > now || ym < TURN_FROM || !goals.length) return out;
   const um = `${ym}-01`, ini = weekStart(um, ws);
   if (ini === um) return out; // o mês começa junto com a semana: nenhuma semana atravessa a virada
   const antes = addMonths(ym, -1);
   // Meta criada em `ym` ou depois (`ini`) não existia na virada: nada foi suposto para ela, e ela segue no mês inteiro.
-  const c = goals.reduce((a, g) => a + (isYm(g?.ini) && g.ini >= ym ? 0 : toCents(goalMonthly(g, ym, now)) - toCents(goalMonthly(g, ym, antes))), 0);
+  // Meta trocada à mão dentro de `ym`: a virada compara com o que ela pedia antes da troca (a troca já está em degraus).
+  const naVirada = (g) => { const w = trocas(g).find((x) => mkey(x.d) >= ym); return w ? comRetrato(g, w) : inForce(g, ym); };
+  const c = goals.reduce((a, g) => a + (isYm(g?.ini) && g.ini >= ym ? 0 : toCents(goalMonthly(naVirada(g), ym, now)) - toCents(goalMonthly(naVirada(g), ym, antes))), 0);
   if (c) out.push({ c, from: Number(addDays(ini, 7).slice(8)) });
   return out;
 }
@@ -532,7 +644,8 @@ function monthShifts({ cfg, fixed = [], goals = [] }, ym, now = ym) {
  * dele dividido pelos dias do mês, com as diferenças de monthShifts caindo só nos dias a que pertencem.
  * `semFixas`: desconsidera a diferença de fixa paga fora do normal (é o valor que a semana teria com a fixa no normal).
  */
-function daysFrac(ctx, days, now, semFixas = false) {
+function daysFrac(inteiro, days, now, semFixas = false) {
+  const ctx = semFixas ? { ...inteiro, fixed: (inteiro.fixed || []).map((f) => (f.pv ? { ...f, pv: undefined, pf: undefined } : f)) } : inteiro;
   const porMes = new Map();
   for (const d of days) { const ym = mkey(d); if (!porMes.has(ym)) porMes.set(ym, []); porMes.get(ym).push(Number(d.slice(8))); }
   const termos = new Map(); // denominador -> numerador (centavos x dias)
@@ -541,9 +654,8 @@ function daysFrac(ctx, days, now, semFixas = false) {
     const dm = daysInMonth(ym), sh = monthShifts(ctx, ym, now);
     let livre = toCents(monthPlan(ctx, ym, now).free);
     for (const s of sh) livre += s.c; // o livre de antes das diferenças
-    if (semFixas) for (const f of ctx.fixed || []) { const p = paidValue(f, ym); if (p != null && !f.off && !(f.first && ym < f.first) && !(f.end && ym > f.end) && paidFrom(f, ym, ctx.cfg?.ws ?? 1) < 2) livre += toCents(p) - toCents(f.v); }
     soma(dm, livre * dias.length);
-    for (const s of sh) { if (semFixas && s.id != null) continue; const n = dias.filter((d) => d >= s.from).length; if (n) soma(dm - s.from + 1, -s.c * n); }
+    for (const s of sh) { const n = dias.filter((d) => d >= s.from).length; if (n) soma(dm - s.from + 1, -s.c * n); }
   }
   let num = 0n, den = 1n;
   for (const [d, n] of termos) { num = num * BigInt(d) + BigInt(n) * den; den *= BigInt(d); }
@@ -577,7 +689,7 @@ export function weekMoved(ctx, days, now) {
   if (de === para) return null;
   const fixas = [], visto = new Set();
   for (const ym of new Set(days.map(mkey))) for (const f of ctx.fixed || []) {
-    const dif = f.off || (f.first && ym < f.first) || (f.end && ym > f.end) ? 0 : paidOver(f, ym), from = paidFrom(f, ym, ctx.cfg?.ws ?? 1);
+    const dif = fixedIn(f, ym) > 0 ? paidOver(f, ym) : 0, from = paidFrom(f, ym, ctx.cfg?.ws ?? 1);
     if (!dif || visto.has(f.id) || !days.some((d) => mkey(d) === ym && Number(d.slice(8)) >= from)) continue;
     visto.add(f.id); fixas.push({ id: f.id, name: f.name, dif });
   }
@@ -852,10 +964,13 @@ export function marketField(s) {
  * Põe a estimativa `est` nas idas ao mercado previstas: item do Manga sem lançamento, que não foi descartado e que
  * ninguém ajustou à mão (sem a marca `adj`). Roda sempre que a estimativa pode ter mudado (histórico novo, valor
  * definido ou apagado), não só ao salvar o campo. Não altera `items`: devolve { items, changed, n } (n = idas que mudaram).
+ * Ida de semana que já terminou fica com o valor que tinha (OF-R4-A2): senão, lançar a ida desta semana mudava a sobra da
+ * semana passada, até fechada. opts: { today (padrão: hoje), ws (cfg.ws; padrão: segunda) } dizem qual é a semana de hoje.
  */
-export function applyMarket(items = [], est = 0) {
+export function applyMarket(items = [], est = 0, { today = dkey(new Date()), ws = 1 } = {}) {
   let n = 0;
-  const out = items.map((p) => (p.src === 'manga' && !p.entry && !p.skip && !p.adj && p.v !== est ? (n++, { ...p, v: est }) : p));
+  const aberta = weekStart(today, ws);
+  const out = items.map((p) => (p.src === 'manga' && !p.entry && !p.skip && !p.adj && p.v !== est && !(p.d < aberta) ? (n++, { ...p, v: est }) : p));
   return { items: n ? out : items, changed: n > 0, n };
 }
 

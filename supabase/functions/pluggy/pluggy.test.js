@@ -431,3 +431,15 @@ test('OF-C18 transação com dados a mais: do lançamento saem só os dez campos
   assert.equal(it.desc, 'PIX ENVIADO BELTRANO DE TAL ***.***.***-**', 'o nome que o banco escreveu fica; o CPF sai');
   const t = JSON.stringify(j); limpoDe(t, 'a resposta'); for (const p of ['Beltrano de Tal', '987', '11111-1', 'E123', 'texto livre', 'fatura-ficticia', '5411', '4711', 'herdado', 'qualquer', 'bruto']) assert.ok(!t.includes(p), `a resposta traz "${p}"`);
 });
+
+test('OF-S01: sessão inválida com um `apikey` inventado é 401, com uma conferência só; o erro da chave só aparece quando a recusa fala da chave', async () => {
+  const w = mundo(), conta = () => w.chamadas.filter((c) => c.includes('SB/')).length;
+  const r = await w.atender(new Request('https://projeto.exemplo.test/functions/v1/pluggy/estado', { method: 'POST', headers: { Authorization: 'Bearer sessao-ficticia-que-nao-existe-0009', apikey: 'chave-inventada-por-quem-pede-0001' }, body: '{}' }));
+  assert.deepEqual([r.status, (await r.json()).erro, conta()], [401, 'sem_sessao', 1]);
+});
+
+test('OF-S02: o texto bruto do banco nunca sai, nem com a descrição vazia ou torta', () => {
+  const t = (x) => cortar({ id: 'eeeeeeee-eeee-4eee-8eee-000000000001', currencyCode: 'BRL', amount: -10, date: '2026-12-10', type: 'DEBIT', status: 'POSTED', descriptionRaw: 'TED 0001 98765-4 BELTRANO DE TAL', ...x }, { tipo: 'conta', doc: '' }).desc;
+  for (const description of [undefined, null, '', 42, {}, ['<b>'], true]) assert.equal(t({ description }), '', JSON.stringify(description));
+  assert.equal(t({ description: 'PADARIA EXEMPLO' }), 'PADARIA EXEMPLO');
+});

@@ -11,9 +11,9 @@
 // Do banco ficam guardados só o id da transação, a data, o valor e a descrição (com documento, e-mail e telefone de
 // terceiros já escondidos). As pistas (situação, tipo de operação, parcela, "é conta minha") só acompanham o item
 // enquanto ele espera na fila e somem quando ele é resolvido.
-import { r2, mkey, isDate, addDays, addMonths, dayDiff, weekStart, daysInMonth, dateRange, MAX_MONEY, DEFAULT_GROUPS, dueDate, installmentNo, installmentValue, payFixed, unpayFixed, holds, paidHint, reservedKey, isTomb } from './logic.js';
+import { r2, mkey, isDate, addDays, addMonths, dayDiff, weekStart, daysInMonth, dateRange, MAX_MONEY, DEFAULT_GROUPS, dueDate, installmentNo, installmentValue, payFixed, unpayFixed, setFixed, setIncome, alive, normalIn, holds, paidHint, reservedKey, isTomb } from './logic.js';
 import { classify, ruleKey, aliasKey, matchFixed, personTransfer, words, FIX_TOL, setRule } from './extrato.js';
-import { maskDocs, norm, INVISIVEL } from './mascara.js';
+import { maskDocs, norm, INVISIVEL, semInvisivel } from './mascara.js';
 
 /** Tipos de operação aceitos. A mesma lista está na função (supabase/functions/pluggy/nucleo.js); um teste compara. */
 export const OPS = [
@@ -34,8 +34,10 @@ const REF = /^[0-9a-f]{12}$/;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const CURSOR = /^[A-Za-z0-9+/=_-]{1,400}$/;
 // Controle e invisíveis (largura zero, viradas de direção: ver mascara.js). A função já os tira; se chegarem aqui, a
-// resposta não veio da função como ela é, e o registro é recusado.
-const CONTROLE = new RegExp(`[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]|${INVISIVEL.source}`);
+// resposta não veio da função como ela é, e o registro é recusado. O mesmo vale para forma larga, algarismo de outra escrita
+// e hífen especial (`torto`): com eles um CPF passa pela máscara.
+const CONTROLE = new RegExp(`[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]|${INVISIVEL.source}`, 'u');
+const torto = (s) => CONTROLE.test(s) || semInvisivel(s) !== s;
 const isObj = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
 const so = (o, chaves) => Object.keys(o).every((k) => chaves.includes(k));
 const todas = (o, chaves) => chaves.every((k) => Object.hasOwn(o, k));
@@ -59,7 +61,7 @@ export function conferirItem(it, faixa, comRef = false) {
   if (!isDate(it.d) || it.d < faixa.min || it.d > faixa.max) return 'data que não existe ou fora da faixa';
   if (typeof it.v !== 'number' || !Number.isFinite(it.v) || !(it.v > 0) || it.v > MAX_MONEY || r2(it.v) !== it.v) return 'valor que não é número, é zero, negativo, grande demais ou tem mais de duas casas';
   if (it.t !== 'in' && it.t !== 'out') return 'sentido desconhecido';
-  if (typeof it.desc !== 'string' || it.desc.length > 200 || CONTROLE.test(it.desc)) return 'descrição que não é texto, é longa demais ou tem caractere de controle';
+  if (typeof it.desc !== 'string' || it.desc.length > 200 || torto(it.desc)) return 'descrição que não é texto, é longa demais ou tem caractere de controle';
   if (it.st !== 'ok' && it.st !== 'pend') return 'situação desconhecida';
   if (it.op !== '' && !OPS.includes(it.op)) return 'tipo de operação desconhecido';
   if (it.parc !== null && !(isObj(it.parc) && so(it.parc, ['n', 'de']) && Number.isInteger(it.parc.n) && Number.isInteger(it.parc.de) && it.parc.n >= 1 && it.parc.de >= 2 && it.parc.n <= it.parc.de && it.parc.de <= 420)) return 'parcela fora do formato';
@@ -70,7 +72,7 @@ export function conferirItem(it, faixa, comRef = false) {
 
 function conferirConexao(c) {
   if (!isObj(c) || !so(c, ['con', 'banco', 'situacao', 'motivo', 'bancoAtualizouEm', 'consentimentoVence', 'contas'])) return null;
-  if (!REF.test(String(c.con)) || typeof c.banco !== 'string' || c.banco.length > 60 || CONTROLE.test(c.banco)) return null;
+  if (!REF.test(String(c.con)) || typeof c.banco !== 'string' || c.banco.length > 60 || torto(c.banco)) return null;
   if (!SITUACOES.includes(c.situacao) || !MOTIVOS_CONEXAO.includes(c.motivo)) return null;
   if (!(c.bancoAtualizouEm === null || iso(c.bancoAtualizouEm)) || !(c.consentimentoVence === null || iso(c.consentimentoVence))) return null;
   if (!Array.isArray(c.contas) || c.contas.length > 50 || !c.contas.every((a) => isObj(a) && so(a, ['ref', 'tipo']) && REF.test(String(a.ref)) && (a.tipo === 'conta' || a.tipo === 'cartao'))) return null;
@@ -235,7 +237,7 @@ export function decidir(estado, rows, opts = {}) {
 
   for (const r of rows) {
     const d = decidirUma(r);
-    if (d.destino === 'entra' || d.destino === 'plano') novos.push({ id: idLanc(r.of), of: r.of, d: r.d, v: r.v, t: r.dir });
+    if (d.destino === 'entra' || d.destino === 'plano') novos.push({ id: idLanc(r.of), of: r.of, d: r.d, v: r.v, t: r.dir, ofc: r.ref });
     out.push(d);
   }
   return out;
@@ -259,7 +261,11 @@ export function decidir(estado, rows, opts = {}) {
 
   function estorno(r) {
     const cands = [...entries.filter((e) => e.of), ...novos].filter((e) => e.t !== 'in' && !usados.has(e.id) && Math.abs(e.v - r.v) < 0.005 && dayDiff(e.d, r.d) >= 0 && dayDiff(e.d, r.d) <= 60);
-    if (cands.length === 1 && !fechada(cfg, cands[0].d)) { usados.add(cands[0].id); return { linha: r, destino: 'estorno', alvo: cands[0].id }; }
+    // Desfaz sozinho só com certeza (OF-R2-03 e OF-R2-07): a compra é da MESMA conta (lançamento de antes de o Real guardar
+    // a conta, `ofc`, não prova isso) e quem diz que é estorno é o banco, no cartão ou no tipo da operação. A palavra
+    // "reembolso" num crédito de pessoa, num PIX ou numa conta sem tipo pode ser alguém devolvendo outra coisa: pergunta.
+    const certo = (r.tipo === 'cartao' || r.op === 'ESTORNO' || r.op === 'CARTAO') && !personTransfer(r.desc);
+    if (certo && cands.length === 1 && cands[0].ofc && cands[0].ofc === r.ref && !fechada(cfg, cands[0].d)) { usados.add(cands[0].id); return { linha: r, destino: 'estorno', alvo: cands[0].id }; }
     return fila(r, 'estorno', { entries: cands.map((e) => e.id) });
   }
 
@@ -324,10 +330,13 @@ export function decidir(estado, rows, opts = {}) {
       if (outra && outra.id !== hit.id && outra.paid === hit.paid) return fila(r, 'fixa_qual', { fixas: [hit, outra].map((c) => ({ id: c.id, ym: c.ym })) });
       usadosFix.add(`${hit.id}|${hit.ym}`);
       const f = fixed.find((x) => x.id === hit.id);
+      // Um pagamento do banco já marcou esta conta neste mês (está em `visto`) e chegou outro pagamento: pode ser outra coisa ou pago em
+      // dobro. Marcar de novo trocaria o valor pago e esconderia um dos dois: pergunta, pesando como gasto.
+      if (hit.paid && Object.values(of.visto || {}).some((v) => v.k === 'fx' && v.r === `${hit.id}|${hit.ym}`)) return fila(r, pessoa ? 'pessoa' : 'grupo', { g: classify(r.desc, cfg.rules) });
       // Valor diferente do normal num mês que já não tem semana aberta: a diferença só caberia em semana que já passou.
-      const difFixa = f?.kind === 'parcela' ? 0 : r2(r.v - (Number(f?.v) || hit.v));
+      const normal = f?.kind === 'parcela' ? hit.v : normalIn(f, hit.ym) || hit.v, difFixa = f?.kind === 'parcela' ? 0 : r2(r.v - normal);
       if (difFixa && semSemanaAberta(cfg, hit.ym, today)) return fila(r, 'fixa_fechada', { id: hit.id, ym: hit.ym, dif: difFixa });
-      return { linha: r, destino: 'fixa', fix: { id: hit.id, ym: hit.ym, name: hit.name, v: f?.kind === 'parcela' ? hit.v : Number(f?.v) || hit.v, paid: hit.paid, kind: f?.kind }, dif: f?.kind === 'parcela' ? 0 : r2(r.v - (Number(f?.v) || hit.v)) };
+      return { linha: r, destino: 'fixa', fix: { id: hit.id, ym: hit.ym, name: hit.name, v: normal, paid: hit.paid, kind: f?.kind }, dif: difFixa };
     }
     const perto = fixaForaDoValor(r, alias);
     if (perto) return fila(r, 'fixa_valor', perto);
@@ -355,7 +364,7 @@ export function decidir(estado, rows, opts = {}) {
       if (!f?.id || f.off || f.kind === 'parcela' || !(aliasId === f.id || words(f.name).some((w) => ws2.has(w)))) continue;
       for (const ym of [mkey(r.d), addMonths(mkey(r.d), -1), addMonths(mkey(r.d), 1)]) {
         if ((f.first && ym < f.first) || (f.end && ym > f.end) || f.paid?.[ym] || usadosFix.has(`${f.id}|${ym}`) || !(f.v > 0)) continue;
-        if (Math.abs(dayDiff(dueDate(f, ym), r.d)) <= FIX_TOL.days) cands.push({ id: f.id, ym, name: f.name, dif: r2(r.v - f.v) });
+        if (Math.abs(dayDiff(dueDate(f, ym), r.d)) <= FIX_TOL.days) cands.push({ id: f.id, ym, name: f.name, dif: r2(r.v - normalIn(f, ym)) });
       }
     }
     return cands.length === 1 ? cands[0] : null;
@@ -364,8 +373,12 @@ export function decidir(estado, rows, opts = {}) {
 
 /* ---------- 4. aplicar ---------- */
 
-const novoLanc = (r, g, agora, extra = {}) => ({ id: idLanc(r.of), d: r.d, v: r.v, g: r.dir === 'in' ? '' : g, n: maskDocs(r.desc || '').slice(0, 80), t: r.dir === 'in' ? 'in' : 'out', of: r.of, ofa: agora, ...(r.st === 'pend' ? { ofp: 1 } : {}), ...extra });
-const visto = (r, k, agora, extra = {}) => ({ d: r.d, v: r.v, k, n: maskDocs(r.desc || '').slice(0, 80), a: agora, ...(r.tipo === 'cartao' ? { c: 1 } : {}), ...extra });
+/** A conta (referência curta) de onde a transação veio: fica no lançamento para o estorno só desfazer compra da mesma conta. */
+const daConta = (r) => (REF.test(String(r.ref)) ? { ofc: r.ref } : {});
+const novoLanc = (r, g, agora, extra = {}) => ({ id: idLanc(r.of), d: r.d, v: r.v, g: r.dir === 'in' ? '' : g, n: maskDocs(r.desc || '').slice(0, 80), t: r.dir === 'in' ? 'in' : 'out', of: r.of, ofa: agora, ...daConta(r), ...(r.st === 'pend' ? { ofp: 1 } : {}), ...extra });
+const visto = (r, k, agora, extra = {}) => ({ d: r.d, v: r.v, k, n: maskDocs(r.desc || '').slice(0, 80), a: agora, ...(r.tipo === 'cartao' ? { c: 1 } : {}), ...(r.dir === 'in' ? { e: 1 } : {}), ...extra });
+/** O sentido de uma anotação de `visto`. `e` = entrada; anotação de antes desse campo: o tipo diz, e transferência sem ele conta como saída. */
+const sentido = (v) => (v.e || ['sal', 'es', 'rd'].includes(v.k) || (v.k === 'fa' && v.c) ? 'in' : 'out');
 const semId = (lista, id) => lista.filter((x) => x.id !== id);
 /** Como a fixa estava no mês antes de o banco marcá-la: { pa: dia em que o dono a marcou como paga, pv0: valor pago que ele anotou, pf0: o dia em que esse valor chegou }, ou {} se não estava paga. */
 function pagaAntes(fixed, id, ym) {
@@ -418,7 +431,7 @@ export function aplicar(estado, decisoes, opts = {}) {
     } else if (d.destino === 'casa') {
       const i = e.entries.findIndex((x) => x.id === d.entry && !x.of);
       if (i < 0) { paraFila(r, 'grupo'); continue; }
-      e.entries[i] = { ...e.entries[i], of: r.of, ofa: agora, ofm: 1, ...(r.st === 'pend' ? { ofp: 1 } : {}) }; n.casou++; cv.casou += c(r.v);
+      e.entries[i] = { ...e.entries[i], of: r.of, ofa: agora, ofm: 1, ...daConta(r), ...(r.st === 'pend' ? { ofp: 1 } : {}) }; n.casou++; cv.casou += c(r.v);
     } else if (d.destino === 'fixa') {
       const era = pagaAntes(e.fixed, d.fix.id, d.fix.ym);
       e.fixed = payFixed(e.fixed, [{ id: d.fix.id, ym: d.fix.ym, d: r.d, v: r.v, from: chegouEm(e.cfg, d.fix.ym, r.d, opts.today) }]);
@@ -605,9 +618,9 @@ export function responder(estado, id, resp, opts = {}) {
     const i = e.entries.findIndex((x) => x.of === id);
     if (i < 0) return { estado: e, resumo: null }; // o lançamento já não existe: a pergunta só sai da fila
     if (t === 'manter' && f.m === 'mudou') e.entries[i] = { ...e.entries[i], ofx: 1 }; // fica como o dono deixou, e o app não pergunta de novo
-    else if (t === 'manter') { const { of: _o, ofa, ofm, ofp, ...resto } = e.entries[i]; e.entries[i] = resto; e.of.visto[id] = { d: f.d, v: f.v, k: 'ig', n: f.n || '', a: agora }; } // o banco não o conhece mais: vira lançamento do dono
+    else if (t === 'manter') { const { of: _o, ofa, ofm, ofp, ofc, ...resto } = e.entries[i]; e.entries[i] = resto; e.of.visto[id] = { d: f.d, v: f.v, k: 'ig', n: (f.n || '').slice(0, 80), a: agora, ...(f.t === 'in' ? { e: 1 } : {}) }; } // o banco não o conhece mais: vira lançamento do dono
     else if (t === 'atualizar' && f.m === 'mudou') { const { ofp, ...resto } = e.entries[i]; e.entries[i] = { ...resto, d: f.d, v: f.v, ...(f.st === 'pend' ? { ofp: 1 } : {}) }; }
-    else if (t === 'apagar') { const x = e.entries[i]; e.entries.splice(i, 1); e.plan = e.plan.map((p) => (p.entry === x.id ? (({ entry, ...resto }) => resto)(p) : p)); e.of.visto[id] = { d: x.d, v: x.v, k: 'ig', n: x.n || '', a: agora }; }
+    else if (t === 'apagar') { const x = e.entries[i]; e.entries.splice(i, 1); e.plan = e.plan.map((p) => (p.entry === x.id ? (({ entry, ...resto }) => resto)(p) : p)); e.of.visto[id] = { d: x.d, v: x.v, k: 'ig', n: (x.n || '').slice(0, 80), a: agora, ...(x.t === 'in' ? { e: 1 } : {}) }; }
     else return null;
     return { estado: e, resumo: null };
   }
@@ -617,14 +630,14 @@ export function responder(estado, id, resp, opts = {}) {
   } else if (t === 'mesmo') {
     const i = e.entries.findIndex((x) => x.id === resp.entry && !x.of);
     if (i < 0) return null;
-    e.entries[i] = { ...e.entries[i], of: r.of, ofa: agora, ofm: 1, ...(r.st === 'pend' ? { ofp: 1 } : {}) };
+    e.entries[i] = { ...e.entries[i], of: r.of, ofa: agora, ofm: 1, ...daConta(r), ...(r.st === 'pend' ? { ofp: 1 } : {}) };
   } else if (t === 'outro') {
     e.of.fila = [...e.of.fila, { ...f, nd: 1 }]; // não é duplicado: volta para a decisão sem a pergunta
   } else if (t === 'fixa') {
-    const fx = e.fixed.find((x) => x.id === resp.id);
+    const fx = alive(e.fixed).find((x) => x.id === resp.id);
     if (r.dir !== 'out' || !fx || !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(resp.ym))) return null;
     const era = pagaAntes(e.fixed, fx.id, resp.ym);
-    if (resp.atualizar && fx.kind !== 'parcela') e.fixed = e.fixed.map((x) => (x.id === fx.id ? { ...x, v: r.v } : x));
+    if (resp.atualizar && fx.kind !== 'parcela') e.fixed = setFixed(e, { ...fx, v: r.v }, isDate(opts.today) ? opts.today : r.d); // o valor novo não refaz semana que já terminou
     e.fixed = payFixed(e.fixed, [{ id: fx.id, ym: resp.ym, d: r.d, v: r.v, from: chegouEm(e.cfg, resp.ym, r.d, opts.today) }]);
     e.of.visto[id] = visto(r, 'fx', agora, { r: `${fx.id}|${resp.ym}`, ...era });
     const ak = aliasKey(r.desc);
@@ -640,12 +653,12 @@ export function responder(estado, id, resp, opts = {}) {
     if (r.meu && resp.k === 'tr') e.of.nao = { ...e.of.nao, '#meu': 'tr' }; // "é conta minha" passa a valer sem perguntar; nenhum nome é guardado
     else if ((!pessoa || (resp.k === 'fa' && FATURA.test(norm(r.desc)))) && k && !reservedKey(k)) e.of.nao = { ...e.of.nao, [k]: resp.k };
   } else if (t === 'renda') {
-    const inc = (e.cfg.income || []).find((i) => i.id === resp.inc);
+    const inc = alive(e.cfg.income).find((i) => i.id === resp.inc);
     if (r.dir !== 'in') return null;
     if (resp.modo === 'extra') e.entries.push(novoLanc(r, '', agora));
     else if (resp.modo === 'ignorar') { e.of.visto[id] = visto(r, 'ig', agora); if (!pessoa && k && !reservedKey(k) && resp.sempre) e.of.nao = { ...e.of.nao, [k]: 'ig' }; }
     else if ((resp.modo === 'confirmar' || resp.modo === 'atualizar') && inc) {
-      if (resp.modo === 'atualizar') e.cfg.income = e.cfg.income.map((i) => (i.id === inc.id ? { ...i, v: r.v } : i));
+      if (resp.modo === 'atualizar') e.cfg.income = setIncome(e, alive(e.cfg.income).map((i) => (i.id === inc.id ? { ...i, v: r.v } : i)), isDate(opts.today) ? opts.today : r.d);
       e.of.visto[id] = visto(r, 'sal', agora, { r: `${inc.id}|${mkey(r.d)}` });
       if (!pessoa && k && !reservedKey(k)) e.of.rend = { ...e.of.rend, [k]: inc.id };
     } else return null;
@@ -687,7 +700,7 @@ export function desfazer(estado, id) {
   const i = e.entries.findIndex((x) => x.of === id);
   if (i >= 0) {
     const x = e.entries[i];
-    if (x.ofm) { const { of: _o, ofa, ofm, ofp, ...resto } = x; e.entries[i] = resto; } // era do dono: fica, sem a ligação
+    if (x.ofm) { const { of: _o, ofa, ofm, ofp, ofc, ...resto } = x; e.entries[i] = resto; } // era do dono: fica, sem a ligação
     else { e.entries.splice(i, 1); e.plan = e.plan.map((p) => (p.entry === x.id ? (({ entry, ...resto }) => resto)(p) : p)); }
     naFila(x); return e;
   }
@@ -699,7 +712,7 @@ export function desfazer(estado, id) {
   if (v.k === 'es' && v.r) { const c = own(of.visto, v.r); if (c?.k === 'ec') { e.entries.push({ id: idLanc(v.r), d: c.d, v: c.v, g: c.g || '', n: c.n || '', t: 'out', of: v.r, ofa: c.a || 0 }); delete e.of.visto[v.r]; } }
   if (v.k === 'ec') return null; // a compra estornada volta desfazendo o estorno
   delete e.of.visto[id];
-  naFila({ d: v.d, v: v.v, t: ['sal', 'es', 'rd'].includes(v.k) ? 'in' : 'out', n: v.n, c: v.c });
+  naFila({ d: v.d, v: v.v, t: sentido(v), n: v.n, c: v.c });
   return e;
 }
 
@@ -735,13 +748,13 @@ export function filaNaSemana(of, start, end, plan = [], fixed = []) {
     if (peso !== 'conferir') continue;
     const p = f.m === 'plano_valor' && f.p ? plan.find((x) => x.id === f.p && holds(x)) : null; // o planejado já segura o valor dele
     const fx = f.m === 'fixa_valor' && f.fi ? fixed.find((x) => x?.id === f.fi && !x.off && x.kind !== 'parcela' && x.v > 0) : null; // a fixa já saiu do mês
-    const pesa = Math.max(0, c - (p ? Math.round(p.v * 100) : 0) - (fx ? Math.round(fx.v * 100) : 0));
+    const pesa = Math.max(0, c - (p ? Math.round(p.v * 100) : 0) - (fx ? Math.round(normalIn(fx, mkey(f.d)) * 100) : 0));
     if (obs) fora += pesa; else conferir += pesa;
   }
   return { conferir: conferir / 100, fora: fora / 100, aprovar: aprovar / 100, n };
 }
 
-const CAMPOS_BANCO = ['of', 'ofa', 'ofp', 'ofm', 'ofx'];
+const CAMPOS_BANCO = ['of', 'ofa', 'ofp', 'ofm', 'ofx', 'ofc'];
 /** Os campos que ligam um lançamento ao banco (id da transação, quando entrou e as marcas), para a edição não os perder (achado A2). */
 export function camposDoBanco(e) {
   const out = {};
@@ -762,12 +775,13 @@ export function grupoEnsinado(antes, depois) {
 /**
  * O dono apagou à mão um lançamento que veio do banco: a transação fica anotada como "não conta" para não voltar na
  * busca seguinte (o banco reenvia o que já mandou; suspeita 1 do QA). É o que o Desfazer já fazia por outro caminho.
+ * Fica só id, data e valor: a descrição (que pode ter o nome de quem recebeu) não serve para mais nada (OF-S06).
  * `desfaz: true` tira a anotação (o Desfazer do aviso "Lançamento apagado"). Devolve o documento `of` novo, ou o mesmo.
  */
 export function apagadoPeloDono(of, e, { agora = 0, desfaz = false } = {}) {
   if (!isObj(e) || !ehUuid(e.of) || !isObj(of)) return of;
   const d = docOf(of), visto = { ...d.visto };
-  if (desfaz) { if (visto[e.of]?.k !== 'ap') return of; delete visto[e.of]; } else visto[e.of] = { d: e.d, v: e.v, k: 'ap', n: maskDocs(e.n || '').slice(0, 80), a: agora };
+  if (desfaz) { if (visto[e.of]?.k !== 'ap') return of; delete visto[e.of]; } else visto[e.of] = { d: e.d, v: e.v, k: 'ap', a: agora };
   return { ...d, visto, fila: d.fila.filter((f) => f.id !== e.of || desfaz) };
 }
 
@@ -794,7 +808,7 @@ export function marcarDoBanco(rows, of) {
   return (rows || []).map((r) => {
     if (!r || r.invalida || r.dup || r.fix || !isDate(r.d) || !(r.v > 0)) return r;
     const c = Math.round(r.v * 100);
-    const v = vistos.find(([id, x]) => !usados.has(id) && Math.round(x.v * 100) === c && perto(x.d, r.d) && !(r.dir === 'out' ? SO_ENTRADA : SO_SAIDA).includes(x.k));
+    const v = vistos.find(([id, x]) => !usados.has(id) && Math.round(x.v * 100) === c && perto(x.d, r.d) && !(r.dir === 'out' ? SO_ENTRADA : SO_SAIDA).includes(x.k) && !(r.dir === 'out' && x.e));
     if (v) { usados.add(v[0]); return { ...r, on: false, banco: v[1].k }; }
     const f = d.fila.find((x) => !usados.has(x.id) && x.t === r.dir && Math.round(x.v * 100) === c && perto(x.d, r.d));
     if (f) { usados.add(f.id); return { ...r, on: false, banco: f.m === 'auto' ? 'auto' : 'fila' }; }
@@ -802,11 +816,11 @@ export function marcarDoBanco(rows, of) {
   });
 }
 
-/** O que entrou sozinho desde `desde` (ms): [{ id, d, v, n, tipo: 'entra' | 'casa' | 'fixa' | 'renda' | 'nao' | 'estorno' | 'cancelada' (a compra que um estorno desfez), pend }], do mais novo para o mais antigo. */
+/** O que entrou sozinho desde `desde` (ms): [{ id, d, v, n, tipo: 'entra' | 'casa' | 'fixa' | 'renda' | 'nao' | 'estorno' | 'cancelada' (a compra que um estorno desfez), dir: 'in' (crédito no banco) | 'out', pend }], do mais novo para o mais antigo. */
 export function entrouDesde(estado, desde = 0) {
   const out = [];
-  for (const x of estado.entries || []) if (x.of && (x.ofa || 0) > desde) out.push({ id: x.of, d: x.d, v: x.v, n: x.n || '', tipo: x.ofm ? 'casa' : 'entra', g: x.g || '', pend: !!x.ofp, a: x.ofa });
-  for (const [id, v] of Object.entries(docOf(estado.of).visto)) if (isObj(v) && (v.a || 0) > desde && v.k !== 'ap') out.push({ id, d: v.d, v: v.v, n: v.n || '', tipo: v.k === 'fx' ? 'fixa' : v.k === 'sal' ? 'renda' : v.k === 'es' ? 'estorno' : v.k === 'ec' ? 'cancelada' : 'nao', k: v.k, pend: false, a: v.a });
+  for (const x of estado.entries || []) if (x.of && (x.ofa || 0) > desde) out.push({ id: x.of, d: x.d, v: x.v, n: x.n || '', tipo: x.ofm ? 'casa' : 'entra', dir: x.t === 'in' ? 'in' : 'out', g: x.g || '', pend: !!x.ofp, a: x.ofa });
+  for (const [id, v] of Object.entries(docOf(estado.of).visto)) if (isObj(v) && (v.a || 0) > desde && v.k !== 'ap') out.push({ id, d: v.d, v: v.v, n: v.n || '', tipo: v.k === 'fx' ? 'fixa' : v.k === 'sal' ? 'renda' : v.k === 'es' ? 'estorno' : v.k === 'ec' ? 'cancelada' : 'nao', dir: sentido(v), k: v.k, pend: false, a: v.a });
   return out.sort((a, b) => b.a - a.a || (a.d < b.d ? 1 : -1));
 }
 
@@ -816,9 +830,9 @@ export const placar = (of, ym) => { const p = own(docOf(of).plc, ym); return Arr
 /** Como os "resolvidos sozinho" do mês se dividem: { lanc: viraram lançamento, anotados: só anotados }, ou null se o mês foi contado antes de a divisão existir. */
 export const placarPartes = (of, ym) => { const p = own(docOf(of).plc, ym); return Array.isArray(p) && p.length === 3 ? { lanc: Math.min(p[2], p[0]), anotados: Math.max(0, p[0] - p[2]) } : null; };
 
-/** Limpa do documento `of` o que já não serve: anotação de "não é gasto" com mais de 400 dias. Não altera o que recebe. */
+/** Limpa do documento `of` o que já não serve: anotação de "não é gasto" com mais de 400 dias e a descrição do que o dono apagou à mão (gravada por versão anterior). Não altera o que recebe. */
 export function arrumar(of, today) {
   const d = docOf(of), visto = {};
-  for (const [id, v] of Object.entries(d.visto)) if (isObj(v) && isDate(v.d) && dayDiff(v.d, today) <= 400) visto[id] = v;
+  for (const [id, v] of Object.entries(d.visto)) if (isObj(v) && isDate(v.d) && dayDiff(v.d, today) <= 400) visto[id] = v.k === 'ap' && 'n' in v ? (({ n, ...resto }) => resto)(v) : v;
   return { ...d, visto };
 }

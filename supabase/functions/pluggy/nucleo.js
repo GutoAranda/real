@@ -58,7 +58,8 @@ const diaReal = (s) => typeof s === 'string' && DIA.test(s) && new Date(`${s}T12
 const instante = (s) => (typeof s === 'string' && ISO.test(s) && Number.isFinite(Date.parse(s)) ? new Date(Date.parse(s)).toISOString() : null);
 const digitos = (s) => String(s ?? '').replace(/\D/g, '');
 // Invisíveis saem primeiro (sem deixar espaço); controle vira espaço. Vale para a descrição e para o nome do banco.
-const limpo = (s, max) => semInvisivel(s).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+// O que não é texto vira '' (e não "42" nem "[object Object]").
+const limpo = (s, max) => semInvisivel(typeof s === 'string' ? s : '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
 class Falha extends Error { constructor(http, erro, extra = {}) { super(erro); this.http = http; this.erro = erro; this.extra = extra; } }
 
@@ -103,7 +104,8 @@ export function cortar(tx, conta) {
   const saidaPeloSinal = conta.tipo === 'cartao' ? bruto > 0 : bruto < 0;
   const t = tipoOk ? (tx.type === 'DEBIT' ? 'out' : 'in') : saidaPeloSinal ? 'out' : 'in';
   const amb = !tipoOk || (t === 'out') !== saidaPeloSinal;
-  const desc = maskDocs(limpo(tx.description || tx.descriptionRaw || '', 400)).slice(0, 200);
+  // Só `description`, que é o campo do contrato. `descriptionRaw` (o texto bruto do banco) traz agência e conta e fica aqui (OF-S02).
+  const desc = maskDocs(limpo(tx.description, 400)).slice(0, 200);
   const st = tx.status == null || tx.status === 'POSTED' ? 'ok' : 'pend'; // situação desconhecida conta como pendente (será conferida de novo)
   const op = typeof tx.operationType === 'string' && OPS.includes(tx.operationType) ? tx.operationType : '';
   const m = isObj(tx.creditCardMetadata) ? tx.creditCardMetadata : {};
@@ -301,20 +303,19 @@ export function criar({ env, fetch: buscar, agora = Date.now, log = console.log,
       // [hipótese da revisão de segurança; o formato da recusa de chave no Supabase não foi verificado contra um projeto real]
       const quem = (chave) => buscar(`${sbUrl}/auth/v1/user`, { headers: { Authorization: `Bearer ${token}`, apikey: chave }, signal: AbortSignal.timeout(ESPERA_MS) });
       const doPedido = (req.headers.get('apikey') || '').trim();
-      let u;
+      // Recusa que fala da chave do projeto, e não do token. O texto do Supabase só é lido para escolher o que fazer; nada
+      // dele vai para a resposta nem para o registro. Só esse caso refaz a conferência (OF-S01): token recusado é 401 e
+      // pronto, para um `apikey` inventado no pedido não virar "defeito de configuração" nem dobrar as conferências.
+      const daChave = async (r) => { if (r.status !== 401 && r.status !== 403) return false; let txt = ''; try { txt = (await r.text()).slice(0, 2000); } catch (e) { txt = ''; } return /api[ _-]?key/i.test(txt); };
+      let u, chaveRuim;
       try {
-        u = await quem(sbAnon);
-        if ((u.status === 401 || u.status === 403) && CHAVE_PUBLICA.test(doPedido) && doPedido !== sbAnon) u = await quem(doPedido); // vale a segunda resposta: se a chave do pedido serve, o que ela disser do token é o que conta
+        u = await quem(sbAnon); chaveRuim = await daChave(u);
+        if (chaveRuim && CHAVE_PUBLICA.test(doPedido) && doPedido !== sbAnon) { u = await quem(doPedido); chaveRuim = await daChave(u); } // se a chave do pedido serve, o que ela disser do token é o que conta
       } catch (e) { return erro(503, 'sessao_fora'); }
       if (u.status >= 500) return erro(503, 'sessao_fora');
       let uid = '';
       if (u.status === 200) { try { const j = await u.json(); uid = typeof j?.id === 'string' ? j.id.toLowerCase() : ''; } catch (e) { uid = ''; } }
-      else if (u.status === 401 || u.status === 403) {
-        // Recusa que fala da chave do projeto, e não do token: mandar o dono "entrar de novo" não resolve. O texto do
-        // Supabase só é lido para escolher o código; nada dele vai para a resposta nem para o registro.
-        let txt = ''; try { txt = (await u.text()).slice(0, 2000); } catch (e) { txt = ''; }
-        if (/api[ _-]?key/i.test(txt)) return erro(503, 'chave_do_projeto');
-      }
+      else if (chaveRuim) return erro(503, 'chave_do_projeto'); // mandar o dono "entrar de novo" não resolveria
       if (!UUID.test(uid)) return erro(401, 'sem_sessao');
 
       // 2. Dono: fecha por padrão. Sem REAL_DONO_ID ninguém passa.

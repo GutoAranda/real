@@ -1,7 +1,7 @@
 // Open Finance na tela: o que a tela mostra e é conta, ordem ou escolha de texto, em função pura (testado em
 // of-tela.test.js). A regra de "entra sozinho x fila" continua em of.js; aqui só se lê o resultado dela.
 // Também mora aqui o banco FICTÍCIO da demonstração (?demo&banco): nomes, lojas, valores e ids inventados.
-import { r2, mkey, addDays, addMonths, dayDiff, isDate, weekStart, weekDays, weekAllow, payFixed, paidFrom, pad, fixedIn, holds, dueDate, installmentNo } from './logic.js';
+import { r2, mkey, addDays, addMonths, dayDiff, isDate, weekStart, weekDays, weekAllow, payFixed, paidFrom, pad, fixedIn, normalIn, holds, dueDate, installmentNo } from './logic.js';
 import { ruleKey, personTransfer } from './extrato.js';
 
 const isObj = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
@@ -59,7 +59,7 @@ export function fraseAoFechar(a, brl) {
 /** Quanto a fixa paga neste mês ficou acima (positivo) ou abaixo (negativo) do valor normal dela; 0 se igual ou sem valor pago. */
 export function difPago(f, ym) {
   const pv = isObj(f?.pv) && Object.hasOwn(f.pv, ym) ? f.pv[ym] : null;
-  return typeof pv === 'number' && Number.isFinite(pv) && f.kind !== 'parcela' && Math.abs(pv - f.v) >= 0.005 ? r2(pv - f.v) : 0;
+  return typeof pv === 'number' && Number.isFinite(pv) && f.kind !== 'parcela' && Math.abs(pv - normalIn(f, ym)) >= 0.005 ? r2(pv - normalIn(f, ym)) : 0;
 }
 
 /**
@@ -269,7 +269,7 @@ export function apagarDoBanco(estado) {
   for (const e of estado.entries || []) {
     if (!e.of) { entries.push(e); continue; }
     if (!e.ofm) { sairam.add(e.id); continue; }
-    const { of, ofa, ofm, ofp, ofx, ...resto } = e; entries.push(resto);
+    const { of, ofa, ofm, ofp, ofx, ofc, ...resto } = e; entries.push(resto);
   }
   const plan = (estado.plan || []).map((p) => (p.entry && sairam.has(p.entry) ? (({ entry, ...resto }) => resto)(p) : p));
   return { ...estado, entries, plan, of: { ...(isObj(estado.of) ? estado.of : {}), ini: '', obs: true, fila: [], cur: {}, topo: {}, cont: {}, visto: {}, esp: {}, rend: {}, nao: {}, plc: {} } };

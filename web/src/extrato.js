@@ -1,7 +1,7 @@
 // Leitura de extrato (CSV ou OFX) feita no próprio aparelho: o arquivo não é enviado a lugar nenhum.
 // Do extrato só saem data, valor, sentido (saída ou entrada) e descrição.
 import { parseMoney, r2, mkey, dkey, addMonths, dayDiff, fixedIn, dueDate, isDate, dateRange, mapTomb, isTomb, reservedKey, sweepTextMap } from './logic.js';
-import { norm, fullKey, EMPRESA, MOVE, SO_PESSOA, CPF, maskDocs, semInvisivel } from './mascara.js';
+import { norm, fullKey, EMPRESA, MOVE, SO_PESSOA, CPF, CPF_ESCONDIDO, maskDocs, semInvisivel } from './mascara.js';
 
 export { maskDocs };
 
@@ -162,13 +162,14 @@ export function classify(desc, rules = {}) {
  * "REM:", envio e resgate (MOVE): só ensinam quando a descrição tem sinal claro de empresa (EMPRESA: "ltda",
  * "comercio"...). Palavra de grupo conhecido NÃO conta como sinal: "Claro", "Feira", "Show" e "Vivo" também são
  * sobrenomes; "loja" e "qrs" também não. Na dúvida, é pessoa.
- * Descrição com "MEI", "EIRELI", "CPF", um número com formato de CPF (com ponto, espaço, hífen ou barra) ou um
+ * Descrição com "MEI", "EIRELI", "CPF", um número com formato de CPF (com ponto, espaço, hífen ou barra; também já
+ * escondido com asteriscos, como o banco e a função de servidor mandam) ou um
  * e-mail ("@") é sempre tratada como pessoa.
  * Limite: descrição que é só um nome, sem nada disso, não dá para distinguir de nome de loja.
  */
 export function personTransfer(desc) {
   const k = fullKey(desc);
-  if (SO_PESSOA.test(k) || CPF.test(String(desc ?? '')) || /@/.test(String(desc ?? ''))) return true;
+  if (SO_PESSOA.test(k) || CPF.test(String(desc ?? '')) || CPF_ESCONDIDO.test(String(desc ?? '')) || /@/.test(String(desc ?? ''))) return true;
   return MOVE.test(k) && !EMPRESA.test(k);
 }
 /** O nome que sobra de uma chave de pagamento a pessoa, sem as palavras do movimento ("pix enviado fulano claro" -> "fulano claro"). */
@@ -270,7 +271,7 @@ export function matchFixed(row, fixed = [], used = new Set(), opts = {}) {
   let best = null;
   const better = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
   for (const f of fixed) {
-    if (!f?.id || !(opts.anyName || aliasId === f.id || words(f.name).some((w) => ws.has(w)))) continue;
+    if (!f?.id || f.x || !(opts.anyName || aliasId === f.id || words(f.name).some((w) => ws.has(w)))) continue;
     for (const ym of [addMonths(mkey(row.d), -1), mkey(row.d), addMonths(mkey(row.d), 1)]) {
       const v = fixedIn(f, ym);
       if (!(v > 0) || used.has(`${f.id}|${ym}`)) continue;

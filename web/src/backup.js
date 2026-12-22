@@ -1,6 +1,6 @@
 // Cópia de segurança do Real, sem tela e sem rede (testada em backup.test.js).
 // A cópia é um JSON com a versão do formato e todos os documentos de real_docs, exatamente como estão guardados.
-import { mkey, canon, isDate, isYm, MAX_MONEY, MAX_FILE, reservedKey, FIX_TO } from './logic.js';
+import { mkey, canon, isDate, isYm, MAX_MONEY, WAS_MAX, MAX_FILE, reservedKey, FIX_TO } from './logic.js';
 import { OPS, MOTIVOS, VISTOS, DESTINOS_AUTO, ehUuid, respostaOk } from './of.js';
 
 export const FORMATO = 1;
@@ -37,11 +37,16 @@ const mapa = (m, chaveOk, valorOk, nome) => {
 };
 const primeiro = (...motivos) => motivos.find(Boolean) || '';
 
+/** `was`: o que o item valia antes de cada troca à mão (ver setFixed, logic.js). `x`: item apagado, que ficou só para a conta das semanas passadas. */
+const SO_WAS = { d: isDate, v: valor, off: (b) => typeof b === 'boolean', kind: (k) => KINDS.includes(k), first: isYm, end: isYm, n: (n) => num(n, 0, 420), v1: valor, inWeek: (b) => typeof b === 'boolean', target: valor, pm: valor, due: isDate };
+const historia = (i, nome) => primeiro(
+  !ou(i.was, (l) => Array.isArray(l) && l.length <= WAS_MAX && l.every((w) => isObj(w) && isDate(w.d) && Object.entries(w).every(([k, v]) => Object.hasOwn(SO_WAS, k) && SO_WAS[k](v)))) && `${nome} com histórico de valor fora do formato`,
+  !ou(i.x, um) && `${nome} com marca de apagada fora do formato`);
 /* Um conferente por tipo de item. Cada um devolve o motivo da recusa, ou '' se o item serve. */
 const ITEM = {
   renda: (i) => primeiro(
     !ou(i.id, idValido) && 'renda com id fora do formato', !ou(i.name, texto) && 'renda com nome longo demais ou que não é texto',
-    !ou(i.v, valor) && 'renda com valor que não é número ou fora da faixa', !ou(i.day, (d) => num(d, 0, 31)) && 'renda com dia fora de 1 a 31'),
+    historia(i, 'renda'), !ou(i.v, valor) && 'renda com valor que não é número ou fora da faixa', !ou(i.day, (d) => num(d, 0, 31)) && 'renda com dia fora de 1 a 31'),
   grupo: (g) => primeiro(
     !idValido(g.id) && 'grupo com id fora do formato', !texto(g.name, 60) && 'grupo com nome longo demais ou que não é texto',
     !ou(g.c, (c) => CORES.includes(c)) && 'grupo com cor desconhecida'),
@@ -53,11 +58,11 @@ const ITEM = {
     f.kind === 'parcela' && !ou(f.n, (n) => num(n, 1, 420)) && 'parcela com número de parcelas fora de 1 a 420',
     f.kind !== 'parcela' && !ou(f.n, (n) => num(n, 0, 420)) && 'fixa com número de parcelas fora da faixa',
     !ou(f.total, valor) && 'parcela com total que não é número', !ou(f.v1, valor) && 'parcela com primeira parcela que não é número',
-    !ou(f.buy, idValido) && 'parcela com id de compra fora do formato',
+    historia(f, 'fixa'), !ou(f.buy, idValido) && 'parcela com id de compra fora do formato',
     mapa(f.paid, isYm, isDate, 'fixa com "pago"'), mapa(f.pv, isYm, valor, 'fixa com valor pago'), mapa(f.pf, isYm, isDate, 'fixa com o dia em que o valor pago chegou'), mapa(f.task, isYm, idTarefa, 'fixa com tarefa')),
   meta: (g) => primeiro(
     !idValido(g.id) && 'meta com id fora do formato', !ou(g.name, texto) && 'meta com nome longo demais ou que não é texto',
-    !valor(g.target) && 'meta com valor que não é número ou fora da faixa', !ou(g.saved, valor) && 'meta com "já guardado" que não é número ou é negativo',
+    historia(g, 'meta'), !valor(g.target) && 'meta com valor que não é número ou fora da faixa', !ou(g.saved, valor) && 'meta com "já guardado" que não é número ou é negativo',
     !ou(g.pm, valor) && 'meta com valor por mês que não é número ou é negativo', !ou(g.due, (d) => d === '' || isDate(d)) && 'meta com prazo que não é uma data', !ou(g.ini, isYm) && 'meta com mês de criação que não é AAAA-MM',
     !ou(g.log, (l) => Array.isArray(l) && l.length <= 500 && l.every((x) => isObj(x) && isDate(x.d) && num(x.v, -MAX_MONEY, MAX_MONEY) && ou(x.wk, isDate))) && 'meta com histórico fora do formato'),
   plano: (p) => primeiro(
@@ -75,7 +80,7 @@ const ITEM = {
     !ou(e.buy, idValido) && 'lançamento com id de compra fora do formato',
     // Open Finance: id da transação no banco, quando entrou, e as marcas pendente, casado com lançamento à mão e "não conferir mais".
     !ou(e.of, ehUuid) && 'lançamento com id do banco fora do formato', !ou(e.ofa, carimbo) && 'lançamento com hora de entrada fora do formato',
-    ['ofp', 'ofm', 'ofx'].some((k) => !ou(e[k], um)) && 'lançamento com marca do banco fora do formato'),
+    ['ofp', 'ofm', 'ofx'].some((k) => !ou(e[k], um)) && 'lançamento com marca do banco fora do formato', !ou(e.ofc, (r) => REF12.test(r)) && 'lançamento com conta do banco fora do formato'),
   // Item da fila de conferência do Open Finance (documento `of`): a transação e as pistas, enquanto espera a resposta.
   fila: (f) => primeiro(
     !ehUuid(f.id) && 'item da fila com id fora do formato', !isDate(f.d) && 'item da fila com data que não existe',
@@ -92,7 +97,7 @@ const ITEM = {
 const REF12 = /^[0-9a-f]{12}$/, ISO_MS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const um = (v) => v === 1 || v === true;
 const instante = (v) => typeof v === 'string' && ISO_MS.test(v) && Number.isFinite(Date.parse(v));
-const anotacao = (v) => isObj(v) && isDate(v.d) && valor(v.v) && VISTOS.includes(v.k) && ou(v.n, (n) => texto(n, 80)) && ou(v.a, carimbo) && ou(v.r, (r) => texto(r, 90)) && ou(v.g, (g) => g === '' || idValido(g)) && ou(v.c, um) && ou(v.pa, isDate) && ou(v.pv0, (x) => valor(x) && x > 0) && ou(v.pf0, isDate);
+const anotacao = (v) => isObj(v) && isDate(v.d) && valor(v.v) && VISTOS.includes(v.k) && ou(v.n, (n) => texto(n, 80)) && ou(v.a, carimbo) && ou(v.r, (r) => texto(r, 90)) && ou(v.g, (g) => g === '' || idValido(g)) && ou(v.c, um) && ou(v.e, um) && ou(v.pa, isDate) && ou(v.pv0, (x) => valor(x) && x > 0) && ou(v.pf0, isDate);
 /* Campos do documento `of` que não são lista: [campo, serve?, motivo] e os mapas [campo, chave serve?, valor serve?, nome]. */
 const CAMPOS_OF = [
   ['ini', (v) => v === '' || isDate(v), 'a data de início do banco não é uma data'], ['obs', (v) => typeof v === 'boolean', 'a marca de "só observar" está fora do formato'],

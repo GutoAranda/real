@@ -38,6 +38,10 @@ const CNPJ_ALFA = new RegExp(`(?<!${FORA})${A}{2}\\.?${A}{3}\\.?${A}{3}/${A}{4}-
 const CNPJ_ALFA_JUNTO = new RegExp(`(?<!${FORA})${A}{12}\\d{2}(?!${FORA})`, 'g');
 const nDig = (m) => m.replace(/\D/g, '').length;
 export const CPF = /(?<!\d)\d{3}[. \-–—]?\d{3}[. \-–—]?\d{3}(?: ?[\-–—/.]| )?\d{2}(?!\d)/; // os mesmos separadores de DOC_NUM
+// O mesmo desenho de CPF já escondido, inteiro ou em parte ("***.***.***-**", "***.456.789-**", onze asteriscos), ou o de
+// 15 posições com zeros à esquerda (pode ser CPF). É como a função de servidor manda: sem isto o app não saberia que havia
+// um CPF ali (OF-R2-04). O desenho de CNPJ ("**.***.***/****-**") não entra: é de empresa.
+export const CPF_ESCONDIDO = new RegExp(`(?<![\\d*•])(?=[^*•]*[*•])(?:${D}{3}[. ${TR}]?${D}{3}[. ${TR}]?${D}{3}(?: ?[${TR}/.]| )?${D}{2}|${D}{15})(?![\\d*•])`);
 // E-mail (chave PIX ou não): tamanhos limitados para o texto longo não travar a leitura.
 // Aceita letra com acento e apóstrofo antes da arroba ("joão.detal@", "o'fulano@"), e-mail que o banco cortou antes do
 // fim ("fulano.detal@exemplo", sem ".com") e um espaço solto antes da arroba quando o domínio vem inteiro ("fulano @exemplo.test").
@@ -73,14 +77,22 @@ export function maskDocs(s) {
     .replace(DOC_NUM, (m) => (/\d{3}/.test(m.replace(/\D/g, '')) ? m.replace(/[\d•]/g, '*') : m));
 }
 
-// Caracteres que não se veem e mudam o que se lê (achado da segurança e suspeita 2 do QA): largura zero e marcas de
-// direção (U+200B a U+200F), viradas de direção do texto (U+202A a U+202E, U+2066 a U+2069: "LOJA<U+202E>OLEP" aparece
-// na tela como "LOJAPELO"), juntador invisível e afins (U+2060 a U+2064), U+FEFF e o hífen invisível (U+00AD).
-// Escritos com \u de propósito: o arquivo não deve conter o caractere que ele procura.
-export const INVISIVEL = /[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/;
-const INVISIVEIS = new RegExp(INVISIVEL.source, 'g');
-/** Texto de fora sem os caracteres invisíveis: saem sem deixar espaço, porque não ocupam lugar ("MER<U+200B>CADO" é "MERCADO"). */
-export const semInvisivel = (s) => String(s ?? '').replace(INVISIVEIS, '');
+// Caracteres que não se veem e mudam o que se lê (ordens OF-C15 e OF-S03): a família inteira do padrão Unicode, e não uma
+// lista: os "ignoráveis" (largura zero, juntadores, seletores de variação, hífen invisível), os de direção do texto
+// ("LOJA<U+202E>OLEP" aparece na tela como "LOJAPELO"), os de formato (categoria Cf) e o braile vazio (U+2800, que
+// aparece como espaço). Um deles no meio de um CPF bastava para o número passar sem máscara.
+// Escritos com \p e \u de propósito: o arquivo não deve conter o caractere que ele procura. Precisa da marca `u`.
+export const INVISIVEL = /[\p{Default_Ignorable_Code_Point}\p{Bidi_Control}\p{Cf}\u2800]/u;
+const INVISIVEIS = new RegExp(INVISIVEL.source, 'gu');
+// Algarismo de outra escrita vira o comum: os blocos têm sempre os dez em ordem, de 0 a 9.
+const algarismo = (ch) => { const c = ch.codePointAt(0); let n = 0; while (n < 200 && /\p{Nd}/u.test(String.fromCodePoint(c - n - 1))) n++; return String(n % 10); };
+/**
+ * Texto de fora como ele se lê: sem os invisíveis (saem sem deixar espaço: "MER<U+200B>CADO" é "MERCADO"), com as formas
+ * largas e de outras escritas trocadas pelas comuns (NFKC e algarismos), sem acento pendurado em algarismo e com um hífen
+ * só. É o que tem de vir ANTES da máscara. Rodar duas vezes dá o mesmo; é assim que o validador do app confere (of.js).
+ */
+export const semInvisivel = (s) => String(s ?? '').replace(INVISIVEIS, '').normalize('NFKC').replace(INVISIVEIS, '')
+  .replace(/(?![0-9])\p{Nd}/gu, algarismo).replace(/(?<=\d)\p{M}+/gu, '').replace(/[\u2010-\u2012\u2015\u2212]/g, '-');
 // Só as viradas de direção: é o que a tela tira de QUALQUER texto antes de mostrar (esc, em app.js). O juntador de
 // largura zero (U+200D) fica: é ele que monta emoji composto numa anotação escrita pelo dono.
 const VIRADAS = /[\u202a-\u202e\u2066-\u2069]/g;

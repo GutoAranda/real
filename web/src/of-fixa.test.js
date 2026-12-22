@@ -1,7 +1,7 @@
 // OF-04, decisão D4 do PLANO-OPEN-FINANCE.md: a fixa guarda o valor pago e o mês conta o valor pago naquele mês.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { payFixed, unpayFixed, fixedIn, paidValue, paidOver, paidFrom, monthPlan, monthPace, weekAllow, weekInfo, weekDays, weekStart, weekDues, dayRate, addDays, mkey, pad, r2 } from './logic.js';
+import { payFixed, unpayFixed, fixedIn, paidValue, paidOver, paidFrom, monthPlan, monthPace, weekAllow, weekInfo, weekDays, weekStart, weekDues, dayRate, addDays, mkey, pad, r2, setFixed, removeFixed, setIncome, setGoal, removeGoal, alive, closeWeek, applyMarket, marketEstimate } from './logic.js';
 import { decidir, aplicar, responder, desfazer, filaNaSemana } from './of.js';
 import { semanaQueMuda } from './of-tela.js';
 import { matchFixed } from './extrato.js';
@@ -253,32 +253,111 @@ test('OF-R4 no caminho do banco: entra sozinho com o dia de hoje; mês sem seman
   if (dj[0].destino === 'fixa') { assert.equal(ej.of.visto[linha.of].pf0, '2027-01-13'); assert.equal(desfazer(ej, linha.of).fixed[0].pf['2027-01'], '2027-01-13'); assert.equal(conferirDoc('of', ej.of).fora.length, 0); }
 });
 
-// MESMA CAUSA, À MÃO (achado do back-end na ordem OF-R4, espera decisão da Claudia): a regra acima protege a semana que já
-// passou do que chega SOZINHO. Quando o dono troca o valor de uma fixa (ou a renda) à mão, a conta refaz todas as semanas
-// de todos os meses, inclusive as fechadas e as de meses anteriores: renda 3.000,00 e fixa de 1.200,00 trocada para
-// 1.260,00 em 20/01/2027 leva a semana de 04/01 de 406,45 a 392,90 e a de 14/12/2026 também (406,45 a 392,90). Com semanas
-// fechadas em "levar para a próxima", a diferença de todas elas desce para o livre de hoje. O teste descreve o que se
-// espera se a decisão for a mesma (o valor novo vale da semana aberta em diante) e por isso está pendente: hoje falha.
-test('OF-R4 pendente de decisão: trocar à mão o valor da fixa não deveria mudar o valor de semana que já passou', { todo: 'decisão da Claudia: editar a fixa (ou a renda) à mão refaz semanas passadas de todos os meses (406,45 vira 392,90)' }, () => {
-  const antes = [fixa()], depois = [fixa({ v: 1260 })]; // o que a folha "Editar fixa" grava hoje: só o valor novo, sem data
-  assert.equal(sem(antes, '2027-01-04'), 406.45); assert.equal(sem(depois, '2027-01-04'), 406.45); // hoje dá 392.90
-  assert.equal(sem(depois, '2026-12-14'), 406.45); // hoje dá 392.90
+// OF-R4-A1 e A2 (ordem C8): a mesma regra para o que muda À MÃO e para a ida ao mercado. "Valor de semana que já terminou
+// não muda sozinho." Os dois testes eram pendentes (`todo`); o de A1 passou a gravar por setFixed, porque só o valor novo,
+// sem a data da troca, não diz o que valia antes. Números esperados feitos à mão, com renda 3.000,00 e conta de 1.200,00.
+const HJ = '2027-01-20';
+const troca = (c, fixed) => ({ ...c, fixed });
+const semanas = (c, now = '2027-01') => JAN.map((k) => weekAllow(c, weekDays(k, 1), now));
+const usado = () => { const c = ctx([fixa()]); c.cfg.closes = { '2027-01-11': { to: 'next', v: 0, at: '2027-01-18' } }; return c; };
+
+test('OF-R4-A1: trocar à mão o valor da conta não muda semana que já terminou, deste mês nem dos outros; a diferença cai da semana aberta em diante', () => {
+  const c = ctx([fixa()]), d = troca(c, setFixed(c, { ...fixa(), v: 1260 }, HJ));
+  assert.deepEqual(semanas(d), [406.45, 406.45, 376.45, 376.45]); // 60,00 em 14 dias
+  assert.equal(weekAllow(d, weekDays('2026-12-14', 1), '2027-01'), 406.45);
+  assert.equal(monthPlan(d, '2026-12').free, 1800); assert.equal(monthPlan(d, '2027-01').free, 1740); assert.equal(monthPlan(d, '2027-02').free, 1740);
+  assert.equal(weekAllow(d, weekDays('2027-02-08', 1), '2027-01'), 435, 'fevereiro inteiro no valor novo: 1.740 / 4');
+  assert.equal(c.fixed[0].was, undefined, 'não altera o que recebe');
+  assert.equal(conferirDoc('fixed', { items: d.fixed }).fora.length, 0);
+  // Na mesma semana: errar e corrigir conta como uma troca só; voltar ao que era apaga a história.
+  const e = troca(d, setFixed(d, { ...d.fixed[0], v: 1250 }, '2027-01-22')); assert.equal(e.fixed[0].was.length, 1); assert.deepEqual(semanas(e), [406.45, 406.45, 381.45, 381.45]);
+  assert.deepEqual(setFixed(e, { ...e.fixed[0], v: 1200 }, '2027-01-24')[0], fixa());
+  // Trocar só o nome ou o dia não é troca de valor.
+  assert.equal(setFixed(c, { ...fixa(), name: 'Casa', day: 7 }, HJ)[0].was, undefined);
+  // Duas trocas em semanas diferentes: +60,00 de 11/01 (21 dias: -20,00 por semana) e +14,00 de 25/01 (7 dias: -14,00).
+  const f1 = troca(c, setFixed(c, fixa({ v: 1260 }), '2027-01-13')), f2 = troca(f1, setFixed(f1, fixa({ v: 1274 }), '2027-01-27'));
+  assert.deepEqual(semanas(f2), [406.45, 386.45, 386.45, 372.45]);
 });
 
-// MESMA CAUSA EM OUTRA CONTA (achado do back-end na ordem OF-R4, espera decisão da Claudia): a ida ao mercado prevista
-// e ainda não lançada acompanha a estimativa (mediana das últimas idas lançadas; applyMarket). Quando o banco fecha
-// sozinho outra ida, a mediana muda e a ida de uma semana que JÁ PASSOU, até fechada, muda de valor junto.
-// Números (renda 3.000,00, fixa 1.200,00; ida de 13/01 feita no Manga e não lançada, estimada em 300,00; semana de 11/01
-// fechada em "levar para a próxima" com sobra de 106,45): entra uma ida de 520,00 em 19/01, a mediana vai a 410,00, a
-// ida de 13/01 passa a reservar 410,00, a sobra da semana fechada vira -3,55 e o livre desta semana cai 110,00 a mais
-// (de -7,10 para -117,10). O teste descreve o esperado se a decisão for a mesma regra e por isso está pendente.
-test('OF-R4 pendente de decisão: a estimativa de mercado não deveria refazer a ida prevista de semana que já passou', { todo: 'decisão da Claudia: ida ao mercado não lançada de semana passada acompanha a mediana (sobra fechada de 106,45 vira -3,55)' }, async () => {
-  const { applyMarket, marketEstimate, closeWeek } = await import('./logic.js');
-  const hoje = '2027-01-20';
-  let c = { cfg: { income: [{ v: 3000 }], ws: 1, closes: {}, market: 0 }, fixed: [fixa()], goals: [], plan: [{ id: 'p1', src: 'manga', ref: '2027-01-13', name: 'Ida ao mercado', d: '2027-01-13', v: 300, g: 'mercado', n: 5, done: true }], entries: [{ id: 'e1', d: '2026-12-10', v: 300, g: 'mercado', t: 'out', plan: 'manga' }] };
-  c = { ...c, cfg: { ...c.cfg, closes: closeWeek(c, '2027-01-11', { to: 'next', today: hoje }).closes } };
-  assert.equal(weekInfo(c, '2027-01-11', hoje).free, 106.45);
+test('OF-R4-A1: renda trocada, renda apagada e primeira renda', () => {
+  const c = ctx([fixa()]), r = (l, hoje = HJ) => ({ ...c, cfg: { ...c.cfg, income: setIncome(c, l, hoje) } });
+  const mais = r([{ ...c.cfg.income[0], v: 3140 }]); // +140,00 em 14 dias: +70,00 por semana
+  assert.deepEqual(semanas(mais), [406.45, 406.45, 476.45, 476.45]); assert.equal(weekAllow(mais, weekDays('2026-12-14', 1), '2027-01'), 406.45);
+  const sem1 = r([]); assert.deepEqual(alive(sem1.cfg.income), []); assert.equal(sem1.cfg.income[0].name, 'Renda apagada');
+  assert.equal(monthPlan(sem1, '2026-12').income, 3000); assert.equal(monthPlan(sem1, '2027-01').income, 0); assert.deepEqual(semanas(sem1).slice(0, 2), [406.45, 406.45]);
+  assert.equal(conferirDoc('cfg', { ...sem1.cfg, groups: [{ id: 'a', name: 'A' }] }).fora.length, 0);
+  const vazio = { cfg: { income: [], closes: {} } };
+  assert.deepEqual(setIncome(vazio, [{ id: 'i1', name: 'Salário', v: 3000 }], HJ), [{ id: 'i1', name: 'Salário', v: 3000 }], 'primeira configuração: vale para o mês inteiro');
+});
+
+test('OF-R4-A1: pausar, apagar e criar conta; o que foi apagado não aparece na semana, não casa com o banco e não guarda o nome', () => {
+  const c = usado(), pausa = troca(c, setFixed(c, fixa({ off: true }), HJ)); // +1.200,00 em 14 dias: +600,00 por semana
+  assert.deepEqual(semanas(pausa), [406.45, 406.45, 1006.45, 1006.45]); assert.equal(monthPlan(pausa, '2027-01').free, 3000);
+  const fora = troca(c, removeFixed(c, 'f1', HJ));
+  assert.deepEqual(semanas(fora), semanas(pausa)); assert.deepEqual(alive(fora.fixed), []); assert.ok(!JSON.stringify(fora.fixed).includes('Aluguel'));
+  assert.deepEqual(weekDues(fora.fixed, '2027-01-05', 1), []); assert.equal(matchFixed({ d: '2026-12-05', v: 1200, dir: 'out', desc: 'CONTA APAGADA' }, fora.fixed), null);
+  assert.equal(conferirDoc('fixed', { items: fora.fixed }).fora.length, 0);
+  // Conta nova com o app em uso: 140,00 em 14 dias, -70,00 por semana. Sem semana fechada (primeira configuração): mês inteiro.
+  const nova = fixa({ id: 'f2', name: 'Luz', v: 140 }), com = troca(c, setFixed(c, nova, HJ));
+  assert.deepEqual(semanas(com), [406.45, 406.45, 336.45, 336.45]);
+  assert.equal(removeFixed(com, 'f2', '2027-01-21').length, 1, 'criada e apagada na mesma semana: sai de vez');
+  assert.deepEqual(setFixed(ctx([]), nova, HJ), [nova]);
+});
+
+test('OF-R4-A1: meta trocada, pausada e apagada também não refaz semana que já terminou', () => {
+  const g = { id: 'g1', name: 'Viagem', target: 9000, saved: 0, pm: 310, due: '', off: false, log: [] }, c = { ...usado(), goals: [g] };
+  assert.deepEqual(semanas(c), [336.45, 336.45, 336.45, 336.45]); // (1.800 - 310) x 7 / 31
+  for (const [goals, ultima] of [[setGoal(c, { ...g, pm: 450 }, HJ), 266.45], [setGoal(c, { ...g, off: true }, HJ), 491.45], [removeGoal(c, 'g1', HJ), 491.45]]) {
+    const d = { ...c, goals }; assert.deepEqual(semanas(d), [336.45, 336.45, ultima, ultima]); assert.equal(weekAllow(d, weekDays('2026-12-14', 1), '2027-01'), 336.45);
+    assert.equal(conferirDoc('goals', { items: goals }).fora.length, 0);
+  }
+});
+
+test('OF-R4-A1 invariante: qualquer mistura de trocas e pagamentos: semana que terminou não muda e os dias do mês somam o livre do mês', () => {
+  let s = 7; const ale = (n) => { s = (s * 1103515245 + 12345) % 2147483648; return s % n; };
+  for (let caso = 0; caso < 300; caso++) {
+    const ws = [0, 1, 6][ale(3)]; let c = { cfg: { ws, income: [{ id: 'i1', name: 'R', v: 3000 }], closes: { '2026-12-07': { to: 'zero' } } }, fixed: [fixa(), fixa({ id: 'f2', name: 'Luz', v: 180 })], goals: [{ id: 'g1', name: 'M', target: 50000, saved: 0, pm: 200, log: [] }] };
+    let dia = addDays('2026-12-10', ale(8));
+    for (let i = 0; i < 6; i++) {
+      dia = addDays(dia, ale(13)); const ym = mkey(dia), aberta = weekStart(dia, ws), id = ale(2) ? 'f1' : 'f2', f = c.fixed.find((x) => x.id === id), v = 1 + ale(200000) / 100;
+      const passadas = Array.from({ length: 9 }, (_, n) => addDays(aberta, -7 * (n + 1))), antes = passadas.map((k) => weekAllow(c, weekDays(k, ws), ym));
+      const q = ale(7);
+      if (q === 0 && f && !f.x) c = { ...c, fixed: setFixed(c, { ...f, v }, dia) };
+      else if (q === 1 && f && !f.x) c = { ...c, fixed: setFixed(c, { ...f, off: !f.off }, dia) };
+      else if (q === 2 && f && !f.x && !f.paid[ym]) c = { ...c, fixed: payFixed(c.fixed, [{ id, ym, d: dia, v, from: dia }]) };
+      else if (q === 3) c = { ...c, cfg: { ...c.cfg, income: setIncome(c, [{ ...c.cfg.income[0], v: 1000 + v }], dia) } };
+      else if (q === 4) c = { ...c, goals: setGoal(c, { ...c.goals[0], pm: v }, dia) };
+      else if (q === 5 && f) c = { ...c, fixed: removeFixed(c, id, dia) };
+      else c = { ...c, fixed: setFixed(c, fixa({ id: `n${caso}-${i}`, v }), dia) };
+      const quando = `caso ${caso}, passo ${i}, ação ${q}, dia ${dia}, ws ${ws}`;
+      assert.deepEqual(passadas.map((k) => weekAllow(c, weekDays(k, ws), ym)), antes, quando);
+      for (const m of new Set(['2026-12', ym])) { const dias = Array.from({ length: 31 }, (_, n) => `${m}-${pad(n + 1)}`).filter((d) => mkey(addDays(d, 0)) === m); assert.ok(Math.abs(dias.reduce((a, d) => a + dayRate(c, d, ym), 0) - monthPlan(c, m, ym).free) < 1e-6, `${quando}: os dias de ${m} não somam o mês`); }
+      assert.equal(conferirDoc('fixed', { items: c.fixed }).fora.length, 0, quando);
+    }
+  }
+});
+
+test('OF-R4-A1 pela fila do banco: "o valor passa a ser este" (conta e renda) não refaz semana que já terminou; entrada hostil em `was` é recusada', () => {
+  const id = '00000000-0000-4000-8000-000000000001', f = (x) => ({ id, d: '2027-01-19', v: 1400, t: 'out', n: 'ALUGUEL IMOBILIARIA EXEMPLO', m: 'fixa_valor', ref: 'aaaaaaaaaaa1', tp: 'conta', st: 'ok', ...x });
+  const base = (item) => ({ ...ctx([fixa({ day: 20 })]), plan: [], entries: [], of: { ini: '2027-01-01', fila: [item] } });
+  const c = responder(base(f()), id, { tipo: 'fixa', id: 'f1', ym: '2027-01', atualizar: true }, { today: HJ, agora: 1 }).estado;
+  assert.equal(c.fixed[0].v, 1400); assert.deepEqual(semanas(c), [406.45, 406.45, 306.45, 306.45]); // 200,00 em 14 dias
+  assert.equal(weekAllow(c, weekDays('2026-12-14', 1), '2027-01'), 406.45);
+  const r = responder(base(f({ t: 'in', v: 3140, n: 'EMPRESA EXEMPLO LTDA', m: 'renda_valor' })), id, { tipo: 'renda', inc: 'i1', modo: 'atualizar' }, { today: HJ, agora: 1 }).estado;
+  assert.equal(r.cfg.income[0].v, 3140); assert.deepEqual(semanas(r), [406.45, 406.45, 476.45, 476.45]);
+  for (const was of ['x', {}, [1], [{ d: '2027-02-30', v: 1 }], [{ d: HJ, v: '1200' }], [{ d: HJ, v: -1 }], [{ d: HJ, v: 1, z: 1 }], [{ d: HJ, first: '<b>' }], Array(61).fill({ d: HJ, v: 1 })]) assert.equal(conferirDoc('fixed', { items: [fixa({ was })] }).fora.length, 1, JSON.stringify(was).slice(0, 60));
+  assert.equal(conferirDoc('fixed', { items: [fixa({ x: 'sim' })] }).fora.length, 1);
+});
+
+test('OF-R4-A2: a estimativa de mercado não refaz a ida prevista de semana que já terminou; a desta semana em diante acompanha', () => {
+  let c = { cfg: { income: [{ v: 3000 }], ws: 1, closes: {}, market: 0 }, fixed: [fixa()], goals: [], plan: [{ id: 'p1', src: 'manga', ref: '2027-01-13', name: 'Ida ao mercado', d: '2027-01-13', v: 300, g: 'mercado', n: 5, done: true }, { id: 'p2', src: 'manga', ref: '2027-01-18', name: 'Ida ao mercado', d: '2027-01-18', v: 300, g: 'mercado', n: 2, done: false }], entries: [{ id: 'e1', d: '2026-12-10', v: 300, g: 'mercado', t: 'out', plan: 'manga' }] };
+  c = { ...c, cfg: { ...c.cfg, closes: closeWeek(c, '2027-01-11', { to: 'next', today: HJ }).closes } };
+  assert.equal(weekInfo(c, '2027-01-11', HJ).free, 106.45);
   const entries = [...c.entries, { id: 'e2', d: '2027-01-19', v: 520, g: 'mercado', t: 'out', plan: 'manga' }];
-  const depois = { ...c, entries, plan: applyMarket(c.plan, marketEstimate(entries, 0)).items };
-  assert.equal(weekInfo(depois, '2027-01-11', hoje).free, 106.45); // hoje dá -3.55
+  const m = applyMarket(c.plan, marketEstimate(entries, 0), { today: HJ, ws: 1 }), depois = { ...c, entries, plan: m.items };
+  assert.deepEqual([m.n, ...m.items.map((p) => p.v)], [1, 300, 410]);
+  assert.equal(weekInfo(depois, '2027-01-11', HJ).free, 106.45); // antes da regra: -3,55
+  // Semana que começa no domingo: o domingo 17/01 já é da semana aberta; com segunda, é da que terminou.
+  const dom = [{ ...c.plan[0], d: '2027-01-17' }];
+  assert.equal(applyMarket(dom, 410, { today: HJ, ws: 0 }).n, 1); assert.equal(applyMarket(dom, 410, { today: HJ, ws: 1 }).n, 0);
 });
