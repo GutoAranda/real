@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { conferirDoc } from './backup.js';
-import { holds, mergeDoc, pending, reconcile, stampDoc } from './logic.js';
+import { holds, idDaTarefa, mergeDoc, pending, reconcile, stampDoc, umPorRef } from './logic.js';
 
 const T0 = 1_800_000_000_000;
 // Como o Aranda grava um custo novo: sem grupo (`g`), `ref` numérico (o id da tarefa), `u` = hora da gravação.
@@ -84,4 +84,29 @@ test('C6 invariante: mesclar em qualquer ordem dá o mesmo plano e a mesma soma 
   const ab = mergeDoc(a, b), ba = mergeDoc(b, a);
   assert.deepEqual(ab, ba);
   assert.equal(cent(ab), 3300 + 1999 + 70);
+});
+
+// F6-L1 e F6-L2: uma tarefa, um item. Os dois apps usam o mesmo id (idDaTarefa aqui, idDoCusto no Aranda); o que já existe em dobro vira um.
+const T = (id, v, u, x = {}) => ({ id, src: 'aranda', ref: 103, name: 'Regar as plantas', d: '2026-12-23', v, u, ...x });
+const mescla = (a, b) => umPorRef(mergeDoc(a, b)), valores = (d) => d.items.map((x) => x.v);
+test('F6-L1: custo posto nos dois apps sem um ver o outro: um item só, o mexido por último, em qualquer ordem', () => {
+  assert.equal(idDaTarefa(103), 'ar-103'); assert.equal(idDaTarefa('103'), 'ar-103'); assert.equal(idDaTarefa('a'.repeat(38)), ''); assert.equal(idDaTarefa('<b>'), '');
+  assert.equal(idDaTarefa(Number.MAX_SAFE_INTEGER).length <= 40, true); assert.deepEqual(conferirDoc('plan', { items: [T(idDaTarefa(103), 60, T0)] }).fora, []);
+  const doAranda = { items: [DO_REAL, T('ar-103', 45, T0)], u: T0 }, doReal = stampDoc({ items: [DO_REAL], u: 1 }, { items: [DO_REAL, T('ar-103', 60)] }, T0 + 9);
+  for (const m of [mescla(doAranda, doReal), mescla(doReal, doAranda)]) assert.deepEqual(valores(m), [33, 60]);
+});
+test('F6-L1: itens antigos com id sorteado, em dobro, viram um; lançado e "não gastei" respondem pela tarefa; nada volta depois', () => {
+  const a = { items: [T('velho1', 45, T0)], u: T0 }, b = { items: [T('velho2', 60, T0 + 5)], u: T0 + 5 }, ab = mescla(a, b), ba = mescla(b, a);
+  assert.deepEqual(ab, ba); assert.deepEqual([valores(ab), ab.del], [[60], { velho1: T0 }]); assert.deepEqual(valores(mescla(ab, a)), [60]); assert.equal(conferirDoc('plan', ab).fora.length, 0);
+  for (const x of [{ entry: 'e1' }, { skip: true }]) assert.deepEqual(mescla({ items: [T('velho1', 45, T0, x)], u: T0 }, b).items.map((y) => y.id), ['velho1']);
+  const dois = { items: [T('x1', 45, T0, { entry: 'e1' }), T('x2', 60, T0, { entry: 'e2' })] }; assert.equal(umPorRef(dois), dois, 'lançado nunca sai');
+  const outras = { items: [DO_REAL, { ...DO_REAL, id: 'p2' }, T('x1', 1, T0), T('x2', 2, T0, { ref: 104 })] }; assert.equal(umPorRef(outras), outras); assert.equal(umPorRef(null), null);
+});
+test('F6-L1, mesma causa no Manga: dois aparelhos criam a mesma ida ao mercado: fica uma, a ajustada à mão', () => {
+  const ida = (id, v, u, x = {}) => ({ id, src: 'manga', ref: '2026-12-23', name: 'Ida ao mercado', d: '2026-12-23', v, u, ...x });
+  const a = { items: [ida('m1', 300, T0, { adj: 1 })], u: T0 }, b = { items: [ida('m2', 260, T0 + 5)], u: T0 + 5 }; assert.deepEqual(mescla(a, b), mescla(b, a)); assert.deepEqual(valores(mescla(a, b)), [300]);
+});
+test('F6-L2: custo tirado no Real deixa marca no id fixo, e o item reenviado com a hora antiga não volta; posto de novo, vale', () => {
+  const com = { items: [T('ar-103', 45, T0)], u: T0 }, sem = stampDoc(com, { items: [] }, T0 + 9); assert.equal(sem.del['ar-103'], T0 + 9);
+  assert.deepEqual(mescla(sem, com).items, []); assert.deepEqual(valores(stampDoc(sem, { ...sem, items: [T('ar-103', 70)] }, T0 + 20)), [70]);
 });

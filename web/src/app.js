@@ -3,7 +3,7 @@
 import { supabase } from './supabase.js';
 import {
   dkey, pkey, addDays, mkey, r2, addMonths, monthsBetween, money, DEFAULT_GROUPS, isDate, isYm, monthDocId, MAX_MONEY, fixedIn, installmentNo, installmentLeft,
-  goalMonthly, goalMonthRest, goalSetSaved, monthPlan, weekInfo, closeWeek, reopenWeek, monthPace, reconcile, pending, paidHint, marketEstimate, marketInfo, marketField, applyMarket, weekStart, payFixed, stampDoc, mergeDoc, sameDoc,
+  goalMonthly, goalMonthRest, goalSetSaved, monthPlan, weekInfo, closeWeek, reopenWeek, monthPace, reconcile, idDaTarefa, umPorRef, pending, paidHint, marketEstimate, marketInfo, marketField, applyMarket, weekStart, payFixed, stampDoc, mergeDoc, sameDoc,
   weekDues, dueDate, dueDay, installmentPurchase, installmentProblem, purchasePair, purchaseLocked, editPurchase, moneyField, parseIntIn, parseDay, parseTimes,
   weekView, weekFix, setWeekFix, alive, setFixed, removeFixed, setGoal, removeGoal, setIncome, dateRange, ymInRange, fileProblem, goalEta, goalDeposit, isDocId, waitingCopy, pendingElsewhere, TAB_COPY, tabCopy, tabCopies, leftByButton,
 } from './logic.js';
@@ -107,7 +107,8 @@ let col = null; const dirty = new Set(); let flushing = false, ftimer = null;
 const SNAP = {}; // cada documento como estava no último carimbo, para saber o que mudou desde então
 const DOCS = ['cfg', 'fixed', 'goals', 'plan', 'of']; // `of`: o que veio do banco e ainda não é lançamento (fila, carimbos, anotações)
 // A mescla de dois aparelhos. O documento `of` tem um ajuste: chave apagada de um mapa não volta (mesclaOf, em of-tela.js).
-const merge = (id, a, b) => (id === 'of' ? mesclaOf(mergeDoc(a, b), a, b) : mergeDoc(a, b));
+// O plano também: tarefa ou ida ao mercado que ganhou um item em cada aparelho fica com um só (umPorRef, em logic.js).
+const merge = (id, a, b) => (id === 'of' ? mesclaOf(mergeDoc(a, b), a, b) : id === 'plan' ? umPorRef(mergeDoc(a, b)) : mergeDoc(a, b));
 // `pend` são os documentos com alteração que ainda não chegou à conta: é o que decide se a cópia pode ser apagada sem perda.
 const docId = isDocId;
 function cacheLocal() { if (DEMO || !USER) return false; try { localStorage.setItem(LS, JSON.stringify({ uid: USER, pend: [...dirty], cfg: S.cfg, fixed: S.fixed, goals: S.goals, plan: S.plan, of: S.of, months: S.months, ext: S.ext })); } catch (e) { /* sem espaço: segue só na conta */ } return tabCache(); }
@@ -1012,14 +1013,16 @@ async function commitPlan() {
     Object.assign(it, { v: p.v, g: p.g, ...(p.src === 'livre' ? { name: p.name, d: p.d } : {}) }); }
   else {
     const item = { id: uid(), src: 'livre', name: p.name, d: p.d, v: p.v, g: p.g };
-    if (p.ref) Object.assign(item, { src: 'aranda', ref: p.ref });
+    if (p.ref) Object.assign(item, { id: idDaTarefa(p.ref) || item.id, src: 'aranda', ref: p.ref });
     else if (p.toAranda) {
       // Espera o Aranda responder com a folha travada (botão desativado e aria-busy): nada de tarefa em dobro.
       sh.busy = true; const b = $('#sheet button[type="submit"]'); if (b) { b.disabled = true; b.setAttribute('aria-busy', 'true'); }
-      try { const t = await createTodo(p.name, p.d); Object.assign(item, { src: 'aranda', ref: t.id }); } catch (e) { warn = 'Salvo no Real. A tarefa não foi criada no Aranda: sem conexão agora.'; }
+      try { const t = await createTodo(p.name, p.d); Object.assign(item, { id: idDaTarefa(t.id) || item.id, src: 'aranda', ref: t.id }); } catch (e) { warn = 'Salvo no Real. A tarefa não foi criada no Aranda: sem conexão agora.'; }
       sh.busy = false;
     }
-    S.plan.items.push(item);
+    // O custo da mesma tarefa pode ter chegado do Aranda com a folha aberta: muda aquele item, não cria outro. Já lançado ou "não gastei": fica como está.
+    const ja = item.src === 'aranda' ? S.plan.items.find((x) => x.src === 'aranda' && String(x.ref) === String(item.ref)) : null;
+    if (!ja) S.plan.items.push(item); else if (!ja.entry && !ja.skip) Object.assign(ja, { v: item.v, g: item.g }); else warn = 'Esta tarefa já foi resolvida no Real. Nada mudou.';
   }
   save('plan'); S.week = p.d < today() ? today() : p.d;
   if (SH === sh) closeSheet(); else if (!SH) render(); // a folha pode ter sido fechada enquanto o Aranda respondia: o plano fica salvo do mesmo jeito

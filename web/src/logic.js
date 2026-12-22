@@ -889,6 +889,33 @@ export function monthPace(ctx, ym, today) {
 /* ---------- integração: Aranda (tarefas) e Manga (idas ao mercado) ---------- */
 
 /**
+ * O id do item de plano de uma tarefa do Aranda: sempre o mesmo, nos dois apps (INTEGRACAO.md, R5; `idDoCusto`, no Aranda). Assim o custo
+ * posto dos dois lados sem um ter visto o outro é UM item na mescla (F6-L1), e o que foi tirado não renasce (F6-L2).
+ * '' se o id da tarefa não couber no formato: aí quem chama sorteia um.
+ */
+export const idDaTarefa = (ref) => (/^[A-Za-z0-9_-]{1,37}$/.test(String(ref)) ? `ar-${ref}` : '');
+/**
+ * Uma tarefa do Aranda, ou uma ida ao mercado do Manga, tem um planejado só. Dois aparelhos (ou versões antigas, que sorteavam o id) podem
+ * ter criado um cada: depois da mescla fica um. Se um já foi lançado ou está como "não gastei", ele responde pela tarefa e os abertos saem;
+ * senão fica a ida ajustada à mão e, depois, o mexido por último. O que sai ganha marca em `del`. Lançado nunca sai. O resultado não depende
+ * da ordem da mescla. Devolve o mesmo documento quando não há repetido.
+ */
+export function umPorRef(doc) {
+  if (!isObj(doc) || !Array.isArray(doc.items)) return doc;
+  const por = new Map();
+  for (const p of doc.items) if (isObj(p) && (p.src === 'aranda' || p.src === 'manga') && p.ref != null) { const k = `${p.src}|${p.ref}`; por.set(k, [...(por.get(k) || []), p]); }
+  const sai = new Set(), fechado = (p) => !!p.entry || !!p.skip;
+  for (const l of por.values()) {
+    if (l.length < 2) continue;
+    const abertos = l.filter((p) => !fechado(p)).sort((a, b) => (b.adj ? 1 : 0) - (a.adj ? 1 : 0) || (b.u || 0) - (a.u || 0) || (canon(a) < canon(b) ? -1 : 1));
+    for (const p of l.some(fechado) ? abertos : abertos.slice(1)) sai.add(p);
+  }
+  if (!sai.size) return doc;
+  const del = { ...(doc.del || {}) }; for (const p of sai) del[p.id] = Math.max(del[p.id] || 0, p.u || 1);
+  return { ...doc, items: doc.items.filter((p) => !sai.has(p)), del };
+}
+
+/**
  * Acerta os itens planejados com o que está nos outros apps. Não apaga nada: o que sumiu de lá fica marcado
  * para a pessoa decidir (lançar o gasto ou descartar).
  * todos: tarefas do Aranda [{ id, date, text, done }] ou null se não deu para ler.

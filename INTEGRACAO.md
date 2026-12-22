@@ -122,7 +122,7 @@ acesso por linha só para o dono. Como a conta é a mesma, Aranda e Manga já co
 | R3 | Manga | Valor reservado para uma ida ao mercado | documento `plan`: item com `src: "manga"` e `ref` igual à data (`when`, AAAA-MM-DD). `v` = valor reservado; `entry` preenchido = a compra já foi lançada no Real | `web/src/logic.js`, `reconcile`; `conferirDoc` (item `plano`) |
 | R4 | Manga (escreve no próprio documento) | Quanto custou a compra | no item comprado de `shop.items[]`, `spent`: número em reais, de 0 a 9.999.999,99. O Real soma os `spent` da mesma data. Para informar o total da ida de uma vez, grave o total em um item e deixe os outros sem o campo | lido em `web/src/app.js`, `shopItem`; somado em `web/src/logic.js`, `reconcile` |
 
-| R5 | **Aranda grava** (ordem C6, rodada "calmo"; branch `custo-na-rotina` do Aranda, ainda não publicado) | O custo que a pessoa digita na tarefa, em "Quanto custa?" | documento `plan`, o mesmo item de R1. **Tarefa sem item:** nasce `{ id, src: "aranda", ref, name, d, v, u }`: `id` novo (letras e números, até 40), `ref` = id da tarefa (número), `name` = texto da tarefa (até 200), `d` = data da tarefa, `v` = custo em reais (0,01 a 9.999.999,99), sem `g` (o Real mostra em "Outros" até a pessoa escolher o grupo). **Tarefa com item em aberto:** muda só `v` (e o carimbo `u`); nunca cria outro. **Custo apagado:** o item em aberto sai de `items` e ganha marca em `del`. **Item já lançado (`entry`) ou "não gastei" (`skip`):** nunca é tocado. Nada além disso é escrito: nem outros itens, nem outros campos, nem outro documento | no Aranda: `web/src/data/real.js`, `aplicarCustos` e `enviarCustos` (testes em `web/src/data/real-custo.test.js`; roteiro `scripts/custo-na-rotina.cjs`). No Real: nenhuma linha de código mudou; o que o Real aceita e como mescla está travado em `web/src/calmo-c6.test.js` |
+| R5 | **Aranda grava** (ordem C6, rodada "calmo"; branch `custo-na-rotina` do Aranda, ainda não publicado) | O custo que a pessoa digita na tarefa, em "Quanto custa?" | documento `plan`, o mesmo item de R1. **Tarefa sem item:** nasce `{ id, src: "aranda", ref, name, d, v, u }`: `id` = `ar-<id da tarefa>`, o mesmo que o Real usa (`idDoCusto` lá, `idDaTarefa` em `web/src/logic.js`), `ref` = id da tarefa (número), `name` = texto da tarefa (até 200), `d` = data da tarefa, `v` = custo em reais (0,01 a 9.999.999,99), sem `g` (o Real mostra em "Outros" até a pessoa escolher o grupo). **Tarefa com item em aberto:** muda só `v` (e o carimbo `u`); nunca cria outro. **Custo apagado:** o item em aberto sai de `items` e ganha marca em `del`. **Item já lançado (`entry`) ou "não gastei" (`skip`):** nunca é tocado. Nada além disso é escrito: nem outros itens, nem outros campos, nem outro documento | no Aranda: `web/src/data/real.js`, `aplicarCustos` e `enviarCustos` (testes em `web/src/data/real-custo.test.js`; roteiro `scripts/custo-na-rotina.cjs`). No Real: `commitPlan` usa o mesmo id e `umPorRef` (`web/src/logic.js`) deixa um item só por tarefa depois da mescla; o que o Real aceita e como mescla está travado em `web/src/calmo-c6.test.js` |
 
 Regras para quem lê `real_docs`:
 
@@ -253,9 +253,14 @@ Nada disto foi alterado nesta rodada. São decisões para o CEO.
    - *Custo digitado sem rede e mudado no Real antes do envio* (achado L2, corrigido no Aranda): vale o que foi mexido por
      último. O pedido leva a hora em que foi digitado (`at`) e o item e o valor que a pessoa via (`item`, `era`); o `u` do item
      passa a ser essa hora, não a do envio. Ex.: 45 às 10h sem rede, 60 no Real às 12h, envio às 14h: fica 60. Custo tirado no
-     Real às 12h não volta. Se no Real só mudou nome, dia ou grupo, o 45 vale. Limites: se o Aranda foi aberto sem rede e nunca
-     leu o plano, ele não sabe que item existia, e um custo tirado no Real nesse meio-tempo volta; e se o Real mudou o valor e
-     voltou ao que a pessoa via, vale o pedido.
+     Real às 12h não volta. Se no Real só mudou nome, dia ou grupo, o 45 vale. Limite: se o Real mudou o valor e
+     voltou ao que a pessoa via (30, 60 e 30 de novo), vale o pedido.
+   - *Custo posto nos dois apps sem um ter visto o outro* (F6-L1) *e custo tirado no Real que voltava no reenvio* (F6-L2): corrigidos
+     com o id fixo por tarefa. A mescla junta os dois em um, com o valor mexido por último, e a marca em `del` do id fixo barra o pedido
+     mais velho que ela, mesmo que o Aranda nunca tenha lido o item. Digitar de novo depois de ver que saiu vale. Item criado por
+     versão antiga (id sorteado) continua com o id que tem; se houver dois da mesma tarefa, o Real fica com um ao mesclar: o já
+     lançado ou "não gastei" responde pela tarefa, senão vale o mexido por último. Limite: custo com id sorteado, criado por versão antiga,
+     tirado no Real e com pedido na fila do Aranda que nunca viu esse item ainda pode voltar uma vez.
    - *Relógio do aparelho*: os carimbos `u` usam a hora do aparelho, como no Real. Aparelho com relógio atrasado pode
      perder para uma alteração mais antiga feita em outro aparelho no mesmo item (nunca perde item novo nem exclusão
      de item que o outro lado não mexeu depois).
