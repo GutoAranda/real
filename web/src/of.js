@@ -398,7 +398,30 @@ export function pergunta(estado, id, opts = {}) {
   if (!item) return null;
   if (item.fx || item.m === 'auto') return { item, m: item.m, sug: item.m === 'auto' ? { destino: item.a } : {} };
   const d = decidir({ ...estado, of: { ...of, fila: [item] } }, [linhaDe(item)], { today: opts.today, daFila: true })[0];
+  // Lançamento igual feito pelo dono DEPOIS de o item chegar (achado B3): quem já está na fila não é casado em silêncio; vira a pergunta "é o mesmo?".
+  if (d.destino === 'casa') return { item, m: 'dup', sug: { entries: [d.entry] } };
   return { item, m: d.destino === 'fila' ? d.m : item.m, sug: d.destino === 'fila' ? d.sug : { destino: d.destino } };
+}
+
+/**
+ * Atualiza as DÚVIDAS da fila com o que o dono lançou depois que elas chegaram (achado B3), sem lançar nem resolver nada:
+ * o item que agora tem um lançamento do dono de mesmo valor e data próxima passa a ser "possível duplicado" (`dup`), que
+ * fica fora da conta do Livre e pergunta "é o mesmo que você lançou?"; o `dup` cujo lançamento foi apagado volta à dúvida
+ * que seria. A tela chama depois de lançar à mão, importar arquivo, editar ou apagar um lançamento.
+ * Item fixado, item que espera aprovação e item a que o dono já respondeu "não é o mesmo" não mudam.
+ * Devolve o MESMO estado quando nada muda (dá para comparar por identidade).
+ */
+export function casarFila(estado, opts = {}) {
+  const of = docOf(estado.of), soltos = of.fila.filter((f) => !f.fx && f.m !== 'auto' && !f.nd);
+  if (!soltos.length) return estado;
+  const novo = new Map();
+  for (const d of decidir({ ...estado, of }, soltos.map(linhaDe).sort(ordem), { today: opts.today, daFila: true })) {
+    const f = soltos.find((x) => x.id === d.linha.of), m = d.destino === 'casa' ? 'dup' : d.destino === 'fila' ? d.m : f.m === 'dup' ? 'grupo' : f.m;
+    if (m === f.m || (m !== 'dup' && f.m !== 'dup')) continue; // só entra e sai de "possível duplicado"; as outras dúvidas ficam como estão
+    const { p, fi, ...resto } = f;
+    novo.set(f.id, { ...resto, m, ...(m === 'plano_valor' && d.sug?.plan ? { p: d.sug.plan } : {}), ...(m === 'fixa_valor' && d.sug?.id ? { fi: d.sug.id } : {}) });
+  }
+  return novo.size ? { ...estado, of: { ...of, fila: of.fila.map((f) => novo.get(f.id) || f) } } : estado;
 }
 
 /** Sai de "só observar": o primeiro lote aprovado entra de uma vez, e a automação fica ligada. */

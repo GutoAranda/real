@@ -8,7 +8,7 @@ import {
   dateRange, ymInRange, fileProblem, goalEta, goalDeposit, isDocId, waitingCopy, pendingElsewhere, TAB_COPY, tabCopy, tabCopies, leftByButton,
 } from './logic.js';
 import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames, classify } from './extrato.js';
-import { conferirResposta, receber, responder, desfazer, aprovar, pergunta, pedido, podeBuscar, filaNaSemana, entrouDesde, placar, arrumar, marcarDoBanco, JA_NO_BANCO, BUSCA_MS } from './of.js';
+import { conferirResposta, receber, responder, desfazer, aprovar, pergunta, pedido, podeBuscar, filaNaSemana, entrouDesde, placar, arrumar, marcarDoBanco, casarFila, JA_NO_BANCO, BUSCA_MS } from './of.js';
 import { livreComFila, aindaVaiCair, difPago, ordemFila, resumoAuto, cincoDatas, emDiaAte, problemas, chaveVence, lerErro, fraseErro, FALTA_LIGAR, mesclaOf, apagarDoBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
 import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv, conferirDoc, idTarefa } from './backup.js';
 import { IRMAOS } from './irmaos.js';
@@ -748,6 +748,7 @@ function commitEntry() {
   // Só agora, com o valor salvo, a tarefa é concluída no Aranda: abrir "Feito" e desistir não mexe na rotina.
   if (e.pid) { const p = planOf(e.pid); if (p) { p.entry = row.id; save('plan'); if (p.src === 'aranda' && !p.done && !p.gone) finishTodo(p.ref); } }
   if (row.plan === 'manga' && syncMarket()) save('plan'); // uma ida lançada (ou corrigida) muda o histórico: as previstas acompanham
+  ofRever(); // o que espera na fila do banco e é este mesmo gasto vira a pergunta "é o mesmo?", fora da conta do livre
   S.week = row.d; closeSheet(); toast(row.t === 'in' ? 'Entrada registrada.' : 'Gasto registrado.');
 }
 
@@ -890,7 +891,7 @@ function commitImport() {
   // learnAll junta o que foi aprendido (e cancela a marca de uma chave esquecida antes); tidyRules arruma o conjunto.
   c.rules = tidyRules(learnAll(c.rules, r.rules), { today: today() }); if (Object.keys(r.alias).length) c.fixAlias = tidyRules(learnAll(c.fixAlias, r.alias), { today: today(), alias: true });
   if (r.pay.length) S.fixed.items = payFixed(S.fixed.items, r.pay);
-  save('cfg', ...(r.pay.length ? ['fixed'] : []), ...[...yms].map((y) => `m-${y}`)); closeSheet();
+  save('cfg', ...(r.pay.length ? ['fixed'] : []), ...[...yms].map((y) => `m-${y}`)); ofRever(); closeSheet();
   const n = r.entries.length, k = r.pay.length;
   toast([n ? `${n} ${n === 1 ? 'lançamento importado' : 'lançamentos importados'}` : '', k ? `${k} ${k === 1 ? 'fixa marcada como paga' : 'fixas marcadas como pagas'}` : ''].filter(Boolean).join('\u00a0· ') || 'Nada a lançar.');
 }
@@ -987,6 +988,8 @@ function ofAdota(e) {
   if (!sameDoc(e.of, S.of)) { S.of = e.of; ids.push('of'); }
   save(...ids); return ids;
 }
+/** Depois de o dono lançar, editar ou apagar à mão (ou por arquivo): a fila revê quem virou possível duplicado (casarFila, em of.js). Devolve se mudou. */
+function ofRever() { if (!ofOn() || !(S.of.fila || []).length) return false; const e = casarFila(ofEstado(), { today: today() }); if (e.of === S.of) return false; S.of = e.of; save('of'); return true; }
 /** Retrato do que uma ação do banco pode mudar, para o Desfazer devolver igual. */
 const ofFoto = () => clone({ cfg: S.cfg, fixed: S.fixed, plan: S.plan, months: S.months, of: S.of });
 function ofVolta(f) {
@@ -1315,8 +1318,8 @@ const ACT = {
     const pair = r ? purchasePair([r.item], S.fixed.items, r.item).fixed : null; // compra parcelada: a parcela em Fixas sai junto
     const fx = pair ? takeOut(S.fixed.items, pair.id) : null, ids = [`m-${ym}`, 'plan', ...(fx ? ['fixed'] : [])];
     applyExt(!!S.ext.todos, !!S.ext.shop); // o planejado volta a valer: confere se a tarefa já foi feita no Aranda
-    save(...ids); closeSheet();
-    toast(fx ? 'Lançamento e parcelas apagados.' : 'Lançamento apagado.', undo(() => { putBack(month(ym).entries, r); S.plan.items.forEach((p) => { if (links.includes(p.id)) p.entry = e.id; }); if (fx) putBack(S.fixed.items, fx); syncMarket(); save(...ids); }));
+    save(...ids); ofRever(); closeSheet();
+    toast(fx ? 'Lançamento e parcelas apagados.' : 'Lançamento apagado.', undo(() => { putBack(month(ym).entries, r); S.plan.items.forEach((p) => { if (links.includes(p.id)) p.entry = e.id; }); if (fx) putBack(S.fixed.items, fx); syncMarket(); save(...ids); ofRever(); }));
   },
   newplan: () => openPlan(),
   cost: (d) => { const t = (S.ext.todos || []).find((x) => String(x.id) === d.id); if (t) openPlan({ ref: t.id, name: t.text, d: t.date < today() ? today() : t.date }); },

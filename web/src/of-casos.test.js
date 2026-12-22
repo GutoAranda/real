@@ -93,3 +93,37 @@ test('OF-C03 (B2): bordas: cada registro do banco casa com uma linha só; 4 dias
   assert.deepEqual(marcarDoBanco([r('2027-01-10', 50)], null).map((x) => [x.on, x.banco]), [[true, undefined]]);
   assert.deepEqual(marcarDoBanco(null, of), []);
 });
+
+/* ---------- OF-C04 (B3): a fila revê o que o dono lançou depois que o item chegou ---------- */
+
+test('OF-C04 (B3): item na fila + o mesmo gasto lançado depois pelo dono: a pergunta vira "é o mesmo?", sai do Livre e não entra duas vezes', async () => {
+  const { casarFila, pergunta } = await import('./of.js');
+  const e0 = roda(base(), [L('2027-01-19', 320, 'SHOW DE BOLA PNEUS', { id: uuid(7), ref: CARTAO })]).estado;
+  assert.deepEqual([e0.of.fila[0].m, filaNaSemana(e0.of, ...SEM).conferir], ['grupo', 320]);
+  assert.equal(casarFila(e0, { today: HOJE }), e0, 'sem lançamento novo, devolve o mesmo estado');
+  const comMao = { ...e0, entries: [{ id: 'mao1', d: '2027-01-19', v: 320, g: 'lazer', n: 'SHOW DE BOLA PNEUS', t: 'out', x: 1 }] };
+  // Mesmo antes de a tela chamar casarFila, a pergunta já não é "em que grupo entra?".
+  assert.deepEqual([pergunta(comMao, uuid(7), { today: HOJE }).m, pergunta(comMao, uuid(7), { today: HOJE }).sug.entries], ['dup', ['mao1']]);
+  const e = casarFila(comMao, { today: HOJE });
+  assert.equal(e.of.fila[0].m, 'dup');
+  assert.deepEqual(filaNaSemana(e.of, ...SEM), { conferir: 0, fora: 320, aprovar: 0, n: 1 }, 'os R$ 320,00 já estão no gasto: não descontam de novo');
+  assert.equal(conferirDoc('of', e.of).fora.length, 0);
+  const total = (x) => Math.round(x.entries.filter((y) => y.t !== 'in').reduce((a, y) => a + y.v, 0) * 100);
+  const mesmo = responder(e, uuid(7), { tipo: 'mesmo', entry: 'mao1' }, { today: HOJE, agora: 9 }).estado;
+  assert.deepEqual([total(mesmo), mesmo.entries.length, mesmo.entries[0].of, mesmo.of.fila.length], [32000, 1, uuid(7), 0], 'R$ 320,00 uma vez só');
+  // "Não, é outro gasto": aí sim volta a pergunta do grupo, e a resposta lança o segundo.
+  const outro = responder(e, uuid(7), { tipo: 'outro' }, { today: HOJE }).estado;
+  assert.deepEqual([outro.of.fila[0].m, outro.of.fila[0].nd, casarFila(outro, { today: HOJE })], ['grupo', 1, outro], 'respondido "é outro": não volta a ser duplicado');
+  // O dono apaga o lançamento à mão: o item volta a ser dúvida de grupo e a pesar no Livre.
+  const apagou = casarFila({ ...e, entries: [] }, { today: HOJE });
+  assert.deepEqual([apagou.of.fila[0].m, filaNaSemana(apagou.of, ...SEM).conferir], ['grupo', 320]);
+});
+
+test('OF-C04 (B3): item fixado e item que espera aprovação não mudam; valor diferente em 1 centavo ou 4 dias de distância não casa', async () => {
+  const { casarFila } = await import('./of.js');
+  const fila = [{ id: uuid(1), d: '2027-01-19', v: 50, t: 'out', n: 'A', m: 'desfeito', fx: 1, ref: '', tp: 'conta', st: 'ok' }, { id: uuid(2), d: '2027-01-19', v: 60, t: 'out', n: 'PADARIA EXEMPLO', m: 'auto', a: 'entra', ref: CARTAO, tp: 'cartao', st: 'ok' },
+    { id: uuid(3), d: '2027-01-19', v: 70, t: 'out', n: 'LOJA B', m: 'grupo', ref: CARTAO, tp: 'cartao', st: 'ok' }, { id: uuid(4), d: '2027-01-19', v: 80, t: 'out', n: 'LOJA C', m: 'grupo', ref: CARTAO, tp: 'cartao', st: 'ok' }];
+  const e = base({ entries: [50, 60, 70.01].map((v, i) => ({ id: `m${i}`, d: '2027-01-19', v, g: 'outros', n: '', t: 'out' })).concat({ id: 'm9', d: '2027-01-15', v: 80, g: 'outros', n: '', t: 'out' }) });
+  e.of.fila = fila;
+  assert.equal(casarFila(e, { today: HOJE }), e);
+});
