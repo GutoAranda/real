@@ -19,18 +19,19 @@ com o **Supabase** (mesmo projeto e mesma conta do Aranda e do Manga), na tabela
 ## O que faz
 
 - **Semana**: o livre da semana, quanto dá por dia, gasto por dia e por grupo, o que está reservado e o que
-  **vence nesta semana** (marque pago ali mesmo ou crie a tarefa "Pagar X" na Rotina do Aranda).
+  **vence nesta semana** (marque paga ali mesmo; tocar no nome leva à conta, em Contas).
 - **Planos**: atividades com custo planejado. O valor fica reservado na semana em que a atividade cai; ao marcar
   "Feito", o app pergunta quanto custou.
 - **Lançar**: gasto em dois toques (valor e grupo) ou entrada extra. Com **Parcelar em N vezes**, só a primeira
-  parcela sai da semana; as outras entram em Fixas. Se o gasto parece ser uma fixa do mês, o Real pergunta antes,
+  parcela sai da semana; as outras entram em Contas. Se o gasto parece ser uma conta do mês, o Real pergunta antes,
   para não contar o mesmo dinheiro duas vezes.
-- **Desfazer**: apagar lançamento, fixa, meta ou grupo pede confirmação na própria folha e pode ser desfeito.
+- **Desfazer**: apagar lançamento, conta, meta ou grupo pede confirmação na própria folha e pode ser desfeito.
 - **Cópia de segurança** (em Mês e ajustes): exportar tudo num arquivo, restaurar de um arquivo (com confirmação)
   e baixar os lançamentos em CSV.
 - **Extrato**: importa CSV ou OFX do banco para conferir o que faltou. O arquivo é lido no aparelho; só o que você
   confirma vira lançamento, e o que parece já lançado vem desmarcado. O grupo escolhido é lembrado.
-- **Fixas**: contas, assinaturas e parcelas (parcela N de M, quando termina, quanto falta), com "pago" por mês.
+- **Contas** (nos dados, `fixed`; no endereço, `#fixas`): contas, assinaturas e parcelas (parcela N de M, quando termina, quanto falta),
+  com "paga" por mês. Tocar na conta abre "Lembrar no Aranda" (cria a tarefa "Pagar X") e "Editar".
 - **Metas**: valor e prazo, ou valor por mês; quanto guardar e quando chega. Com prazo, a parcela do mês é o que
   falta dividido pelos meses até lá, arredondada para cima no centavo (R$ 1.000,00 em 3 meses = R$ 333,34), e a
   previsão é o próprio prazo: nunca passa dele. Com valor por mês, o mês atual conta na previsão só enquanto a
@@ -86,8 +87,8 @@ Em `todos`, o Real **nunca** apaga linha, nunca muda `text` nem `date` de tarefa
 para `false` e não escreve em `user_id`, `id` nem `created_at`. São três os momentos em que ele escreve:
 
 1. Planejar uma atividade com custo, com "Criar também como tarefa" marcado: cria a tarefa.
-2. Tocar em "+ Tarefa" numa fixa que vence na semana: cria a tarefa "Pagar X".
-3. Salvar o gasto de um planejado, tocar em "Não gastei" ou marcar a fixa como paga: `done: true` na tarefa ligada.
+2. Em Contas, tocar na conta e em "Lembrar no Aranda": cria a tarefa "Pagar X".
+3. Salvar o gasto de um planejado, tocar em "Não gastei" ou marcar a conta como paga: `done: true` na tarefa ligada.
    Desmarcar o "pago" depois não reabre a tarefa.
 
 **O campo de valor pago do Manga** (`spent`):

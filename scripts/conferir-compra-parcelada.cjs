@@ -29,13 +29,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.fill('#e-n', 'Geladeira da cozinha'); await page.click('form[data-f=entry] button[type=submit]'); await sleep(200);
   assert.ok((await linhas('[data-a=editentry]')).some((t) => t.includes('Geladeira da cozinha (1 de 3)') && t.includes('33,34')), 'lançamento renomeado, valor igual');
   await page.click('#side [data-a=go][data-v=fixas]'); await page.click('[data-a=fm][data-n="1"]');
-  assert.ok((await linhas('#main .li')).some((t) => t.includes('Geladeira da cozinha') && t.includes('2 de 3') && t.includes('33,33')), 'parcela renomeada em Fixas');
-  // 3) Em Fixas, valor e parcelas travados; apagar por lá leva o lançamento, e desfazer devolve os dois.
-  await page.click('[data-a=editfixed]:has-text("Geladeira da cozinha")');
+  assert.ok((await linhas('#main .rows li')).some((t) => t.includes('Geladeira da cozinha') && t.includes('2 de 3') && t.includes('R$ 34')), 'parcela renomeada em Contas');
+  // 3) Em Contas, valor e parcelas travados; apagar por lá leva o lançamento, e desfazer devolve os dois.
+  await page.click('[data-a=abreconta]:has-text("Geladeira da cozinha")'); await page.click('#main [data-a=editfixed]'); assert.equal(await page.inputValue('#f-v'), '33,33', 'o valor exato está na folha');
   assert.equal(await page.getAttribute('#f-v', 'readonly'), ''); assert.equal(await page.getAttribute('#f-q', 'readonly'), '');
   await page.click('[data-a=askdel]'); assert.match(await page.textContent('#sheet .confirm'), /o lançamento da 1ª parcela/);
   await page.click('[data-a=delfixed]'); await sleep(200);
-  assert.ok(!(await linhas('#main .li')).some((t) => t.includes('Geladeira')), 'parcela saiu');
+  assert.ok(!(await linhas('#main .rows li')).some((t) => t.includes('Geladeira')), 'parcela saiu');
   await page.click('#side [data-a=go][data-v=semana]');
   assert.ok(!(await linhas('[data-a=editentry]')).some((t) => t.includes('Geladeira')), 'lançamento saiu junto');
   // 4) Apagar pelo lançamento leva a parcela; desfazer devolve os dois.
@@ -44,8 +44,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.click('[data-a=editentry]:has-text("Geladeira fictícia (1 de 3)")'); await page.click('[data-a=askdel]'); await page.click('[data-a=delentry]'); await sleep(200);
   await page.click('#toast [data-a=toastact]'); await sleep(200);
   assert.ok((await linhas('[data-a=editentry]')).some((t) => t.includes('Geladeira fictícia (1 de 3)')), 'desfazer devolveu o lançamento');
-  await page.click('#side [data-a=go][data-v=fixas]'); // Fixas segue no mês seguinte, escolhido no passo 2
-  assert.ok((await linhas('#main .li')).some((t) => t.includes('Geladeira fictícia') && t.includes('2 de 3')), 'desfazer devolveu a parcela');
+  await page.click('#side [data-a=go][data-v=fixas]'); // Contas segue no mês seguinte, escolhido no passo 2
+  assert.ok((await linhas('#main .rows li')).some((t) => t.includes('Geladeira fictícia') && t.includes('2 de 3')), 'desfazer devolveu a parcela');
   assert.deepEqual(errs, [], 'sem erro de página');
   console.log('ok: compra parcelada consistente (travas, edição dos dois lados, apagar por qualquer lado, desfazer)');
   await browser.close();

@@ -223,7 +223,9 @@ test('R5-03a (achado 6): guardar pela folha e depois zerar o "Já guardado" devo
 });
 test('R5-03a: a folha Editar meta (app.js) grava o guardado por goalSetSaved, a partir da meta que está gravada', () => {
   const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
-  const corpo = app.slice(app.indexOf('function commitGoal('), app.indexOf('function openDeposit('));
+  // C4: a leitura dos campos passou para goalRow (serve também para dizer o efeito enquanto se digita); commitGoal grava o que ela devolve.
+  const corpo = app.slice(app.indexOf('function goalRow('), app.indexOf('function openDeposit('));
+  assert.match(corpo, /function commitGoal\(\) \{\s*const \{ row, tg, sv, pm \} = goalRow\(\)/);
   assert.match(corpo, /if \(was\) Object\.assign\(row, goalSetSaved\(was, row\.saved, today\(\)\)\)/);
   // Nenhum outro lugar do app escreve `saved` de meta fora de goalDeposit, goalSetSaved, closeWeek e reopenWeek.
   assert.equal((app.match(/saved: (?!0[,}]|r\.goal\.saved|sv\.v|\d)/g) || []).length, 0);

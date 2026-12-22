@@ -37,12 +37,12 @@ const CSV = [`${dd}/${mm}/${ano};Padaria Exemplo;-18,50`, `10/01/${ano - 1};Loja
     await page.click('#sheet [data-a=impgo]'); await page.waitForSelector('#toast:not([hidden])'); assert.match(T(await page.textContent('#toast')), /2 lançamentos importados/);
     // 3) Meta: depósito que passaria do teto é erro no campo; o guardado não muda.
     await page.goto(`http://localhost:${PORT}/?demo#metas`); await page.reload(); await page.waitForSelector('[data-a=deposit]');
-    const antes = T(await page.textContent('#main .stat'));
+    const antes = T(await page.textContent('#main .headline'));
     await page.click('[data-a=deposit]'); await page.fill('#d-v', '9.999.999,99'); await page.click('#sheet button[type=submit]');
     await page.waitForSelector('#sheet .ferr');
     assert.match(T(await page.textContent('#sheet .ferr')), /passaria de R\$ 9\.999\.999,99, o maior valor aceito\. Cabem mais R\$ 9\.996\.599,99\./);
     await page.screenshot({ path: path.join(shots, `r3-meta-teto-${nome}-${tema}.png`) });
-    await page.keyboard.press('Escape'); assert.equal(T(await page.textContent('#main .stat')), antes, 'o guardado não foi alterado');
+    await page.keyboard.press('Escape'); assert.equal(T(await page.textContent('#main .headline')), antes, 'o guardado não foi alterado');
     assert.deepEqual(errs, [], 'sem erro de página');
     console.log(`ok  ${nome} ${tema}`);
     await ctx.close();

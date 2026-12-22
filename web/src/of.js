@@ -788,7 +788,7 @@ export function apagadoPeloDono(of, e, { agora = 0, desfaz = false } = {}) {
 /** O que o banco já disse de uma linha do arquivo: por que ela vem desmarcada (texto nosso, sem nada vindo de fora). */
 export const JA_NO_BANCO = {
   tr: 'o banco já trouxe: transferência entre contas suas, não é gasto', fa: 'o banco já trouxe: pagamento de fatura, não é gasto', ig: 'o banco já trouxe e você disse que não conta',
-  ec: 'o banco já trouxe: compra estornada', fx: 'o banco já trouxe e marcou uma fixa como paga', rd: 'o banco já trouxe: rendimento', es: 'o banco já trouxe: estorno', sal: 'o banco já trouxe: renda do mês',
+  ec: 'o banco já trouxe: compra estornada', fx: 'o banco já trouxe e marcou uma conta como paga', rd: 'o banco já trouxe: rendimento', es: 'o banco já trouxe: estorno', sal: 'o banco já trouxe: renda do mês',
   fila: 'o banco já trouxe e está na fila: responda lá', auto: 'o banco já trouxe e espera a sua aprovação',
 };
 const SO_ENTRADA = ['rd', 'es', 'sal'], SO_SAIDA = ['ec', 'fx'];

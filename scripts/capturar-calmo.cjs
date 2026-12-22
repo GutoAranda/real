@@ -1,5 +1,5 @@
-// C3 (rodada "calmo"): Semana, as telas de dentro dela e Lançar no APP REAL (demonstração), em 390, 820 e 1280 px, claro e escuro.
-// Uso: npm run build && npx vite preview web --port 4517 &   e depois:  node scripts/capturar-calmo.cjs 4517 [--antes PORTA] [--so 03,17]
+// C3 e C4 (rodada "calmo"): Semana, as telas de dentro dela e Lançar; com --c4, Contas, Planos, Metas e primeiro uso; no APP REAL (demonstração), em 390, 820 e 1280 px, claro e escuro.
+// Uso: npm run build && npx vite preview web --port 4517 &   e depois:  node scripts/capturar-calmo.cjs 4517 [--antes PORTA] [--so 03,17] [--c4]
 //   --antes PORTA: outra porta servindo o app de antes da mudança; grava também a folha "antes e depois".
 // FALHA (saída 1) se houver: erro no console, tela mais larga que a janela, texto cortado ou abaixo de 4,5:1, "R$" que se separa do
 // número, alvo menor que 44 px, vizinhos sobrepostos, algo fixo por cima de valor ou botão (no topo e no fim da rolagem), botão da
@@ -8,7 +8,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs'); const path = require('path'); const { execSync } = require('child_process');
 const av = process.argv.slice(2), arg = (n) => { const i = av.indexOf(n); return i < 0 ? '' : av[i + 1] || ''; };
-const PORT = /^\d+$/.test(av[0] || '') ? av[0] : '4517', ANTES = arg('--antes'), SO = arg('--so') ? arg('--so').split(',') : null;
+const PORT = /^\d+$/.test(av[0] || '') ? av[0] : '4517', ANTES = arg('--antes'), SO = arg('--so') ? arg('--so').split(',') : null, C4 = av.includes('--c4'), ORD = C4 ? 'c4' : 'c3';
 const ROOT = path.join(__dirname, '..'), SHOTS = path.join(ROOT, 'shots', 'calmo-app'), OUT = path.join(ROOT, 'entregas', 'calmo', 'frontend');
 fs.mkdirSync(SHOTS, { recursive: true }); fs.mkdirSync(path.join(OUT, 'folhas'), { recursive: true });
 const git = (c) => execSync(`git ${c}`, { cwd: ROOT }).toString().trim();
@@ -28,6 +28,11 @@ const teclado = async (p) => { await p.evaluate(() => { const vv = window.visual
 const seq = (...f) => async (p, s) => { for (const x of f) await x(p, s); };
 const ESTOUROU = docs(3100, [E(21, 750.4)]);
 const PLANO = { id: 'p1', src: 'livre', name: 'Almoço de sábado', d: '2026-12-19', v: 60, g: 'comida' }, PLANO2 = { id: 'p2', src: 'livre', name: 'Lavar o carro', d: '2026-12-21', v: 40, g: 'transporte' };
+const conta = async (p) => { await p.fill('#f-n', 'Plano de saúde'); await p.fill('#f-v', '320'); await p.fill('#f-d', '15'); };
+const meta = async (p) => { await p.fill('#g-n', 'Bicicleta nova'); await p.fill('#g-t', '1800'); await p.fill('#g-p', '150'); };
+const F = (id, name, v, day, x = {}) => ({ id, kind: 'conta', name, v, day, first: '', paid: {}, ...x }), M = (id, name, target, saved, x = {}) => ({ id, name, target, saved, pm: 0, due: '', log: [], ...x });
+const CONTAS = { ...docs(3100, []), fixed: { items: [F('a', L60, 123456.78, 15), F('b', 'Internet', 99.9, 21), F('c', 'Luz', 80.4, 22), F('d', 'Celular', 45.5, 23, { task: { '2026-12': 7 } }), F('e', 'Geladeira', 150.33, 31, { kind: 'parcela', n: 10, first: '2026-10' }), F('g', 'Aluguel', 1200, 5, { paid: { '2026-12': '2026-12-05' }, pv: { '2026-12': 1255.4 } })] } };
+const METAS = [M('a', L60, 999999, 123456.78, { pm: 350.5 }), M('b', 'Fone novo', 300, 300, { log: [{ d: '2026-12-03', v: 50 }] }), M('c', 'Curso', 2000, 0, { off: true, pm: 100 }), M('d', 'Casa', 9000000, 10, { pm: 10 }), M('e', 'Presente', 200, 20), M('f', 'Viagem', 2500, 1250, { due: '2027-06-30', pm: 100 })];
 // [nome, endereço, passos, legenda, opções { folha, so (tamanhos), hora, antes }]
 const TELAS = [
   ['01-semana', 'demo#semana', null, 'Semana (demonstração)', { antes: 1 }],
@@ -62,11 +67,41 @@ const TELAS = [
   ['30-pouco', 'demo#semana', cru(docs(3100, [E(21, 699.6)])), 'Sobra menos de R$ 1'],
   ['31-zero', 'demo#semana', cru(docs(3100, [E(21, 700)])), 'Não sobra nada, nada passou'],
   ['32-mudar-dia', 'demo#semana', seq(cru(docs(3100, [E(21, 200)], {}, [PLANO])), toca('[data-a="pday"]')), 'Mudar o dia do plano', { folha: 1 }],
-  ['33-primeiro-uso', 'demo=vazio#semana', null, 'Primeiro uso (a C4 refaz)'],
-  ['34-planos', 'demo#planos', null, 'Planos (cores novas; a C4 refaz)'],
-  ['35-mes', 'demo#mes', null, 'Mês (cores novas; a C4 refaz)'],
+  ['35-mes', 'demo#mes', null, 'Mês (só o nome Contas e os centavos)'],
   ['36-banco-tela', 'demo=1&banco=ligado#banco', null, 'Do banco (provisório; a C5 refaz)'],
-].filter(([n]) => !SO || SO.includes(n.slice(0, 2)));
+  // ---- ordem C4: Contas, Planos, Metas e primeiro uso ----
+  ['40-contas', 'demo#fixas', null, 'Contas do mês', { antes: 1 }],
+  ['41-conta-tocada', 'demo#fixas', toca('#c-falta [data-a="abreconta"]'), 'Tocar na conta: Lembrar no Aranda e Editar'],
+  ['42-pagas', 'demo#fixas', toca('[data-a="pagas"]', '#c-pagas [data-a="abreconta"]'), 'Já pagas, com uma aberta'],
+  ['43-contas-atraso', 'demo#fixas', cru(CONTAS), 'Vencida, 60 letras, seis dígitos, centavos'],
+  ['44-contas-mes-que-vem', 'demo#fixas', toca('[data-a="fm"][data-n="1"]'), 'Contas de outro mês'],
+  ['45-contas-vazio', 'demo#fixas', cru(docs(3100, [])), 'Contas: vazio'],
+  ['46-todas', 'demo#fixas', toca('[data-a="allfixed"]'), 'Ver todas as contas', { folha: 1 }],
+  ['47-nova-conta', 'demo#fixas', seq(toca('[data-a="newfixed"]'), conta), 'Nova conta', { folha: 1, antes: 1 }],
+  ['48-nova-parcelada', 'demo#fixas', seq(toca('[data-a="newfixed"]', '[data-a="fkind"][data-k="parcela"]'), conta, (p) => p.fill('#f-q', '10')), 'Nova conta com parcelas', { folha: 1 }],
+  ['49-nova-conta-erro', 'demo#fixas', seq(toca('[data-a="newfixed"]'), (p) => p.fill('#f-d', '32'), toca('#sheet [type="submit"]')), 'Nova conta: erro', { folha: 1 }],
+  ['50-nova-conta-opcoes', 'demo#fixas', toca('[data-a="newfixed"]', '#sheet summary'), 'Nova conta: mais opções', { folha: 1 }],
+  ['51-editar-conta', 'demo#fixas', toca('#c-falta [data-a="abreconta"]', '[data-a="editfixed"]', '#sheet summary'), 'Editar conta', { folha: 1 }],
+  ['52-planos', 'demo#planos', null, 'Planos', { antes: 1 }],
+  ['53-planos-vencido', 'demo#planos', cru(docs(3100, [E(21, 200)], {}, [{ ...PLANO, name: L60 }, PLANO2, { id: 'p3', src: 'livre', name: 'Cinema', d: '2026-12-26', v: 45.5, g: 'comida' }, { id: 'p4', src: 'livre', name: 'Presente', d: '2026-12-30', v: 123456, g: 'comida' }])), 'Planos vencidos, 60 letras e seis dígitos'],
+  ['54-planos-abertos', 'demo#planos', toca('[data-a="todos"]', '[data-a="mercado"]'), 'Tarefas do Aranda e ida ao mercado abertas'],
+  ['55-planos-vazio', 'demo=vazio#planos', null, 'Planos: vazio'],
+  ['70-novo-plano', 'demo#planos', toca('[data-a="newplan"]'), 'Novo plano', { folha: 1, antes: 1 }],
+  ['56-metas', 'demo#metas', null, 'Metas', { antes: 1 }],
+  ['57-meta-opcoes', 'demo#metas', toca('[data-a="abremeta"]'), 'Meta: mais opções'],
+  ['58-metas-estados', 'demo#metas', cru({ ...docs(3100, []), goals: { items: METAS } }), 'Alcançada, pausada, longe, sem ritmo, prazo, 60 letras'],
+  ['59-metas-vazio', 'demo#metas', cru(docs(3100, [])), 'Metas: vazio'],
+  ['60-nova-meta', 'demo#metas', seq(toca('[data-a="newgoal"]'), meta), 'Nova meta', { folha: 1, antes: 1 }],
+  ['61-nova-meta-erro', 'demo#metas', seq(toca('[data-a="newgoal"]'), meta, (p) => p.fill('#g-p', ''), toca('#sheet [type="submit"]')), 'Nova meta: erro', { folha: 1 }],
+  ['62-editar-meta', 'demo#metas', toca('[data-a="abremeta"]', '[data-a="editgoal"]'), 'Editar meta', { folha: 1 }],
+  ['63-guardar', 'demo#metas', toca('[data-a="deposit"]'), 'Guardar na meta', { folha: 1 }],
+  ['64-primeiro-uso', 'demo=vazio#semana', null, 'Primeiro uso', { antes: 1 }],
+  ['65-primeiro-erro', 'demo=vazio#semana', toca('.first [type="submit"]'), 'Primeiro uso: erro'],
+  ['66-primeiro-depois', 'demo=vazio#semana', seq((p) => p.fill('#pr-v', '3100'), toca('.first [type="submit"]')), 'Depois de Continuar'],
+  ['67-vencem', 'demo#vencem', null, 'Contas que vencem (sem + Tarefa)', { antes: 1 }],
+  ['68-mes', 'demo#mes', null, 'Mês: nome Contas e sem centavos', { antes: 1 }],
+  ['69-renda', 'demo#mes', toca('[data-a="income"]'), 'Renda do mês', { folha: 1 }],
+].filter(([n]) => (SO ? SO.includes(n.slice(0, 2)) : C4 === n >= '40'));
 
 // ---- conferência dentro da página ----
 function conferir(calmo) {
@@ -118,7 +153,7 @@ function conferir(calmo) {
       await p.goto(`http://localhost:${porta}/?${q}`); await p.waitForSelector('#main h1', { state: 'attached' }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(q.includes('banco') ? 900 : 350);
       if (faz) await faz(p, size); if (await p.locator('#toast:not([hidden])').count()) { await p.clock.fastForward(15000); await p.waitForSelector('#toast[hidden]', { state: 'attached', timeout: 9000 }); }
       await p.waitForTimeout(200);
-      if (confere) { const r = await p.evaluate(conferir, !/^3[3456]/.test(nome)); r.P.forEach((x) => falhas.push(`${onde}: ${x}`)); medidas[onde] = { ...r.med, pior: r.pior, piorEm: r.piorEm }; for (const m of r.marc) { const k = `${th} | ${m.q}`; if (!marcados[k] || m.texto < marcados[k].texto) marcados[k] = m; } }
+      if (confere) { const r = await p.evaluate(conferir, !/^(3[56]|68)/.test(nome)); r.P.forEach((x) => falhas.push(`${onde}: ${x}`)); medidas[onde] = { ...r.med, pior: r.pior, piorEm: r.piorEm }; for (const m of r.marc) { const k = `${th} | ${m.q}`; if (!marcados[k] || m.texto < marcados[k].texto) marcados[k] = m; } }
       const alt = o.folha ? h : Math.max(h, await p.evaluate(() => document.documentElement.scrollHeight)); if (alt !== h) { await p.setViewportSize({ width: w, height: alt }); await p.waitForTimeout(80); }
       await p.screenshot({ path: path.join(SHOTS, `${pref}${size}-${th}-${nome}.png`) }); capturas++;
     } catch (e) { falhas.push(`${onde}${confere ? '' : ' (antes)'}: não chegou à tela: ${e.message.split('\n')[0]}`); }
@@ -135,12 +170,12 @@ function conferir(calmo) {
     await p.screenshot({ path: path.join(OUT, 'folhas', nome), fullPage: true, type: 'jpeg', quality: 80 }); folhas.push(nome);
   };
   if (!SO) for (const size of Object.keys(SIZES)) for (const th of ['claro', 'escuro']) { const [por, col, lw] = POR[size], ts = TELAS.filter((t) => cabe(t, size));
-    for (let i = 0, k = 1; i < ts.length; i += por, k++) await folha(`c3-${size}-${th}-${k}.jpg`, `C3 app real · ${SIZES[size][0]} px · ${th} · ${k}`, col, lw, ts.slice(i, i + por).map((t) => [`${size}-${th}-${t[0]}.png`, `<b>${t[0]}</b><br>${t[3]}`]), th === 'escuro');
-    if (ANTES) await folha(`c3-antes-depois-${size}-${th}.jpg`, `C3 antes e depois · ${SIZES[size][0]} px · ${th}`, size === 'pc' ? 4 : 8, { cel: 230, tab: 260, pc: 440 }[size], TELAS.filter((t) => t[4]?.antes).flatMap((t) => [[`antes-${size}-${th}-${t[0]}.png`, `<b>ANTES</b><br>${t[3]}`], [`${size}-${th}-${t[0]}.png`, `<b>DEPOIS</b><br>${t[3]}`]]), th === 'escuro'); }
+    for (let i = 0, k = 1; i < ts.length; i += por, k++) await folha(`${ORD}-${size}-${th}-${k}.jpg`, `${ORD.toUpperCase()} app real · ${SIZES[size][0]} px · ${th} · ${k}`, col, lw, ts.slice(i, i + por).map((t) => [`${size}-${th}-${t[0]}.png`, `<b>${t[0]}</b><br>${t[3]}`]), th === 'escuro');
+    if (ANTES) await folha(`${ORD}-antes-depois-${size}-${th}.jpg`, `${ORD.toUpperCase()} antes e depois · ${SIZES[size][0]} px · ${th}`, size === 'pc' ? 4 : 8, { cel: 230, tab: 260, pc: 440 }[size], TELAS.filter((t) => t[4]?.antes).flatMap((t) => [[`antes-${size}-${th}-${t[0]}.png`, `<b>ANTES</b><br>${t[3]}`], [`${size}-${th}-${t[0]}.png`, `<b>DEPOIS</b><br>${t[3]}`]]), th === 'escuro'); }
   fs.rmSync(path.join(SHOTS, '_folha.html'), { force: true }); await b.close();
   const linhas = Object.entries(medidas).sort(([a], [z]) => (a < z ? -1 : 1)).map(([k, m]) => `  ${k}: ${m.limite != null ? `botão de salvar termina em ${m.botao} px, limite ${m.limite} px, cobertos ${m.fim}` : `fixos [${m.fixos.join(', ')}] por cima de valor ou botão: topo ${m.topo}, fim ${m.fim}`} · pior contraste ${m.pior}:1`);
   const txt = [`capturar-calmo.cjs · commit ${COMMIT}${SUJO ? ' (com alterações não commitadas em web/)' : ''} · ${new Date().toISOString()}`, `${capturas} capturas · ${folhas.length} folhas de contato em entregas/calmo/frontend/folhas/`, falhas.length ? `FALHAS (${falhas.length}):` : 'FALHAS: nenhuma', ...falhas.map((f) => '  ' + f), '', 'Contraste do estado marcado (texto: mínimo 4,5 · marca contra o fundo em volta: mínimo 3):', ...Object.entries(marcados).sort().map(([k, m]) => `  ${k}: texto ${m.texto}:1${m.marca != null ? `, marca ${m.marca}:1` : ''}`), '', 'Sobreposição, por tela:', ...linhas].join('\n');
-  if (!SO) fs.writeFileSync(path.join(OUT, `capturar-calmo-${COMMIT}${SUJO ? '-sujo' : ''}.txt`), txt + '\n');
+  if (!SO) fs.writeFileSync(path.join(OUT, `capturar-calmo-${C4 ? 'c4-' : ''}${COMMIT}${SUJO ? '-sujo' : ''}.txt`), txt + '\n');
   console.log(txt.split('\n').slice(0, 2).join('\n')); console.log(falhas.length ? `FALHOU: ${falhas.length}\n${[...new Set(falhas.map((f) => f.replace(/^(cel|tab|pc) (claro|escuro) /, '')))].slice(0, 60).join('\n')}` : 'PASSOU: nenhuma falha'); console.log(Object.entries(marcados).sort().map(([k, m]) => `${k}: ${m.texto} / ${m.marca}`).join('\n'));
   process.exit(falhas.length ? 1 : 0);
 })().catch((e) => { console.error('FALHOU:', e.message); process.exit(1); });

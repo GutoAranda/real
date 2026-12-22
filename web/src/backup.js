@@ -51,15 +51,15 @@ const ITEM = {
     !idValido(g.id) && 'grupo com id fora do formato', !texto(g.name, 60) && 'grupo com nome longo demais ou que não é texto',
     !ou(g.c, (c) => CORES.includes(c)) && 'grupo com cor desconhecida'),
   fixa: (f) => primeiro(
-    !idValido(f.id) && 'fixa com id fora do formato', !KINDS.includes(f.kind) && 'fixa de tipo desconhecido',
-    !ou(f.name, texto) && 'fixa com nome longo demais ou que não é texto', !valor(f.v) && 'fixa com valor que não é número ou fora da faixa',
-    !ou(f.day, (d) => num(d, 1, 31)) && 'fixa com dia de vencimento fora de 1 a 31',
-    !ou(f.first, (m) => m === '' || isYm(m)) && 'fixa com mês de início que não é AAAA-MM', !ou(f.end, (m) => m === '' || isYm(m)) && 'fixa com mês de fim que não é AAAA-MM',
+    !idValido(f.id) && 'conta com id fora do formato', !KINDS.includes(f.kind) && 'conta de tipo desconhecido',
+    !ou(f.name, texto) && 'conta com nome longo demais ou que não é texto', !valor(f.v) && 'conta com valor que não é número ou fora da faixa',
+    !ou(f.day, (d) => num(d, 1, 31)) && 'conta com dia de vencimento fora de 1 a 31',
+    !ou(f.first, (m) => m === '' || isYm(m)) && 'conta com mês de início que não é AAAA-MM', !ou(f.end, (m) => m === '' || isYm(m)) && 'conta com mês de fim que não é AAAA-MM',
     f.kind === 'parcela' && !ou(f.n, (n) => num(n, 1, 420)) && 'parcela com número de parcelas fora de 1 a 420',
-    f.kind !== 'parcela' && !ou(f.n, (n) => num(n, 0, 420)) && 'fixa com número de parcelas fora da faixa',
+    f.kind !== 'parcela' && !ou(f.n, (n) => num(n, 0, 420)) && 'conta com número de parcelas fora da faixa',
     !ou(f.total, valor) && 'parcela com total que não é número', !ou(f.v1, valor) && 'parcela com primeira parcela que não é número',
-    historia(f, 'fixa'), !ou(f.buy, idValido) && 'parcela com id de compra fora do formato',
-    mapa(f.paid, isYm, isDate, 'fixa com "pago"'), mapa(f.pv, isYm, valor, 'fixa com valor pago'), mapa(f.pf, isYm, isDate, 'fixa com o dia em que o valor pago chegou'), mapa(f.task, isYm, idTarefa, 'fixa com tarefa')),
+    historia(f, 'conta'), !ou(f.buy, idValido) && 'parcela com id de compra fora do formato',
+    mapa(f.paid, isYm, isDate, 'conta com "pago"'), mapa(f.pv, isYm, valor, 'conta com valor pago'), mapa(f.pf, isYm, isDate, 'conta com o dia em que o valor pago chegou'), mapa(f.task, isYm, idTarefa, 'conta com tarefa')),
   meta: (g) => primeiro(
     !idValido(g.id) && 'meta com id fora do formato', !ou(g.name, texto) && 'meta com nome longo demais ou que não é texto',
     historia(g, 'meta'), !valor(g.target) && 'meta com valor que não é número ou fora da faixa', !ou(g.saved, valor) && 'meta com "já guardado" que não é número ou é negativo',
@@ -91,7 +91,7 @@ const ITEM = {
     !((falta(f.pn) && falta(f.pd)) || (Number.isInteger(f.pn) && Number.isInteger(f.pd) && f.pn >= 1 && f.pd >= 2 && f.pn <= f.pd && f.pd <= 420)) && 'item da fila com parcela fora do formato',
     ['meu', 'amb', 'fx', 'nd'].some((k) => !ou(f[k], um)) && 'item da fila com marca fora do formato',
     !ou(f.a, (a) => DESTINOS_AUTO.includes(a)) && 'item da fila com destino desconhecido', !ou(f.p, idValido) && 'item da fila ligado a um planejado fora do formato',
-    !ou(f.fi, idValido) && 'item da fila ligado a uma fixa fora do formato',
+    !ou(f.fi, idValido) && 'item da fila ligado a uma conta fora do formato',
     !ou(f.rs, (r) => f.m === 'auto' && respostaOk(r)) && 'item da fila com resposta guardada fora do formato'),
 };
 const REF12 = /^[0-9a-f]{12}$/, ISO_MS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -121,7 +121,7 @@ const CAMPOS_CFG = [
 ];
 const MAPAS_CFG = [
   ['rules', chaveRegra, (v) => v === null || idValido(v), 'a lista de grupos lembrados'],
-  ['fixAlias', chaveRegra, (v) => v === null || idValido(v), 'a lista de fixas lembradas'],
+  ['fixAlias', chaveRegra, (v) => v === null || idValido(v), 'a lista de contas lembradas'],
   ['closes', isDate, fechamento, 'a lista de semanas fechadas'],
   ['over', isDate, (v) => v === null || FIX_TO.includes(v), 'a lista de escolhas das semanas que passaram do valor'],
 ];
