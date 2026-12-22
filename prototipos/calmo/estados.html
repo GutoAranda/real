@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo calmo: estados dos controles</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<!-- Folha de estados: normal, foco, desativado, erro, texto longo (nome de 60 letras) e valor de 6 dígitos. &tema=dark -->
+<div id="app">
+  <main id="main">
+    <div class="headline"><h1>Estados</h1><p>Como cada controle fica em foco, desativado e com erro.</p></div>
+    <section class="card demo">
+      <div><p class="cap">Botão principal: normal, em foco, desativado</p><div class="rowd"><button class="btn pri">Salvar</button><button class="btn pri is-focus">Salvar</button><button class="btn pri dis" disabled>Salvar</button></div></div>
+      <div><p class="cap">Botão comum e botão discreto: normal, em foco, desativado</p><div class="rowd"><button class="btn">Editar</button><button class="btn is-focus">Editar</button><button class="btn dis" disabled>Editar</button><button class="btn ghost">Agora não</button><button class="btn ghost is-focus">Agora não</button></div></div>
+      <div><p class="cap">Grupo: normal, escolhido, em foco, desativado</p><div class="rowd"><span class="chip">Mercado</span><span class="chip on">Mercado</span><span class="chip is-focus">Mercado</span><span class="chip dis">Mercado</span></div></div>
+      <div><p class="cap">Bolinha de marcar: vazia, marcada, em foco, desativada</p><div class="rowd"><span class="chk"></span><span class="chk on"></span><span class="chk is-focus"></span><span class="chk dis"></span></div></div>
+    </section>
+    <section class="card">
+      <label class="f"><span>Campo vazio</span><span class="inp"><span class="ph">Ex.: Internet</span></span></label>
+      <label class="f"><span>Campo em foco</span><span class="inp is-focus">Plano de saúde</span></label>
+      <label class="f"><span>Campo com erro</span><span class="inp err"><small>R$</small>0,00</span><span class="msg-err">Digite um valor maior que zero.</span></label>
+      <label class="f" style="margin-bottom:0"><span>Campo travado</span><span class="inp dis"><small>R$</small>335,00</span><span class="small muted" style="margin-top:6px">Compra parcelada: o valor não muda depois de lançada.</span></label>
+    </section>
+    <div class="note"><b>Não deu para salvar agora.</b> O que você digitou continua aqui neste aparelho. O Real tenta de novo sozinho quando a internet voltar.</div>
+    <div class="sec"><h2>Texto longo e valor grande</h2></div>
+    <section class="card">
+      <ul class="rows" style="margin:-6px 0">
+        <li><button class="chk" role="checkbox" aria-checked="false" aria-label="Marcar como paga"></button><span class="nm">Mensalidade da pós-graduação em gestão de projetos sustentáveis<span class="s">quinta, 24 · 7 de 10</span></span><span class="num">R$ 123.456</span></li>
+        <li><button class="chk" role="checkbox" aria-checked="false" aria-label="Marcar como paga"></button><span class="nm">Luz<span class="s">dia 28</span></span><span class="num">R$ 9</span></li>
+      </ul>
+    </section>
+    <section class="card goal">
+      <p class="t">Entrada do apartamento na planta com a reforma da cozinha junto</p>
+      <p class="v"><small>R$</small>123.456</p>
+      <div class="bar"><i style="width:41%"></i></div>
+      <p class="small muted">de R$ 300.000 · R$ 2.500 por mês · previsto para novembro de 2032</p>
+      <div class="row"><button class="btn pri sm">Guardar</button><button class="dots" aria-label="Mais opções" data-ic="dots"></button></div>
+    </section>
+    <section class="card">
+      <div class="sum"><span>Dinheiro da semana</span><span class="num">R$ 250.000,00</span><span>Você já gastou</span><span class="num">R$ 26.543,22</span><span>Separado para 3 planos</span><span class="num">R$ 100.000,00</span><span class="tot">Sobram</span><span class="num tot">R$ 123.456,78</span></div>
+    </section>
+    <p class="proto">Protótipo com dados fictícios. Nada é salvo.</p>
+  </main>
+  <nav id="nav" aria-label="Áreas do app"></nav>
+</div>
+<script src="proto.js"></script><script>shell();</script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo calmo: Do banco</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<!-- Do banco no visual calmo, com lista curta (3 linhas e "Ver os outros").
+     Estados: do-banco.html · ?abrir=p2 (linha aberta) · ?mostrar=todos · ?feito=p2:mercado (respondido; a confirmação com "Desfazer" fica dentro do cartão, nada flutua) · ?e=vazio (tudo conferido) · &tema=dark
+     Hoje é terça, 22/12; o banco está contado até segunda, 21/12. Gasto de domingo e de segunda leva "confira o dia". Sem cartão de crédito. -->
+<div id="app">
+  <main id="main">
+    <a class="back" href="semana.html?e=banco" data-back="Semana"></a>
+    <div class="headline">
+      <h1>Do banco</h1>
+      <p>O banco está contado até segunda, 21/12. O de hoje chega amanhã.</p>
+    </div>
+    <div class="sec"><h2>Falta você</h2><span id="n-falta">5</span></div>
+    <section class="card">
+      <p class="small muted" id="lead-falta">O Real não soube o grupo destes. Toque e escolha.</p>
+      <p class="okline" id="tudo" hidden>Tudo conferido. Nada pendente do banco.</p>
+      <div class="doneline" id="feito" role="status" hidden></div>
+      <ul class="rows" id="l-falta"></ul>
+      <button class="morebtn" id="mais-f"></button>
+    </section>
+    <div class="sec"><h2>Entrou sozinho</h2><span id="n-auto">23</span></div>
+    <section class="card">
+      <p class="small muted">Já está na semana. Toque se o grupo ou o dia estiver errado.</p>
+      <ul class="rows" id="l-auto"></ul>
+      <button class="morebtn" id="mais-a"></button>
+    </section>
+    <a class="later" href="ajustes.html" data-k style="margin-top:0">Banco Exemplo: conexão e ajustes <span class="chev" data-ic="chev"></span></a>
+    <p class="proto">Protótipo com dados fictícios. Nada é salvo.</p>
+  </main>
+  <nav id="nav" aria-label="Áreas do app"></nav>
+</div>
+<script src="proto.js"></script>
+<script>
+  const GR = [['mercado', 'Mercado'], ['fora', 'Comer fora'], ['transporte', 'Transporte'], ['casa', 'Casa'], ['saude', 'Saúde'], ['compras', 'Compras'], ['lazer', 'Lazer'], ['outros', 'Outros']];
+  const G = Object.fromEntries(GR);
+  // dia = dia de dezembro de 2026. Origem: 'débito' ou 'Pix' (o dono não usa cartão de crédito).
+  const AUTO = [
+    ['a1', 'PADARIA EXEMPLO', 8.9, 21, 'débito', 'fora'], ['a3', 'POSTO EXEMPLO', 120, 21, 'débito', 'transporte'],
+    ['a4', 'APP TRANSPORTE EXEMPLO', 31.2, 21, 'débito', 'transporte'], ['a2', 'SUPERMERCADO EXEMPLO', 142.37, 20, 'débito', 'mercado'],
+    ['a5', 'LOJA ESPORTE EXEMPLO', 130, 20, 'débito', 'compras'], ['a6', 'RENDIMENTO POUPANCA', -3.21, 19, 'conta', 'entrada'],
+    ['a7', 'FARMACIA EXEMPLO', 89.5, 18, 'débito', 'saude'], ['a8', 'RESTAURANTE EXEMPLO', 64, 18, 'débito', 'fora'],
+    ['a9', 'CINEMA EXEMPLO', 44, 17, 'débito', 'lazer'], ['a10', 'SUPERMERCADO EXEMPLO', 211.08, 16, 'débito', 'mercado'],
+    ['a11', 'APP TRANSPORTE EXEMPLO', 18.4, 16, 'débito', 'transporte'], ['a12', 'PADARIA EXEMPLO', 12.5, 15, 'débito', 'fora'],
+    ['a13', 'MATERIAL CONSTRUCAO EXEMPLO', 76.9, 14, 'débito', 'casa'], ['a14', 'LANCHONETE EXEMPLO', 27, 13, 'débito', 'fora'],
+    ['a15', 'FEIRA EXEMPLO', 38, 12, 'Pix', 'mercado'], ['a16', 'POSTO EXEMPLO', 100, 11, 'débito', 'transporte'],
+    ['a17', 'LIVRARIA EXEMPLO', 59.9, 10, 'débito', 'lazer'], ['a18', 'PADARIA EXEMPLO', 9.75, 9, 'débito', 'fora'],
+    ['a19', 'SUPERMERCADO EXEMPLO', 187.6, 9, 'débito', 'mercado'], ['a20', 'FARMACIA EXEMPLO', 22.3, 8, 'débito', 'saude'],
+    ['a21', 'APP TRANSPORTE EXEMPLO', 24.1, 7, 'débito', 'transporte'], ['a22', 'LOJA UTILIDADES EXEMPLO', 45, 5, 'débito', 'casa'],
+    ['a23', 'PIZZARIA EXEMPLO', 72, 4, 'débito', 'fora'],
+  ].map(([id, nm, v, d, o, g]) => ({ id, nm, v, d, o, g, auto: true }));
+  const FALTA = [
+    ['p1', 'PIX ENVIADO FULANO EXEMPLO', 126.32, 21, 'Pix'], ['p2', 'MERCADINHO EXEMPLO 24H', 23.75, 20, 'débito'],
+    ['p3', 'PAG*LOJAEXEMPLO SP', 47.9, 19, 'débito'], ['p4', 'TRANSF ENTRE CONTAS', 500, 18, 'conta'], ['p5', 'PNEUS EXEMPLO LTDA', 320, 8, 'débito'],
+  ].map(([id, nm, v, d, o]) => ({ id, nm, v, d, o, g: null }));
+  const ALL = [...AUTO, ...FALTA];
+  if (Q.get('e') === 'vazio') FALTA.forEach((i, k) => { i.g = ['outros', 'mercado', 'compras', 'nao', 'transporte'][k]; });
+  const DS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  const wd = (d) => new Date(2026, 11, d).getDay();
+  const dia = (d) => (d === 21 ? 'ontem' : `${DS[wd(d)]}, ${d}`);
+  const brl = (v) => (v < 0 ? '+ ' : '') + 'R$ ' + Math.abs(v).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const N = 3; // lista curta
+  let aberto = Q.get('abrir'), todosA = Q.get('mostrar') === 'todos', todosF = todosA, ultimo = null;
+  const nomeG = (it) => (it.g === 'entrada' ? 'Entrada' : it.g === 'nao' ? 'Não é gasto' : G[it.g]);
+  function painel(it) {
+    return `<div class="pn" id="pn-${it.id}">
+      <div class="chips" style="margin-bottom:10px" role="group" aria-label="Grupo de ${it.nm}">
+        ${GR.map(([k, n]) => `<button class="chip ${it.g === k ? 'on' : ''}" data-g="${k}" data-id="${it.id}" aria-pressed="${it.g === k}">${n}</button>`).join('')}
+        <button class="chip line2 ${it.g === 'nao' ? 'on' : ''}" data-g="nao" data-id="${it.id}" aria-pressed="${it.g === 'nao'}">Não é gasto</button>
+      </div>
+      <div class="pn-dia"><span class="small muted">Dia da compra</span>
+        <span class="stp"><button class="ico" data-d="-1" data-id="${it.id}" aria-label="Dia anterior">${IC.prev}</button><b>${DS[wd(it.d)]}, ${it.d}</b><button class="ico" data-d="1" data-id="${it.id}" aria-label="Dia seguinte">${IC.next}</button></span></div>
+      <p class="small muted">O Real lembra da escolha nas próximas. “Não é gasto” serve para dinheiro que só mudou de lugar, como transferência entre contas suas, ou para estorno.</p>
+    </div>`;
+  }
+  function linha(it) {
+    const op = aberto === it.id, confira = !it.visto && (wd(it.d) === 0 || wd(it.d) === 1);
+    return `<li class="col" id="it-${it.id}"><button class="ln" data-abrir="${it.id}" aria-expanded="${op}" ${op ? `aria-controls="pn-${it.id}"` : ''}>
+      <span class="nm">${it.nm}<span class="s">${it.g ? nomeG(it) + ' · ' : ''}${dia(it.d)} · ${it.o}${confira ? ' <span class="tagq">confira o dia</span>' : ''}</span></span>
+      <span class="num ${it.v < 0 ? 'in' : ''}">${brl(it.v)}</span></button>${op ? painel(it) : ''}</li>`;
+  }
+  const corta = (l, todos) => (todos ? l : l.slice(0, Math.max(N, l.findIndex((i) => i.id === aberto) + 1)));
+  function render() {
+    const auto = ALL.filter((i) => i.auto), falta = ALL.filter((i) => !i.auto && !i.g);
+    const va = corta(auto, todosA), vf = corta(falta, todosF);
+    document.getElementById('n-auto').textContent = auto.length; document.getElementById('n-falta').textContent = falta.length;
+    document.getElementById('l-auto').innerHTML = va.map(linha).join(''); document.getElementById('l-falta').innerHTML = vf.map(linha).join('');
+    const b = (id, n) => { const e = document.getElementById(id); e.hidden = n <= 0; e.textContent = n === 1 ? 'Ver o outro' : `Ver os outros ${n}`; };
+    b('mais-a', auto.length - va.length); b('mais-f', falta.length - vf.length);
+    document.getElementById('lead-falta').hidden = !falta.length; document.getElementById('tudo').hidden = !!falta.length;
+  }
+  // A confirmação fica dentro do cartão, no lugar da linha respondida: nada flutua por cima da lista.
+  function aviso(msg) { const t = document.getElementById('feito'); t.innerHTML = `<span>${msg}</span><button data-desfazer>Desfazer</button>`; t.hidden = false; }
+  function escolher(id, g) {
+    const it = ALL.find((i) => i.id === id); ultimo = { it, g: it.g, d: it.d, auto: it.auto };
+    it.g = g; if (!it.auto) it.auto = true; aberto = null; render();
+    aviso(g === 'nao' ? `${it.nm}: não é gasto. Ficou fora da semana.` : `${it.nm} ficou em ${G[g]}.`);
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.abrir) { aberto = aberto === b.dataset.abrir ? null : b.dataset.abrir; render(); }
+    else if (b.dataset.g) escolher(b.dataset.id, b.dataset.g);
+    else if (b.dataset.d) { const it = ALL.find((i) => i.id === b.dataset.id); it.d = Math.min(31, Math.max(1, it.d + Number(b.dataset.d))); it.visto = true; render(); }
+    else if (b.dataset.desfazer !== undefined && ultimo) { Object.assign(ultimo.it, { g: ultimo.g, d: ultimo.d, auto: ultimo.auto }); ultimo = null; document.getElementById('feito').hidden = true; render(); }
+    else if (b.id === 'mais-a') { todosA = true; render(); } else if (b.id === 'mais-f') { todosF = true; render(); }
+  });
+  shell('semana');
+  const f = Q.get('feito'); if (f) { const [id, g] = f.split(':'); escolher(id, g); } else render();
+</script>
+</body>
+</html>

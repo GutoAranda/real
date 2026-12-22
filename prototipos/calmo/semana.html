@@ -5,78 +5,89 @@
 <title>Protótipo calmo: Semana</title>
 <link rel="stylesheet" href="estilo.css">
 </head>
-<body data-e="normal">
-<!-- Estados: ?e=normal · ?e=estourada · ?e=banco (com o cartão "Do banco" aprovado) · ?e=aberta (conta aberta) · &tema=dark -->
+<body>
+<!-- Estados (?e=): normal · aberta (conta da semana aberta) · estourada · tirou · deixou · banco · fila · fila-aberta
+     · domingo · espera · pronto · assim · longo (6 dígitos e nome de 60 letras) · menos1 · zero. Tema: &tema=dark
+     Todos os números de cada estado estão na tabela E, abaixo, e a conta fecha (ver entregas/calmo/design/textos.md). -->
 <div id="app">
-  <main id="main">
-    <header class="top">
-      <button class="when">Terça, 22 de dezembro</button>
-      <button class="ico" aria-label="Ajustes" data-ic="gear"></button>
-    </header>
-
-    <section class="answer" data-s="normal aberta" aria-labelledby="q1">
-      <p class="q" id="q1">Hoje você pode gastar</p>
-      <p class="big"><small>R$</small>13</p>
-      <p class="sub">Sobram <b>R$ 80</b> até domingo.</p>
-    </section>
-
-    <section class="answer" data-s="banco" aria-labelledby="q2">
-      <p class="q" id="q2">Hoje você pode gastar</p>
-      <p class="big"><small>R$</small>11</p>
-      <p class="sub">Sobram <b>R$ 70</b> até domingo.</p>
-      <p class="foot">O banco já contou até ontem. O de hoje chega amanhã.</p>
-    </section>
-
-    <section class="answer sand" data-s="estourada" aria-labelledby="q3">
-      <p class="q" id="q3">Esta semana</p>
-      <p class="big words">O dinheiro da semana já foi usado.</p>
-      <p class="sub">Passou <b>R$ 242</b>. Acontece. Dá para ajeitar em um minuto.</p>
-      <div class="acts"><button class="btn pri">Ver como ajeitar</button><button class="btn ghost">Deixar assim</button></div>
-    </section>
-
-    <!-- Um pedido por vez -->
-    <section class="card" data-s="normal aberta">
-      <p class="t">A semana passada sobrou R$ 88</p>
-      <p class="d">Quer levar para esta semana?</p>
-      <div class="acts"><button class="btn pri sm">Levar</button><button class="btn ghost sm">Fazer outra coisa</button></div>
-    </section>
-    <a class="card tap" data-s="banco" href="../banco-simples/do-banco.html">
-      <div>
-        <p class="t">Do banco</p>
-        <p class="d">23 entraram sozinhos · <b>5 faltam você</b></p>
-      </div>
-      <span class="chev" data-ic="chev"></span>
-    </a>
-    <a class="later" data-s="normal aberta banco" href="fixas.html">Para depois: Luz e internet vence na quinta. <span class="chev" data-ic="chev"></span></a>
-    <p class="later" data-s="estourada">Na segunda começa uma semana nova.</p>
-
-    <details class="more" id="conta">
-      <summary>Ver a conta da semana <span data-ic="chev"></span></summary>
-      <div class="card">
-        <div class="sum">
-          <span>Dinheiro da semana</span><span class="num" id="c1">R$ 759</span>
-          <span>Você já gastou</span><span class="num" id="c2">R$ 294</span>
-          <span>Separado para 3 planos</span><span class="num">R$ 385</span>
-          <span class="tot" id="c3l">Sobram</span><span class="num tot" id="c3">R$ 80</span>
-        </div>
-        <ul class="rows" style="margin-top:16px">
-          <li><a href="#"><span class="nm">O que você gastou<span class="s">5 lançamentos</span></span><span class="chev" data-ic="chev"></span></a></li>
-          <li><a href="planos.html"><span class="nm">Planos desta semana<span class="s">Cinema, cabelo e mercado</span></span><span class="chev" data-ic="chev"></span></a></li>
-          <li><a href="#"><span class="nm">Outras semanas<span class="s">21 a 27 de dezembro</span></span><span class="chev" data-ic="chev"></span></a></li>
-        </ul>
-      </div>
-    </details>
-    <p class="proto">Protótipo com dados fictícios. Nada é salvo.</p>
-  </main>
+  <main id="main"></main>
   <nav id="nav" aria-label="Áreas do app"></nav>
 </div>
 <script src="proto.js"></script>
 <script>
-  const e = Q.get('e') || 'normal'; document.body.dataset.e = e;
-  if (e === 'aberta') document.getElementById('conta').open = true;
-  const C = { estourada: ['R$ 759', 'R$ 616', 'Passou', 'R$ 242'], banco: ['R$ 758', 'R$ 303', 'Sobram', 'R$ 70'] }[e];
-  if (C) ['c1', 'c2', 'c3l', 'c3'].forEach((id, i) => { document.getElementById(id).textContent = C[i]; });
+  const e = Q.get('e') || 'normal';
+  const LUZ = ['Para depois: Luz e internet vence na quinta.', 'contas.html'];
+  const SOBRA = { t: 'A semana passada sobrou R$ 88', d: 'Quer levar para esta semana?', a: ['Levar', 'Fazer outra coisa'], h: 'fechar.html' };
+  const BANCO = { t: 'Do banco', d: '23 entraram sozinhos · <b>5 faltam você</b>', tap: 'do-banco.html' };
+  const CONTA = [['Dinheiro da semana', 'R$ 759,84'], ['Você já gastou', 'R$ 294,34'], ['Separado para 3 planos', 'R$ 385,00'], ['Sobram', 'R$ 80,50']];
+  const CONTA_B = [['Dinheiro da semana', 'R$ 759,84'], ['Você já gastou', 'R$ 178,10'], ['Do banco, faltando você', 'R$ 126,32'], ['Separado para 3 planos', 'R$ 385,00'], ['Sobram', 'R$ 70,42']];
+  const DIAS = [['segunda, 21', 'R$ 231,84'], ['hoje, terça', 'R$ 62,50']];
+  const DIAS_B = [['segunda, 21', 'R$ 160,10'], ['hoje, terça', 'R$ 18,00']];
+  const NOVA = [['Dinheiro da semana', 'R$ 759,84'], ['Você já gastou', 'R$ 0,00'], ['Separado para 2 planos', 'R$ 180,00'], ['Sobram', 'R$ 579,84']];
+  const EST = [['Dinheiro da semana', 'R$ 759,84'], ['Você já gastou', 'R$ 616,74'], ['Separado para 3 planos', 'R$ 385,00'], ['Passou', 'R$ 241,90']];
+  const DIAS_E = [['segunda, 21', 'R$ 554,24'], ['hoje, terça', 'R$ 62,50']];
+  const sand = (sub, acts, foot) => ({ sand: 1, q: 'Esta semana', words: 'O dinheiro da semana já foi usado.', sub, acts, foot, later: LUZ, conta: EST, dias: DIAS_E, lanc: '6 lançamentos' });
+  const E = {
+    normal: { dia: 'Terça, 22 de dezembro', big: '80', ate: 'até domingo', hint: 'Dá uns R$ 13 por dia.', fila: [SOBRA], later: LUZ, conta: CONTA, dias: DIAS, lanc: '5 lançamentos' },
+    estourada: sand('Passou <b>R$ 242</b>. Acontece. Esse valor sai de algum lugar, e é você quem escolhe de onde.', [['Ver como ajeitar', 'ajeitar.html', 'pri'], ['Deixar assim', 'semana.html?e=deixou', 'ghost']], 'Se deixar assim, os R$ 242 saem do que ia sobrar no fim do mês.'),
+    tirou: sand('Passou <b>R$ 242</b>. Você escolheu tirar da semana que vem: ela começa com <b>R$ 517</b>.', [['Trocar', 'ajeitar.html?o=tirar', '']], 'Vale na segunda, quando a semana fechar.'),
+    deixou: sand('Passou <b>R$ 242</b>. Você deixou assim: esse valor sai do que ia sobrar no fim do mês.', [['Trocar', 'ajeitar.html?o=deixar', '']], 'As semanas que vêm não mudam.'),
+    banco: { dia: 'Terça, 22 de dezembro', big: '70', ate: 'até domingo', hint: 'Dá uns R$ 11 por dia.', foot: 'O banco está contado até segunda, 21/12. O de hoje chega amanhã.', fila: [BANCO], later: LUZ, conta: CONTA_B, dias: DIAS_B, lanc: '4 lançamentos' },
+    fila: { dia: 'Terça, 22 de dezembro', big: '70', ate: 'até domingo', hint: 'Dá uns R$ 11 por dia.', foot: 'O banco está contado até segunda, 21/12. O de hoje chega amanhã.',
+      fila: [SOBRA, { t: 'O cinema com a turma era ontem. Aconteceu?', tap: 'planos.html?e=vencido' }, { t: 'Do banco: 5 faltam você', tap: 'do-banco.html' }], later: LUZ, conta: CONTA_B, dias: DIAS_B, lanc: '4 lançamentos' },
+    domingo: { dia: 'Domingo, 27 de dezembro', big: '12', ate: 'até o fim de hoje', foot: 'O banco está contado até sábado, 26/12.', fila: [], later: ['A semana fecha amanhã, depois que o banco trouxer o domingo.', null],
+      conta: [['Dinheiro da semana', 'R$ 759,84'], ['Você já gastou', 'R$ 747,54'], ['Sobram', 'R$ 12,30']], lanc: '19 lançamentos',
+      dias: [['segunda, 21', 'R$ 231,84'], ['terça, 22', 'R$ 62,50'], ['quarta, 23', 'R$ 95,00'], ['quinta, 24', 'R$ 55,00'], ['sexta, 25', 'R$ 271,20'], ['sábado, 26', 'R$ 20,00'], ['hoje, domingo', 'R$ 12,00']] },
+    espera: { dia: 'Segunda, 28 de dezembro', big: '579', ate: 'até domingo', hint: 'Dá uns R$ 82 por dia.', foot: 'O banco está contado até sábado, 26/12.', conta: NOVA, dias: [['hoje, segunda', 'R$ 0,00']], lanc: 'nenhum lançamento ainda',
+      fila: [{ quiet: 1, t: 'A semana passada fecha hoje', d: 'Esperando o banco trazer o domingo. Você não precisa fazer nada.' }] },
+    pronto: { dia: 'Segunda, 28 de dezembro', big: '579', ate: 'até domingo', hint: 'Dá uns R$ 82 por dia.', foot: 'O banco está contado até domingo, 27/12. O de hoje chega amanhã.', conta: NOVA, dias: [['hoje, segunda', 'R$ 0,00']], lanc: 'nenhum lançamento ainda',
+      fila: [{ t: 'A semana passada sobrou R$ 88', d: 'O banco já trouxe o domingo. Quer levar para esta semana?', a: ['Levar', 'Fazer outra coisa'], h: 'fechar.html' }] },
+    assim: { dia: 'Terça, 29 de dezembro', big: '579', ate: 'até domingo', hint: 'Dá uns R$ 96 por dia.', foot: 'O banco está contado até sábado, 26/12.', conta: NOVA, dias: [['segunda, 28', 'R$ 0,00'], ['hoje, terça', 'R$ 0,00']], lanc: 'nenhum lançamento ainda',
+      fila: [{ t: 'O banco ainda não trouxe o domingo', d: 'Dá para fechar a semana passada com o que já chegou. Por enquanto, sobrou <b>R$ 88</b>.', a: ['Fechar assim mesmo', 'Esperar mais'], h: 'fechar.html' }] },
+    longo: { dia: 'Terça, 22 de dezembro', big: '123.456', ate: 'até domingo', hint: 'Dá uns R$ 20.576 por dia.', fila: [{ t: 'A semana passada sobrou R$ 123.456', d: 'Quer levar para esta semana?', a: ['Levar', 'Fazer outra coisa'], h: 'fechar.html' }],
+      later: ['Para depois: Mensalidade da pós-graduação em gestão de projetos sustentáveis vence na quinta.', 'contas.html'], lanc: '5 lançamentos',
+      conta: [['Dinheiro da semana', 'R$ 250.000,00'], ['Você já gastou', 'R$ 26.543,22'], ['Separado para 3 planos', 'R$ 100.000,00'], ['Sobram', 'R$ 123.456,78']], dias: [['segunda, 21', 'R$ 20.000,00'], ['hoje, terça', 'R$ 6.543,22']] },
+    menos1: { dia: 'Terça, 22 de dezembro', words: 'Sobra menos de R$ 1.', q: 'Até domingo', sub: 'A semana está no fim do dinheiro, e está tudo certo: nada passou.', fila: [], later: LUZ,
+      conta: [['Dinheiro da semana', 'R$ 759,84'], ['Você já gastou', 'R$ 374,34'], ['Separado para 3 planos', 'R$ 385,00'], ['Sobram', 'R$ 0,50']], dias: [['segunda, 21', 'R$ 231,84'], ['hoje, terça', 'R$ 142,50']], lanc: '7 lançamentos' },
+  };
+  E.zero = { ...E.menos1, words: 'Não sobra nada até domingo.', sub: 'Você usou exatamente o dinheiro da semana. Nada passou.',
+    conta: [['Dinheiro da semana', 'R$ 759,84'], ['Você já gastou', 'R$ 374,84'], ['Separado para 3 planos', 'R$ 385,00'], ['Sobram', 'R$ 0,00']], dias: [['segunda, 21', 'R$ 231,84'], ['hoje, terça', 'R$ 143,00']] };
+  E.aberta = E.normal; E['fila-aberta'] = E.fila;
+  const s = E[e]; const dig = (s.big || '').replace(/\D/g, '').length;
+  const answer = s.words
+    ? `<section class="answer ${s.sand ? 'sand' : ''}" aria-labelledby="q"><p class="q" id="q">${s.q}</p><p class="big words">${s.words}</p><p class="sub">${s.sub}</p>
+       ${s.acts ? `<div class="acts">${s.acts.map(([t, h, c]) => `<a class="btn ${c}" data-k href="${h}">${t}</a>`).join('')}</div>` : ''}${s.foot ? `<p class="foot">${s.foot}</p>` : ''}</section>`
+    : `<section class="answer" aria-labelledby="q"><p class="q" id="q">Sobram</p><p class="big ${dig >= 6 ? 'd6' : dig >= 4 ? 'd4' : ''}"><small>R$</small>${s.big}</p><p class="sub">${s.ate}</p>
+       ${s.hint ? `<p class="hint">${s.hint}</p>` : ''}${s.foot ? `<p class="foot">${s.foot}</p>` : ''}</section>`;
+  // Fila: um pedido por vez. Na semana estourada o pedido é o próprio cartão de cima, e a fila espera.
+  const fila = s.sand && e === 'estourada' ? [] : (s.fila || []);
+  const p = fila[0], resto = fila.slice(1), ab = e === 'fila-aberta';
+  const pedido = !p ? '' : p.tap && !p.a
+    ? `<a class="card tap" data-k href="${p.tap}"><div><p class="t">${p.t}</p>${p.d ? `<p class="d">${p.d}</p>` : ''}</div><span class="chev" data-ic="chev"></span></a>`
+    : `<section class="card ${p.quiet ? 'quiet' : ''}"><p class="t">${p.t}</p><p class="d">${p.d}</p>${p.a ? `<div class="acts"><button class="btn pri sm">${p.a[0]}</button><a class="btn ghost sm" data-k href="${p.h}">${p.a[1]}</a></div>` : ''}</section>`;
+  const mais = !resto.length ? '' : `<button class="later" aria-expanded="${ab}" aria-controls="resto" id="mais">e mais ${resto.length} <span class="chev ${ab ? 'open' : ''}" data-ic="chev"></span></button>
+    ${ab ? `<section class="card queue" id="resto"><ul class="rows">${resto.map((r) => `<li><a data-k href="${r.tap}"><span class="nm">${r.t}</span><span class="chev" data-ic="chev"></span></a></li>`).join('')}</ul></section>` : ''}`;
+  const later = !s.later ? '' : s.later[1] ? `<a class="later" data-k href="${s.later[1]}">${s.later[0]} <span class="chev" data-ic="chev"></span></a>` : `<p class="later">${s.later[0]}</p>`;
+  const n = s.conta.length - 1;
+  document.getElementById('main').innerHTML = `
+    <header class="top"><button class="when">${s.dia || 'Terça, 22 de dezembro'}</button><a class="ico" aria-label="Mês e ajustes" data-k href="mes.html" data-ic="gear"></a></header>
+    ${answer}${pedido}${mais}${later}
+    <details class="more" id="conta" ${e === 'aberta' || e === 'longo' ? 'open' : ''}>
+      <summary>Ver a conta da semana <span data-ic="chev"></span></summary>
+      <div class="card">
+        <div class="sum">${s.conta.map(([a, b], i) => `<span class="${i === n ? 'tot' : ''}">${a}</span><span class="num ${i === n ? 'tot' : ''}">${b}</span>`).join('')}</div>
+        <p class="sub2">Gasto por dia</p>
+        <ul class="days">${s.dias.map(([a, b]) => `<li><span class="nd">${a}</span><span class="num">${b}</span></li>`).join('')}</ul>
+        <ul class="rows" style="margin-top:10px;border-top:1px solid var(--border)">
+          <li><a href="#"><span class="nm">O que você gastou<span class="s">${s.lanc}</span></span><span class="chev" data-ic="chev"></span></a></li>
+          <li><a data-k href="planos.html"><span class="nm">Planos desta semana</span><span class="chev" data-ic="chev"></span></a></li>
+          <li><a href="#"><span class="nm">Outras semanas</span><span class="chev" data-ic="chev"></span></a></li>
+        </ul>
+      </div>
+    </details>
+    <p class="proto">Protótipo com dados fictícios. Nada é salvo.</p>`;
   shell('semana');
+  const m = document.getElementById('mais'); if (m) m.onclick = () => { location.href = keep('semana.html?e=' + (ab ? 'fila' : 'fila-aberta')); };
 </script>
 </body>
 </html>

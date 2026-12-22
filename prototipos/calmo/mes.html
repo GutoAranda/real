@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo calmo: Mês</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div id="app">
+  <main id="main">
+    <a class="back" href="semana.html" data-back="Semana"></a>
+    <div class="headline">
+      <h1>Dezembro</h1>
+      <p>Depois das contas e das metas, ficam <b>R$ 3.365</b> para as semanas.</p>
+    </div>
+    <section class="card">
+      <div class="sum">
+        <span>Entra no mês</span><span class="num">R$ 6.415</span>
+        <span>Contas</span><span class="num">− R$ 2.700</span>
+        <span>Metas</span><span class="num">− R$ 350</span>
+        <span class="tot">Fica para as semanas</span><span class="num tot">R$ 3.365</span>
+      </div>
+      <p class="small muted" style="margin-top:12px">Dá uns R$ 759 por semana.</p>
+    </section>
+    <section class="card">
+      <p class="t">Como o mês está indo</p>
+      <div class="bar" role="img" aria-label="R$ 2.310 gastos de R$ 3.365"><i style="width:68.6%"></i></div>
+      <p class="d">Até hoje você gastou <b>R$ 2.310</b>. São R$ 78 a menos do que o previsto para o dia 22. Ainda restam <b>R$ 1.055</b>.</p>
+    </section>
+    <div class="sec"><h2>O que entra</h2><span>R$ 6.415</span></div>
+    <section class="card">
+      <ul class="rows" style="margin:-6px 0">
+        <li><span class="nm">Salário<span class="s">cai no dia 5</span></span><span class="num">R$ 6.000</span></li>
+        <li><span class="nm">Aulas particulares<span class="s">cai no dia 15</span></span><span class="num">R$ 415</span></li>
+      </ul>
+    </section>
+    <button class="addline" style="margin-top:-12px">Mudar o que entra</button>
+    <section class="card set" style="padding-top:8px;padding-bottom:8px">
+      <ul>
+        <li><a href="ajustes.html" data-k><span class="nm">Ajustes<span class="s">banco, grupos, aparência, cópia de segurança e conta</span></span><span class="chev" data-ic="chev"></span></a></li>
+      </ul>
+    </section>
+    <p class="proto">Protótipo com dados fictícios. Nada é salvo.</p>
+  </main>
+  <nav id="nav" aria-label="Áreas do app"></nav>
+</div>
+<script src="proto.js"></script><script>shell('mes');</script>
+</body>
+</html>

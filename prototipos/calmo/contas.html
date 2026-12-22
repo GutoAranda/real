@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo calmo: Contas do mês</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<!-- Estados: contas.html · ?pagas=1 (lista das pagas aberta) · ?toque=1 (tocou em "Luz e internet": aparecem as ações, entre elas a tarefa no Aranda) · &tema=dark -->
+<div id="app">
+  <main id="main">
+    <div class="headline">
+      <h1>Contas do mês</h1>
+      <p>5 de 8 já estão pagas.</p>
+      <div class="bar" role="img" aria-label="5 de 8 pagas"><i style="width:62.5%"></i></div>
+    </div>
+    <div class="sec"><h2>Ainda vão vencer</h2><span>R$ 910</span></div>
+    <section class="card">
+      <ul class="rows" style="margin:-6px 0">
+        <li class="col"><div class="ln"><button class="chk" role="checkbox" aria-checked="false" aria-label="Marcar Luz e internet como paga"></button><button class="nm" id="luz" aria-expanded="false" aria-controls="pn-luz">Luz e internet<span class="s">quinta, 24</span></button><span class="num">R$ 240</span></div>
+          <div class="pn" id="pn-luz" hidden><div class="acts"><button class="btn sm">Lembrar no Aranda</button><button class="btn sm">Editar</button></div><p class="small muted">“Lembrar no Aranda” cria a tarefa “Pagar Luz e internet” para quinta.</p></div></li>
+        <li><button class="chk" role="checkbox" aria-checked="false" aria-label="Marcar Parcela do notebook como paga"></button><button class="nm">Parcela do notebook<span class="s">dia 28 · 7 de 10</span></button><span class="num">R$ 335</span></li>
+        <li><button class="chk" role="checkbox" aria-checked="false" aria-label="Marcar Empréstimo como pago"></button><button class="nm">Empréstimo<span class="s">dia 30 · 3 de 5</span></button><span class="num">R$ 335</span></li>
+      </ul>
+    </section>
+    <details class="more" id="pagas">
+      <summary>Já pagas (5) · R$ 1.790 <span data-ic="chev"></span></summary>
+      <section class="card"><ul class="rows" style="margin:-6px 0"><li><span class="nm">Aluguel<span class="s">paga · dia 5</span></span><span class="num paid">R$ 1.200</span></li><li><span class="nm">Condomínio<span class="s">paga · dia 5</span></span><span class="num paid">R$ 380</span></li><li><span class="nm">Academia<span class="s">paga · dia 8</span></span><span class="num paid">R$ 110</span></li><li><span class="nm">Celular<span class="s">paga · dia 10</span></span><span class="num paid">R$ 60</span></li><li><span class="nm">Filmes e séries<span class="s">paga · dia 12 · assinatura</span></span><span class="num paid">R$ 40</span></li></ul></section>
+      <p class="small muted">As 8 contas do mês somam R$ 2.700.</p>
+    </details>
+    <a class="addline" style="margin-top:-12px" href="nova-conta.html" data-k><span data-ic="mais"></span> Nova conta</a>
+    <p class="proto">Protótipo com dados fictícios. Nada é salvo.</p>
+  </main>
+  <nav id="nav" aria-label="Áreas do app"></nav>
+</div>
+<script src="proto.js"></script><script>
+  shell('contas');
+  const luz = document.getElementById('luz'), pn = document.getElementById('pn-luz');
+  const abre = (v) => { pn.hidden = !v; luz.setAttribute('aria-expanded', v); };
+  luz.onclick = () => abre(pn.hidden); if (Q.get('toque')) abre(true);
+  if (Q.get('pagas')) document.getElementById('pagas').open = true;
+</script>
+</body>
+</html>

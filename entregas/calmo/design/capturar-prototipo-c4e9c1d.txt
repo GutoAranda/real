@@ -1,0 +1,74 @@
+capturar-prototipo.cjs · commit c4e9c1d (árvore com alterações não commitadas em prototipos/) · 2026-12-22T10:09:07.283Z
+252 capturas (42 telas × 3 tamanhos × 2 temas) em shots/calmo-proto/ · 26 folhas de contato em entregas/calmo/design/folhas/
+
+Pior contraste de texto medido na tela, por tamanho e tema (mínimo 4,5:1):
+  cel claro: 5.3:1 (14-fechar-folha: span.d "Esta semana fica com R$ 88 a mais.")
+  cel escuro: 6.46:1 (14-fechar-folha: span.d "Esta semana fica com R$ 88 a mais.")
+  tab claro: 5.3:1 (14-fechar-folha: span.d "Esta semana fica com R$ 88 a mais.")
+  tab escuro: 6.46:1 (14-fechar-folha: span.d "Esta semana fica com R$ 88 a mais.")
+  pc claro: 5.3:1 (14-fechar-folha: span.d "Esta semana fica com R$ 88 a mais.")
+  pc escuro: 6.46:1 (14-fechar-folha: span.d "Esta semana fica com R$ 88 a mais.")
+
+Papéis de cor (texto: mínimo 4,5 · borda de controle e anel de foco: mínimo 3):
+  claro | texto / fundo | #23221F sobre #F6F4EF | 14.47 | mínimo 4.5 | ok
+  claro | apoio / fundo | #625F58 sobre #F6F4EF | 5.79 | mínimo 4.5 | ok
+  claro | apoio / cartão | #625F58 sobre #FFFFFF | 6.37 | mínimo 4.5 | ok
+  claro | apoio / cinza (botão desativado, chip) | #625F58 sobre #EDEAE3 | 5.3 | mínimo 4.5 | ok
+  claro | texto / cinza | #23221F sobre #EDEAE3 | 13.24 | mínimo 4.5 | ok
+  claro | número / verde claro | #163D27 sobre #E1EEE4 | 10.14 | mínimo 4.5 | ok
+  claro | apoio / verde claro | #3C5A48 sobre #E1EEE4 | 6.39 | mínimo 4.5 | ok
+  claro | texto / areia | #3A3222 sobre #EFE8D8 | 10.37 | mínimo 4.5 | ok
+  claro | apoio / areia | #5E5540 sobre #EFE8D8 | 6.04 | mínimo 4.5 | ok
+  claro | botão principal | #FFFFFF sobre #1F5E39 | 7.73 | mínimo 4.5 | ok
+  claro | botão na areia | #EFE8D8 sobre #3A3222 | 10.37 | mínimo 4.5 | ok
+  claro | link verde / fundo | #1F5E39 sobre #F6F4EF | 7.03 | mínimo 4.5 | ok
+  claro | link verde / cartão | #1F5E39 sobre #FFFFFF | 7.73 | mínimo 4.5 | ok
+  claro | "sugerido" e aba ativa | #1F5E39 sobre #E1EEE4 | 6.46 | mínimo 4.5 | ok
+  claro | erro / cartão | #8A3A1C sobre #FFFFFF | 7.77 | mínimo 4.5 | ok
+  claro | erro / fundo | #8A3A1C sobre #F6F4EF | 7.07 | mínimo 4.5 | ok
+  claro | erro no aviso / fundo do aviso | #8A3A1C sobre #F6E6DC | 6.39 | mínimo 4.5 | ok
+  claro | texto / fundo do aviso | #23221F sobre #F6E6DC | 13.08 | mínimo 4.5 | ok
+  claro | mensagem rápida | #F6F4EF sobre #23221F | 14.47 | mínimo 4.5 | ok
+  claro | borda de campo e bolinha / cartão | #85827C sobre #FFFFFF | 3.83 | mínimo 3 | ok
+  claro | borda de campo / fundo | #85827C sobre #F6F4EF | 3.49 | mínimo 3 | ok
+  claro | borda de campo travado / cinza | #85827C sobre #EDEAE3 | 3.19 | mínimo 3 | ok
+  claro | borda de erro / cartão | #8A3A1C sobre #FFFFFF | 7.77 | mínimo 3 | ok
+  claro | anel de foco / fundo | #1F5E39 sobre #F6F4EF | 7.03 | mínimo 3 | ok
+  claro | anel de foco / cartão | #1F5E39 sobre #FFFFFF | 7.73 | mínimo 3 | ok
+  claro | anel de foco / verde claro | #1F5E39 sobre #E1EEE4 | 6.46 | mínimo 3 | ok
+  claro | anel de foco / areia | #1F5E39 sobre #EFE8D8 | 6.33 | mínimo 3 | ok
+  claro | anel de foco / cinza | #1F5E39 sobre #EDEAE3 | 6.43 | mínimo 3 | ok
+  claro | bolinha marcada / cartão | #1F5E39 sobre #FFFFFF | 7.73 | mínimo 3 | ok
+  claro | opção escolhida (borda) / cartão | #1F5E39 sobre #FFFFFF | 7.73 | mínimo 3 | ok
+  escuro | texto / fundo | #F0F1EF sobre #191C1A | 15.16 | mínimo 4.5 | ok
+  escuro | apoio / fundo | #B4B9B5 sobre #191C1A | 8.63 | mínimo 4.5 | ok
+  escuro | apoio / cartão | #B4B9B5 sobre #232725 | 7.6 | mínimo 4.5 | ok
+  escuro | apoio / cinza (botão desativado, chip) | #B4B9B5 sobre #2E3330 | 6.46 | mínimo 4.5 | ok
+  escuro | texto / cinza | #F0F1EF sobre #2E3330 | 11.35 | mínimo 4.5 | ok
+  escuro | número / verde claro | #E8F4EC sobre #20372A | 11.32 | mínimo 4.5 | ok
+  escuro | apoio / verde claro | #B5CDBD sobre #20372A | 7.57 | mínimo 4.5 | ok
+  escuro | texto / areia | #F3EEE2 sobre #36322A | 11.02 | mínimo 4.5 | ok
+  escuro | apoio / areia | #CFC7B5 sobre #36322A | 7.59 | mínimo 4.5 | ok
+  escuro | botão principal | #12241A sobre #7CCB9A | 8.4 | mínimo 4.5 | ok
+  escuro | botão na areia | #36322A sobre #F3EEE2 | 11.02 | mínimo 4.5 | ok
+  escuro | link verde / fundo | #9DDAB4 sobre #191C1A | 10.73 | mínimo 4.5 | ok
+  escuro | link verde / cartão | #9DDAB4 sobre #232725 | 9.45 | mínimo 4.5 | ok
+  escuro | "sugerido" e aba ativa | #9DDAB4 sobre #233A2C | 7.66 | mínimo 4.5 | ok
+  escuro | erro / cartão | #F4B8A0 sobre #232725 | 8.79 | mínimo 4.5 | ok
+  escuro | erro / fundo | #F4B8A0 sobre #191C1A | 9.99 | mínimo 4.5 | ok
+  escuro | erro no aviso / fundo do aviso | #F4B8A0 sobre #3D2C25 | 7.7 | mínimo 4.5 | ok
+  escuro | texto / fundo do aviso | #F0F1EF sobre #3D2C25 | 11.69 | mínimo 4.5 | ok
+  escuro | mensagem rápida | #191C1A sobre #F0F1EF | 15.16 | mínimo 4.5 | ok
+  escuro | borda de campo e bolinha / cartão | #8C928E sobre #232725 | 4.77 | mínimo 3 | ok
+  escuro | borda de campo / fundo | #8C928E sobre #191C1A | 5.41 | mínimo 3 | ok
+  escuro | borda de campo travado / cinza | #8C928E sobre #2E3330 | 4.05 | mínimo 3 | ok
+  escuro | borda de erro / cartão | #F4B8A0 sobre #232725 | 8.79 | mínimo 3 | ok
+  escuro | anel de foco / fundo | #9DDAB4 sobre #191C1A | 10.73 | mínimo 3 | ok
+  escuro | anel de foco / cartão | #9DDAB4 sobre #232725 | 9.45 | mínimo 3 | ok
+  escuro | anel de foco / verde claro | #9DDAB4 sobre #20372A | 7.99 | mínimo 3 | ok
+  escuro | anel de foco / areia | #9DDAB4 sobre #36322A | 7.97 | mínimo 3 | ok
+  escuro | anel de foco / cinza | #9DDAB4 sobre #2E3330 | 8.04 | mínimo 3 | ok
+  escuro | bolinha marcada / cartão | #7CCB9A sobre #232725 | 7.83 | mínimo 3 | ok
+  escuro | opção escolhida (borda) / cartão | #7CCB9A sobre #232725 | 7.83 | mínimo 3 | ok
+
+FALHAS: nenhuma

@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
+<!-- Estados: planos.html · ?e=vencido (o cinema era ontem e não foi marcado) · &tema=dark -->
 <div id="app">
   <main id="main">
     <div class="headline">
@@ -14,7 +15,8 @@
     </div>
     <section class="card">
       <ul class="rows" style="margin:-6px 0">
-        <li><button class="chk" role="checkbox" aria-checked="false" aria-label="Marcar Cinema com a turma como feito"></button><span class="nm">Cinema com a turma<span class="s">amanhã</span></span><span class="num">R$ 70</span></li>
+        <li class="col"><div class="ln"><button class="chk" role="checkbox" aria-checked="false" aria-label="Marcar Cinema com a turma como feito"></button><span class="nm">Cinema com a turma<span class="s" id="cin">amanhã</span></span><span class="num">R$ 70</span></div>
+          <div class="pn" id="pn-cin" hidden><div class="acts"><button class="btn pri sm">Sim, gastei</button><button class="btn sm">Não aconteceu</button><button class="btn ghost sm">Mudar o dia</button></div><p class="small muted">Se não aconteceu, os R$ 70 voltam para a semana.</p></div></li>
         <li><button class="chk" role="checkbox" aria-checked="false" aria-label="Marcar Cortar o cabelo como feito"></button><span class="nm">Cortar o cabelo<span class="s">quinta</span></span><span class="num">R$ 55</span></li>
         <li><button class="chk" role="checkbox" aria-checked="false" aria-label="Marcar Ida ao mercado como feito"></button><span class="nm">Ida ao mercado<span class="s">sexta · lista do Manga</span></span><span class="num">R$ 260</span></li>
       </ul>
@@ -27,11 +29,14 @@
         <li><button class="chk" role="checkbox" aria-checked="false" aria-label="Marcar Revisão da bicicleta como feito"></button><span class="nm">Revisão da bicicleta<span class="s">sábado, 2</span></span><span class="num">R$ 60</span></li>
       </ul>
     </section>
-    <a class="later" href="#" style="display:flex;align-items:center;justify-content:space-between;min-height:44px;margin-top:0">4 tarefas do Aranda ainda sem valor <span data-ic="chev"></span></a>
+    <a class="later" href="#" style="margin-top:0">4 tarefas do Aranda ainda sem valor <span data-ic="chev"></span></a>
     <p class="proto">Protótipo com dados fictícios. Nada é salvo.</p>
   </main>
   <nav id="nav" aria-label="Áreas do app"></nav>
 </div>
-<script src="proto.js"></script><script>shell('planos');</script>
+<script src="proto.js"></script><script>
+  shell('planos');
+  if (Q.get('e') === 'vencido') { document.getElementById('cin').textContent = 'era ontem. Aconteceu?'; document.getElementById('pn-cin').hidden = false; }
+</script>
 </body>
 </html>

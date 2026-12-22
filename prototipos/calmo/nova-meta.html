@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo calmo: Nova meta</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<!-- Estados: nova-meta.html · ?erro=1 · &tema=dark -->
+<div id="app">
+  <main id="main" aria-hidden="true">
+    <div class="headline"><h1>Metas</h1><p>Você já guardou R$ 3.650.</p></div>
+  </main>
+  <div class="scrim"></div>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="tl">
+    <div class="grip"></div>
+    <div class="body">
+      <h2 id="tl" style="margin-bottom:16px">Nova meta</h2>
+      <label class="f"><span>Para quê?</span><span class="inp">Bicicleta nova</span></label>
+      <div class="g2">
+        <label class="f"><span>Quanto quer juntar?</span><span class="inp"><small>R$</small>1.800,00</span></label>
+        <label class="f"><span>Quanto por mês?</span><span class="inp" id="pm"><small>R$</small><span id="pmv">150,00</span></span></label>
+      </div>
+      <span class="msg-err" id="e1" role="alert" style="margin:-10px 0 14px" hidden>Diga quanto dá para guardar por mês. Pode ser pouco.</span>
+      <p class="result" id="res">Nesse ritmo você chega lá em <b>dezembro de 2027</b>. O dinheiro das semanas diminui uns <b>R$ 34</b> por semana.</p>
+      <details class="opt2"><summary>Já tenho algo guardado <span data-ic="down"></span></summary>
+        <label class="f" style="margin-top:4px"><span>Quanto já tem?</span><span class="inp"><small>R$</small><span class="ph">0,00</span></span></label></details>
+    </div>
+    <div class="foot"><button class="btn pri block">Criar meta</button></div>
+  </section>
+</div>
+<script src="proto.js"></script>
+<script>
+  shell('metas');
+  if (Q.get('erro')) { document.getElementById('pmv').outerHTML = '<span class="ph">0,00</span>'; document.getElementById('pm').classList.add('err'); document.getElementById('e1').hidden = false; document.getElementById('res').hidden = true; }
+</script>
+</body>
+</html>

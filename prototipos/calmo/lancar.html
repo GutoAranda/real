@@ -6,24 +6,52 @@
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
+<!-- Estados: lancar.html · ?teclado=1 (teclado do celular aberto) · ?extra=1 (entrada extra) · ?parcelar=1 · ?erro=1 · ?salvando=1 · &tema=dark
+     À vista: valor, data e "É entrada extra". Recolhido: "Parcelar". O botão Salvar fica sempre visível, com teclado aberto também. -->
 <div id="app">
   <main id="main" aria-hidden="true">
     <header class="top"><span class="when">Terça, 22 de dezembro</span></header>
-    <section class="answer"><p class="q">Hoje você pode gastar</p><p class="big"><small>R$</small>13</p><p class="sub">Sobram <b>R$ 80</b> até domingo.</p></section>
+    <section class="answer"><p class="q">Sobram</p><p class="big"><small>R$</small>80</p><p class="sub">até domingo</p><p class="hint">Dá uns R$ 13 por dia.</p></section>
   </main>
   <div class="scrim"></div>
-  <section class="sheet" role="dialog" aria-labelledby="tl">
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="tl">
     <div class="grip"></div>
-    <h2 id="tl">Quanto você gastou?</h2>
-    <div class="amt"><small>R$</small>18,00<span class="caret"></span></div>
-    <p class="lbl">Com o quê?</p>
-    <div class="chips">
-      <span class="chip on">Comer fora</span><span class="chip">Mercado</span><span class="chip">Transporte</span><span class="chip">Lazer</span><span class="chip">Casa</span><span class="chip">Saúde</span><span class="chip">Compras</span><span class="chip">Outros</span>
+    <div class="body">
+      <h2 id="tl">Quanto você gastou?</h2>
+      <div class="amt" id="amt"><small>R$</small><span id="v">18,00</span><span class="caret"></span></div>
+      <span class="msg-err" id="err" role="alert" hidden>Digite um valor para salvar.</span>
+      <div class="line">
+        <button class="chip" id="data"><span data-ic="cal" style="margin-right:8px"></span>Hoje, terça<span data-ic="down"></span></button>
+        <button class="chip tog" id="extra" role="switch" aria-checked="false">É entrada extra</button>
+      </div>
+      <div id="grupos">
+        <p class="lbl">Com o quê?</p>
+        <div class="chips" role="radiogroup" aria-label="Grupo do gasto">
+          <button class="chip on" role="radio" aria-checked="true">Comer fora</button><button class="chip">Mercado</button><button class="chip">Transporte</button><button class="chip">Lazer</button><button class="chip">Casa</button><button class="chip">Saúde</button><button class="chip">Compras</button><button class="chip">Outros</button>
+        </div>
+      </div>
+      <p class="result" id="extra-txt" hidden>Entrada extra é dinheiro que não é a renda do mês: um presente, uma venda, um reembolso. Ela aumenta o que sobra nesta semana.</p>
+      <details class="opt2" id="parc">
+        <summary>Parcelar <span data-ic="down"></span></summary>
+        <div class="g2" style="margin-top:4px">
+          <label class="f"><span>Em quantas vezes?</span><span class="inp">3</span></label>
+          <label class="f"><span>Dia do vencimento</span><span class="inp">10</span></label>
+        </div>
+        <p class="result">3 parcelas de <b>R$ 6,00</b>. A primeira entra nesta semana; as outras vão para Contas.</p>
+      </details>
     </div>
-    <button class="btn pri block">Salvar</button>
-    <button class="opt">Hoje · mais opções</button>
+    <div class="foot"><button class="btn pri block" id="salvar">Salvar</button></div>
   </section>
 </div>
-<script src="proto.js"></script><script>shell();</script>
+<script src="proto.js"></script>
+<script>
+  shell();
+  const $ = (i) => document.getElementById(i);
+  if (Q.get('teclado')) teclado();
+  if (Q.get('extra')) { $('tl').textContent = 'Quanto entrou?'; $('v').textContent = '150,00'; $('extra').classList.add('on'); $('extra').setAttribute('aria-checked', 'true'); $('grupos').hidden = true; $('extra-txt').hidden = false; $('parc').hidden = true; }
+  if (Q.get('parcelar')) $('parc').open = true;
+  if (Q.get('erro')) { $('v').textContent = '0,00'; $('amt').classList.add('err'); $('err').hidden = false; }
+  if (Q.get('salvando')) { $('salvar').textContent = 'Salvando…'; $('salvar').classList.add('dis'); $('salvar').disabled = true; }
+</script>
 </body>
 </html>

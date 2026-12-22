@@ -1,0 +1,470 @@
+{
+ "commit": "c4e9c1d",
+ "arvoreSuja": true,
+ "quando": "2026-12-22T10:09:07.283Z",
+ "telas": 42,
+ "capturas": 252,
+ "piorContraste": {
+  "cel claro": "5.3:1 (14-fechar-folha: span.d \"Esta semana fica com R$ 88 a mais.\")",
+  "cel escuro": "6.46:1 (14-fechar-folha: span.d \"Esta semana fica com R$ 88 a mais.\")",
+  "tab claro": "5.3:1 (14-fechar-folha: span.d \"Esta semana fica com R$ 88 a mais.\")",
+  "tab escuro": "6.46:1 (14-fechar-folha: span.d \"Esta semana fica com R$ 88 a mais.\")",
+  "pc claro": "5.3:1 (14-fechar-folha: span.d \"Esta semana fica com R$ 88 a mais.\")",
+  "pc escuro": "6.46:1 (14-fechar-folha: span.d \"Esta semana fica com R$ 88 a mais.\")"
+ },
+ "papeis": {
+  "claro": [
+   {
+    "n": "texto / fundo",
+    "a": "#23221F",
+    "b": "#F6F4EF",
+    "r": 14.47,
+    "min": 4.5
+   },
+   {
+    "n": "apoio / fundo",
+    "a": "#625F58",
+    "b": "#F6F4EF",
+    "r": 5.79,
+    "min": 4.5
+   },
+   {
+    "n": "apoio / cartão",
+    "a": "#625F58",
+    "b": "#FFFFFF",
+    "r": 6.37,
+    "min": 4.5
+   },
+   {
+    "n": "apoio / cinza (botão desativado, chip)",
+    "a": "#625F58",
+    "b": "#EDEAE3",
+    "r": 5.3,
+    "min": 4.5
+   },
+   {
+    "n": "texto / cinza",
+    "a": "#23221F",
+    "b": "#EDEAE3",
+    "r": 13.24,
+    "min": 4.5
+   },
+   {
+    "n": "número / verde claro",
+    "a": "#163D27",
+    "b": "#E1EEE4",
+    "r": 10.14,
+    "min": 4.5
+   },
+   {
+    "n": "apoio / verde claro",
+    "a": "#3C5A48",
+    "b": "#E1EEE4",
+    "r": 6.39,
+    "min": 4.5
+   },
+   {
+    "n": "texto / areia",
+    "a": "#3A3222",
+    "b": "#EFE8D8",
+    "r": 10.37,
+    "min": 4.5
+   },
+   {
+    "n": "apoio / areia",
+    "a": "#5E5540",
+    "b": "#EFE8D8",
+    "r": 6.04,
+    "min": 4.5
+   },
+   {
+    "n": "botão principal",
+    "a": "#FFFFFF",
+    "b": "#1F5E39",
+    "r": 7.73,
+    "min": 4.5
+   },
+   {
+    "n": "botão na areia",
+    "a": "#EFE8D8",
+    "b": "#3A3222",
+    "r": 10.37,
+    "min": 4.5
+   },
+   {
+    "n": "link verde / fundo",
+    "a": "#1F5E39",
+    "b": "#F6F4EF",
+    "r": 7.03,
+    "min": 4.5
+   },
+   {
+    "n": "link verde / cartão",
+    "a": "#1F5E39",
+    "b": "#FFFFFF",
+    "r": 7.73,
+    "min": 4.5
+   },
+   {
+    "n": "\"sugerido\" e aba ativa",
+    "a": "#1F5E39",
+    "b": "#E1EEE4",
+    "r": 6.46,
+    "min": 4.5
+   },
+   {
+    "n": "erro / cartão",
+    "a": "#8A3A1C",
+    "b": "#FFFFFF",
+    "r": 7.77,
+    "min": 4.5
+   },
+   {
+    "n": "erro / fundo",
+    "a": "#8A3A1C",
+    "b": "#F6F4EF",
+    "r": 7.07,
+    "min": 4.5
+   },
+   {
+    "n": "erro no aviso / fundo do aviso",
+    "a": "#8A3A1C",
+    "b": "#F6E6DC",
+    "r": 6.39,
+    "min": 4.5
+   },
+   {
+    "n": "texto / fundo do aviso",
+    "a": "#23221F",
+    "b": "#F6E6DC",
+    "r": 13.08,
+    "min": 4.5
+   },
+   {
+    "n": "mensagem rápida",
+    "a": "#F6F4EF",
+    "b": "#23221F",
+    "r": 14.47,
+    "min": 4.5
+   },
+   {
+    "n": "borda de campo e bolinha / cartão",
+    "a": "#85827C",
+    "b": "#FFFFFF",
+    "r": 3.83,
+    "min": 3
+   },
+   {
+    "n": "borda de campo / fundo",
+    "a": "#85827C",
+    "b": "#F6F4EF",
+    "r": 3.49,
+    "min": 3
+   },
+   {
+    "n": "borda de campo travado / cinza",
+    "a": "#85827C",
+    "b": "#EDEAE3",
+    "r": 3.19,
+    "min": 3
+   },
+   {
+    "n": "borda de erro / cartão",
+    "a": "#8A3A1C",
+    "b": "#FFFFFF",
+    "r": 7.77,
+    "min": 3
+   },
+   {
+    "n": "anel de foco / fundo",
+    "a": "#1F5E39",
+    "b": "#F6F4EF",
+    "r": 7.03,
+    "min": 3
+   },
+   {
+    "n": "anel de foco / cartão",
+    "a": "#1F5E39",
+    "b": "#FFFFFF",
+    "r": 7.73,
+    "min": 3
+   },
+   {
+    "n": "anel de foco / verde claro",
+    "a": "#1F5E39",
+    "b": "#E1EEE4",
+    "r": 6.46,
+    "min": 3
+   },
+   {
+    "n": "anel de foco / areia",
+    "a": "#1F5E39",
+    "b": "#EFE8D8",
+    "r": 6.33,
+    "min": 3
+   },
+   {
+    "n": "anel de foco / cinza",
+    "a": "#1F5E39",
+    "b": "#EDEAE3",
+    "r": 6.43,
+    "min": 3
+   },
+   {
+    "n": "bolinha marcada / cartão",
+    "a": "#1F5E39",
+    "b": "#FFFFFF",
+    "r": 7.73,
+    "min": 3
+   },
+   {
+    "n": "opção escolhida (borda) / cartão",
+    "a": "#1F5E39",
+    "b": "#FFFFFF",
+    "r": 7.73,
+    "min": 3
+   }
+  ],
+  "escuro": [
+   {
+    "n": "texto / fundo",
+    "a": "#F0F1EF",
+    "b": "#191C1A",
+    "r": 15.16,
+    "min": 4.5
+   },
+   {
+    "n": "apoio / fundo",
+    "a": "#B4B9B5",
+    "b": "#191C1A",
+    "r": 8.63,
+    "min": 4.5
+   },
+   {
+    "n": "apoio / cartão",
+    "a": "#B4B9B5",
+    "b": "#232725",
+    "r": 7.6,
+    "min": 4.5
+   },
+   {
+    "n": "apoio / cinza (botão desativado, chip)",
+    "a": "#B4B9B5",
+    "b": "#2E3330",
+    "r": 6.46,
+    "min": 4.5
+   },
+   {
+    "n": "texto / cinza",
+    "a": "#F0F1EF",
+    "b": "#2E3330",
+    "r": 11.35,
+    "min": 4.5
+   },
+   {
+    "n": "número / verde claro",
+    "a": "#E8F4EC",
+    "b": "#20372A",
+    "r": 11.32,
+    "min": 4.5
+   },
+   {
+    "n": "apoio / verde claro",
+    "a": "#B5CDBD",
+    "b": "#20372A",
+    "r": 7.57,
+    "min": 4.5
+   },
+   {
+    "n": "texto / areia",
+    "a": "#F3EEE2",
+    "b": "#36322A",
+    "r": 11.02,
+    "min": 4.5
+   },
+   {
+    "n": "apoio / areia",
+    "a": "#CFC7B5",
+    "b": "#36322A",
+    "r": 7.59,
+    "min": 4.5
+   },
+   {
+    "n": "botão principal",
+    "a": "#12241A",
+    "b": "#7CCB9A",
+    "r": 8.4,
+    "min": 4.5
+   },
+   {
+    "n": "botão na areia",
+    "a": "#36322A",
+    "b": "#F3EEE2",
+    "r": 11.02,
+    "min": 4.5
+   },
+   {
+    "n": "link verde / fundo",
+    "a": "#9DDAB4",
+    "b": "#191C1A",
+    "r": 10.73,
+    "min": 4.5
+   },
+   {
+    "n": "link verde / cartão",
+    "a": "#9DDAB4",
+    "b": "#232725",
+    "r": 9.45,
+    "min": 4.5
+   },
+   {
+    "n": "\"sugerido\" e aba ativa",
+    "a": "#9DDAB4",
+    "b": "#233A2C",
+    "r": 7.66,
+    "min": 4.5
+   },
+   {
+    "n": "erro / cartão",
+    "a": "#F4B8A0",
+    "b": "#232725",
+    "r": 8.79,
+    "min": 4.5
+   },
+   {
+    "n": "erro / fundo",
+    "a": "#F4B8A0",
+    "b": "#191C1A",
+    "r": 9.99,
+    "min": 4.5
+   },
+   {
+    "n": "erro no aviso / fundo do aviso",
+    "a": "#F4B8A0",
+    "b": "#3D2C25",
+    "r": 7.7,
+    "min": 4.5
+   },
+   {
+    "n": "texto / fundo do aviso",
+    "a": "#F0F1EF",
+    "b": "#3D2C25",
+    "r": 11.69,
+    "min": 4.5
+   },
+   {
+    "n": "mensagem rápida",
+    "a": "#191C1A",
+    "b": "#F0F1EF",
+    "r": 15.16,
+    "min": 4.5
+   },
+   {
+    "n": "borda de campo e bolinha / cartão",
+    "a": "#8C928E",
+    "b": "#232725",
+    "r": 4.77,
+    "min": 3
+   },
+   {
+    "n": "borda de campo / fundo",
+    "a": "#8C928E",
+    "b": "#191C1A",
+    "r": 5.41,
+    "min": 3
+   },
+   {
+    "n": "borda de campo travado / cinza",
+    "a": "#8C928E",
+    "b": "#2E3330",
+    "r": 4.05,
+    "min": 3
+   },
+   {
+    "n": "borda de erro / cartão",
+    "a": "#F4B8A0",
+    "b": "#232725",
+    "r": 8.79,
+    "min": 3
+   },
+   {
+    "n": "anel de foco / fundo",
+    "a": "#9DDAB4",
+    "b": "#191C1A",
+    "r": 10.73,
+    "min": 3
+   },
+   {
+    "n": "anel de foco / cartão",
+    "a": "#9DDAB4",
+    "b": "#232725",
+    "r": 9.45,
+    "min": 3
+   },
+   {
+    "n": "anel de foco / verde claro",
+    "a": "#9DDAB4",
+    "b": "#20372A",
+    "r": 7.99,
+    "min": 3
+   },
+   {
+    "n": "anel de foco / areia",
+    "a": "#9DDAB4",
+    "b": "#36322A",
+    "r": 7.97,
+    "min": 3
+   },
+   {
+    "n": "anel de foco / cinza",
+    "a": "#9DDAB4",
+    "b": "#2E3330",
+    "r": 8.04,
+    "min": 3
+   },
+   {
+    "n": "bolinha marcada / cartão",
+    "a": "#7CCB9A",
+    "b": "#232725",
+    "r": 7.83,
+    "min": 3
+   },
+   {
+    "n": "opção escolhida (borda) / cartão",
+    "a": "#7CCB9A",
+    "b": "#232725",
+    "r": 7.83,
+    "min": 3
+   }
+  ]
+ },
+ "falhas": [],
+ "folhas": [
+  "contato-cel-claro-1.jpg",
+  "contato-cel-claro-2.jpg",
+  "contato-cel-claro-3.jpg",
+  "contato-cel-claro-4.jpg",
+  "contato-cel-escuro-1.jpg",
+  "contato-cel-escuro-2.jpg",
+  "contato-cel-escuro-3.jpg",
+  "contato-cel-escuro-4.jpg",
+  "contato-tab-claro-1.jpg",
+  "contato-tab-claro-2.jpg",
+  "contato-tab-claro-3.jpg",
+  "contato-tab-claro-4.jpg",
+  "contato-tab-escuro-1.jpg",
+  "contato-tab-escuro-2.jpg",
+  "contato-tab-escuro-3.jpg",
+  "contato-tab-escuro-4.jpg",
+  "contato-pc-claro-1.jpg",
+  "contato-pc-claro-2.jpg",
+  "contato-pc-claro-3.jpg",
+  "contato-pc-claro-4.jpg",
+  "contato-pc-claro-5.jpg",
+  "contato-pc-escuro-1.jpg",
+  "contato-pc-escuro-2.jpg",
+  "contato-pc-escuro-3.jpg",
+  "contato-pc-escuro-4.jpg",
+  "contato-pc-escuro-5.jpg"
+ ]
+}

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo calmo: Ajustes</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div id="app">
+  <main id="main">
+    <a class="back" href="mes.html" data-back="Mês"></a>
+    <div class="headline"><h1>Ajustes</h1></div>
+    <section class="card set" style="padding-top:8px;padding-bottom:8px">
+      <ul>
+        <li><a href="do-banco.html" data-k><span class="nm">Banco Exemplo<span class="s">ligado · contado até segunda, 21/12</span></span><span class="chev" data-ic="chev"></span></a></li>
+        <li><button><span class="nm">Grupos de gasto<span class="s">8 grupos</span></span><span class="chev" data-ic="chev"></span></button></li>
+        <li><button><span class="nm">A semana começa na<span class="s">segunda</span></span><span class="chev" data-ic="chev"></span></button></li>
+      </ul>
+    </section>
+    <section class="card">
+      <p class="lbl">Aparência</p>
+      <div class="chips" style="margin-bottom:0" role="radiogroup" aria-label="Aparência"><button class="chip on" role="radio" aria-checked="true">Automática</button><button class="chip" role="radio" aria-checked="false">Clara</button><button class="chip" role="radio" aria-checked="false">Escura</button></div>
+    </section>
+    <section class="card set" style="padding-top:8px;padding-bottom:8px">
+      <ul>
+        <li><button><span class="nm">Conferir com um arquivo do banco<span class="s">para quem não ligou o banco, ou quer conferir</span></span><span class="chev" data-ic="chev"></span></button></li>
+        <li><button><span class="nm">O que o Real aprendeu<span class="s">12 nomes que ele já sabe em que grupo pôr</span></span><span class="chev" data-ic="chev"></span></button></li>
+        <li><button><span class="nm">Cópia de segurança<span class="s">baixar tudo ou voltar a um arquivo</span></span><span class="chev" data-ic="chev"></span></button></li>
+      </ul>
+    </section>
+    <section class="card">
+      <p class="t">Conta</p>
+      <p class="d">É a mesma conta do Aranda e do Manga. Está tudo salvo.</p>
+      <div class="acts"><button class="btn sm">Abrir o Aranda</button><button class="btn sm">Abrir o Manga</button><button class="btn ghost sm">Sair</button></div>
+    </section>
+    <p class="small muted" style="padding:0 6px">O Real organiza o seu dinheiro. Não é consultoria financeira nem de investimentos.</p>
+    <p class="proto">Protótipo com dados fictícios. Nada é salvo.</p>
+  </main>
+  <nav id="nav" aria-label="Áreas do app"></nav>
+</div>
+<script src="proto.js"></script><script>shell('mes');</script>
+</body>
+</html>

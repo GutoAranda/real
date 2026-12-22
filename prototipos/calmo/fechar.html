@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo calmo: Fechar a semana passada</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<!-- Folha de "Fazer outra coisa" (sobrou dinheiro na semana passada). Estados: ?o=levar (padrão) · ?o=meta · ?o=mes · &tema=dark -->
+<div id="app">
+  <main id="main" aria-hidden="true">
+    <header class="top"><span class="when">Terça, 22 de dezembro</span></header>
+    <section class="answer"><p class="q">Sobram</p><p class="big"><small>R$</small>80</p><p class="sub">até domingo</p><p class="hint">Dá uns R$ 13 por dia.</p></section>
+  </main>
+  <div class="scrim"></div>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="tl">
+    <div class="grip"></div>
+    <div class="body">
+      <h2 id="tl">O que fazer com os R$ 88?</h2>
+      <p class="small muted" style="margin:6px 0 16px">É o que sobrou da semana de 14 a 20 de dezembro.</p>
+      <div class="pick" role="radiogroup" aria-label="Destino do que sobrou">
+        <button class="o" role="radio" id="o-levar"><span class="r"></span><span class="x"><span class="t">Levar para esta semana</span><span class="d">Esta semana fica com <b>R$ 88</b> a mais.</span></span></button>
+        <button class="o" role="radio" id="o-meta"><span class="r"></span><span class="x"><span class="t">Guardar numa meta</span><span class="d">Vai para a Reserva de emergência. <span style="text-decoration:underline;text-underline-offset:3px">Trocar a meta</span></span></span></button>
+        <button class="o" role="radio" id="o-mes"><span class="r"></span><span class="x"><span class="t">Deixar no mês</span><span class="d">As semanas não mudam. Os R$ 88 ficam para o fim do mês.</span></span></button>
+      </div>
+    </div>
+    <div class="foot"><button class="btn pri block">Fechar a semana</button></div>
+  </section>
+</div>
+<script src="proto.js"></script>
+<script>
+  let o = Q.get('o') || 'levar';
+  const pinta = () => ['levar', 'meta', 'mes'].forEach((k) => { const b = document.getElementById('o-' + k); b.classList.toggle('on', k === o); b.setAttribute('aria-checked', k === o); });
+  document.querySelectorAll('.o').forEach((b) => { b.onclick = () => { o = b.id.slice(2); pinta(); }; });
+  shell(); pinta();
+</script>
+</body>
+</html>

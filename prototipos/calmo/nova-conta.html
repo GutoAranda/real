@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo calmo: Nova conta</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<!-- Estados: nova-conta.html · ?parcelada=1 · ?erro=1 · &tema=dark -->
+<div id="app">
+  <main id="main" aria-hidden="true">
+    <div class="headline"><h1>Contas do mês</h1><p>5 de 8 já estão pagas.</p></div>
+  </main>
+  <div class="scrim"></div>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="tl">
+    <div class="grip"></div>
+    <div class="body">
+      <h2 id="tl" style="margin-bottom:16px">Nova conta</h2>
+      <label class="f"><span>Nome</span><span class="inp" id="nome">Plano de saúde</span><span class="msg-err" id="e1" role="alert" hidden>Dê um nome para a conta.</span></label>
+      <div class="g2">
+        <label class="f"><span id="lv">Quanto por mês?</span><span class="inp"><small>R$</small>320,00</span></label>
+        <label class="f"><span>Vence em que dia?</span><span class="inp" id="dia">15</span><span class="msg-err" id="e2" role="alert" hidden>O dia vai de 1 a 31.</span></label>
+      </div>
+      <div class="line" role="radiogroup" aria-label="Como ela se repete">
+        <button class="chip on" role="radio" aria-checked="true" id="c-mes">Todo mês</button><button class="chip" role="radio" aria-checked="false" id="c-par">Tem número de parcelas</button>
+      </div>
+      <div id="par" hidden>
+        <label class="f"><span>Quantas parcelas faltam?</span><span class="inp">10</span></label>
+        <p class="result">A última cai em <b>outubro de 2027</b>.</p>
+      </div>
+      <p class="result" id="res">Entra nas contas a partir de janeiro. O dinheiro das semanas diminui uns <b>R$ 73</b> por semana.</p>
+    </div>
+    <div class="foot"><button class="btn pri block">Salvar</button></div>
+  </section>
+</div>
+<script src="proto.js"></script>
+<script>
+  shell('contas'); const $ = (i) => document.getElementById(i);
+  if (Q.get('parcelada')) { $('c-mes').classList.remove('on'); $('c-par').classList.add('on'); $('par').hidden = false; $('lv').textContent = 'Quanto por parcela?'; }
+  if (Q.get('erro')) { $('nome').innerHTML = '<span class="ph">Ex.: Internet</span>'; $('nome').classList.add('err'); $('e1').hidden = false; $('dia').textContent = '32'; $('dia').classList.add('err'); $('e2').hidden = false; $('res').hidden = true; }
+</script>
+</body>
+</html>
