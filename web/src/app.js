@@ -3,9 +3,9 @@
 import { supabase } from './supabase.js';
 import {
   dkey, pkey, addDays, mkey, r2, addMonths, monthsBetween, money, DEFAULT_GROUPS, isDate, isYm, monthDocId, MAX_MONEY, fixedIn, installmentNo, installmentLeft,
-  goalMonthly, monthPlan, weekInfo, closeWeek, reopenWeek, monthPace, reconcile, pending, paidHint, marketEstimate, marketInfo, marketField, applyMarket, weekStart, payFixed, stampDoc, mergeDoc, sameDoc,
+  goalMonthly, goalMonthRest, goalSetSaved, monthPlan, weekInfo, closeWeek, reopenWeek, monthPace, reconcile, pending, paidHint, marketEstimate, marketInfo, marketField, applyMarket, weekStart, payFixed, stampDoc, mergeDoc, sameDoc,
   weekDues, dueDate, dueDay, installmentPurchase, installmentProblem, purchasePair, purchaseLocked, editPurchase, moneyField, parseIntIn, parseDay, parseTimes,
-  dateRange, ymInRange, fileProblem, goalEta, goalDeposit, isDocId, waitingCopy,
+  dateRange, ymInRange, fileProblem, goalEta, goalDeposit, isDocId, waitingCopy, pendingElsewhere, TAB_COPY, tabCopy, tabCopies, leftByButton,
 } from './logic.js';
 import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames } from './extrato.js';
 import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv, conferirDoc, idTarefa } from './backup.js';
@@ -86,7 +86,49 @@ const SNAP = {}; // cada documento como estava no último carimbo, para saber o 
 const DOCS = ['cfg', 'fixed', 'goals', 'plan'];
 // `pend` são os documentos com alteração que ainda não chegou à conta: é o que decide se a cópia pode ser apagada sem perda.
 const docId = isDocId;
-function cacheLocal() { if (DEMO || !USER) return; try { localStorage.setItem(LS, JSON.stringify({ uid: USER, pend: [...dirty], cfg: S.cfg, fixed: S.fixed, goals: S.goals, plan: S.plan, months: S.months, ext: S.ext })); } catch (e) { /* sem espaço: segue só na conta */ } }
+function cacheLocal() { if (DEMO || !USER) return false; try { localStorage.setItem(LS, JSON.stringify({ uid: USER, pend: [...dirty], cfg: S.cfg, fixed: S.fixed, goals: S.goals, plan: S.plan, months: S.months, ext: S.ext })); } catch (e) { /* sem espaço: segue só na conta */ } return tabCache(); }
+// A cópia inteira (real:v1) é uma só para todas as abas, e a última que grava vence. Por isso o que ESTA aba tem por enviar
+// (lista e documentos) vai também numa chave só dela, real:pend:<aba>: outra aba que regrave a cópia inteira não apaga a
+// pendência desta. A chave some quando a fila esvazia. As regras estão em tabCopy e tabCopies (logic.js).
+const TAB = Math.random().toString(36).slice(2), PK = TAB_COPY + TAB;
+let PEND_AT = 0; // desde quando a fila desta aba espera (a adoção herda a data mais antiga: não renova o prazo de 30 dias)
+function tabCache() {
+  if (DEMO || !USER) return false;
+  try {
+    if (!dirty.size) PEND_AT = 0; else if (!PEND_AT) PEND_AT = Date.now();
+    const c = tabCopy(USER, dirty, body, PEND_AT);
+    if (c) localStorage.setItem(PK, JSON.stringify(c)); else localStorage.removeItem(PK);
+    return true;
+  } catch (e) { return false; } // sem espaço: a fila desta aba segue só na memória
+}
+/** As filas que as abas deixaram no aparelho: [chave, valor lido] de cada real:pend:*; `mine` inclui a desta aba. */
+function tabKeys(mine = false) {
+  const out = [];
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k || !k.startsWith(TAB_COPY) || (!mine && k === PK)) continue; let v = null; try { v = JSON.parse(localStorage.getItem(k)); } catch (e) { /* ilegível: vai para o descarte */ } out.push([k, v]); } } catch (e) { /* sem armazenamento */ }
+  return out;
+}
+const dropKeys = (ks) => ks.forEach((k) => { try { localStorage.removeItem(k); } catch (e) { /* sem armazenamento */ } });
+/** Apaga do aparelho tudo o que é do Real e guarda dado: a cópia inteira e a fila de cada aba. Só chaves do Real. */
+const wipeLocal = () => dropKeys([LS, ...tabKeys(true).map(([k]) => k)]);
+/**
+ * Adota as filas que outras abas deixaram no aparelho (aba fechada sem enviar, ou aba que ficou para trás): mescla cada
+ * documento com o que está na memória (mergeDoc, a mesma mescla de dois aparelhos), põe na fila desta aba, grava a chave
+ * desta aba e só então apaga a da outra. Adotar a fila de uma aba que ainda está aberta não perde nada: as duas enviam
+ * a mesma mescla, e a outra regrava a própria chave no próximo passo. Fila de outra conta, vencida ou torta é apagada
+ * sem ser lida. Devolve se a memória mudou.
+ */
+function adoptTabs() {
+  if (DEMO || !USER) return false;
+  const { keep, drop } = tabCopies(tabKeys(), USER, Date.now()); let changed = false;
+  for (const c of keep) {
+    for (const id of c.pend) { const d = vet(id, c.docs[id], 'aparelho'); if (!d) continue; const cur = body(id), m = mergeDoc(cur ? clone(cur) : null, d); if (m && adopt(id, m)) changed = true; if (body(id)) dirty.add(id); }
+    PEND_AT = Math.min(PEND_AT || c.at, c.at);
+  }
+  const safe = keep.length ? cacheLocal() : true; // primeiro a chave desta aba, depois apagar a da outra
+  dropKeys(safe ? [...drop, ...keep.map((c) => c.key)] : drop); // sem conseguir gravar a própria fila, a da outra aba fica onde está
+  if (keep.length && col) { clearTimeout(ftimer); ftimer = setTimeout(flush, 500); }
+  return changed;
+}
 /**
  * Tudo que vem de fora (a conta e a cópia guardada no aparelho) passa pelo mesmo validador da cópia de segurança
  * (conferirDoc, em backup.js). O que está fora do formato é descartado e anotado em REJ; o app segue com o resto.
@@ -369,9 +411,9 @@ function closeBlock(w, t, cur) {
 function vSemana() {
   const t = today(), ws = C().ws, w = weekInfo(ctx(), S.week, t), cur = t >= w.start && t <= w.end;
   const eyebrow = cur ? 'Esta semana' : w.start === addDays(weekStart(t, ws), -7) ? 'Semana passada' : w.start === addDays(weekStart(t, ws), 7) ? 'Próxima semana' : `Semana de ${range(w.start, w.end)}`;
-  const hd = head({ sym: true, eyebrow, title: range(w.start, w.end), actions: `${cur ? '' : '<button class="btn sm" data-a="wk" data-n="0">Esta semana</button>'}<button class="ico" data-a="wk" data-n="-7" aria-label="Semana anterior">${IC.prev}</button><button class="ico" data-a="wk" data-n="7" aria-label="Próxima semana">${IC.next}</button>` });
+  const hd = head({ cls: cur ? 'one' : '', sym: true, eyebrow, title: range(w.start, w.end), actions: `${cur ? '' : '<button class="btn sm" data-a="wk" data-n="0">Esta semana</button>'}<button class="ico" data-a="wk" data-n="-7" aria-label="Semana anterior">${IC.prev}</button><button class="ico" data-a="wk" data-n="7" aria-label="Próxima semana">${IC.next}</button>` });
   if (!ready()) {
-    return `${head({ sym: true, eyebrow: 'Esta semana', title: range(w.start, w.end) })}<section class="card hero"><div class="lbl">Comece por aqui</div><div class="ask">Quanto entra por mês?</div>
+    return `${head({ cls: 'one', sym: true, eyebrow: 'Esta semana', title: range(w.start, w.end) })}<section class="card hero"><div class="lbl">Comece por aqui</div><div class="ask">Quanto entra por mês?</div>
       <p class="sub">Com a renda, as contas fixas e as metas, o Real calcula quanto você tem livre em cada semana.</p><button class="btn primary" data-a="income">Informar a renda</button></section>
       <section class="card"><h2>Como funciona</h2><ol class="steps"><li>A renda do mês paga primeiro o que é fixo: contas, assinaturas e parcelas.</li><li>Depois, o que vai para as metas.</li><li>O que sobra é repartido por semana. É esse número que você acompanha no dia a dia.</li><li>Tarefas do Aranda com custo e idas ao mercado do Manga já entram como reservado na semana em que caem.</li></ol></section>`;
   }
@@ -409,7 +451,7 @@ const planRow = (p) => { const n = int(p.n);
 const entryRow = (e) => `<button class="li" data-a="editentry" data-id="${esc(e.id)}"><i class="dot" style="--c:var(${e.t === 'in' ? '--accent' : gc(grp(e.g).c)})"></i><span class="li-t"><span class="nm">${esc(e.n || (e.t === 'in' ? 'Entrada extra' : grp(e.g).name))}</span><small>${bits(cap(relShort(e.d)), e.t === 'in' || !e.n ? '' : esc(grp(e.g).name))}</small></span><span class="val ${e.t === 'in' ? 'in' : ''}">${e.t === 'in' ? '+ ' : ''}${brl(e.v)}</span></button>`;
 const fixedById = (id) => S.fixed.items.find((f) => f.id === id);
 const dueRow = (f) => { const task = fixedById(f.id)?.task?.[f.ym], paid = !!f.paid, no = int(f.no);
-  return `<div class="li ${paid ? 'done' : ''}"><button class="check ${paid ? 'on' : ''}" data-a="pay" data-id="${esc(f.id)}" data-ym="${esc(f.ym)}" role="checkbox" aria-checked="${paid}" aria-label="Pago: ${esc(f.name)}">${paid ? '✓' : ''}</button><span class="li-t"><span class="nm">${esc(f.name)}</span><small>${paid ? '<span class="tag ok">✓ pago</span>' : ''}${task && !paid ? '<span class="tag ar">tarefa no Aranda</span>' : ''}${bits(cap(relShort(f.d)), no ? `${no} de ${int(f.n)}` : '')}</small></span><span class="val">${brl(f.v)}</span>${paid || task ? '' : `<button class="btn sm" data-a="duetask" data-id="${esc(f.id)}" data-ym="${esc(f.ym)}" ${busyAttr(`due:${f.id}:${f.ym}`)} aria-label="Criar a tarefa Pagar ${esc(f.name)} no Aranda">+ Tarefa</button>`}</div>`; };
+  return `<div class="li due ${paid ? 'done' : ''}${paid || task ? '' : ' act'}"><button class="check ${paid ? 'on' : ''}" data-a="pay" data-id="${esc(f.id)}" data-ym="${esc(f.ym)}" role="checkbox" aria-checked="${paid}" aria-label="Pago: ${esc(f.name)}">${paid ? '✓' : ''}</button><span class="li-t"><span class="nm">${esc(f.name)}</span><small>${paid ? '<span class="tag ok">✓ pago</span>' : ''}${task && !paid ? '<span class="tag ar">tarefa no Aranda</span>' : ''}${bits(cap(relShort(f.d)), no ? `${no} de ${int(f.n)}` : '')}</small></span><span class="val">${brl(f.v)}</span>${paid || task ? '' : `<button class="btn sm" data-a="duetask" data-id="${esc(f.id)}" data-ym="${esc(f.ym)}" ${busyAttr(`due:${f.id}:${f.ym}`)} aria-label="Criar a tarefa Pagar ${esc(f.name)} no Aranda">+ Tarefa</button>`}</div>`; };
 
 function vPlanos() {
   const t = today(), ws = C().ws;
@@ -561,6 +603,8 @@ function toast(m, act) {
   t.classList.toggle('multi', m.length > 40); TACT = act?.fn || null; t.hidden = false;
   clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; t.innerHTML = ''; TACT = null; }, act ? 8000 : Math.max(3600, m.length * 70));
 }
+/** Um campo deu erro: a mensagem de sucesso de antes sai da tela. A que tem botão (Desfazer) fica, para não levar o desfazer junto. */
+function hideDoneToast() { const t = $('#toast'); if (!t || t.hidden || TACT) return; clearTimeout(tt); t.hidden = true; t.innerHTML = ''; }
 const undo = (fn) => ({ label: 'Desfazer', fn: () => { fn(); render(); toast('Desfeito.'); } });
 /** Tira um item da lista e devolve o que saiu e de onde, para poder devolver igual. */
 const takeOut = (list, id) => { const i = list.findIndex((x) => x.id === id); return i < 0 ? null : { i, item: list.splice(i, 1)[0] }; };
@@ -626,6 +670,7 @@ function valid(rules, root = '#sheet') {
     const p = document.createElement('p'); p.className = 'ferr'; p.id = `${el.id}-err`; p.setAttribute('role', 'alert'); p.textContent = msg;
     el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', p.id); (el.closest('[data-errbox]') || el.parentElement).append(p); first ||= el;
   }
+  if (first) hideDoneToast(); // "Valor salvo." de antes não fica na tela ao lado do erro de agora
   first?.focus(); return !first;
 }
 const gChips = (sel) => `<div class="chips" role="radiogroup" aria-label="Grupo">${groups().map((g) => `<button type="button" class="chip ${sel === g.id ? 'on' : ''}" data-a="pickg" data-id="${esc(g.id)}" role="radio" aria-checked="${sel === g.id}"><i class="dot" style="--c:var(${gc(g.c)})"></i>${esc(g.name)}</button>`).join('')}</div>`;
@@ -753,6 +798,14 @@ function commitFixed() {
   save('fixed'); closeSheet();
 }
 
+/* aviso de saída com alteração por enviar: `n` nesta aba, `fora` em outras abas (ver pendingElsewhere, logic.js) */
+function askLeave(n, fora, grew = false) {
+  SH = { kind: 'msg', out: { n, fora } };
+  const oque = fora ? (n ? 'Há alterações, nesta aba e em outra aba do Real, que ainda não foram' : fora === 1 ? 'Há uma alteração em outra aba do Real que ainda não foi' : `Há ${int(fora)} alterações em outra aba do Real que ainda não foram`) : n === 1 ? 'Há uma alteração que ainda não foi' : `Há ${int(n)} alterações que ainda não foram`;
+  sheet({ title: 'Sair sem enviar?', focus: '#sheet [data-a="close"].btn', body: `<div class="banner warn" role="alert">${grew ? 'Apareceu mais uma alteração enquanto este aviso estava aberto. ' : ''}${oque} para a conta. Sair apaga a cópia deste aparelho: o que não foi enviado se perde.</div><p class="small muted">${fora ? 'Sair aqui também sai da outra aba. ' : ''}Com internet, espere aparecer “Sincronizado” e saia depois. Para garantir, exporte os dados antes de sair.</p>`,
+    foot: '<button type="button" class="btn primary block" data-a="close">Ficar</button><button type="button" class="btn danger block" data-a="logoutgo">Sair mesmo assim</button>' });
+}
+
 /* metas */
 function openGoal(g = {}) { SH = { kind: 'goal', g: { id: null, name: '', target: 0, saved: 0, due: '', pm: 0, off: false, ...g } }; const x = SH.g;
   sheet({ title: x.id ? 'Editar meta' : 'Nova meta', form: 'goal', body: `
@@ -765,11 +818,15 @@ function commitGoal() {
   const tg = moneyField($('#g-t').value), sv = moneyField($('#g-s').value, { min: 0, empty: 0 }), pm = moneyField($('#g-p').value, { min: 0, empty: 0 }); // "já guardado" e "por mês": vazio vale zero; negativo não
   const g = SH.g, row = { ...g, id: g.id || uid(), name: $('#g-n').value.trim(), target: tg.v, saved: sv.v, due: $('#g-d').value || '', pm: pm.v };
   if (!valid([['#g-n', row.name, 'Informe o nome.'], ['#g-t', !tg.err, tg.err], ['#g-s', !sv.err, sv.err], ['#g-p', !pm.err, pm.err], ['#g-d', !row.due || dateOk(row.due, 30), isDate(row.due) ? dateMsg(30) : 'Informe uma data que exista.']])) return;
-  const i = S.goals.items.findIndex((x) => x.id === row.id); if (i >= 0) S.goals.items[i] = row; else S.goals.items.push(row);
+  // Trocar o "Já guardado" deixa a diferença no histórico da meta, como um Guardar ou Retirar (goalSetSaved, logic.js):
+  // sem isso a parcela do mês era refeita e o livre mudava. A conta parte da meta gravada, não da que a folha abriu.
+  const i = S.goals.items.findIndex((x) => x.id === row.id), was = i >= 0 ? S.goals.items[i] : null;
+  if (was) Object.assign(row, goalSetSaved(was, row.saved, today()));
+  if (i >= 0) S.goals.items[i] = row; else S.goals.items.push(row);
   save('goals'); closeSheet();
 }
 /* Guardar e retirar são duas ações (seletor), sempre com valor positivo: o teclado do iPhone não tem sinal de menos. */
-function openDeposit(g, mode = 'in') { if (!g) return; SH = { kind: 'dep', id: g.id, mode, v: mode === 'in' ? inVal(goalMonthly(g, mkey(today()))) : '' }; drawDeposit('#d-v'); }
+function openDeposit(g, mode = 'in') { if (!g) return; SH = { kind: 'dep', id: g.id, mode, v: mode === 'in' ? inVal(goalMonthRest(g, mkey(today()))) : '' }; drawDeposit('#d-v'); }
 function drawDeposit(focus = '') {
   const g = S.goals.items.find((x) => x.id === SH.id), out = SH.mode === 'out';
   sheet({ title: `${out ? 'Retirar de' : 'Guardar em'} ${esc(g.name)}`, form: 'dep', focus, body: `
@@ -850,6 +907,7 @@ function drawRules() {
 /* fechamento da semana (DESIGN.md, seção 12). A conta está em closeWeek e reopenWeek (logic.js). */
 function openClose(k) { const t = today(), w = isDate(k) ? weekInfo(ctx(), k, t) : null; if (!w || !(t > w.end) || w.closed) return; SH = { kind: 'close', k: w.start, to: '', goal: '' }; drawClose('', '#sheet .opt'); }
 function drawClose(err = '', focus = '') {
+  if (err) hideDoneToast();
   const w = weekInfo(ctx(), SH.k, today()), neg = w.free < 0, v = brl(Math.abs(w.free)), gs = S.goals.items, total = w.allow + w.extra + w.carry;
   if (SH.to === 'goal' && !gs.some((g) => g.id === SH.goal)) SH.goal = gs.length === 1 ? gs[0].id : '';
   const opt = (to, title, sub, dis = false) => `<button type="button" class="opt ${SH.to === to ? 'on' : ''}" data-a="closeto" data-t="${to}" role="radio" aria-checked="${SH.to === to}" ${dis ? 'disabled' : ''}><i class="check" aria-hidden="true">${SH.to === to ? '✓' : ''}</i><span class="li-t"><span class="nm">${title}</span><small>${sub}</small></span></button>`;
@@ -881,7 +939,7 @@ function download(name, text, type) { const a = document.createElement('a'); a.h
 const semNada = (m) => String(m || '').replace(/\s*Nada foi alterado\.\s*$/, '');
 function openRestore(text) {
   const r = restaurar(text);
-  if (!r.ok) { SH = { kind: 'msg' }; sheet({ title: 'Não foi possível restaurar', body: `<div class="banner err" role="alert">${esc(semNada(r.erro))}</div><p class="small muted">Nada foi alterado no Real.</p>`, foot: '<button type="button" class="btn block" data-a="close">Fechar</button>' }); return; }
+  if (!r.ok) { hideDoneToast(); SH = { kind: 'msg' }; sheet({ title: 'Não foi possível restaurar', body: `<div class="banner err" role="alert">${esc(semNada(r.erro))}</div><p class="small muted">Nada foi alterado no Real.</p>`, foot: '<button type="button" class="btn block" data-a="close">Fechar</button>' }); return; }
   const ms = Object.keys(r.docs).filter((id) => id.startsWith('m-')), n = ms.reduce((a, id) => a + (r.docs[id].entries || []).length, 0), when = r.feito && !Number.isNaN(Date.parse(r.feito)) ? new Date(r.feito).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   SH = { kind: 'restore', text };
   sheet({ title: 'Restaurar esta cópia?', body: `<p>${when ? `Cópia feita em ${when}. ` : ''}Tem ${n} ${n === 1 ? 'lançamento' : 'lançamentos'} em ${ms.length} ${ms.length === 1 ? 'mês' : 'meses'}, ${(r.docs.fixed?.items || []).length} fixas e ${(r.docs.goals?.items || []).length} metas.</p>${r.docs.cfg ? '' : '<p id="rs-cfg">Esta cópia não traz a renda, os grupos nem os ajustes.</p>'}<div class="banner warn" id="rs-warn">${r.docs.cfg ? 'Restaurar troca tudo o que está no Real hoje, neste aparelho e na conta, pelo conteúdo da cópia.' : 'Restaurar troca os lançamentos, as fixas, as metas e os planejados que estão no Real hoje, neste aparelho e na conta, pelo conteúdo da cópia. A renda, os grupos e os ajustes ficam como estão hoje.'} Para guardar o estado atual, exporte os dados antes.</div>`,
@@ -969,17 +1027,28 @@ const ACT = {
   // Sair: tenta enviar o que falta; se ainda houver algo só neste aparelho, pergunta antes (sair apaga a cópia do aparelho).
   logout: async (d, el) => {
     if (el) { el.disabled = true; el.setAttribute('aria-busy', 'true'); }
+    const ep = EPOCH, before = localCopy(); // a cópia do aparelho antes de esta aba regravar: pode ter pendência de outra aba
     if (col && dirty.size) await flush().catch(() => {});
+    const fora = await pendingInOtherTabs(before);
     if (el?.isConnected) { el.disabled = false; el.removeAttribute('aria-busy'); }
-    if (!dirty.size) return signOut();
-    const n = dirty.size; SH = { kind: 'msg' };
-    sheet({ title: 'Sair sem enviar?', focus: '#sheet [data-a="close"].btn', body: `<div class="banner warn" role="alert">${n === 1 ? 'Há uma alteração que ainda não foi' : `Há ${n} alterações que ainda não foram`} para a conta. Sair apaga a cópia deste aparelho: o que não foi enviado se perde.</div><p class="small muted">Com internet, espere aparecer “Sincronizado” e saia depois. Para garantir, exporte os dados antes de sair.</p>`,
-      foot: '<button type="button" class="btn primary block" data-a="close">Ficar</button><button type="button" class="btn danger block" data-a="logoutgo">Sair mesmo assim</button>' });
+    if (ep !== EPOCH || !started) return; // saiu por fora enquanto perguntava: não há mais o que encerrar aqui
+    if (!dirty.size && !fora) return signOut();
+    askLeave(dirty.size, fora);
   },
-  logoutgo: () => { closeSheet(); return signOut(); },
+  // "Sair mesmo assim" pergunta de novo às abas: se, com o aviso aberto, apareceu mais coisa por enviar (aqui ou em outra
+  // aba), o aviso é refeito com a contagem nova em vez de sair. Só sai quando o que a pessoa leu ainda é verdade.
+  logoutgo: async (d, el) => {
+    const sh = SH, shown = sh?.out, ep = EPOCH; if (!shown) { closeSheet(); return signOut(); }
+    if (el) { el.disabled = true; el.setAttribute('aria-busy', 'true'); }
+    const fora = await pendingInOtherTabs(null), n = dirty.size;
+    if (el?.isConnected) { el.disabled = false; el.removeAttribute('aria-busy'); }
+    if (ep !== EPOCH || !started || SH !== sh) return; // fechou o aviso ou saiu por fora enquanto perguntava
+    if (n > shown.n || fora > shown.fora) return askLeave(n, fora, true);
+    closeSheet(); return signOut();
+  },
   // Tela de entrada: descartar a cópia que espera a conta voltar (só a chave do Real, real:v1).
   waitask: () => redrawWait(true, '#lg-wait [data-a="waitkeep"]'), waitkeep: () => redrawWait(false, '#lg-wait [data-a="waitask"]'),
-  waitdrop: () => { if (started) return; try { localStorage.removeItem(LS); } catch (e) { /* sem armazenamento */ } $('#lg-wait')?.remove(); toast('Alterações descartadas deste aparelho.'); $('#lg-e')?.focus(); },
+  waitdrop: () => { if (started) return; wipeLocal(); $('#lg-wait')?.remove(); toast('Alterações descartadas deste aparelho.'); $('#lg-e')?.focus(); },
 };
 const FORMS = {
   entry: commitEntry, plan: commitPlan, fixed: commitFixed, goal: commitGoal,
@@ -1045,7 +1114,7 @@ addEventListener('keydown', (e) => {
   if (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
 });
 // Ao voltar para o app: busca o que outro aparelho gravou e relê Aranda e Manga.
-document.addEventListener('visibilitychange', () => { const ep = EPOCH; if (!document.hidden && col) pull(col).catch(() => false).then(() => { if (ep !== EPOCH) return null; tidyCfg(); cacheLocal(); flush(); return loadExt(); }).then(() => { if (ep === EPOCH && !SH) render(); }); });
+document.addEventListener('visibilitychange', () => { const ep = EPOCH; if (!document.hidden && started && !DEMO && adoptTabs() && !col && !SH) render(); if (!document.hidden && col) pull(col).catch(() => false).then(() => { if (ep !== EPOCH) return null; tidyCfg(); cacheLocal(); flush(); return loadExt(); }).then(() => { if (ep === EPOCH && !SH) render(); }); });
 
 /* ---------- demonstração (dados fictícios, ?demo) ---------- */
 function buildDemo() {
@@ -1078,7 +1147,7 @@ function showLogin(msg, email = '') {
  ${waitNote()}
   <label class="field">E-mail<input class="inp" id="lg-e" type="email" autocomplete="username" value="${esc(email)}"></label><label class="field">Senha<input class="inp" id="lg-p" type="password" autocomplete="current-password"></label>
   ${msg ? `<p class="ferr" id="lg-err" role="alert">${esc(msg)}</p>` : ''}<button class="btn primary block" type="submit">Entrar</button><p class="small muted">É a mesma conta do Aranda e do Manga.</p></form></div>`;
-  if (msg) $(email ? '#lg-p' : '#lg-e')?.focus();
+  if (msg) { hideDoneToast(); $(email ? '#lg-p' : '#lg-e')?.focus(); }
   window.__hideSplash?.();
 }
 /**
@@ -1088,7 +1157,7 @@ function showLogin(msg, email = '') {
 function waitNote(ask = false) {
   if (DEMO || !copyPending()) return '';
   return ask ? `<div class="banner warn" id="lg-wait" role="alert"><span>Descartar apaga deste aparelho o que ainda não foi enviado para a conta. Não dá para desfazer.</span><span class="acts"><button type="button" class="btn sm ghost" data-a="waitkeep">Cancelar</button><button type="button" class="btn sm danger" data-a="waitdrop">Descartar</button></span></div>`
-    : `<div class="banner" id="lg-wait"><span>Há alterações deste aparelho esperando a conta voltar. Elas são enviadas quando a mesma conta entrar.</span><span class="acts"><button type="button" class="btn sm" data-a="waitask">Descartar</button></span></div>`;
+    : `<div class="banner" id="lg-wait"><span>Há alterações deste aparelho esperando a conta voltar. Elas são enviadas quando a mesma conta entrar. Se outra conta entrar neste aparelho, elas são descartadas.</span><span class="acts"><button type="button" class="btn sm" data-a="waitask">Descartar</button></span></div>`;
 }
 function redrawWait(ask, focus) { const el = $('#lg-wait'); if (!el || started) return; el.outerHTML = waitNote(ask); if (focus) $(focus)?.focus(); }
 let logging = false;
@@ -1110,14 +1179,14 @@ function reset() {
   EPOCH++; clearTimeout(ftimer); col = null; flushing = false; dirty.clear(); Object.keys(SNAP).forEach((k) => delete SNAP[k]); REJ.length = 0; rejSeen = 0;
   Object.assign(S, blank()); SH = null; OPENER = null; TACT = null; USER = null; started = false;
   const sh = $('#sheet'); if (sh && !sh.hidden) { sh.hidden = true; sh.innerHTML = ''; $('#app').inert = false; document.body.classList.remove('locked'); }
-  HIST = false; SHDIRTY = false; BUSY.clear();
+  HIST = false; SHDIRTY = false; BUSY.clear(); PEND_AT = 0;
   const t = $('#toast'); if (t && !t.hidden) { clearTimeout(tt); t.hidden = true; t.innerHTML = ''; } // mensagem de antes ("Gasto registrado.") não fica na tela de entrada nem passa para a conta seguinte
 }
 /**
  * Há, no aparelho, uma cópia com dono e com alteração que ainda não foi para a conta, dentro do prazo de espera (30 dias)?
  * A regra está em waitingCopy (logic.js). Só lê; não muda nada.
  */
-function copyPending() { try { return !!waitingCopy(JSON.parse(localStorage.getItem(LS) || 'null'), Date.now()); } catch (e) { return false; } }
+function copyPending() { try { return !!waitingCopy(JSON.parse(localStorage.getItem(LS) || 'null'), Date.now()) || tabCopies(tabKeys(true), '', Date.now()).keep.length > 0; } catch (e) { return false; } }
 /**
  * Sem sessão, a cópia do aparelho ou some ou fica enxuta: se guarda alteração por enviar, fica só com os documentos
  * pendentes, o id da conta e a data (waitingCopy), esperando a mesma conta voltar por até 30 dias; o resto dela (o que
@@ -1126,6 +1195,7 @@ function copyPending() { try { return !!waitingCopy(JSON.parse(localStorage.getI
 function dropIdleCopy() {
   try { const w = waitingCopy(JSON.parse(localStorage.getItem(LS) || 'null'), Date.now()); if (w) localStorage.setItem(LS, JSON.stringify(w)); else localStorage.removeItem(LS); }
   catch (e) { try { localStorage.removeItem(LS); } catch (e2) { /* sem armazenamento */ } } // cópia ilegível ou sem espaço para regravar: não fica nada
+  dropKeys(tabCopies(tabKeys(true), '', Date.now()).drop); // fila de aba vencida ou torta sai; a que está no prazo já é enxuta (só o que falta enviar)
 }
 /**
  * Saiu da conta: zera a memória e volta para a entrada, que nunca mostra dado nenhum.
@@ -1138,7 +1208,7 @@ function dropIdleCopy() {
 function leave(msg, byButton = false) {
   if (!byButton && USER && dirty.size) cacheLocal();
   reset();
-  if (byButton) { try { localStorage.removeItem(LS); } catch (e) { /* sem armazenamento */ } } else dropIdleCopy();
+  if (byButton) wipeLocal(); else dropIdleCopy();
   showLogin(msg);
 }
 let LEAVING = false; // o botão Sair desta aba está em andamento: o SIGNED_OUT que vier é dele
@@ -1148,15 +1218,38 @@ let LEAVING = false; // o botão Sair desta aba está em andamento: o SIGNED_OUT
 // O aviso vale para a saída que vem logo atrás dele (até 15 s, contados de quando foi enviado) e é gasto nela; uma entrada
 // nova também o apaga. Se chegar depois de esta aba já ter saído e regravado a cópia, a cópia é apagada na hora.
 const BYE = (() => { try { return new BroadcastChannel('real:saida'); } catch (e) { return null; } })();
-let BYE_AT = 0;
-const byeRecent = () => Date.now() - BYE_AT < 15000;
+// A marca da saída pelo botão: id da conta e hora, sem dado nenhum, gravada no aparelho ANTES de encerrar a sessão. A aba
+// que recebe a saída (na hora ou ao acordar, muito depois) lê a marca: se já estava dentro quando ela foi gravada, a saída
+// foi pelo botão e nada fica no aparelho (leftByButton, logic.js). Substitui a janela de 15 s, que deixava a aba que
+// acordava depois guardar de novo o que a pessoa mandou apagar.
+const MK = 'real:saiu';
+let SINCE = 0; // quando esta aba entrou na conta
+const readMark = () => { try { return JSON.parse(localStorage.getItem(MK) || 'null'); } catch (e) { return null; } };
+const byButtonMark = () => leftByButton(readMark(), USER, SINCE, Date.now());
+const byeSayMsg = (m) => { try { BYE?.postMessage(m); } catch (e) { /* sem canal: vale só a cópia do aparelho */ } };
 const byeSay = (by) => { try { BYE?.postMessage({ by, t: Date.now() }); } catch (e) { /* sem canal: vale o comportamento de saída por fora */ } };
+// Antes de sair, a aba do botão pergunta às outras se têm algo por enviar ('pergunta'); cada aba que está dentro da conta
+// responde com quantos documentos tem na fila ('resposta'). Sem isso, a aba do botão, sem nada pendente, sairia sem
+// aviso e a pendência da outra aba seria apagada junto. A espera é curta (ASK_MS): aba que não responde a tempo (dormindo,
+// ou já fechada) é coberta pela cópia do aparelho, lida antes (pendingElsewhere, em logic.js).
+const ASK_MS = 400;
+let ASK = null; // { q, got: Map(aba -> quantos) } enquanto esta aba espera as respostas
+const localCopy = () => { try { return JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { return null; } };
+async function pendingInOtherTabs(before) {
+  const mine = [...dirty], ask = BYE && !DEMO ? { q: `${TAB}-${Date.now()}`, got: new Map() } : null;
+  if (ask) { ASK = ask; byeSayMsg({ by: 'pergunta', q: ask.q }); await new Promise((r) => setTimeout(r, ASK_MS)); if (ASK === ask) ASK = null; }
+  // Depois da espera: a fila que cada outra aba deixou no aparelho (real:pend:*), mais a cópia inteira como estava antes.
+  // A fila de outra aba conta inteira, mesmo quando é do mesmo documento que esta aba tem na fila (são alterações diferentes).
+  const ids = new Set(); for (const c of tabCopies(tabKeys(), USER, Date.now()).keep) c.pend.forEach((id) => ids.add(id));
+  const said = ask ? [...ask.got.values()] : [];
+  return Math.max(pendingElsewhere(before, USER, mine, said), pendingElsewhere({ uid: USER, pend: [...ids] }, USER, [], said));
+}
 BYE?.addEventListener('message', (ev) => {
   if (DEMO) return;
-  if (ev.data?.by === 'cancelou') { BYE_AT = 0; return; } // a saída pelo botão falhou na outra aba: ninguém saiu
-  if (ev.data?.by !== 'botao') return;
-  if (started) BYE_AT = Number.isFinite(ev.data.t) ? Math.min(ev.data.t, Date.now()) : Date.now(); // ainda dentro: a saída vem a seguir
-  else { try { localStorage.removeItem(LS); } catch (e) { /* sem armazenamento */ } $('#lg-wait')?.remove(); } // já saiu (e pode ter guardado a cópia à espera): apaga, e o aviso da entrada sai junto
+  if (ev.data?.by === 'pergunta') { if (started && typeof ev.data.q === 'string') byeSayMsg({ by: 'resposta', q: ev.data.q, tab: TAB, n: dirty.size }); return; }
+  if (ev.data?.by === 'resposta') { if (ASK && ev.data.q === ASK.q && typeof ev.data.tab === 'string') ASK.got.set(ev.data.tab, ev.data.n); return; }
+  if (ev.data?.by !== 'botao' || started) return; // ainda dentro: a saída vem a seguir e a marca do aparelho (MK) diz que foi pelo botão
+  wipeLocal(); $('#lg-wait')?.remove(); // já saiu (e pode ter guardado a cópia à espera): apaga, e o aviso da entrada sai junto
 });
 /**
  * Encerra a sessão neste aparelho. A saída local não depende de internet. Se mesmo assim ela falhar e a sessão continuar
@@ -1165,16 +1258,17 @@ BYE?.addEventListener('message', (ev) => {
 async function signOut() {
   let still = false;
   const alive = async () => { try { return !!(await supabase.auth.getSession()).data?.session; } catch (e) { return true; } };
+  let prev = null; try { prev = localStorage.getItem(MK); if (USER) localStorage.setItem(MK, JSON.stringify({ uid: USER, t: Date.now() })); } catch (e) { /* sem armazenamento: não há cópia para apagar */ }
   LEAVING = true; byeSay('botao');
   try { const { error } = await supabase.auth.signOut({ scope: 'local' }); if (error) still = await alive(); } catch (e) { still = await alive(); }
-  if (still) { LEAVING = false; byeSay('cancelou'); toast('Não foi possível sair agora. Nada foi apagado deste aparelho. Tente de novo.'); return; }
-  if (started) leave(undefined, true); else { try { localStorage.removeItem(LS); } catch (e) { /* sem armazenamento */ } }
+  if (still) { LEAVING = false; try { if (prev == null) localStorage.removeItem(MK); else localStorage.setItem(MK, prev); } catch (e) { /* sem armazenamento */ } toast('Não foi possível sair agora. Nada foi apagado deste aparelho. Tente de novo.'); return; }
+  if (started) leave(undefined, true); else wipeLocal();
   LEAVING = false;
 }
 function start(user) {
   if (started && !DEMO && user !== USER) reset(); // entrou outra conta sem passar pela saída: nada da anterior fica na memória
-  if (started) return; reset(); started = true; USER = user; BYE_AT = 0; shell(true); themeColor();
-  if (DEMO) buildDemo(); else { loadLocal(); tidyCfg(); applyExt(!!S.ext.todos, !!S.ext.shop); warnRejected(); }
+  if (started) return; reset(); started = true; USER = user; SINCE = Date.now(); shell(true); themeColor();
+  if (DEMO) buildDemo(); else { loadLocal(); adoptTabs(); tidyCfg(); applyExt(!!S.ext.todos, !!S.ext.shop); warnRejected(); }
   S.view = viewOf(location.hash.slice(1)); if (location.hash.length > 1) syncHash(); render(); window.__hideSplash?.(); // endereço que não é tela (#xyz, #constructor): já abre na Semana, com o endereço acertado
   if (!DEMO) initRemote(user).catch(() => {});
 }
@@ -1182,4 +1276,4 @@ function start(user) {
 // escapa o que mostra mesmo se um dado ruim chegasse até ela.
 if (DEMO) { window.__realDemo = { tarefas: () => clone(S.ext.todos || []), regras: rememberedRules, descartados: rejected, cru: (docs) => { Object.entries(docs).forEach(([id, b]) => put(id, b)); render(); } }; start(null); } // só na demonstração: deixa o roteiro de conferência ver o Aranda simulado
 else if (!supabase) { shell(false); $('#main').innerHTML = `<div class="login-wrap"><div class="card login"><div class="brand">${mark(64)}<h1>Configuração pendente</h1></div><p class="muted">Falta informar o projeto Supabase em web/.env. Veja o README.</p></div></div>`; window.__hideSplash?.(); }
-else supabase.auth.onAuthStateChange((ev, s) => { if (s) start(s.user.id); else if (ev === 'SIGNED_OUT') { const botao = LEAVING || byeRecent(); BYE_AT = 0; leave(undefined, botao); } else if (ev === 'INITIAL_SESSION') { dropIdleCopy(); showLogin(); } }); // abriu sem sessão: cópia sem nada por enviar é apagada
+else supabase.auth.onAuthStateChange((ev, s) => { if (s) start(s.user.id); else if (ev === 'SIGNED_OUT') { const botao = LEAVING || byButtonMark(); leave(undefined, botao); } else if (ev === 'INITIAL_SESSION') { dropIdleCopy(); showLogin(); } }); // abriu sem sessão: cópia sem nada por enviar é apagada

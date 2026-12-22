@@ -1,0 +1,36 @@
+$ ARANDA_DIR=<clone treinos> MANGA_DIR=<clone manga> node scripts/tres-apps.cjs   (clones da Kaká)
+montado  Real   em /real/    inicio e238692 (limpo)
+montado  Aranda em /treinos/ integracao-real f56f487 (limpo)
+montado  Manga  em /manga/   integracao-real d39f9a1 (limpo)
+servindo em http://localhost:42195 (2.8 s para montar); banco fictício projeto-ficticio.supabase.co
+
+ok      cel: uma entrada só (no Real) e 6 travessias pelos atalhos, todas com a sessão de pé: Real → Aranda, Aranda → Manga, Manga → Real, Real → Manga, Manga → Aranda, Aranda → Real; e o voltar do navegador
+ok      pc: uma entrada só (no Real) e 6 travessias pelos atalhos, todas com a sessão de pé: Real → Aranda, Aranda → Manga, Manga → Real, Real → Manga, Manga → Aranda, Aranda → Real; e o voltar do navegador
+ok      caches: Real: real-v3 (15); Aranda: aranda-v4 (7) e aranda-arquivos (2); Manga: manga-v1 (8); todos só com arquivos da própria pasta; versões antigas de cada um apagadas pelo dono, e nenhum apagou o que não é dele
+ok      guardiões: /manga/, /real/, /treinos/; nada na raiz (404)
+ok      Real: #constructor, #__proto__, #toString, #nada, abrindo direto e trocando com o app aberto: cai na tela inicial, sem erro
+ok      Aranda: #constructor, #__proto__, #toString, #nada, abrindo direto e trocando com o app aberto: cai na tela inicial, sem erro
+ok      Manga: #constructor, #__proto__, #toString, #nada, abrindo direto e trocando com o app aberto: cai na tela inicial, sem erro
+ok      Real: abrir o manifesto e o ícone na barra de endereço não troca a página guardada; sem rede, a tela abre
+ok      Aranda: abrir o manifesto e o ícone na barra de endereço não troca a página guardada; sem rede, a tela abre
+ok      Manga: abrir o manifesto e o ícone na barra de endereço não troca a página guardada; sem rede, a tela abre
+ok      Real: depois de Sair no Manga com alteração por enviar, o aparelho guarda só a alteração pendente, com o dono; a renda que a conta já tem saiu (cópia de 628 para 511 caracteres)
+ok      Manga: depois de Sair no Real com alteração por enviar, o aparelho guarda só a alteração pendente, com o dono; o peso (dado de saúde) que a conta já tem saiu (cópia de 418 para 313 caracteres)
+ok      Aranda: depois de Sair no Real com alteração por enviar, o aparelho guarda só a alteração pendente, com o dono; o remédio (dado de saúde) que a conta já tem saiu (cópia de 2417 para 1089 caracteres)
+ok      Manga: nome, marca e quantidade com <img onerror>, <script> e <b> vindos do Open Food Facts aparecem como texto; nada rodou, nenhum elemento novo, nenhuma violação da política, 1 pedido (respondido aqui)
+ok      Real S10: a aba fechada sem enviar deixou a fila no aparelho; a outra aba adotou ao voltar ao foco e o lançamento chegou à conta
+ok      Real S2: com pendência em outra aba e a aba do botão de volta ao foco, Sair avisa; com "Ficar", o lançamento chegou à conta
+ok      política de conteúdo: nenhuma violação em 21 páginas abertas neste roteiro; nos três, script só do próprio site, sem script em linha fora da lista, object-src e base-uri fechados; a política barra de fato script em linha e pedido a outro endereço
+ok      terceiros: nenhum pedido saiu para endereço que não seja o site ou o banco; nenhum script nem folha de estilo de fora da pasta do app. Exceção escrita na política do Manga: https://world.openfoodfacts.org (rede, não código; não foi usada no roteiro)
+
+Resumo (Real e238692, Aranda f56f487, Manga d39f9a1): 8 conferência(s), 8 passaram, 0 falharam, 111.8 s
+  PASSOU  atalhos    ida e volta pelos atalhos, nas seis direções, sem perder a sessão (celular e PC)
+  PASSOU  caches     cada app guarda só o que é dele; o guardião de cada um vale só para a pasta dele e não apaga o cache dos outros
+  PASSOU  enderecos  endereços estranhos (#constructor, #__proto__, #toString, #nada) em cada app, sem erro e sem código na tela
+  PASSOU  manifesto  abrir o manifesto pela barra de endereço não troca a página guardada; sem rede, o app abre
+  PASSOU  copia      sessão encerrada por fora com alteração por enviar: no aparelho fica só o que falta enviar, com o dono
+  PASSOU  barras     Manga: resposta do Open Food Facts com HTML no nome do produto aparece como texto, sem rodar nada
+  PASSOU  abas       Real, com os três apps no mesmo endereço: aba fechada sem enviar não perde o lançamento, e Sair com pendência em outra aba avisa (Manga e Aranda: ainda não cobertos)
+  PASSOU  politica   nenhuma violação da política de conteúdo, nenhum pedido a terceiros, script só do próprio site
+Resultado gravado em ../../../../../../../home/user/real/entregas/rodada-5/projetos/tres-apps-e238692.json
+saida 0

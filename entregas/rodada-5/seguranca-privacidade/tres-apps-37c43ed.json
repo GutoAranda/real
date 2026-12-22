@@ -1,0 +1,106 @@
+{
+ "roteiro": "scripts/tres-apps.cjs",
+ "inicio": "2026-12-22T04:51:38.318Z",
+ "segundos": 86,
+ "builds": [
+  {
+   "app": "Real",
+   "pasta": "/real/",
+   "repositorio": "/home/user/real",
+   "branch": "inicio",
+   "commit": "37c43ed",
+   "alteracoes_fora_de_commit": []
+  },
+  {
+   "app": "Aranda",
+   "pasta": "/treinos/",
+   "repositorio": "/home/user/gutoaranda/treinos",
+   "branch": "integracao-real",
+   "commit": "39dd5e5",
+   "alteracoes_fora_de_commit": []
+  },
+  {
+   "app": "Manga",
+   "pasta": "/manga/",
+   "repositorio": "/home/user/gutoaranda/manga",
+   "branch": "integracao-real",
+   "commit": "832caa2",
+   "alteracoes_fora_de_commit": []
+  }
+ ],
+ "banco": "fictício (projeto-ficticio.supabase.co)",
+ "conferencias": 6,
+ "passaram": 6,
+ "falharam": 0,
+ "resultado": [
+  {
+   "id": "atalhos",
+   "nome": "ida e volta pelos atalhos, nas seis direções, sem perder a sessão (celular e PC)",
+   "ok": true,
+   "conferidas": [
+    "cel: uma entrada só (no Real) e 6 travessias pelos atalhos, todas com a sessão de pé: Real → Aranda, Aranda → Manga, Manga → Real, Real → Manga, Manga → Aranda, Aranda → Real; e o voltar do navegador",
+    "pc: uma entrada só (no Real) e 6 travessias pelos atalhos, todas com a sessão de pé: Real → Aranda, Aranda → Manga, Manga → Real, Real → Manga, Manga → Aranda, Aranda → Real; e o voltar do navegador"
+   ],
+   "falhas": [],
+   "s": 10.7
+  },
+  {
+   "id": "caches",
+   "nome": "cada app guarda só o que é dele; o guardião de cada um vale só para a pasta dele e não apaga o cache dos outros",
+   "ok": true,
+   "conferidas": [
+    "caches: Real: real-v3 (15); Aranda: aranda-v4 (7) e aranda-arquivos (2); Manga: manga-v1 (8); todos só com arquivos da própria pasta; versões antigas de cada um apagadas pelo dono, e nenhum apagou o que não é dele",
+    "guardiões: /manga/, /real/, /treinos/; nada na raiz (404)"
+   ],
+   "falhas": [],
+   "s": 6.2
+  },
+  {
+   "id": "enderecos",
+   "nome": "endereços estranhos (#constructor, #__proto__, #toString, #nada) em cada app, sem erro e sem código na tela",
+   "ok": true,
+   "conferidas": [
+    "Real: #constructor, #__proto__, #toString, #nada, abrindo direto e trocando com o app aberto: cai na tela inicial, sem erro",
+    "Aranda: #constructor, #__proto__, #toString, #nada, abrindo direto e trocando com o app aberto: cai na tela inicial, sem erro",
+    "Manga: #constructor, #__proto__, #toString, #nada, abrindo direto e trocando com o app aberto: cai na tela inicial, sem erro"
+   ],
+   "falhas": [],
+   "s": 24.5
+  },
+  {
+   "id": "manifesto",
+   "nome": "abrir o manifesto pela barra de endereço não troca a página guardada; sem rede, o app abre",
+   "ok": true,
+   "conferidas": [
+    "Real: abrir o manifesto e o ícone na barra de endereço não troca a página guardada; sem rede, a tela abre",
+    "Aranda: abrir o manifesto e o ícone na barra de endereço não troca a página guardada; sem rede, a tela abre",
+    "Manga: abrir o manifesto e o ícone na barra de endereço não troca a página guardada; sem rede, a tela abre"
+   ],
+   "falhas": [],
+   "s": 13.9
+  },
+  {
+   "id": "copia",
+   "nome": "sessão encerrada por fora com alteração por enviar: no aparelho fica só o que falta enviar, com o dono",
+   "ok": true,
+   "conferidas": [
+    "Real: depois de Sair no Manga com alteração por enviar, o aparelho guarda só a alteração pendente, com o dono; a renda que a conta já tem saiu (cópia de 628 para 253 caracteres)",
+    "Manga: depois de Sair no Real com alteração por enviar, o aparelho guarda só a alteração pendente, com o dono; o peso (dado de saúde) que a conta já tem saiu (cópia de 418 para 313 caracteres)",
+    "Aranda: depois de Sair no Real com alteração por enviar, o aparelho guarda só a alteração pendente, com o dono; o remédio (dado de saúde) que a conta já tem saiu (cópia de 2417 para 1089 caracteres)"
+   ],
+   "falhas": [],
+   "s": 21.5
+  },
+  {
+   "id": "politica",
+   "nome": "nenhuma violação da política de conteúdo, nenhum pedido a terceiros, script só do próprio site",
+   "ok": true,
+   "conferidas": [
+    "política de conteúdo: nenhuma violação em 17 páginas abertas neste roteiro; nos três, script só do próprio site, sem script em linha fora da lista, object-src e base-uri fechados; a política barra de fato script em linha e pedido a outro endereço",
+    "terceiros: nenhum pedido saiu para endereço que não seja o site ou o banco; nenhum script nem folha de estilo de fora da pasta do app. Exceção escrita na política do Manga: https://world.openfoodfacts.org (rede, não código; não foi usada no roteiro)"
+   ],
+   "falhas": [],
+   "s": 6.4
+  }
+ ]
+}

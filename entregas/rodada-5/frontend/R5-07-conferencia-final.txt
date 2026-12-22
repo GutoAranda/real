@@ -1,0 +1,85 @@
+R5-07: conferência final sobre os commits de fecho. 2026-12-22T04:07:02Z
+
+### ARANDA 39dd5e5 (branch integracao-real)
+== npm test
+# tests 133
+# pass 133
+# fail 0
+== node scripts/troca-de-conta.cjs 4938
+ok 1: sessão encerrada por fora, sem pendência: a réplica some; Real e Manga intactos
+ok 2a: a réplica que espera é enxuta (só a fila e a data); a entrada avisa, sem mostrar dado, e diz até quando guarda (21/01/2027); reabrir não renova
+ok 2: com alteração por enviar, a réplica fica e é enviada quando a mesma conta volta
+ok 3: outra conta entra: réplica parada sai, réplica com pendência fica, nada cruza de uma conta para a outra
+ok 6: Descartar pede confirmação (foco em Cancelar); confirmado, a cópia que esperava some e nada dela é enviado; Real e Manga intactos
+ok 7: a espera vale 30 dias: com 29 a cópia segue esperando (com aviso); com 31 é apagada e nada dela é enviado
+ok 4: sessão vencida e sem rede para renovar: a réplica não é apagada (tela mostrada: outra; sessão ainda guardada: true)
+ok 5: real:v1 e manga:v1 nunca foram tocados; nada gravado em real_docs
+== node scripts/abre-sem-rede.cjs 4938
+ok: navegar até manifest.webmanifest, icon.svg e icon-192.png entrega o arquivo e a página guardada continua a do app
+ok: vizinhos intactos e o Aranda abre sem rede depois de uma visita {"pasta":"/","caches":["aranda-arquivos","aranda-v4","manga-x","real-v3","real-x"],"guardados":["/","/assets/index-DJgvTudT.js","/as
+== node scripts/enderecos-estranhos.cjs 4938
+23 endereços conferidos.
+
+### MANGA 832caa2 (branch integracao-real)
+== npm test
+# tests 30
+# pass 30
+# fail 0
+== node scripts/enderecos-estranhos.cjs 4877
+ok 1. sem sessão, mudar o endereço não tira a tela de entrada nem mostra a barra do app
+ok 2. entrar com o endereço em #constructor: cai em Hoje e o endereço vira #hoje
+ok 3. #constructor: abrindo direto e mudando com o app aberto, cai em Hoje sem erro
+ok 4. #__proto__: abrindo direto e mudando com o app aberto, cai em Hoje sem erro
+ok 5. #valueOf: abrindo direto e mudando com o app aberto, cai em Hoje sem erro
+ok 6. #toString: abrindo direto e mudando com o app aberto, cai em Hoje sem erro
+ok 7. #hasOwnProperty: abrindo direto e mudando com o app aberto, cai em Hoje sem erro
+ok 8. #isPrototypeOf: abrindo direto e mudando com o app aberto, cai em Hoje sem erro
+ok 9. #nao-existe: abrindo direto e mudando com o app aberto, cai em Hoje sem erro
+ok 10. #%: abrindo direto e mudando com o app aberto, cai em Hoje sem erro
+ok 11. #/hoje: abrindo direto e mudando com o app aberto, cai em Hoje sem erro
+ok 12. #Hoje: abrindo direto e mudando com o app aberto, cai em Hoje sem erro
+ok 13. botão com ação ou destino de nome interno (constructor, __proto__, valueOf, toString): nada quebra e a tela é Hoje
+ok 14. as cinco telas de verdade seguem abrindo pelo endereço
+
+14 conferências passaram.
+== node scripts/troca-de-conta.cjs 4877
+32 conferências passaram.
+== node scripts/abre-sem-rede.cjs 4877
+ok 1. a página guardada é a do app (text/html)
+ok 2. navegar até manifest.webmanifest, icon.svg e icon-192.png: o arquivo é entregue e a página guardada continua a do app
+ok 3. sem rede, depois de ter aberto o manifesto: o app abre na tela de entrada (HTML), não em texto
+ok 4. sem rede, o endereço do manifesto também cai na tela do app
+ok 5. nenhum erro de página e nada barrado pela política de conteúdo
+
+5 conferências passaram. Pasta /, cache manga-v1. Informação: com UMA visita só, o Manga NÃO abre sem rede.
+== node scripts/caches-vizinhos.cjs 4877
+ok: real-x e aranda-x sobrevivem; manga-velho saiu; manga-v1 ficou.
+
+### OS TRÊS JUNTOS: node scripts/tres-apps.cjs (Real 83f2de5, Aranda 39dd5e5, Manga 832caa2), rodado pela Duda em 2026-12-22T04:11:29Z
+ok      caches: Real: real-v3 (15); Aranda: aranda-v4 (7) e aranda-arquivos (2); Manga: manga-v1 (8); todos só com arquivos da própria pasta; versões antigas de cada um apagadas pelo dono, e nenhum apagou o que não é dele
+ok      guardiões: /manga/, /real/, /treinos/; nada na raiz (404)
+ok      Real: #constructor, #__proto__, #toString, #nada, abrindo direto e trocando com o app aberto: cai na tela inicial, sem erro
+ok      Aranda: #constructor, #__proto__, #toString, #nada, abrindo direto e trocando com o app aberto: cai na tela inicial, sem erro
+ok      Manga: #constructor, #__proto__, #toString, #nada, abrindo direto e trocando com o app aberto: cai na tela inicial, sem erro
+ok      Real: abrir o manifesto e o ícone na barra de endereço não troca a página guardada; sem rede, a tela abre
+ok      Aranda: abrir o manifesto e o ícone na barra de endereço não troca a página guardada; sem rede, a tela abre
+ok      Manga: abrir o manifesto e o ícone na barra de endereço não troca a página guardada; sem rede, a tela abre
+ok      Real: depois de Sair no Manga com alteração por enviar, o aparelho guarda só a alteração pendente, com o dono; a renda que a conta já tem saiu (cópia de 628 para 253 caracteres)
+ok      Manga: depois de Sair no Real com alteração por enviar, o aparelho guarda só a alteração pendente, com o dono; o peso (dado de saúde) que a conta já tem saiu (cópia de 418 para 313 caracteres)
+ok      Aranda: depois de Sair no Real com alteração por enviar, o aparelho guarda só a alteração pendente, com o dono; o remédio (dado de saúde) que a conta já tem saiu (cópia de 2419 para 1090 caracteres)
+ok      política de conteúdo: nenhuma violação em 17 páginas abertas neste roteiro; nos três, script só do próprio site, sem script em linha fora da lista, object-src e base-uri fechados; a política barra de fato script em linha e pedido a outro endereço
+ok      terceiros: nenhum pedido saiu para endereço que não seja o site ou o banco; nenhum script nem folha de estilo de fora da pasta do app. Exceção escrita na política do Manga: https://world.openfoodfacts.org (rede, não código; não foi usada no roteiro)
+
+Resumo (Real 83f2de5, Aranda 39dd5e5, Manga 832caa2): 6 conferência(s), 6 passaram, 0 falharam, 85.1 s
+  PASSOU  atalhos    ida e volta pelos atalhos, nas seis direções, sem perder a sessão (celular e PC)
+  PASSOU  caches     cada app guarda só o que é dele; o guardião de cada um vale só para a pasta dele e não apaga o cache dos outros
+  PASSOU  enderecos  endereços estranhos (#constructor, #__proto__, #toString, #nada) em cada app, sem erro e sem código na tela
+  PASSOU  manifesto  abrir o manifesto pela barra de endereço não troca a página guardada; sem rede, o app abre
+  PASSOU  copia      sessão encerrada por fora com alteração por enviar: no aparelho fica só o que falta enviar, com o dono
+  PASSOU  politica   nenhuma violação da política de conteúdo, nenhum pedido a terceiros, script só do próprio site
+Resultado gravado em ../../../tmp/claude-0/s/179487659774/scratchpad/tres/tres-apps-83f2de5.json
+
+### Processos depois de encerrar os servidores que a Duda abriu (ps aux | grep 'vite preview')
+794 /home/user/real-theus/node_modules/.bin/vite preview web --port 4741 
+9209 /tmp/claude-0/s/179487659774/scratchpad/antes/node_modules/.bin/vite preview web --port 4742 
+(os que restam não são desta ordem: portas 4741 e 4742, de outra frente)

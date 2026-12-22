@@ -1,0 +1,6 @@
+$ node scripts/troca-de-conta.cjs 4991   (build do commit 83f4443)
+ok: troca de conta (linha completa igual à do relato do Rafa; contaB [7,15,55,88,91,96])
+saida 0 em 105 s
+
+$ npm test   (commit 83f4443)
+# tests 107 / pass 106 / fail 0 / todo 1

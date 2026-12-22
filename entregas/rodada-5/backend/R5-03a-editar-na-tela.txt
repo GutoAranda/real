@@ -1,0 +1,11 @@
+Semana, livre antes de guardar: R$57,93
+Guardar em Reserva (parcela de dezembro já guardada): campo ""
+Guardar em Viagem (nada guardado em dezembro): campo "300,00"
+Cartão da Viagem depois de guardar: Viagem de julho R$ 900,00 de R$ 3.000,00 R$ 300,00 por mês chega em jul/27 Último depósito: R$ 300,00 em 21 dez Guardar Retirar Editar
+Guardar em Viagem de novo, no mesmo mês: campo ""
+Semana, livre depois de guardar: R$57,93
+Cartão da Viagem depois de editar o "Já guardado" para 900,00: Viagem de julho R$ 900,00 de R$ 3.000,00 R$ 300,00 por mês chega em jul/27 Último depósito: R$ 300,00 em 21 dez Guardar Retirar Editar
+Guardar em Viagem depois da edição: campo ""
+Semana, livre depois de editar o "Já guardado": R$57,93
+Guardar em Viagem depois de voltar o "Já guardado" a 600,00: campo "300,00"
+PASSOU: conferir-guardar (10 conferências)

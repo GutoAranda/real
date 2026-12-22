@@ -103,7 +103,7 @@ h2 { font-size: 20px; line-height: 1.2; letter-spacing: -.005em; }
 .page-head .ph-a { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .page-head .ph-a .btn { margin: 0 4px; }
 .lead { font-size: 14px; line-height: 1.45; color: var(--muted); }
-/* Cabeçalho de uma linha só até 899 px (Fixas): título só com o mês, setas e botão principal na linha dele. */
+/* Cabeçalho de uma linha só até 899 px (Fixas e Semana): título curto, setas e botão principal na linha dele. */
 @media (max-width: 899px) {
   .page-head.one { flex-wrap: nowrap; gap: 8px; }
   .page-head.one .ph-t { flex: 1; }
@@ -183,6 +183,8 @@ a.btn, a.dest { text-decoration: none; }
 .hero .btn { background: color-mix(in srgb, var(--accent-ink) 18%, transparent); color: inherit; align-self: flex-start; }
 .hero .btn.primary { background: var(--hero-btn); color: var(--hero-btn-ink); }
 .card.hero:not(.neg) { --accent-ink: var(--hero-ink); }
+/* Anel de foco dentro do cartão verde: o anel padrão (--accent) é da cor do cartão (1,00:1 no claro, 2,53:1 no escuro). Branco sobre --hero dá 5,04:1 (DESIGN.md, seções 5 e 8). */
+.card.hero:not(.neg) :focus-visible { outline-color: var(--hero-ink); }
 .card.hero.neg { background: var(--danger-soft); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--danger), var(--shadow); }
 .hero.neg .big { color: var(--danger); }
 .hero.neg .hbar { background: color-mix(in srgb, var(--text) 16%, transparent); }
@@ -266,6 +268,14 @@ label.field .inp { font-weight: 400; }
 /* ---------- listas ---------- */
 .li { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 2px; min-height: 52px; border-bottom: 1px solid var(--border); }
 .li:last-child { border-bottom: 0; }
+/* "Vence nesta semana" abaixo de 390 px: o botão "+ Tarefa" desce para uma segunda linha, à direita; a data não leva reticências e o nome quebra em até duas linhas. */
+@media (max-width: 389px) {
+  .li.due.act { flex-wrap: wrap; row-gap: 4px; }
+  .li.due.act::after { content: ""; order: 8; flex-basis: 100%; height: 0; margin-top: -4px; }
+  .li.due.act > .btn { order: 9; margin-left: auto; }
+  .li.due .li-t small > span { overflow: visible; text-overflow: clip; max-width: none; }
+  .li.due .nm { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}
 .li-t { min-height: 44px; flex: 1; display: flex; flex-direction: column; gap: 2px; line-height: 1.3; overflow-wrap: anywhere; align-self: stretch; justify-content: center; }
 .li-t small { font-size: 14px; line-height: 1.45; color: var(--muted); }
 /* Linha de apoio em trechos (bits(), em app.js): a quebra só acontece entre dois trechos, nunca no meio de um.

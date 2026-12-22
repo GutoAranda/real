@@ -289,22 +289,69 @@ export function payFixed(fixed, pay) {
 const toCents = (x) => Math.round((Number(x) || 0) * 100);
 /** Meses de `ym` até o mês do prazo, contando os dois (pelo menos 1: prazo vencido vale "tudo agora"). */
 const monthsToDue = (goal, ym) => Math.max(1, monthsBetween(ym, mkey(goal.due)) + 1);
+/** Linha do histórico da meta que dá para usar: data de verdade e valor numérico. O resto é ignorado. */
+const logOk = (l) => typeof l?.d === 'string' && isDate(l.d) && Number.isFinite(l.v);
 /**
- * Quanto separar para a meta em `ym`: o valor fixado por mês, ou o que falta dividido pelos meses até a data.
- * Com prazo, a parcela é arredondada PARA CIMA no centavo (R$ 1.000,00 em 3 meses = 333,34, não 333,33): arredondada
- * para baixo, faltaria um centavo no fim e a meta só fecharia um mês depois do prazo. Ela nunca passa do que falta, e
- * é refeita a cada mês com o que falta e os meses que restam; por isso a última parcela pode ser menor.
- * O mês de `ym` sempre conta aqui, com ou sem depósito nele: este é o valor que sai da renda do mês (monthPlan).
+ * Quanto havia guardado na meta quando `ym` começou: o guardado de hoje menos tudo o que o histórico (`log`) registra de
+ * `ym` em diante (depósitos, retiradas e sobras de semana). Sem histórico, é o guardado de hoje. Nunca negativo.
+ * O histórico guarda os últimos 60 movimentos: além disso a conta de meses antigos perde precisão (o mês atual só
+ * perderia com mais de 60 movimentos no mesmo mês).
  */
-export function goalMonthly(goal, ym) {
-  const left = r2((goal.target || 0) - (goal.saved || 0));
+export function goalSavedAt(goal, ym) {
+  const since = (goal.log || []).reduce((a, l) => a + (logOk(l) && mkey(l.d) >= ym ? l.v : 0), 0);
+  return Math.max(0, r2((goal.saved || 0) - since));
+}
+/**
+ * A parcela de um mês, dado o guardado no começo dele: o valor fixado por mês, ou o que falta dividido pelos meses até
+ * a data. Com prazo, é arredondada PARA CIMA no centavo (R$ 1.000,00 em 3 meses = 333,34, não 333,33): arredondada para
+ * baixo, faltaria um centavo no fim e a meta só fecharia um mês depois do prazo. Nunca passa do que falta.
+ */
+function goalShare(goal, saved, ym) {
+  const left = r2((goal.target || 0) - saved);
   if (goal.off || left <= 0) return 0;
   if (goal.pm > 0) return r2(Math.min(goal.pm, left));
   if (!goal.due) return 0;
   return Math.min(left, Math.ceil(toCents(left) / monthsToDue(goal, ym)) / 100);
 }
-/** Quanto entrou na meta em `ym`, pelo histórico (depósitos menos retiradas do mês; nunca negativo). */
-export const goalMonthDeposits = (goal, ym) => Math.max(0, r2((goal.log || []).reduce((a, l) => a + (typeof l?.d === 'string' && mkey(l.d) === ym && Number.isFinite(l.v) ? l.v : 0), 0)));
+/**
+ * Quanto a meta tira da renda em `ym` (é o valor que entra em monthPlan). `now` é o mês de hoje (sem ele, vale `ym`).
+ *
+ * A parcela do mês é decidida com o que havia guardado NO COMEÇO do mês (goalSavedAt) e não muda mais dentro dele:
+ * guardar, retirar ou mandar a sobra de uma semana para a meta não mexe no livre do mês nem no valor da semana.
+ * Antes (até a rodada 4) a conta usava o guardado de hoje, e guardar a parcela fazia a reserva cair e o livre subir:
+ * renda de 3.000, meta de 1.000 até fev/27, em dezembro: reserva 333,34 e livre 2.666,66; depois de guardar os 333,34
+ * a reserva ia a 222,22 e o livre a 2.777,78. Agora fica em 333,34 e 2.666,66 o mês inteiro.
+ *
+ * Mês depois de `now`: a conta supõe que a parcela de cada mês até lá foi guardada inteira, nem mais nem menos. Assim
+ * a semana que atravessa a virada também não muda com o depósito. Quando o mês vira, vale o guardado de verdade: quem
+ * guardou a mais passa a ter parcela menor, quem guardou a menos (ou retirou) passa a ter parcela maior.
+ * Mês antes de `now`: o guardado no começo daquele mês, pelo histórico.
+ * Meta pausada não reserva nada, na hora (pausar é decisão sobre o plano, não é guardar).
+ */
+export function goalMonthly(goal, ym, now = ym) {
+  if (!(ym > now)) return goalShare(goal, goalSavedAt(goal, ym), ym);
+  let saved = goalSavedAt(goal, now);
+  for (let m = now, i = 0; m < ym && i < 1200; m = addMonths(m, 1), i++) {
+    const v = goalShare(goal, saved, m);
+    if (!(v > 0)) break;
+    saved = r2(saved + v);
+  }
+  return goalShare(goal, saved, ym);
+}
+/**
+ * Quanto entrou na meta em `ym` por "Guardar" e "Retirar" (depósitos menos retiradas do mês; nunca negativo).
+ * A sobra de semana mandada para a meta (linha com `wk`) não conta: ela é dinheiro a mais, não a parcela do mês.
+ */
+export const goalMonthDeposits = (goal, ym) => Math.max(0, r2((goal.log || []).reduce((a, l) => a + (logOk(l) && !l.wk && mkey(l.d) === ym ? l.v : 0), 0)));
+/**
+ * Quanto da parcela de `ym` ainda falta guardar: a parcela do mês menos o que já entrou nele, sem passar do que falta
+ * para a meta. É o valor que a folha "Guardar" sugere; zero quando a parcela do mês já foi guardada (a folha abre com
+ * o campo vazio em vez de sugerir uma segunda parcela).
+ */
+export function goalMonthRest(goal, ym) {
+  const left = Math.max(0, r2((goal.target || 0) - (goal.saved || 0)));
+  return Math.min(left, Math.max(0, r2(goalMonthly(goal, ym) - goalMonthDeposits(goal, ym))));
+}
 
 /** Maior previsão que vira data na tela: 50 anos. Além disso a conta não diz nada de útil. */
 export const ETA_MAX_MONTHS = 600;
@@ -327,13 +374,14 @@ export const ETA_MAX_MONTHS = 600;
 export function goalEta(goal, ym) {
   const left = r2((goal.target || 0) - (goal.saved || 0));
   if (left <= 0) return { state: 'done' };
-  const pm = goalMonthly(goal, ym);
+  // `pm` é o ritmo com o que falta hoje; a parcela deste mês (goalMonthly) foi decidida no começo dele.
+  const pm = goalShare(goal, goal.saved || 0, ym);
   if (!(pm > 0)) return { state: 'none' };
   const leftC = toCents(left), depC = toCents(goalMonthDeposits(goal, ym));
   // Parcelas de `pmC` até fechar `leftC`; `shareC` é a parcela deste mês, da qual `depC` já foi guardado.
   const count = (pmC, shareC) => { const rem = Math.max(0, shareC - depC); return rem >= leftC ? 1 : 1 + Math.ceil((leftC - rem) / pmC); };
   let months;
-  if (goal.pm > 0) months = count(toCents(pm), toCents(goal.pm));
+  if (goal.pm > 0) months = count(toCents(pm), toCents(goalMonthly(goal, ym)));
   else { const n = monthsToDue(goal, ym); months = leftC >= n ? n : Math.min(n, count(1, 1)); }
   if (!(months <= ETA_MAX_MONTHS)) return { state: 'far', years: ETA_MAX_MONTHS / 12 };
   return { state: 'ym', ym: addMonths(ym, months - 1), months };
@@ -358,17 +406,47 @@ export function goalDeposit(goal, v, today) {
   }
   return { err: '', goal: { ...goal, saved: r2(have + v), log: [...(goal.log || []), { d: today, v }].slice(-60) } };
 }
+/**
+ * Troca o guardado de uma meta para `saved` (o campo "Já guardado" da folha Editar meta) deixando no histórico a
+ * diferença, como um Guardar (para mais) ou um Retirar (para menos) feito em `today`. Sem a linha no histórico a conta
+ * entendia que o valor novo já estava guardado no começo do mês, refazia a parcela e mudava o livre do mês e o valor
+ * da semana (renda 3.000, meta de 1.000 até fev/27: trocar de 0,00 para 333,34 levava o livre de 2.666,66 a 2.777,78).
+ * Meta nova (sem `prev`) não ganha linha: o que ela já traz guardado é o ponto de partida, de antes do mês.
+ * Não altera `prev`: devolve { saved, log } para pôr na meta. `saved` que não é número de dinheiro vale zero.
+ */
+export function goalSetSaved(prev, saved, today) {
+  const to = Number.isFinite(saved) && saved > 0 ? Math.min(MAX_MONEY, r2(saved)) : 0;
+  const log = Array.isArray(prev?.log) ? prev.log : [];
+  if (!prev) return { saved: to, log: [] };
+  const diff = r2(to - r2(Number(prev.saved) || 0));
+  if (diff === 0 || !isDate(today)) return { saved: to, log };
+  return { saved: to, log: [...log, { d: today, v: diff }].slice(-60) };
+}
 
 /* ---------- mês e semana ---------- */
 
-/** A conta do mês: renda - fixas - metas = livre. */
-export function monthPlan({ cfg, fixed = [], goals = [] }, ym) {
+/** A conta do mês: renda - fixas - metas = livre. `now` é o mês de hoje (ver goalMonthly); sem ele, vale `ym`. */
+export function monthPlan({ cfg, fixed = [], goals = [] }, ym, now = ym) {
   const income = r2((cfg?.income || []).reduce((a, i) => a + (i.v || 0), 0));
   const fix = r2(fixed.reduce((a, f) => a + fixedIn(f, ym), 0));
-  const goal = r2(goals.reduce((a, g) => a + goalMonthly(g, ym), 0));
+  const goal = r2(goals.reduce((a, g) => a + goalMonthly(g, ym, now), 0));
   return { income, fixed: fix, goals: goal, free: r2(income - fix - goal) };
 }
-export const dayRate = (ctx, k) => monthPlan(ctx, mkey(k)).free / daysInMonth(mkey(k));
+export const dayRate = (ctx, k, now) => monthPlan(ctx, mkey(k), now).free / daysInMonth(mkey(k));
+
+/**
+ * O valor da semana: cada dia vale o livre do mês dele dividido pelos dias do mês. A soma é feita em centavos inteiros,
+ * como fração exata (uma parte por mês que a semana toca), e arredondada uma vez só, com meio centavo para longe do
+ * zero: 2.690,50 / 28 x 7 = 672,625 dá 672,63. Somar sete divisões em ponto flutuante dava 672,62.
+ */
+export function weekAllow(ctx, days, now) {
+  const n = new Map();
+  for (const d of days) n.set(mkey(d), (n.get(mkey(d)) || 0) + 1);
+  let num = 0, den = 1; // num/den centavos
+  for (const [ym, k] of n) { const dm = daysInMonth(ym); num = num * dm + toCents(monthPlan(ctx, ym, now).free) * k * den; den *= dm; }
+  const c = Math.floor((2 * Math.abs(num) + den) / (2 * den));
+  return (num < 0 ? -c : c) / 100;
+}
 
 /** Planejado que ainda segura dinheiro: sem lançamento ligado e não descartado. */
 export const holds = (p) => !p.entry && !p.skip && p.v > 0;
@@ -386,7 +464,8 @@ export function weekInfo(ctx, k, today, depth = 0) {
   const ws = ctx.cfg?.ws ?? 1;
   const days = weekDays(k, ws);
   const [start, end] = [days[0], days[6]];
-  const allow = r2(days.reduce((a, d) => a + dayRate(ctx, d), 0));
+  const now = isDate(today) ? mkey(today) : undefined; // o mês de hoje fixa a parcela das metas (ver goalMonthly)
+  const allow = weekAllow(ctx, days, now);
   const byDay = Object.fromEntries(days.map((d) => [d, 0]));
   // O id do grupo vem dos dados: a soma é feita num Map, que não tem chave herdada ("constructor", "__proto__").
   const groupSum = new Map();
@@ -446,7 +525,7 @@ export function reopenWeek(ctx, k) {
 
 /** Ritmo do mês até `today`: quanto do livre do mês já foi gasto contra o que o calendário previa. */
 export function monthPace(ctx, ym, today) {
-  const plan = monthPlan(ctx, ym);
+  const plan = monthPlan(ctx, ym, isDate(today) ? mkey(today) : undefined);
   const n = daysInMonth(ym);
   const passed = mkey(today) > ym ? n : mkey(today) < ym ? 0 : pkey(today).getDate();
   let spent = 0;
@@ -642,6 +721,76 @@ export function waitingCopy(o, now) {
     if (id.startsWith('m-')) out.months[id.slice(2)] = b; else out[id] = b;
   }
   return out.pend.length ? out : null;
+}
+/** Começo do nome das chaves em que cada aba guarda, no aparelho, o que ela tem por enviar (real:pend:<aba>). */
+export const TAB_COPY = 'real:pend:';
+/**
+ * O que UMA aba guarda no aparelho sobre a própria fila de envio, numa chave só dela (TAB_COPY + id da aba). Existe
+ * porque a cópia inteira (real:v1) é uma só para todas as abas e a última que grava vence: a aba que voltava ao foco
+ * regravava a cópia sem a pendência da outra, e o lançamento não enviado da outra sumia (R5-04, achados do Léo).
+ * - `uid`: a conta; `ids`: os documentos na fila desta aba; `get(id)`: o documento como está na memória;
+ * - `at`: desde quando esta fila espera (ms). Mantém a data mais antiga: adotar a fila de outra aba não renova o prazo.
+ * Devolve { uid, at, pend, docs } só com o que falta enviar, ou null quando não há nada (aí quem chama apaga a chave).
+ */
+export function tabCopy(uid, ids, get, at) {
+  if (typeof uid !== 'string' || !uid) return null;
+  const out = { uid, at, pend: [], docs: {} };
+  for (const id of new Set([...(ids || [])].filter(isDocId))) { const b = get(id); if (isObj(b)) { out.pend.push(id); out.docs[id] = b; } }
+  return out.pend.length ? out : null;
+}
+/**
+ * Lê as filas que as abas deixaram no aparelho. `items` é a lista [chave, valor já lido do JSON] das chaves TAB_COPY;
+ * `uid` é a conta de quem pergunta ('' ou null = ninguém entrou: nada é de ninguém, só se olha o prazo); `now`, o relógio.
+ * Devolve { keep: [{ key, at, pend, docs }], drop: [chave] }:
+ * - `drop`: valor torto, sem dono, de outra conta (quando há conta), vencido (mais de COPY_WAIT_DAYS dias) ou sem
+ *   documento que sirva. Quem chama apaga essas chaves: nada disso é adotado, nunca.
+ * - `keep`: filas da mesma conta dentro do prazo, só com ids de documento do Real e corpo que é objeto (o conteúdo ainda
+ *   passa pelo conferente de quem chama). Data no futuro vale `now`, como em waitingCopy. Não altera nada.
+ */
+export function tabCopies(items, uid, now) {
+  const keep = [], drop = [];
+  for (const it of Array.isArray(items) ? items : []) {
+    const key = Array.isArray(it) ? it[0] : null, o = Array.isArray(it) ? it[1] : null;
+    if (typeof key !== 'string' || !key.startsWith(TAB_COPY)) continue;
+    const at = isObj(o) && Number.isFinite(o.at) && o.at > 0 && o.at <= now ? o.at : now;
+    if (!isObj(o) || typeof o.uid !== 'string' || !o.uid || (uid && o.uid !== uid) || !Array.isArray(o.pend) || !isObj(o.docs) || now - at > COPY_WAIT_DAYS * 864e5) { drop.push(key); continue; }
+    const docs = {}, pend = [];
+    for (const id of new Set(o.pend.filter(isDocId))) { const b = own(o.docs, id); if (isObj(b)) { pend.push(id); docs[id] = b; } }
+    if (pend.length) keep.push({ key, uid: o.uid, at, pend, docs }); else drop.push(key);
+  }
+  return { keep, drop };
+}
+/**
+ * A sessão em que esta aba estava foi encerrada pelo botão Sair (de qualquer aba)? `mark` é a marca que o botão grava
+ * no aparelho antes de sair ({ uid, t }: id da conta e hora, sem dado nenhum); `uid` e `since` são a conta desta aba e
+ * quando ela entrou. Vale para qualquer aba que já estava dentro na hora da marca, acorde ela quando acordar (antes era
+ * uma janela de 15 s: a aba que acordava depois guardava de novo o que a pessoa tinha mandado apagar). Sessão aberta
+ * DEPOIS da marca não é dela. Marca torta, de outra conta ou com hora no futuro não vale.
+ */
+export function leftByButton(mark, uid, since, now) {
+  return isObj(mark) && typeof uid === 'string' && !!uid && mark.uid === uid && Number.isFinite(mark.t) && Number.isFinite(since) && mark.t >= since && mark.t <= now;
+}
+/** Maior número de alterações "em outra aba" que o aviso de saída mostra. Uma conta de verdade tem poucas dezenas de documentos. */
+export const ASK_MAX = 500;
+/**
+ * Antes de sair pelo botão: quantas alterações ainda não enviadas existem FORA desta aba (outra aba do Real aberta na
+ * mesma conta, ou uma aba que já fechou e deixou a pendência na cópia do aparelho). Sair apaga a cópia do aparelho e a
+ * outra aba sai junto, então a pessoa tem de ser avisada mesmo quando a aba do botão não tem nada por enviar.
+ * - `copy`: a cópia do aparelho (real:v1) como estava ANTES de esta aba tentar enviar o que é dela;
+ * - `uid`: a conta desta aba; cópia de outra conta ou sem dono não conta;
+ * - `mine`: ids dos documentos que esta aba tem por enviar (esses já entram no aviso pela conta dela);
+ * - `replies`: o que cada outra aba respondeu (quantos documentos tem por enviar).
+ * Devolve o maior dos dois sinais (a cópia e as respostas falam das mesmas alterações: somar contaria em dobro).
+ * Resposta que não é inteiro positivo vale zero. Não altera nada.
+ */
+export function pendingElsewhere(copy, uid, mine, replies) {
+  const own_ = new Set(Array.isArray(mine) ? mine : []);
+  const inCopy = isObj(copy) && typeof uid === 'string' && !!uid && copy.uid === uid && Array.isArray(copy.pend)
+    ? new Set(copy.pend.filter((id) => isDocId(id) && !own_.has(id))).size : 0;
+  // Cada resposta e a soma têm teto (ASK_MAX): resposta forjada no canal (n = 1e308) não faz a tela dizer "Infinity".
+  let said = 0;
+  for (const n of Array.isArray(replies) ? replies : []) if (Number.isInteger(n) && n > 0) said = Math.min(ASK_MAX, said + Math.min(ASK_MAX, n));
+  return Math.min(ASK_MAX, Math.max(inCopy, said));
 }
 
 /** Texto canônico (chaves em ordem) para comparar dois valores sem depender da ordem das chaves. */

@@ -1,0 +1,205 @@
+{
+ "roteiro": "scripts/conferir-tela.cjs",
+ "commit": "d074576",
+ "alteracoes_fora_de_commit": true,
+ "modo": "completo",
+ "porta": 4801,
+ "relogio_do_navegador": "2026-12-21T12:00:00.000Z",
+ "inicio": "2026-12-22T03:41:59.426Z",
+ "segundos": 117.49,
+ "passos": 21,
+ "passaram": 19,
+ "falharam": 2,
+ "conferencias": 56,
+ "resultado": [
+  {
+   "n": 1,
+   "nome": "texto mínimo de 12 px e alvo de 44 x 44 (5 telas, 9 folhas, 3 tamanhos)",
+   "ok": true,
+   "conferencias": 3,
+   "s": 30.98,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 2,
+   "nome": "Feito e Não gastei concluem a tarefa do Aranda",
+   "ok": true,
+   "conferencias": 2,
+   "s": 2.39,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 3,
+   "nome": "desfazer nas quatro exclusões",
+   "ok": true,
+   "conferencias": 1,
+   "s": 28.71,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 4,
+   "nome": "foco nas folhas",
+   "ok": false,
+   "conferencias": 0,
+   "s": 0.87,
+   "erro": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n    first: 'f-n',\n    inert: true,\n    modal: 'true',\n    role: 'dialog',\n+   title: 'Nova fixa',\n-   title: 'FALHA PLANTADA',\n    toast: 'status'\n  }\n",
+   "onde": "conferir-tela.cjs:155"
+  },
+  {
+   "n": 5,
+   "nome": "extrato x fixa, vence nesta semana, parcelar, exportar e restaurar",
+   "ok": true,
+   "conferencias": 9,
+   "s": 15.36,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 6,
+   "nome": "estados difíceis: estouro, primeiro uso, seis dígitos",
+   "ok": true,
+   "conferencias": 2,
+   "s": 13.33,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 7,
+   "nome": "microtextos das telas",
+   "ok": true,
+   "conferencias": 1,
+   "s": 7.52,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 8,
+   "nome": "cópia maliciosa e política de conteúdo",
+   "ok": true,
+   "conferencias": 2,
+   "s": 3.15,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 9,
+   "nome": "respiro do Lançar, símbolo no escuro, sinal no prefixo",
+   "ok": true,
+   "conferencias": 3,
+   "s": 13.81,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 10,
+   "nome": "acabamento das telas",
+   "ok": true,
+   "conferencias": 1,
+   "s": 7.24,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 11,
+   "nome": "defeitos do QA: validação, travas, retirar, compra parcelada, extrato com data inválida",
+   "ok": true,
+   "conferencias": 8,
+   "s": 19.92,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 12,
+   "nome": "fechamento da semana e grupos lembrados",
+   "ok": true,
+   "conferencias": 3,
+   "s": 5.53,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 13,
+   "nome": "cosméticos: toque duplo, grupo repetido, datas, sinal, contraste",
+   "ok": true,
+   "conferencias": 3,
+   "s": 10.09,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 14,
+   "nome": "sem rede depois de uma visita",
+   "ok": true,
+   "conferencias": 1,
+   "s": 0.38,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 15,
+   "nome": "segunda linha em trechos, Mês e ajustes, cabeçalho de Fixas",
+   "ok": true,
+   "conferencias": 6,
+   "s": 35.04,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 16,
+   "nome": "valor típico da ida ao mercado",
+   "ok": false,
+   "conferencias": 0,
+   "s": 1.17,
+   "erro": "FALHA PLANTADA no passo 16\n\n'260,00' !== '999,99'\n",
+   "onde": "conferir-tela.cjs:543"
+  },
+  {
+   "n": 17,
+   "nome": "a tela segue o endereço",
+   "ok": true,
+   "conferencias": 1,
+   "s": 6.01,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 18,
+   "nome": "atalhos para o Aranda e o Manga",
+   "ok": true,
+   "conferencias": 1,
+   "s": 6.96,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 19,
+   "nome": "textos e casos de borda (parcelas, metas, cópias, extrato, oito dígitos)",
+   "ok": true,
+   "conferencias": 4,
+   "s": 15.89,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 20,
+   "nome": "endereço com nome interno do JavaScript",
+   "ok": true,
+   "conferencias": 1,
+   "s": 5.83,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 21,
+   "nome": "separador por CSS, parcela em 2 linhas, origem do valor típico, nome sem espaço, folha x endereço",
+   "ok": true,
+   "conferencias": 4,
+   "s": 45.39,
+   "erro": "",
+   "onde": ""
+  }
+ ]
+}

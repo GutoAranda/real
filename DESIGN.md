@@ -8,6 +8,13 @@ Os valores abaixo foram tirados do código do Aranda e conferidos contra o Real 
 demonstração (390, 820 e 1280 px, claro e escuro). Os contrastes foram calculados (WCAG 2.1); onde o valor do
 Aranda não passa, está indicado o desvio.
 
+**Estado em 22/12/2026 (rodada 5).** Depois da diretriz abaixo, o Real ganhou um desenho próprio em quatro pontos,
+já no código (`web/src/styles.css`, commit `08d1f78`) e descritos aqui como estão: tema escuro próprio (seção 6),
+os papéis `--hero` do cartão do livre (seções 6 e 8), o "Lançar" dentro da barra de baixo (seção 7) e o contorno do
+cartão estourado (seção 8). A tabela de contraste da seção 6 foi refeita com esses valores e conferida no app
+renderizado por `scripts/revisar-design.cjs` (seção 11). Onde este documento ainda diz "como no Aranda", leia como
+origem do valor, não como regra.
+
 
 ## Diretriz do dono (22/12/2026), vale acima do resto deste documento
 
@@ -75,7 +82,7 @@ decorativa ao lado do nome: `alt=""` e `aria-hidden="true"`.
 
 `manifest.webmanifest`: `background_color` e `theme_color` `#F3F2EE`; `description` com a assinatura.
 `index.html`: `theme-color` `#F3F2EE`; acrescentar a tela de abertura do Aranda (mesmo CSS, com
-`real-mark.svg` a 124 px, fundo `#F3F2EE` no claro e `#3C4047` no escuro, barra em
+`real-mark.svg` a 124 px, fundo `#F3F2EE` no claro e `#1B1F1D` no escuro, barra em
 `linear-gradient(90deg, #F2C24A, #2F7D4F)`).
 
 ## 3. Fontes
@@ -126,11 +133,10 @@ Nenhum texto abaixo de 12 px. `body { font: 400 16px/1.5 var(--body) }`.
 ## 5. Espaçamento, raios, sombras
 
 - **Base 4 px.** Valores permitidos: 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 32, 36, 40, 64.
-- Página no celular e no tablet (até 899 px): `padding: calc(20px + safe-top) 16px calc(160px + safe-bottom)`,
-  `max-width: 720px`, centralizada. Os **160 px** de baixo são a barra (61) + o intervalo até o "+ Lançar" (31) + o
-  botão (52) + 16 de folga: no fim da rolagem o último item de qualquer lista fica inteiro acima do botão
-  flutuante (com 104 px o botão cobria o último cartão). Em "Mês e ajustes" o botão flutuante não aparece, mas o
-  respiro é o mesmo, para a página não mudar de altura entre telas.
+- Página no celular e no tablet (até 899 px): `padding: calc(20px + safe-top) 16px calc(96px + safe-bottom)`,
+  `max-width: 720px`, centralizada. Os **96 px** de baixo são a barra (61) + 35 de folga: no fim da rolagem o
+  último item de qualquer lista fica inteiro acima da barra (medido: sobram 35 px em 360, 390 e 820 px, nas
+  cinco telas). Eram 160 px enquanto existiu o botão flutuante; sem ele, o respiro extra saiu.
   A partir de 900 px: `padding: 36px 40px 64px`, `max-width: 1180px`.
 - Entre cartões e blocos (`.stack`): 16. Entre itens próximos (`.stack.tight`): 8. Em linha (`.row`): 10.
 - Cartão: padding 18 (cartão principal: 22). Dentro do cartão, entre título e conteúdo: 12.
@@ -140,46 +146,63 @@ Nenhum texto abaixo de 12 px. `body { font: 400 16px/1.5 var(--body) }`.
 - **Raios:** cartão 20 (`--radius`); campo, aviso e menu 12 (`--radius-sm`); folha 24 em cima; botão, chip,
   etiqueta e seletor 999; caixa de marcar: círculo de 26; barra de progresso 5; barra do dia 7.
 - **Sombras:** claro `--shadow: 0 1px 2px rgba(23,29,26,.05), 0 6px 20px rgba(23,29,26,.05)` e
-  `--shadow-lg: 0 12px 40px rgba(23,29,26,.16)`; escuro `--shadow: 0 1px 2px rgba(0,0,0,.3)` e
-  `--shadow-lg: 0 12px 40px rgba(0,0,0,.5)`. Superfícies se separam por tom e sombra, não por borda: os
+  `--shadow-lg: 0 12px 40px rgba(23,29,26,.16)`; escuro `--shadow: 0 1px 2px rgba(0,0,0,.4)` e
+  `--shadow-lg: 0 12px 40px rgba(0,0,0,.6)`. Superfícies se separam por tom e sombra, não por borda: os
   cartões do Real ganham `box-shadow: var(--shadow)` (hoje não têm).
-- Alvo de toque mínimo 44 x 44. Foco: `outline: 2px solid var(--accent); outline-offset: 2px`.
+- Alvo de toque mínimo 44 x 44. Foco: `outline: 2px solid var(--accent); outline-offset: 2px`. O anel precisa de
+  3:1 contra o fundo em que cai (medido: de 4,05 a 5,04 no claro e de 5,60 a 8,36 no escuro sobre página, cartão,
+  campo e avisos). Duas exceções, porque `--accent` some ali: sobre a mensagem rápida o anel é `--bg` (no código);
+  **dentro do cartão do livre o anel é `--hero-ink`** (`.card.hero:not(.neg) :focus-visible { outline-color:
+  var(--hero-ink) }`, 5,04:1). Esta segunda **ainda não está no código** (achado da revisão da rodada 5): hoje o
+  anel ali dá 1,00:1 no claro e 2,53:1 no escuro.
 - `@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important } }`.
 
 ## 6. Cores por papel
 
-Trocar os nomes curtos atuais (`--pg --bg --sf --sf2 --bd --ink --mut --ok --bad --warn --blue --coin --btn
---hero --fab`) pelos do Aranda. `--pg` deixa de existir (não há mais moldura de celular).
+Toda cor do app sai das variáveis abaixo. O claro mantém os neutros de origem (calcário); **o escuro é próprio do
+Real** desde a rodada 5: fundo quase preto esverdeado em vez da ardósia cinza do Aranda (`#3C4047`), com mais
+distância entre fundo, cartão e campo e contraste de texto maior em todos os pares.
 
 | Variável | Papel | Claro | Escuro |
 |---|---|---|---|
-| `--bg` | fundo da página e das folhas | `#F3F2EE` | `#3C4047` |
-| `--surface` | cartões, navegação | `#FFFFFF` | `#4A4D54` |
-| `--surface-2` | campos, chips, botão comum, trilho de barra | `#ECEAE4` | `#55595F` |
-| `--surface-3` | botão comum ao passar o mouse, caixa de marcar vazia | `#E2DFD7` | `#61646A` |
-| `--border` | linhas entre itens | `#DDD9D0` | `#63666C` |
-| `--field-bd` | contorno de campo e de caixa de marcar (novo) | `#85827C` | `#B4B7BC` |
-| `--text` | texto | `#1F1E1C` | `#F1F2F3` |
-| `--muted` | texto de apoio | `#65625C` | `#D0D1D3` |
-| `--accent` | preenchimento principal: cartão do livre, botão principal, barra, marcado | `#2F7D4F` | `#74C995` |
+| `--bg` | fundo da página e das folhas | `#F3F2EE` | `#1B1F1D` |
+| `--surface` | cartões, navegação | `#FFFFFF` | `#262B28` |
+| `--surface-2` | campos, chips, botão comum, trilho de barra | `#ECEAE4` | `#323834` |
+| `--surface-3` | botão comum ao passar o mouse, caixa de marcar vazia | `#E2DFD7` | `#3E4540` |
+| `--border` | linhas entre itens | `#DDD9D0` | `#3E4540` |
+| `--field-bd` | contorno de campo e de caixa de marcar | `#85827C` | `#8C928E` |
+| `--text` | texto; fundo da pílula "Lançar", do chip escolhido e da mensagem rápida | `#1F1E1C` | `#F1F2F3` |
+| `--muted` | texto de apoio | `#65625C` | `#B9BEBA` |
+| `--accent` | ação e progresso: botão principal, barra, marcado, anel de foco | `#2F7D4F` | `#74C995` |
 | `--accent-strong` | texto verde, botão principal ao passar o mouse | `#1F5E39` | `#9DDAB4` |
-| `--accent-ink` | texto sobre `--accent` | `#FFFFFF` | `#1F2A24` |
-| `--accent-soft` | fundo de etiqueta "ok", item ativo da navegação | `#DCEFE2` | `#49615A` |
-| `--danger` | texto e número de estouro, apagar | `#B3261E` | `#FFB4AA` |
-| `--danger-soft` | fundo de aviso de erro e do cartão estourado | `#FBE3E0` | `#675053` |
+| `--accent-ink` | texto sobre `--accent` | `#FFFFFF` | `#14261B` |
+| `--accent-soft` | fundo de etiqueta "ok", item ativo da navegação | `#DCEFE2` | `#264334` |
+| `--ok-ink` | texto sobre `--accent-soft` | `#1F5E39` | `#F1F2F3` |
+| `--hero` | fundo do cartão do livre (o mesmo nos dois temas) | `#2F7D4F` | `#2F7D4F` |
+| `--hero-ink` | texto, barra e legenda dentro do cartão do livre | `#FFFFFF` | `#FFFFFF` |
+| `--hero-btn` | fundo do botão principal dentro do cartão do livre | `#FFFFFF` | `#FFFFFF` |
+| `--hero-btn-ink` | texto desse botão | `#1F5E39` | `#1F5E39` |
+| `--danger` | texto e número de estouro, apagar, contorno do cartão estourado | `#B3261E` | `#FFB4AA` |
+| `--danger-soft` | fundo de aviso de erro e do cartão estourado | `#FBE3E0` | `#4D2C2B` |
 | `--warn` | texto de atenção | `#B8551A` | `#F7B77C` |
-| `--warn-soft` | fundo de aviso (pendências) | `#FBE7D6` | `#64564C` |
-| `--res` | reservado: barra, ponto, parte do símbolo (novo; é o ipê do Aranda) | `#D99A06` | `#F2C24A` |
-| `--res-soft` | fundo da etiqueta Manga | `#F7EBCD` | `#66593C` |
+| `--warn-soft` | fundo de aviso (pendências) | `#FBE7D6` | `#4A3823` |
+| `--res` | reservado: barra, ponto, parte do símbolo | `#D99A06` | `#F2C24A` |
+| `--res-soft` | fundo da etiqueta Manga | `#F7EBCD` | `#4A3E1C` |
 | `--res-ink` | texto sobre `--res-soft` | `#855A00` | `#F1F2F3` |
 | `--info` | ponto e ícone do Aranda (cobalto) | `#1F4FA8` | `#8FB0F4` |
-| `--info-soft` | fundo da etiqueta Aranda e do aviso de demonstração | `#DFE7F4` | `#48536A` |
+| `--info-soft` | fundo da etiqueta Aranda e do aviso de demonstração | `#DFE7F4` | `#26344F` |
 | `--info-ink` | texto sobre `--info-soft` | `#1F4FA8` | `#F1F2F3` |
-| `--ok-ink` | texto sobre `--accent-soft` | `#1F5E39` | `#F1F2F3` |
 
-Desvios do Aranda, por contraste: `--danger` e `--warn` no escuro (os do Aranda, `#FF8A7E` e `#F2A45E`, dão
-3,70 e 4,13 sobre o cartão); texto de etiqueta no escuro passa a `--text` (o tom forte dava de 3,56 a 4,18);
-`--field-bd` é novo (o campo do Aranda só se distingue pelo tom, 1,2:1).
+**Os dois verdes do tema escuro.** No escuro a mesma tela tem o verde-folha `#2F7D4F` (cartão do livre) e o
+menta `#74C995` (ações e progresso). Não são a mesma cor em dois tons por descuido: são dois papéis.
+- `--hero` é **superfície**: só o fundo do cartão do livre, com texto branco. É a cor da marca e não muda com o
+  tema, para o número da semana ser reconhecido de relance nos dois.
+- `--accent` é **ação e progresso**: botão principal (com texto escuro `--accent-ink`), barra, caixa marcada, pílula
+  do destino ativo, anel de foco. No escuro precisa ser claro para aparecer sobre o fundo.
+- Nunca trocar um pelo outro: `--hero` como fundo de botão no escuro deixaria o botão principal com 2,86:1 contra
+  o cartão; `--accent` como fundo do cartão do livre no escuro pediria texto escuro e tiraria a cor da marca.
+- Dentro do cartão do livre não entra `--accent`: a regra `.card.hero:not(.neg) { --accent-ink: var(--hero-ink) }`
+  faz tudo o que ali usava `--accent-ink` (barra, legenda, botão comum) sair branco nos dois temas.
 
 **Grupos de gasto** (pontos e barras, nunca texto): contraste mínimo 3:1 sobre o cartão.
 
@@ -194,32 +217,44 @@ Desvios do Aranda, por contraste: `--danger` e `--warn` no escuro (os do Aranda,
 | `--g7` | Compras | `#0E8794` | `#5CCFDA` |
 | `--g8` | Outros | `#6B7684` | `#C3C9D1` |
 
-**Contraste conferido** (texto normal pede 4,5:1; texto grande e elementos gráficos, 3:1):
+**Contraste conferido** (texto normal pede 4,5:1; texto grande, contorno de campo, anel de foco e elementos
+gráficos, 3:1). Refeita na rodada 5 com os valores do código; calculada (WCAG 2.1) e conferida no app renderizado:
+em 326 capturas (360, 390, 820 e 1280 px, claro e escuro, build `37c43ed`) nenhum texto, contorno ou texto de
+exemplo ficou abaixo do limite.
 
 | Par | Claro | Escuro |
 |---|---|---|
-| `--text` sobre `--bg` / `--surface` / `--surface-2` | 14,87 / 16,66 / 13,85 | 9,29 / 7,55 / 6,29 |
-| `--muted` sobre `--bg` / `--surface` / `--surface-2` | 5,43 / 6,08 / 5,05 | 6,82 / 5,54 / 4,61 |
-| `--accent-ink` sobre `--accent` | 5,04 | 7,44 |
-| `--accent-strong` sobre `--surface` / `--bg` | 7,73 / 6,90 | 5,29 / 6,51 |
-| `--ok-ink` sobre `--accent-soft` | 6,43 | 5,97 |
-| `--res-ink` sobre `--res-soft` | 5,12 | 6,12 |
-| `--info-ink` sobre `--info-soft` | 6,15 | 6,89 |
-| `--danger` sobre `--surface` / `--bg` | 6,54 / 5,84 | 4,98 / 6,13 |
-| `--danger` sobre `--danger-soft` | 5,34 | 4,34 (só no número de 48 px; texto comum ali usa `--text`: 6,58) |
-| `--text` sobre `--warn-soft` | 13,88 | 6,29 |
-| `--warn` sobre `--surface` | 4,82 | 4,85 |
-| `--field-bd` sobre `--surface-2` / `--bg` | 3,18 / 3,4 | 3,50 / 5,18 |
-| grupos sobre `--surface` (o menor) | 4,07 | 3,90 |
+| `--text` sobre `--bg` / `--surface` / `--surface-2` / `--surface-3` | 14,87 / 16,66 / 13,85 / 12,51 | 14,87 / 12,84 / 10,70 / 8,80 |
+| `--muted` sobre `--bg` / `--surface` / `--surface-2` / `--surface-3` | 5,43 / 6,08 / 5,05 / 4,56 | 8,84 / 7,64 / 6,36 / 5,23 |
+| `--hero-ink` sobre `--hero` (cartão do livre) | 5,04 | 5,04 |
+| `--hero-btn-ink` sobre `--hero-btn` | 7,73 | 7,73 |
+| `--accent-ink` sobre `--accent` / `--accent-strong` (botão principal, parado e com o mouse) | 5,04 / 7,73 | 7,96 / 9,92 |
+| `--accent-strong` sobre `--surface` / `--bg` | 7,73 / 6,90 | 9,00 / 10,41 |
+| `--accent` sobre `--surface` / `--bg` / `--surface-2` (barra, marcado, anel de foco) | 5,04 / 4,50 / 4,19 | 7,22 / 8,36 / 6,01 |
+| `--bg` sobre `--text` (pílula "Lançar", chip escolhido, mensagem rápida) | 14,87 | 14,87 |
+| `--ok-ink` sobre `--accent-soft` | 6,43 | 9,68 |
+| `--res-ink` sobre `--res-soft` | 5,12 | 9,38 |
+| `--info-ink` sobre `--info-soft` | 6,15 | 11,11 |
+| `--danger` sobre `--surface` / `--bg` / `--surface-2` | 6,54 / 5,84 / 5,43 | 8,47 / 9,81 / 7,06 |
+| `--danger` sobre `--danger-soft` (número e contorno do cartão estourado) | 5,34 | 7,23 |
+| `--text` sobre `--danger-soft` / `--warn-soft` / `--info-soft` | 13,62 / 13,88 / 13,38 | 10,95 / 9,96 / 11,11 |
+| `--warn` sobre `--surface` | 4,82 | 8,24 |
+| `--field-bd` sobre `--surface-2` / `--bg` / `--surface` | 3,18 / 3,42 / 3,83 | 3,78 / 5,25 / 4,54 |
+| grupos sobre `--surface` (o menor) | 4,07 | 6,64 |
+
+Os pares mais justos hoje: no claro, texto branco no cartão do livre (5,04), `--muted` sobre campo (5,05) e a
+etiqueta Manga (5,12); no escuro, texto branco no cartão do livre (5,04) e `--muted` sobre `--surface-3` (5,23).
 
 Regras que saem da tabela:
-- Texto verde é sempre `--accent-strong`. `--accent` é só preenchimento, ícone e barra (no escuro dá 4,25
-  sobre o cartão).
-- `--muted` não vai sobre `--surface-3` (3,88 no escuro).
+- Texto verde é sempre `--accent-strong`. `--accent` é preenchimento, ícone, barra e anel de foco.
+- `--muted` sobre `--surface-3` passa por pouco no claro (4,56): só em estado de passar o mouse, nunca como fundo
+  parado de texto de apoio.
 - `--res` no claro (`#D99A06`) dá 2,45 sobre branco: só em barra e ponto com rótulo de texto ao lado, nunca
   como texto nem como único sinal.
-- Dentro do cartão verde, todo texto é `--accent-ink` a 100% (a 80% de opacidade, como no Aranda, dá 3,86 no
-  claro). A hierarquia ali vem do tamanho.
+- Dentro do cartão do livre, todo texto é `--hero-ink` a 100% (a 80% de opacidade dá 3,86). A hierarquia ali vem
+  do tamanho. Nenhum texto menor que 12 px ali.
+- `--danger-soft` quase não se separa da página (1,09:1 no claro, 1,36:1 no escuro): por isso o cartão estourado
+  tem contorno (seção 8) e não depende só do fundo.
 - Cor nunca é o único sinal: entrada tem "+ " na frente; estouro tem a frase "acima do valor da semana";
   pago tem o ✓.
 
@@ -234,16 +269,23 @@ no `body` (hoje rola dentro de `#scroll` com `body { overflow: hidden }`); a nav
 **Até 899 px (celular e tablet):**
 - Barra de baixo fixa: `background: color-mix(in srgb, var(--surface) 92%, transparent)`,
   `backdrop-filter: blur(14px)`, linha de cima de 1 px `--border`, `padding-bottom: safe-bottom`.
-  Conteúdo com `max-width: 560px`, centralizado, 4 colunas iguais, `padding: 6px`.
-- Quatro destinos: **Semana, Planos, Fixas, Metas**. Cada um: ícone de 22 px dentro de uma pílula de
-  52 x 30 (raio 999) e, 3 px abaixo, o rótulo. Inativo: `--muted`. Ativo: rótulo `--text`, pílula
-  `--accent-soft`, ícone `--accent-strong`. `aria-current="page"` no ativo.
-- **Lançar** deixa de ser o círculo dourado no meio da barra e vira o botão flutuante do Aranda: pílula
-  "+ Lançar", altura 52, `padding: 0 20px`, intervalo 8, `background: var(--text)`, `color: var(--bg)`,
-  Figtree 600 16 px, sombra `0 8px 22px rgba(0,0,0,.22)`, `right: 16px`,
-  `bottom: calc(92px + safe-bottom)`, `z-index: 25`. Aparece nas quatro telas; some com folha aberta.
+  Conteúdo com `max-width: 560px`, centralizado, **5 colunas iguais** (`repeat(5, minmax(0, 1fr))`), `padding: 6px`.
+- Cinco itens, nesta ordem: **Semana, Planos, Lançar, Fixas, Metas**. Cada um: ícone de 22 px dentro de uma
+  pílula de 52 x 30 (raio 999) e, 3 px abaixo, o rótulo (Figtree 600 12 px, uma linha). Altura mínima 48.
+- Destino inativo: `--muted`. Ativo: rótulo `--text`, pílula `--accent-soft`, ícone `--accent-strong`,
+  `aria-current="page"`.
+- **Lançar fica no meio da barra** (rodada 5; antes era um botão flutuante sobre o conteúdo). Não é destino, é
+  ação: pílula `background: var(--text); color: var(--bg)` com o sinal "+" (Figtree 500 22 px) e rótulo "Lançar"
+  em `--text`. Nunca recebe `aria-current`. Abre a folha "Lançar" em qualquer tela, inclusive em "Mês e ajustes".
+  Não existe mais `.fab` nem `--shadow-fab`.
+- Por que na barra: o flutuante ficava sobre o conteúdo durante a rolagem e pedia 160 px de respiro no fim da
+  página; na barra, nada fica por baixo e o respiro caiu para 96 px.
+- Largura: em 360 px cada coluna tem 69,6 px e o rótulo mais largo 43,7 px; em 320 px também cabe em uma linha
+  (medido pelo front-end no R5-06). Abaixo de 320 px não foi conferido.
+- O "Lançar" da barra ocupa o mesmo ponto da tela em que fica o "Salvar" da folha recém-aberta no celular: por
+  isso existe a guarda de toque duplo na folha (decisão de tempo: gerente de projeto).
 - "Mês e ajustes" continua no botão de ícone à direita do título (ícone de controles).
-- **Símbolo no tema escuro:** o hexágono verde `#1F5E39` sobre `--bg` escuro `#3C4047` dá 1,35:1 e some. No
+- **Símbolo no tema escuro:** o hexágono verde `#1F5E39` sobre `--bg` escuro `#1B1F1D` dá 2,16:1 e some. No
   tema escuro, o símbolo de 28 px (cabeçalho da Semana no celular) e o de 32 px (barra lateral) usam
   `real-mark.svg`, com a borda creme, e não o `real-mark-small.svg`. No claro, abaixo de 48 px, segue o pequeno
   sem borda. Implementação: os dois SVG vão no HTML (`.mark.lt` e `.mark.dk`) e o CSS mostra um só por tema;
@@ -255,13 +297,13 @@ no `body` (hoje rola dentro de `#scroll` com `body { overflow: hidden }`); a nav
   `--border`, `padding: 26px 16px 20px`, em coluna.
 - De cima para baixo: marca (símbolo 32 + "Real" 23 px, `padding: 0 12px 22px`); botão "+ Lançar" em largura
   total (altura 44), como **pílula escura** (`background: var(--text); color: var(--bg)`, sem sombra; ao passar o
-  mouse `opacity: .88`), igual ao flutuante do celular: o verde fica só para a ação principal da tela (decisão da
-  rodada 2: antes havia dois botões verdes no PC). 16 px abaixo dele os quatro destinos; no rodapé
+  mouse `opacity: .88`), o mesmo par da pílula da barra de baixo: o verde fica só para a ação principal da tela
+  (decisão da rodada 2: antes havia dois botões verdes no PC). 16 px abaixo dele os quatro destinos; no rodapé
   (`margin-top: auto`), "Mês e ajustes" como destino e, abaixo, o estado da sincronização.
 - Destino: linha com ícone 22 + rótulo 15 px, `padding: 11px 14px`, intervalo 12, raio 14. Passar o mouse:
   `--surface-2`. Ativo: `background: var(--accent-soft); color: var(--ok-ink)` (no claro é o mesmo verde
   `#1F5E39`, 6,43:1; no escuro `--accent-strong` dava 4,29:1 e passa a `#F1F2F3`, 5,97:1).
-- O botão flutuante não aparece (o Lançar está na barra lateral).
+- A barra de baixo não aparece (o Lançar está na barra lateral).
 - Conteúdo com `padding-left: 248px` e grades de duas colunas (`.cols`: `1.25fr 1fr`, intervalo 16).
 
 **Ícones:** traço, `fill: none; stroke: currentColor; stroke-width: 1.6` (navegação) ou `1.8` (botões de
@@ -272,8 +314,11 @@ no `body` (hoje rola dentro de `#scroll` com `body { overflow: hidden }`); a nav
 
 **Cabeçalho de tela (`.page-head`):** linha com o bloco de título à esquerda (eyebrow + `h1`) e as ações à
 direita, alinhadas pela base, intervalo 12. Botão de ícone: 40 x 40, círculo, fundo transparente, cor
-`--muted`; ao passar o mouse `--surface-2` e `--text`. Hoje os botões de ícone são círculos brancos sólidos:
-ficam transparentes.
+`--muted`; ao passar o mouse `--surface-2` e `--text`.
+- **Uma linha só até 899 px (`.page-head.one`):** título e ações na mesma linha, sem quebra; abaixo de 390 px o
+  `h1` desce de 32 para 26 px; abaixo de 360 px a linha pode quebrar. Hoje só Fixas usa. **A Semana também deve
+  usar** (achado da rodada 5, ainda não está no código): em 360 px o título "21 a 27 dez" e os três botões de ícone
+  quebram em duas linhas e a tela perde cerca de 50 px antes do cartão do livre; em 390 px cabem em uma.
 
 ## 8. Componentes
 
@@ -281,37 +326,44 @@ ficam transparentes.
 var(--shadow)`. Variante `.flat`: `--surface-2`, sem sombra (cartão dentro de folha ou de outro cartão).
 Linha de título (`.card-title`): título à esquerda, ação ou total à direita, intervalo 10.
 
-**Cartão principal (`.card.hero`):** `background: var(--accent); color: var(--accent-ink); padding: 22px`,
-intervalo interno 14. Conteúdo, de cima para baixo: rótulo (14 px), número principal, frase de apoio (16 px),
+**Cartão principal (`.card.hero`):** `background: var(--hero); color: var(--hero-ink); padding: 22px`,
+intervalo interno 14. O fundo é o verde-folha `#2F7D4F` com texto branco **nos dois temas** (ver "Os dois verdes do
+tema escuro", seção 6). Conteúdo, de cima para baixo: rótulo (14 px), número principal, frase de apoio (16 px),
 barra, trio de números.
-- Barra: altura 10, raio 5, trilho `color-mix(in srgb, var(--accent-ink) 22%, transparent)`. Dois trechos
-  separados por 2 px: **gasto** em `--accent-ink` sólido; **reservado** em listras diagonais
-  `repeating-linear-gradient(135deg, var(--accent-ink) 0 3px, transparent 3px 6px)`. O que sobra do trilho é
-  o livre. A diferença entre os trechos é de textura, não de cor (o dourado sobre o verde dava 2,06:1).
+- Barra: altura 10, raio 5, trilho `color-mix(in srgb, var(--hero-ink) 22%, transparent)`. Dois trechos
+  separados por 2 px: **gasto** em `--hero-ink` sólido; **reservado** em listras diagonais
+  `repeating-linear-gradient(135deg, var(--hero-ink) 0 3px, transparent 3px 6px)`. O que sobra do trilho é
+  o livre. A diferença entre os trechos é de textura, não de cor (o dourado sobre o verde dava 2,06:1). No código
+  esses valores chegam por `--accent-ink`, que o cartão redefine para `--hero-ink`.
 - Trio (Valor da semana, Gasto, Reservado): rótulo 12 px com o quadradinho da legenda (10 x 10, raio 3, com o
   mesmo preenchimento do trecho); número em Jost 500 20 px.
 - Trecho da barra com valor maior que zero tem `min-width: 4px` (um gasto pequeno não some); com valor zero o
   trecho não é desenhado.
-- **Estourado** (livre negativo), classe `.hero.neg`: `background: var(--danger-soft); color: var(--text)`;
-  só o número principal em `--danger`, com o sinal dentro do prefixo: `<small>− R$</small>242,07` (0.5em, peso
-  400, `--danger`). O número fica sozinho em tamanho cheio; trilho `color-mix(in srgb, var(--text) 16%, transparent)`, trechos em
-  `--text`. Sai o salmão fixo `#FFB29E` de hoje.
-- Botões dentro do cartão verde: comum `background: color-mix(in srgb, var(--accent-ink) 18%, transparent);
-  color: inherit`; principal `background: var(--surface); color: var(--accent-strong)` (no escuro,
-  `background: var(--text); color: var(--bg)`).
+- **Estourado** (livre negativo), classe `.hero.neg`: `background: var(--danger-soft); color: var(--text)` e
+  **contorno por dentro** `box-shadow: inset 0 0 0 1.5px var(--danger), var(--shadow)` (rodada 5). O contorno é o
+  que separa o cartão da página: o fundo sozinho dá 1,09:1 no claro e 1,36:1 no escuro contra `--bg`; o contorno dá
+  5,34:1 e 7,23:1 contra o próprio cartão. Só o número principal em `--danger`, com o sinal dentro do prefixo:
+  `<small>− R$</small>242,07` (0.5em, peso 400, `--danger`). O número fica sozinho em tamanho cheio; trilho
+  `color-mix(in srgb, var(--text) 16%, transparent)`, trechos em `--text`. O estouro continua dito em texto
+  ("acima do valor da semana"); o contorno não é o único sinal.
+- Botões dentro do cartão verde: comum `background: color-mix(in srgb, var(--hero-ink) 18%, transparent);
+  color: inherit`; principal `background: var(--hero-btn); color: var(--hero-btn-ink)` (branco com verde-escuro,
+  7,73:1, igual nos dois temas).
+- Foco dentro do cartão verde: anel `--hero-ink` (ver seção 5; ainda não está no código).
 
 **Botões (`.btn`):** altura mínima 44, `padding: 10px 18px`, raio 999, Figtree 600 16 px, intervalo 6, sem
 borda.
 - Comum: `--surface-2`; ao passar o mouse `--surface-3`.
 - Principal (`.primary`): `--accent` com `--accent-ink`; ao passar o mouse `--accent-strong` (no escuro o
-  texto continua `--accent-ink`). Um por tela ou folha.
+  texto continua `--accent-ink`). Um por tela ou folha. No escuro é menta `#74C995` com texto `#14261B`
+  (7,96:1) e, com o mouse, `#9DDAB4` (9,92:1): o "Salvar" das folhas é este botão.
 - Discreto (`.ghost`): transparente; ao passar o mouse `--surface-2`. Sai o contorno de 1,5 px de hoje.
 - Perigo (`.danger`): comum com texto `--danger`. Apagar nunca é o botão principal.
 - Pequeno (`.sm`): altura mínima 36, `padding: 6px 14px`, 14 px. Para "Feito", "Guardar", "Definir custo"
   dentro de listas; a área de toque sobe para 44 com `::after { inset: -4px 0 }`.
 - Largura total (`.block`) no botão final das folhas.
-- **Lançar é sempre a pílula escura** (`background: var(--text); color: var(--bg)`), flutuante até 899 px e na
-  barra lateral a partir de 900 px. Nunca verde, nunca `.primary`.
+- **Lançar é sempre a pílula de `--text` com `--bg`** (escura no tema claro, clara no escuro), no meio da barra
+  de baixo até 899 px e na barra lateral a partir de 900 px. Nunca verde, nunca `.primary`.
 - Botão que espera a rede ("+ Tarefa", "Salvar" de um plano que cria tarefa no Aranda): fica desativado e com
   `aria-busy="true"` até a resposta; o rótulo não muda.
 - Desativado: `opacity: .45`; o principal desativado é sólido: `--surface-3` com texto `--muted`.
@@ -332,7 +384,7 @@ none`, texto à esquerda; lista com a seta do Aranda). Campo de valor grande: ce
 
 **Seletor de duas opções (`.seg`):** trilho `--surface-2`, raio 999, `padding: 4px`; opção 14 px / 600,
 `padding: 8px 16px`, cor `--muted`; escolhida (rodada 4): fundo `--text` e rótulo `--bg`, sem sombra, o mesmo
-par do chip escolhido. No escuro dá 6,29:1 entre a opção e o trilho; antes a escolhida era `--surface` com sombra
+par do chip escolhido. No escuro dá 10,70:1 entre a opção e o trilho; antes a escolhida era `--surface` com sombra
 (1,20:1, mais escura que o trilho), mantida só por ser igual ao Aranda. No celular as opções dividem a largura.
 
 **Etiquetas (`.tag`):** raio 999, `padding: 2px 9px`, 12 px / 500. Neutra: `--surface-2` com `--muted`.
@@ -371,7 +423,13 @@ coluna).
 
 **Mensagem rápida (`.toast`):** em cima, como no Aranda: `top: calc(14px + safe-top)`, centralizada,
 `background: var(--text); color: var(--bg)`, raio 999, `padding: 12px 18px`, 16 px / 600, `max-width: 90vw`
-com quebra de linha permitida (hoje não quebra e corta frases longas), `--shadow-lg`, `role="status"`.
+com quebra de linha permitida, `--shadow-lg`, `role="status"`, `z-index: 60`. Fica 8 s quando traz "Desfazer".
+Sai na hora quando o passo seguinte dá erro num campo (R5-06): sucesso antigo e erro novo não ficam juntos na tela.
+**Posição até 899 px (achado da rodada 5, ainda não está no código; mudança visual, pede aprovação do dono):** em
+cima, numa conta de verdade (sem a faixa de demonstração), a mensagem ocupa de 14 a 59 px e fica por 8 s sobre o
+título e sobre as setas, o "Nova fixa" e o botão de ajustes em 390 px; em 820 px encosta no título. Proposta: até
+899 px a mensagem vai para baixo, acima da barra (`top: auto; bottom: calc(73px + safe-bottom)`), onde só cobre
+conteúdo que rola; a partir de 900 px continua em cima (medido: não cobre nada). Não foi renderizada.
 
 **Estado vazio (`.empty`):** bloco centralizado, `background: var(--surface-2)`, raio 20,
 `padding: 32px 16px`; uma frase em 16 px `--text`, uma de apoio em 14 px `--muted` e, quando há o que fazer,
@@ -440,9 +498,9 @@ Ficam como estão: "Livre nesta semana", "R$ 8,28 por dia até domingo.", "Valor
 
 ## 10. O que muda, tela a tela
 
-Vale para todas: fundo `#F3F2EE` / `#3C4047` no lugar do papel `#F6F1E7` e do azul-noite `#131A24`; cartões
-com sombra; Jost em 500; botões, chips e etiquetas em Figtree; navegação de quatro destinos com pílula;
-"+ Lançar" flutuante ou na barra lateral; página inteira rolando; sem moldura de celular no tablet e no PC.
+Vale para todas: fundo `#F3F2EE` / `#1B1F1D`; cartões com sombra; Jost em 500; botões, chips e etiquetas em
+Figtree; barra de baixo com quatro destinos e o "Lançar" no meio, ou barra lateral a partir de 900 px; página
+inteira rolando; sem moldura de celular no tablet e no PC.
 
 **Semana**
 - Topo: no lugar de "moeda T + Real" em 26 px / 700 e de uma linha separada com as setas, um cabeçalho só:
@@ -583,7 +641,8 @@ com sombra; Jost em 500; botões, chips e etiquetas em Figtree; navegação de q
   "É a mesma conta do Aranda e do Manga.".
 - Cópia à espera (rodada 4): quando há, no aparelho, alteração esperando a conta voltar, entre a assinatura e o E-mail
   vai um `.banner` de informação, neutro (não diz de quem nem o quê): "Há alterações deste aparelho esperando a conta
-  voltar. Elas são enviadas quando a mesma conta entrar." com o botão pequeno "Descartar". O toque troca o aviso por
+  voltar. Elas são enviadas quando a mesma conta entrar. Se outra conta entrar neste aparelho, elas são
+  descartadas." (terceira frase do R5-06, lida e aprovada pelo design) com o botão pequeno "Descartar". O toque troca o aviso por
   um `.banner` de atenção com `role="alert"`: "Descartar apaga deste aparelho o que ainda não foi enviado para a
   conta. Não dá para desfazer.", "Cancelar" (discreto) e "Descartar" (perigo). Descartado, o aviso sai, aparece
   "Alterações descartadas deste aparelho." e o foco vai para o E-mail.
@@ -595,8 +654,18 @@ com sombra; Jost em 500; botões, chips e etiquetas em Figtree; navegação de q
   que é do navegador de teste e não do app.
 - Conferir à parte: semana estourada (livre negativo), primeiro uso (sem renda), listas vazias, nome de item
   com 40 caracteres, valor de seis dígitos no cartão principal em 390 px (não pode quebrar nem cortar).
-- Não há valor de cor fora das variáveis da seção 6 no CSS nem em `style=""` no `app.js` (hoje há
-  `#1D2A3A`, `#FFB29E` e `var(--coin)` em linha).
+- Não há valor de cor fora das variáveis da seção 6 no CSS nem em `style=""` no `app.js`.
+- **Revisão de design de ponta a ponta:** `node scripts/revisar-design.cjs <porta> [--saida pasta] [--commit hash]`
+  contra um `vite preview` do build. Captura todas as telas, folhas e estados em demonstração (390, 820 e 1280 px,
+  mais 360 px nas cinco telas; claro e escuro; relógio fixo), mede no app renderizado o contraste de cada texto,
+  o contorno de campos e caixas, o anel de foco por fundo, o que a mensagem rápida e a barra de baixo cobrem, a
+  sobra no fim da página e a rolagem lateral, e monta as folhas de contato. Não substitui abrir as folhas: o que
+  está apertado, desalinhado ou quebrado em duas linhas só aparece olhando.
+- Em 360 px, conferir à parte: cabeçalho de cada tela em uma linha, a barra de cinco itens e as linhas de lista
+  com botão à direita (hoje a linha de "Vence nesta semana" corta a data com reticências; a regra está abaixo).
+- **Linha de lista com botão, abaixo de 390 px** (achado da rodada 5, ainda não está no código): quando nome, valor
+  e botão não cabem, o botão desce para uma segunda linha, alinhado à direita; a data nunca é cortada com
+  reticências e o nome quebra em no máximo duas linhas.
 
 ## 12. Fechamento da semana (tela nova, rodada 2)
 

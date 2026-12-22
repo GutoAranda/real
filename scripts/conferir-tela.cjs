@@ -1,31 +1,62 @@
-// Conferência da interface no modo demonstração. Uso: npm run build && npx vite preview web --port 4517 &  depois  node scripts/conferir-tela.cjs 4517
-// Mede texto mínimo e área de toque, e exercita: Feito/Não gastei (Aranda), desfazer nas exclusões, foco nas folhas,
-// extrato x fixa, vence nesta semana, parcelar, exportar/restaurar e os estados difíceis. Capturas em shots/.
-// Rodada 2 (passos 8 a 14): cópia maliciosa e política de conteúdo, respiro do "+ Lançar", acabamento, defeitos do QA,
-// fechamento da semana, grupos lembrados, cosméticos medidos (contraste, formato do sinal) e sem rede com uma visita.
-// Rodada 3 (passos 15 a 19): trechos da segunda linha, cabeçalho de Fixas, ordem de "Mês e ajustes", valor típico do mercado,
-// a tela segue o endereço (voltar do navegador), atalhos para os apps irmãos e os textos e casos de borda do QA.
-// Rodada 4 (passos 20 e 21): endereço com nome interno do JavaScript cai na Semana; separador "·" por CSS, parcela em duas
-// linhas de apoio, origem do valor típico do mercado, nome longo sem espaço e folha aberta x endereço.
+// Conferência da interface no modo demonstração, passo a passo.
+//
+// Uso: npm run build && npx vite preview web --port 4517 &   e depois:
+//   node scripts/conferir-tela.cjs 4517                 todos os passos; não para na primeira falha e lista todas no fim
+//   node scripts/conferir-tela.cjs 4517 --passo 5       só o passo 5 (ou vários: --passo 5,9,12)
+//   node scripts/conferir-tela.cjs 4517 --fumaca        conferência rápida, de menos de 1 minuto, para rodar a cada mudança
+//   node scripts/conferir-tela.cjs 4517 --paralelo 1    um passo por vez, no mesmo processo (o padrão são 3 ao mesmo tempo)
+//   node scripts/conferir-tela.cjs --lista              só a lista dos passos
+// O resultado (passo a passo, com tempo e a mensagem de cada falha) fica em entregas/rodada-5/conferir-tela-<commit>-<modo>.json;
+// "-sujo" no nome quer dizer que havia alteração fora de commit na hora da conferência. Outra pasta: --saida <pasta>.
+// Sai com 0 se tudo passou, 1 se algum passo falhou, 2 se a linha de comando está errada.
+//
+// O que cada passo confere está no nome dele (ver --lista). Capturas em shots/.
+// Rodada 1: passos 1 a 7. Rodada 2: 8 a 14. Rodada 3: 15 a 19. Rodada 4: 20 e 21. Rodada 5: 22 (capturas e folhas de contato em entregas/rodada-5/frontend/).
+//
+// REGRAS DE CONTA NÃO MORAM AQUI (rodada 5). Quanto é o livre da semana, como a compra se divide em parcelas, o que o
+// fechamento leva, quanto cabe numa meta: tudo isso é provado no `npm test` (web/src/conta-da-tela.test.js refaz, em função
+// pura, o cenário da demonstração com os mesmos números que a tela mostra). Este roteiro confere a TELA: que o valor
+// mostrado muda do tanto que a pessoa lançou, que o texto e o foco estão certos, que nada vaza nem quebra.
 const { chromium } = require('playwright');
-const assert = require('assert'); const fs = require('fs'); const path = require('path');
-const PORT = process.argv[2] || 4517, shots = path.join(__dirname, '..', 'shots'); fs.mkdirSync(shots, { recursive: true });
+const assert = require('assert'); const fs = require('fs'); const path = require('path'); const { spawn, execFileSync } = require('child_process');
+const RAIZ = path.join(__dirname, '..'), shots = path.join(RAIZ, 'shots');
+
+/* ---------- linha de comando ---------- */
+const uso = (m) => { console.error(`${m}\nUso: node scripts/conferir-tela.cjs <porta> [--passo N[,N...]] [--fumaca] [--paralelo K] [--saida pasta] | --lista`); process.exit(2); };
+const A = { porta: null, passos: null, fumaca: false, paralelo: 3, saida: path.join(RAIZ, 'entregas', 'rodada-5'), filho: false, lista: false };
+{ const av = process.argv.slice(2);
+  for (let i = 0; i < av.length; i++) { const a = av[i];
+    if (a === '--fumaca' || a === '--fumaça') A.fumaca = true;
+    else if (a === '--lista') A.lista = true;
+    else if (a === '--filho') A.filho = true; // uso interno: um passo num processo à parte, devolvendo o resultado em JSON
+    else if (a === '--passo') { const v = av[++i] || ''; if (!/^\d+(,\d+)*$/.test(v)) uso('--passo pede um número de passo, ou vários separados por vírgula.'); A.passos = [...new Set(v.split(',').map(Number))]; }
+    else if (a === '--paralelo') { const v = Number(av[++i]); if (!Number.isInteger(v) || v < 1 || v > 8) uso('--paralelo pede um número de 1 a 8.'); A.paralelo = v; }
+    else if (a === '--saida') { const v = av[++i]; if (!v) uso('--saida pede uma pasta.'); A.saida = path.resolve(v); }
+    else if (/^\d+$/.test(a) && A.porta == null) A.porta = a;
+    // O relógio do navegador é fixo e NÃO é argumento (ver HOJE): um segundo valor solto é engano, não outra data.
+    else uso(`Não entendi "${a}".`); }
+  if (A.fumaca && A.passos) uso('--fumaca e --passo não andam juntos: a fumaça tem os passos dela.'); }
+const PORT = A.porta || 4517;
 const SIZES = { cel: [390, 844], tab: [820, 1180], pc: [1280, 800] };
 const VIEWS = ['semana', 'planos', 'fixas', 'metas', 'mes'];
 // O relógio do navegador começa sempre na mesma segunda-feira (e segue andando): a demonstração monta os dados a partir de
-// "hoje", e vários passos conferem valores exatos (livre de R$ 57,93, sobra de R$ 87,93). Sem isto o roteiro só passava no
-// dia em que foi escrito. O dia é fixo e NÃO é argumento: os valores exatos conferidos (39,43, 24,59, 87,93…) só valem para
-// essa segunda-feira. Com outro dia o roteiro para na 8ª conferência; por isso ele recusa um segundo argumento.
-if (process.argv[3]) { console.error('O roteiro só confere com o relógio em 2026-12-21 (os valores exatos dependem desse dia). Rode sem o segundo argumento.'); process.exit(2); }
+// "hoje", e vários passos conferem textos que dependem do dia e do mês ("Pago R$ 1.722,00 · falta R$ 670,00",
+// "até jun/27", a sobra da semana passada). Sem isto o roteiro só passava no dia em que foi escrito.
 const HOJE = new Date('2026-12-21T12:00:00');
 const T = (s) => s.replace(/\u00a0/g, ' ').replace(/\n(?=· )/g, ' '); // os trechos da linha de apoio são blocos lado a lado: no texto lido da tela, o "·" vem em linha nova
 // Texto como a pessoa vê: o "·" entre os trechos da linha de apoio é desenhado pelo CSS (classe `sep`) e não entra no texto
 // lido da tela. Para comparar frases inteiras, ele é posto no texto só durante a leitura e tirado em seguida.
 const IT = (loc) => loc.evaluate((el) => { const add = [...el.querySelectorAll('.sep')].map((x) => { const t = document.createTextNode('· '); x.prepend(t); return t; }); const r = el.innerText; add.forEach((t) => t.remove()); return r; });
-const ok = (m) => console.log(`ok  ${m}`);
 const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').replace(',', '.'));
-(async () => {
-  const b = await chromium.launch(); const errs = [];
+const r2 = (x) => Math.round(x * 100) / 100;
+const br = (x) => x.toFixed(2).replace('.', ','); // 242.07 -> "242,07" (sem separador de milhar: só para valores abaixo de mil)
+
+/* ---------- os passos ---------- */
+const PASSOS = []; // { n, nome, fn }
+const passo = (n, nome, fn) => PASSOS.push({ n, nome, fn });
+let b = null, errs = [], feitas = []; // navegador, erros de console e conferências do passo em andamento
+const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
+{
   const ctx = async (n, th = 'light') => { const c = await b.newContext({ viewport: { width: SIZES[n][0], height: SIZES[n][1] }, deviceScaleFactor: 2, colorScheme: th, locale: 'pt-BR', acceptDownloads: true }); const p = await c.newPage(); await p.clock.install({ time: HOJE }); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); }); p.on('pageerror', (e) => errs.push(e.message)); return p; };
   const open = async (p, v, q = 'demo') => { await p.waitForTimeout(60); await p.goto(`http://localhost:${PORT}/?${q}#${v}`); await p.waitForTimeout(120); await p.reload(); await p.waitForSelector('#main h1'); await p.waitForTimeout(450); };
   const vis = (p, sel) => p.locator(`${sel}:visible`).first();
@@ -36,7 +67,7 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
   const done = (p, txt) => p.evaluate((t) => window.__realDemo.tarefas().find((x) => x.text === t).done, txt);
   const shot = (p, name) => p.screenshot({ path: path.join(shots, `${name}.png`) });
 
-  /* 1. texto mínimo de 12 px e área de toque de 44 x 44, nas 5 telas e nas folhas, 3 tamanhos */
+  /* ---------- medidas e ajudas usadas por mais de um passo ---------- */
   const measure = (p) => p.evaluate(() => {
     const seen = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
     const root = document.getElementById('sheet').hidden ? document.body : document.getElementById('sheet');
@@ -52,6 +83,13 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     return { minFont, minEl, small, over: document.documentElement.scrollWidth - innerWidth };
   });
   const SHEETS = [['semana', '[data-a="add"]'], ['semana', '[data-a="editentry"]'], ['planos', '[data-a="newplan"]'], ['fixas', '[data-a="newfixed"]'], ['fixas', '[data-a="editfixed"]'], ['metas', '[data-a="newgoal"]'], ['metas', '[data-a="deposit"]'], ['mes', '[data-a="income"]'], ['mes', '[data-a="editgroup"]']];
+  const csvOf = (linhas) => Buffer.from(`Data;Descrição;Valor\n${linhas.join('\n')}\n`);
+  const hojeBR = (p) => p.evaluate(() => { const t = new Date(); return `${String(t.getDate()).padStart(2, '0')}/${String(t.getMonth() + 1).padStart(2, '0')}/${t.getFullYear()}`; });
+  const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ratio = (a, c) => { const [x, y] = [lum(a), lum(c)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+
+  /* 1. texto mínimo de 12 px e área de toque de 44 x 44, nas 5 telas e nas folhas, 3 tamanhos */
+  passo(1, 'texto mínimo de 12 px e alvo de 44 x 44 (5 telas, 9 folhas, 3 tamanhos)', async () => {
   for (const n of Object.keys(SIZES)) {
     const p = await ctx(n); let min = 99;
     for (const v of VIEWS) { await open(p, v); const m = await measure(p); min = Math.min(min, m.minFont); assert(m.minFont >= 12, `${n} ${v}: texto de ${m.minFont}px (${m.minEl})`); assert.deepStrictEqual(m.small, [], `${n} ${v}: alvo pequeno`); assert(m.over <= 0, `${n} ${v}: rolagem lateral`); }
@@ -59,8 +97,10 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     ok(`${n}: menor texto ${min}px; todos os alvos com 44 x 44 nas 5 telas e em ${SHEETS.length} folhas; sem rolagem lateral`);
     await p.context().close();
   }
+  });
 
   /* 2. F6: "Feito" só conclui a tarefa do Aranda ao salvar; "Não gastei" também conclui */
+  passo(2, 'Feito e Não gastei concluem a tarefa do Aranda', async () => {
   { const p = await ctx('cel');
     const loose = async () => { await vis(p, '#nav [data-v="planos"]').click(); const t = await p.locator('#main').innerText(); await vis(p, '#nav [data-v="semana"]').click(); return t; };
     await open(p, 'semana'); const f0 = await free(p);
@@ -85,8 +125,10 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     await ban.locator('[data-a="pskip"]').click(); assert.strictEqual(await done(p, 'Levar o carro na revisão'), true, 'Não gastei concluiu a tarefa'); await vis(p, '#nav [data-v="planos"]').click();
     assert(!(await p.locator('#main').innerText()).includes('Levar o carro na revisão'), 'tarefa concluída no Aranda não volta para a lista de abertas');
     ok('F6: "Não gastei" numa tarefa aberta conclui a tarefa no Aranda'); await p.context().close(); }
+  });
 
   /* 3. F7: desfazer nos quatro tipos, com a mensagem por pelo menos 6 s */
+  passo(3, 'desfazer nas quatro exclusões', async () => {
   { const p = await ctx('cel'); const snap = (sel) => p.locator(sel).evaluateAll((els) => els.map((e) => e.outerHTML).join(''));
     const cases = [
       ['lançamento', 'semana', '[data-a="editentry"]', 'delentry', '#main .card:has(h2:text-is("Lançamentos"))', 'Apagar este lançamento?'],
@@ -103,8 +145,10 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
       await p.locator('#toast button').click(); assert.strictEqual(await snap(area), antes, `${nome}: voltou idêntico`); if (f0 != null) assert.strictEqual(await free(p), f0);
     }
     ok('F7: lançamento, fixa, meta e grupo: confirmação na folha, "Desfazer" visível por mais de 6 s e item de volta idêntico'); await p.context().close(); }
+  });
 
   /* 4. F8: foco nas folhas */
+  passo(4, 'foco nas folhas', async () => {
   for (const n of ['cel', 'pc']) { const p = await ctx(n); await open(p, 'fixas');
     const opener = vis(p, '[data-a="newfixed"]'); await opener.focus(); await p.keyboard.press('Enter'); await p.waitForSelector('#sheet .modal');
     const d = await p.evaluate(() => { const m = document.querySelector('#sheet .modal'); return { role: m.getAttribute('role'), modal: m.getAttribute('aria-modal'), title: document.getElementById(m.getAttribute('aria-labelledby'))?.textContent, first: document.activeElement.id, inert: document.getElementById('app').inert, toast: document.getElementById('toast').getAttribute('role')}; });
@@ -119,22 +163,24 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     assert.strictEqual(await p.evaluate(() => document.activeElement.dataset.a), 'newfixed', 'foco voltou ao botão de origem'); assert.strictEqual(await p.evaluate(() => document.getElementById('app').inert), false);
     await vis(p, '[data-a="newfixed"]').click(); await p.mouse.click(5, 5); await p.waitForSelector('#sheet', { state: 'hidden' });
     ok(`F8 (${n}): dialog com título, foco no primeiro campo, Tab preso em ${total} controles, Esc e fundo fecham, foco volta ao botão`); await p.context().close(); }
+  });
 
   /* 5. F9 */
+  passo(5, 'extrato x fixa, vence nesta semana, parcelar, exportar e restaurar', async () => {
   for (const n of ['cel', 'pc']) { const p = await ctx(n);
     // (a) extrato x fixa
-    await open(p, 'mes'); const d = await p.evaluate(() => { const t = new Date(), f = (x) => `${String(x.getDate()).padStart(2, '0')}/${String(x.getMonth() + 1).padStart(2, '0')}/${x.getFullYear()}`; return [f(t), f(new Date(t.getFullYear(), t.getMonth(), 10))]; });
+    await open(p, 'semana'); const fl = await free(p); await open(p, 'mes'); const d = await p.evaluate(() => { const t = new Date(), f = (x) => `${String(x.getDate()).padStart(2, '0')}/${String(x.getMonth() + 1).padStart(2, '0')}/${x.getFullYear()}`; return [f(t), f(new Date(t.getFullYear(), t.getMonth(), 10))]; });
     const csv = Buffer.from(`Data;Descrição;Valor\n${d[0]};PADARIA EXEMPLO;-18,50\n${d[1]};ACADEMIA EXEMPLO FIT;-120,00\n`);
     await p.setInputFiles('#stmt', { name: 'extrato-ficticio.csv', mimeType: 'text/csv', buffer: csv }); await p.waitForSelector('#sheet .modal');
     const linha = p.locator('.imp', { hasText: 'ACADEMIA' }); assert((await linha.innerText()).includes('Marcar Academia como paga')); assert.strictEqual(await linha.locator('select').count(), 0); assert(await linha.locator('[data-a="impnofix"]').count());
     assert.strictEqual(T(await p.locator('[data-a="impgo"]').innerText()), 'Lançar 1 item · R$ 18,50'); assert.strictEqual(await p.locator('#imp-fx').innerText(), '1 fixa será marcada como paga.'); await shot(p, `f9a-extrato-fixa-${n}`);
     await p.click('[data-a="impgo"]'); assert.strictEqual(T(await toastTxt(p)), '1 lançamento importado · 1 fixa marcada como paga');
-    await vis(p, '[data-a="go"][data-v="semana"]').click(); const f1 = await free(p); assert.strictEqual(f1, 39.43, 'livre = 57,93 - 18,50 (a fixa não virou gasto)');
+    await vis(p, '[data-a="go"][data-v="semana"]').click(); const f1 = await free(p); assert.strictEqual(f1, r2(fl - 18.5), 'o livre caiu só os 18,50 do lançamento (a fixa não virou gasto)');
     await vis(p, '[data-a="go"][data-v="fixas"]').click(); assert.strictEqual(await p.locator('.li', { hasText: 'Academia' }).locator('.check').getAttribute('aria-checked'), 'true');
     // opção de lançar mesmo assim
     await open(p, 'mes'); await p.setInputFiles('#stmt', { name: 'extrato-ficticio.csv', mimeType: 'text/csv', buffer: csv }); await p.waitForSelector('#sheet .modal'); await p.locator('.imp', { hasText: 'ACADEMIA' }).locator('[data-a="impnofix"]').click();
     assert.strictEqual(await p.locator('.imp', { hasText: 'ACADEMIA' }).locator('select').count(), 1); assert.strictEqual(T(await p.locator('[data-a="impgo"]').innerText()), 'Lançar 2 itens · R$ 138,50'); await p.keyboard.press('Escape');
-    ok(`F9a (${n}): linha casada mostra "Marcar Academia como paga" no lugar do grupo, com "Lançar mesmo assim"; livre 39,43`);
+    ok(`F9a (${n}): linha casada mostra "Marcar Academia como paga" no lugar do grupo, com "Lançar mesmo assim"; livre ${fl} → ${f1}`);
     // (b) vence nesta semana
     await open(p, 'semana'); const f0 = await free(p); const card = p.locator('.card', { hasText: 'Vence nesta semana' }); const li = card.locator('.li', { hasText: 'Luz e internet' });
     await li.locator('[data-a="duetask"]').click(); assert.strictEqual(await toastTxt(p), 'Tarefa “Pagar Luz e internet” criada no Aranda.'); assert((await li.innerText()).includes('tarefa no Aranda')); await shot(p, `f9b-vence-${n}`);
@@ -143,13 +189,13 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     await vis(p, '[data-a="go"][data-v="planos"]').click(); assert(!(await p.locator('#main').innerText()).includes('Pagar Luz'), 'a tarefa de pagar não aparece como tarefa sem custo');
     ok(`F9b (${n}): "Vence nesta semana" marca pago ali mesmo e cria a tarefa "Pagar X" (simulada); livre inalterado (${f0})`);
     // (c) parcelar
-    await open(p, 'semana'); await lancar(p); await p.fill('#e-v', '100'); await p.click('[data-a="eparc"]'); await p.fill('#e-q', '3'); await p.click('#sheet button[type=submit]');
+    await open(p, 'semana'); const fc = await free(p); await lancar(p); await p.fill('#e-v', '100'); await p.click('[data-a="eparc"]'); await p.fill('#e-q', '3'); await p.click('#sheet button[type=submit]');
     assert.deepStrictEqual(await p.locator('#sheet [role="alert"]').allInnerTexts(), ['Informe o nome.']); await p.fill('#e-n', 'Fone de ouvido');
     assert(T(await p.locator('#e-ph').innerText()).startsWith('Desta semana sai só a 1ª parcela, de R$ 33,34. As outras 2, de R$ 33,33')); await shot(p, `f9c-parcelar-${n}`);
-    await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' }); assert.strictEqual(await free(p), 24.59, 'livre = 57,93 - 33,34');
+    await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' }); assert.strictEqual(await free(p), r2(fc - 33.34), 'o livre caiu só a 1ª parcela mostrada na folha');
     assert(await p.locator('[data-a="editentry"]', { hasText: 'Fone de ouvido (1 de 3)' }).count());
     await vis(p, '[data-a="go"][data-v="fixas"]').click(); await vis(p, '[data-a="fm"][data-n="1"]').click(); const pr = p.locator('.li', { hasText: 'Fone de ouvido' }); assert((await pr.innerText()).includes('2 de 3')); assert(T(await pr.innerText()).includes('R$ 33,33'));
-    ok(`F9c (${n}): R$ 100 em 3 vezes: 33,34 sai da semana (livre 24,59) e a parcela 2 de 3, de 33,33, aparece em Fixas no mês seguinte`);
+    ok(`F9c (${n}): R$ 100 em 3 vezes: 33,34 sai da semana (livre ${fc} → ${r2(fc - 33.34)}) e a parcela 2 de 3, de 33,33, aparece em Fixas no mês seguinte`);
     // (d) exportar e restaurar
     await open(p, 'mes'); const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-a="export"]')]); const file = path.join(shots, `copia-ficticia-${n}.json`); await dl.saveAs(file);
     const copia = JSON.parse(fs.readFileSync(file, 'utf8')); assert.strictEqual(copia.app, 'real'); assert(copia.docs.cfg && copia.docs.fixed);
@@ -167,10 +213,12 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     const p = await ctx('cel'); await open(p, 'semana'); const f0 = await free(p); await lancar(p); await p.fill('#e-v', '240'); await p.fill('#e-n', 'Luz'); await p.click('#sheet button[type=submit]');
     assert((await p.locator('#sheet .banner').innerText()).includes('Parece ser a fixa Luz e internet')); await shot(p, 'conferir-fixa-a-mao-cel'); await p.click('[data-a="fixpay"]'); assert.strictEqual(await free(p), f0);
     assert.strictEqual(await p.locator('.card', { hasText: 'Vence nesta semana' }).locator('.check').getAttribute('aria-checked'), 'true'); ok('lançar à mão uma conta que é fixa: pergunta e marca como paga sem contar duas vezes'); await p.context().close(); }
+  });
 
   /* 6. estados difíceis, em 390 px (e o cartão estourado nos dois temas) */
-  for (const th of ['light', 'dark']) { const p = await ctx('cel', th); await open(p, 'semana'); await lancar(p); await p.fill('#e-v', '300'); await p.fill('#e-n', 'Conserto do carro'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
-    assert(await p.locator('.hero.neg').count()); assert((await p.locator('.hero .sub').innerText()).includes('acima do valor da semana')); assert.strictEqual(await free(p), -242.07); await shot(p, `conferir-estourada-cel-${th}`); await p.context().close(); }
+  passo(6, 'estados difíceis: estouro, primeiro uso, seis dígitos', async () => {
+  for (const th of ['light', 'dark']) { const p = await ctx('cel', th); await open(p, 'semana'); const f0 = await free(p); await lancar(p); await p.fill('#e-v', '300'); await p.fill('#e-n', 'Conserto do carro'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
+    assert(await p.locator('.hero.neg').count()); assert((await p.locator('.hero .sub').innerText()).includes('acima do valor da semana')); assert.strictEqual(await free(p), r2(f0 - 300), 'o livre caiu os 300 lançados e ficou negativo'); await shot(p, `conferir-estourada-cel-${th}`); await p.context().close(); }
   ok('semana estourada: cartão em --danger-soft com a frase "acima do valor da semana"');
   { const p = await ctx('cel'); await open(p, 'semana', 'demo=vazio'); assert((await p.locator('.hero').innerText()).includes('Quanto entra por mês?')); await shot(p, 'conferir-primeiro-uso-cel');
     for (const [v, txt] of [['planos', 'Nada planejado com custo.'], ['fixas', 'Nenhuma conta neste mês.'], ['metas', 'Nenhuma meta ainda.'], ['mes', 'Informe quanto entra por mês']]) { await open(p, v, 'demo=vazio'); assert((await p.locator('#main').innerText()).includes(txt), `${v}: ${txt}`); await p.screenshot({ path: path.join(shots, `conferir-vazio-${v}-cel.png`), fullPage: false }); }
@@ -185,8 +233,10 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
       return { big: t.right <= h.right - 20 && t.height < 70, trio: [...document.querySelectorAll('.trio b')].every((x) => { const rr = document.createRange(); rr.selectNodeContents(x); return rr.getBoundingClientRect().right <= x.parentElement.getBoundingClientRect().right + 0.5; }), vals: [...document.querySelectorAll('.val')].every((v) => v.getBoundingClientRect().height < 30), over: document.documentElement.scrollWidth - innerWidth, names: [...document.querySelectorAll('.li .nm')].every((x) => x.getBoundingClientRect().right <= innerWidth - 16) }; });
     assert.deepStrictEqual(fit, { big: true, trio: true, vals: true, over: 0, names: true }); await p.waitForSelector('#toast', { state: 'hidden', timeout: 9000 }); await p.screenshot({ path: path.join(shots, 'conferir-seis-digitos-nome-longo-cel.png'), fullPage: true }); // sem a mensagem rápida por cima do número
     ok('primeiro uso, listas vazias, nome de 40 caracteres e valor de seis dígitos em 390 px sem quebrar nem cortar'); await p.context().close(); }
+  });
 
   /* 7. microtextos da tabela "Passa a ser" (seção 9) presentes no ?demo */
+  passo(7, 'microtextos das telas', async () => {
   { const p = await ctx('cel'); const has = async (v, txts, q = 'demo') => { await open(p, v, q); const t = T(await IT(p.locator('body'))); for (const x of txts) assert(t.includes(x), `${v}: falta "${x}"`); };
     assert(/Lançar/.test(await (await open(p, 'semana'), p.locator('#nav button.add').innerText())), 'botão + Lançar');
     await has('semana', ['Por grupo', 'Livre nesta semana', 'Gasto por dia', 'Demonstração com dados fictícios. Nada é salvo.']);
@@ -200,14 +250,10 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     await open(p, 'semana'); await vis(p, '[data-a="wk"][data-n="7"]').click(); assert(await vis(p, '[data-a="wk"][data-n="0"]').innerText() === 'Esta semana'); assert((await p.locator('.eyebrow').innerText()) === 'Próxima semana');
     await open(p, 'planos'); await vis(p, '[data-a="newplan"]').click(); assert.strictEqual(await p.locator('#sh-t').innerText(), 'Nova atividade com custo');
     ok('microtextos da seção 9 encontrados nas telas'); await p.context().close(); }
-
-  /* ===== rodada 2 ===== */
-  const csvOf = (linhas) => Buffer.from(`Data;Descrição;Valor\n${linhas.join('\n')}\n`);
-  const hojeBR = (p) => p.evaluate(() => { const t = new Date(); return `${String(t.getDate()).padStart(2, '0')}/${String(t.getMonth() + 1).padStart(2, '0')}/${t.getFullYear()}`; });
-  const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-  const ratio = (a, c) => { const [x, y] = [lum(a), lum(c)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  });
 
   /* 8. F1: cópia maliciosa. A cópia é recusada na entrada; e, se o dado ruim chegasse à tela mesmo assim, ela escapa tudo. */
+  passo(8, 'cópia maliciosa e política de conteúdo', async () => {
   { const p = await ctx('cel'); await open(p, 'mes');
     const P = '"><img class="pwn" src="data:," onerror="window.__pwn=1"><b class="pwn">x</b>', hoje = await p.evaluate(() => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; }), ym = hoje.slice(0, 7);
     const docs = {
@@ -241,8 +287,10 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     const r = await p.evaluate(async () => { const s = document.createElement('script'); s.textContent = 'window.__inl = 1'; document.head.append(s); const d = document.createElement('div'); d.innerHTML = '<img src="data:," onerror="window.__h = 1">'; document.body.append(d); await new Promise((x) => setTimeout(x, 300)); let fora = 'bloqueado'; try { await fetch('https://example.com/', { mode: 'no-cors' }); fora = 'passou'; } catch (e) { /* bloqueado */ } return { inl: window.__inl ?? null, h: window.__h ?? null, fora }; });
     assert.deepStrictEqual(r, { inl: null, h: null, fora: 'bloqueado' }, 'script em linha, manipulador em atributo e rede para fora: bloqueados'); assert(bloqueios.length >= 2);
     ok('F1: política de conteúdo ligada no ?demo: o app roda sem bloqueio; script em linha fora da lista, onerror e rede para outro endereço são barrados'); await c.close(); }
+  });
 
   /* 9. F2: respiro do "+ Lançar", símbolo no escuro, pílula escura, sinal no prefixo */
+  passo(9, 'respiro do Lançar, símbolo no escuro, sinal no prefixo', async () => {
   for (const n of ['cel', 'tab']) { const p = await ctx(n);
     for (const v of ['semana', 'planos', 'fixas', 'metas']) { await open(p, v); await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await p.waitForTimeout(150);
       const r = await p.evaluate(() => { const f = document.getElementById('nav').getBoundingClientRect(); const hit = [...document.querySelectorAll('#main .card, #main .empty, #main .li, #main .gb, #main .btn, #main .inp, #main .banner, #main > p')].filter((el) => { const q = el.getBoundingClientRect(); return q.height > 0 && q.bottom > f.top && q.top < f.bottom && q.right > f.left && q.left < f.right; }).map((el) => el.className + ':' + el.textContent.trim().slice(0, 24));
@@ -256,12 +304,14 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
         return { side: v('#side .brand .mark'), lancar: cs.backgroundColor === hex(root.getPropertyValue('--text')) && cs.color === hex(root.getPropertyValue('--bg')), verde: [...document.querySelectorAll('#side .btn.primary')].length }; });
       assert.deepStrictEqual(s, { side: [th === 'dark' ? 'borda' : 'pequeno'], lancar: true, verde: 0 }, `${th}: símbolo e "+ Lançar" da barra lateral`); await p.context().close();
       const c = await ctx('cel', th); await open(c, 'semana'); assert.deepStrictEqual(await c.evaluate(() => [...document.querySelectorAll('.page-head .mark')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => `${e.classList.contains('dk') ? 'borda' : 'pequeno'} ${e.getBoundingClientRect().width}`)), [`${th === 'dark' ? 'borda' : 'pequeno'} 28`]); await c.context().close(); }
-    const p = await ctx('cel'); await open(p, 'semana'); await lancar(p); await p.fill('#e-v', '300'); await p.fill('#e-n', 'Conserto do carro'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
+    const p = await ctx('cel'); await open(p, 'semana'); const fe = await free(p); await lancar(p); await p.fill('#e-v', '300'); await p.fill('#e-n', 'Conserto do carro'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
     const pre = await p.evaluate(() => { const s = document.querySelector('.hero.neg .big small'), b = document.querySelector('.hero.neg .big'), cs = getComputedStyle(s), d = document.createElement('i'); d.style.color = 'var(--danger)'; document.body.append(d); const dg = getComputedStyle(d).color; d.remove(); return { txt: s.textContent, peso: cs.fontWeight, meio: Math.abs(parseFloat(cs.fontSize) / parseFloat(getComputedStyle(b).fontSize) - 0.5) < 0.01, cor: cs.color === dg, resto: b.textContent.replace(s.textContent, '') }; });
-    assert.deepStrictEqual(pre, { txt: '− R$', peso: '400', meio: true, cor: true, resto: '242,07' });
+    assert.deepStrictEqual(pre, { txt: '− R$', peso: '400', meio: true, cor: true, resto: br(300 - fe) });
     ok('F2: símbolo com borda creme no escuro (28 e 32 px) e pequeno no claro; "+ Lançar" da barra lateral em pílula escura, sem verde; estouro com "− R$" no prefixo (0,5em, 400, --danger)'); await p.context().close(); }
+  });
 
   /* 10. F3: acabamento */
+  passo(10, 'acabamento das telas', async () => {
   { const p = await ctx('cel'); const txt = async (v, q = 'demo') => { await open(p, v, q); return T(await IT(p.locator('#main'))); };
     let t = await txt('fixas'); assert(t.includes('Fixas do mês') && /Vence dia \d+/.test(t) && !/vence dia/.test(t)); assert(await p.evaluate(() => { const l = [...document.querySelectorAll('#main p')].find((x) => x.textContent === 'Fixas do mês'); return l.getBoundingClientRect().bottom <= l.parentElement.querySelector('.stat').getBoundingClientRect().top + 1; }), 'rótulo acima do total');
     t = await txt('semana'); const ida = T(await IT(p.locator('.li', { hasText: 'Ida ao mercado' }).locator('small'))); assert(/^Manga\s*(Hoje|Amanhã|(Dom|Seg|Ter|Qua|Qui|Sex|Sáb), \d+ [a-z]{3}) · 3 itens$/.test(ida), `segunda linha do Manga: "${ida}"`);
@@ -280,8 +330,10 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     assert.strictEqual(T(await p.locator('[data-a="impgo"]').innerText()), 'Lançar 2 itens · R$ 108,50'); assert.strictEqual(await p.locator('#imp-fx').innerText(), '1 fixa será marcada como paga.');
     assert(await p.evaluate(() => { const l = document.getElementById('imp-fx'), bt = document.querySelector('[data-a="impgo"]'); return !l.closest('.m-body') && !!l.closest('.m-foot') && l.getBoundingClientRect().bottom <= bt.getBoundingClientRect().top; }), 'linha das fixas acima do botão e fora da área que rola'); await shot(p, 'r2-f3-extrato-botao-cel');
     ok('F3: "Fixas do mês", dia abreviado e "3 itens" sem repetir o grupo, "Último depósito" acima dos botões, "Vence dia", "Cai dia", chips "Dom"…, "Parcelar a compra", vazio sem botão repetido, ordem do código = ordem da tela, botão do extrato "Lançar 2 itens · R$ 108,50"'); await p.context().close(); }
+  });
 
   /* 11. F4: defeitos do QA */
+  passo(11, 'defeitos do QA: validação, travas, retirar, compra parcelada, extrato com data inválida', async () => {
   { const p = await ctx('cel');
     // (a) "Quanto custou?" sem seletor de tipo
     await open(p, 'semana'); await p.locator('.li', { hasText: 'Cinema com a turma' }).locator('[data-a="pdone"]').click(); await p.waitForSelector('#sheet .modal'); assert.strictEqual(await p.locator('#sh-t').innerText(), 'Quanto custou?'); assert.strictEqual(await p.locator('#sheet .seg').count(), 0, 'sem seletor Gasto / Entrada extra');
@@ -343,10 +395,12 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     await p.route(/supabase\.co/, (r) => r.abort()); await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('#lg-e'); await p.click('#main button[type=submit]');
     assert.deepStrictEqual(await p.locator('#main [role="alert"]').allInnerTexts(), ['Informe o e-mail.', 'Informe a senha.']); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'lg-e'); await shot(p, 'r2-f4-entrada-validacao-cel');
     await p.fill('#lg-e', 'pessoa'); await p.fill('#lg-p', 'x'); await p.click('#main button[type=submit]'); assert.deepStrictEqual(await p.locator('#main [role="alert"]').allInnerTexts(), ['Confira o e-mail: falta o @ ou o final.']);
-    await p.fill('#lg-e', 'pessoa@exemplo.com'); await p.click('#main button[type=submit]'); await p.waitForSelector('#lg-err'); assert.strictEqual(await p.locator('#lg-err').innerText(), 'Sem conexão com o servidor. Verifique a internet.'); assert.strictEqual(await p.inputValue('#lg-e'), 'pessoa@exemplo.com', 'o e-mail digitado continua no campo');
+    await p.fill('#lg-e', 'pessoa@exemplo.test'); await p.click('#main button[type=submit]'); await p.waitForSelector('#lg-err'); assert.strictEqual(await p.locator('#lg-err').innerText(), 'Sem conexão com o servidor. Verifique a internet.'); assert.strictEqual(await p.inputValue('#lg-e'), 'pessoa@exemplo.test', 'o e-mail digitado continua no campo');
     assert.deepStrictEqual(e2, []); ok('F4c (Entrada): campo vazio e e-mail incompleto avisam embaixo do campo, com role="alert"; sem rede, a mensagem aparece e o e-mail fica'); await c.close(); }
+  });
 
   /* 12. F5: fechamento da semana e grupos lembrados */
+  passo(12, 'fechamento da semana e grupos lembrados', async () => {
   { const p = await ctx('cel'); await open(p, 'semana'); const f0 = await free(p), aviso = p.locator('#wk-close');
     const sobra = money((await aviso.locator('b').innerText())); assert(sobra > 0 && T(await aviso.innerText()).includes('A semana passada terminou com'), 'aviso da semana passada');
     const semana = async () => money(T(await p.locator('.trio b').first().innerText())); const v0 = await semana();
@@ -386,8 +440,10 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     // texto da exportação
     assert(T(await p.locator('#main .card', { hasText: 'Cópia de segurança' }).innerText()).includes('não envie por mensagem')); const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-a="export"]')]); await dl.cancel().catch(() => {}); assert((await toastTxt(p)).includes('não envie por mensagem'));
     ok(`F5b (${n}): grupos lembrados: lista, esquecer um (a folha continua), esquecer todos com confirmação, desfazer nos dois; aviso de exportação com "não envie por mensagem"`); await p.context().close(); }
+  });
 
   /* 13. F6: cosméticos */
+  passo(13, 'cosméticos: toque duplo, grupo repetido, datas, sinal, contraste', async () => {
   { const p = await ctx('cel');
     // segundo toque depois de salvar não cai no que está embaixo
     await open(p, 'semana'); const n0 = await p.locator('[data-a="editentry"]').count(); await lancar(p); await p.fill('#e-v', '11'); const bx = await p.locator('#sheet button[type=submit]').boundingBox(); const alvo = await p.evaluate(() => { const n = document.getElementById('nav').getBoundingClientRect(); return n.top; });
@@ -415,15 +471,18 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     const p = await ctx('cel', 'light'); await open(p, 'mes'); await p.locator('[data-a="theme"][data-t="dark"]').click(); assert.deepStrictEqual(await p.evaluate(() => [...new Set([...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content.toUpperCase()))]), ['#1B1F1D'], 'escolher o tema escuro muda o theme-color');
     await p.locator('[data-a="theme"][data-t="light"]').click(); assert.deepStrictEqual(await p.evaluate(() => [...new Set([...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content.toUpperCase()))]), ['#F3F2EE']); await p.locator('[data-a="theme"][data-t="auto"]').click(); await p.context().close();
     ok(`F6: contraste do destino ativo da barra lateral: ${res.light}:1 no claro e ${res.dark}:1 no escuro; theme-color acompanha o tema`); }
+  });
 
   /* 14. sem rede depois de uma única visita (com a política de conteúdo ligada) */
+  passo(14, 'sem rede depois de uma visita', async () => {
   { const c = await b.newContext({ viewport: { width: 390, height: 800 }, locale: 'pt-BR' }); const p = await c.newPage(); const e2 = []; p.on('pageerror', (e) => e2.push(e.message));
     await p.goto(`http://localhost:${PORT}/?demo`); await p.waitForSelector('#nav button'); await p.evaluate(async () => { await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true })); });
     await c.setOffline(true); await p.reload(); await p.waitForSelector('#nav button', { timeout: 8000 }); assert((await p.locator('#main').innerText()).includes('Livre nesta semana')); await vis(p, '#nav [data-v="fixas"]').click(); assert((await p.locator('#main').innerText()).includes('Fixas do mês')); assert.deepStrictEqual(e2, []);
     ok('sem rede depois de uma visita: a Semana abre e dá para navegar'); await c.close(); }
+  });
 
-  /* ===== Rodada 3 ===== */
   /* 15. F1: segunda linha em trechos, caixa desativada, ordem de "Mês e ajustes", cabeçalho de Fixas e os ajustes menores */
+  passo(15, 'segunda linha em trechos, Mês e ajustes, cabeçalho de Fixas', async () => {
   { // nenhum trecho quebra no meio: cada <span> de trecho ocupa uma linha só, nas 5 telas, 3 tamanhos e 2 temas (e em 320 px)
     const partidos = (p, corte = true) => p.evaluate((corte) => [...document.querySelectorAll('.li-t small > span, .bits > span')].filter((s) => s.getClientRects().length > 1 || (corte && s.scrollWidth > s.clientWidth + 1)).map((s) => s.textContent), corte); // partido em duas linhas, ou cortado com reticências
     let n = 0;
@@ -472,8 +531,10 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     for (const size of ['tab', 'pc']) { p = await ctx(size); await open(p, 'metas'); const g = await p.evaluate(() => [...document.querySelectorAll('.grid.even > .card')].map((c) => { const r = c.getBoundingClientRect(), b = c.querySelector(':scope > .row:last-child').getBoundingClientRect(); return { top: Math.round(r.top), h: Math.round(r.height), bot: Math.round(r.bottom - b.bottom) }; }));
       assert(g.length >= 2 && g[0].top === g[1].top, `${size}: duas metas lado a lado`); assert.strictEqual(g[0].h, g[1].h, `${size}: mesma altura`); assert(g.every((c) => c.bot === 18), `${size}: botões a 18 px do fim do cartão: ${JSON.stringify(g)}`); await p.context().close(); }
     ok('R3 F1 (menores): sem barra de progresso com total zero; metas da mesma linha com a mesma altura e botões alinhados embaixo; botão de controles marcado (aria-current, cor do texto) na tela Mês'); }
+  });
 
   /* 16. F2: valor típico da ida ao mercado */
+  passo(16, 'valor típico da ida ao mercado', async () => {
   { const p = await ctx('pc'); await open(p, 'semana');
     const reservado = async () => money(T(await p.locator('.trio div', { hasText: 'Reservado' }).locator('b').innerText()));
     const prox = !(await p.locator('#c-res .li', { hasText: 'Ida ao mercado' }).count()); if (prox) await p.click('[data-a="wk"][data-n="7"]'); assert.strictEqual(await p.locator('#c-res .li', { hasText: 'Ida ao mercado' }).count(), 1, 'a semana da primeira ida');
@@ -489,8 +550,10 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     assert.deepStrictEqual(await idas(), ['R$ 300,00', 'R$ 111,00'], 'a ida não ajustada acompanha; a ajustada à mão fica'); assert.strictEqual(await p.inputValue('#mk'), '300,00');
     await vis(p, '#side [data-v="semana"]').click(); await p.click('[data-a="wk"][data-n="0"]'); if (prox) await p.click('[data-a="wk"][data-n="7"]'); assert.strictEqual(await reservado(), r0 + 40, 'o Reservado da Semana subiu R$ 40'); assert(T(await p.locator('#c-res .li', { hasText: 'Ida ao mercado' }).innerText()).includes('R$ 300,00'));
     ok(`R3 F2: valor típico de 260 para 300: a ida não ajustada passa a R$ 300,00 e o Reservado da Semana vai de ${r0} para ${r0 + 40}; a ajustada à mão fica; campo vazio é recusado embaixo do campo, sem "Valor salvo."`); await p.context().close(); }
+  });
 
   /* 17. F3: a tela segue o endereço */
+  passo(17, 'a tela segue o endereço', async () => {
   { const p = await ctx('cel'); const st = () => p.evaluate(() => ({ h: location.hash, atual: document.querySelector('#nav [aria-current]')?.dataset.v || 'mes', folha: !document.getElementById('sheet').hidden, eb: document.querySelector('#main .eyebrow')?.textContent || document.querySelector('#main h1').textContent }));
     await open(p, 'semana'); await p.waitForTimeout(200);
     // endereço digitado: trocar #semana por #fixas troca a tela
@@ -516,8 +579,10 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     // PC: a barra lateral também cria entrada
     const q = await ctx('pc'); await open(q, 'semana'); await vis(q, '#side [data-v="planos"]').click(); await vis(q, '#side [data-v="mes"]').click(); await q.goBack(); await q.waitForTimeout(150); assert.strictEqual(await q.evaluate(() => `${location.hash} ${document.querySelector('#side [aria-current]').dataset.v}`), '#planos planos'); await q.context().close();
     ok('R3 F3: endereço digitado troca a tela; Semana > Fixas > Metas > voltar = Fixas > voltar = Semana; voltar com folha aberta só fecha a folha; recarregar com folha aberta não deixa entrada morta'); await p.context().close(); }
+  });
 
   /* 18. F4: atalhos para o Aranda e o Manga (na demonstração aparecem, mas não saem do Real) */
+  passo(18, 'atalhos para o Aranda e o Manga', async () => {
   { for (const size of Object.keys(SIZES)) for (const th of ['light', 'dark']) { const p = await ctx(size, th); await open(p, 'mes');
       assert.deepStrictEqual(await p.locator('#c-apps > *').allInnerTexts(), ['Abrir o Aranda', 'Abrir o Manga'], `${size}: atalhos no cartão Conta`);
       assert.strictEqual(await p.locator('#c-apps a[href], #side .apps a[href]').count(), 0, 'na demonstração não há link para fora');
@@ -528,8 +593,10 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
       await p.evaluate(() => { document.getElementById('toast').hidden = true; }); await p.locator('#c-conta').scrollIntoViewIfNeeded(); await p.waitForTimeout(120); await shot(p, `r3-f4-atalhos-${size}-${th}`);
       await p.context().close(); }
     ok('R3 F4: atalhos "Abrir o Aranda" e "Abrir o Manga" no cartão Conta (3 tamanhos, 2 temas) e na barra lateral do PC; na demonstração avisam e não saem do Real'); }
+  });
 
   /* 19. F5: textos e casos de borda */
+  passo(19, 'textos e casos de borda (parcelas, metas, cópias, extrato, oito dígitos)', async () => {
   { const p = await ctx('cel'); await open(p, 'semana');
     // parcelar em 2 vezes
     await lancar(p); await p.fill('#e-v', '100'); await p.click('[data-a="eparc"]'); await p.fill('#e-q', '2'); let h = T(await p.locator('#e-ph').innerText()); assert(/A outra, de R\$ 50,00, entra em Fixas a partir de /.test(h) && !/outras/.test(h), `2 vezes: "${h}"`); await shot(p, 'r3-f5-parcelar-em-2-cel');
@@ -598,8 +665,10 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
         assert(ds.some((d) => /^1\d\.\d{3}$/.test(d.t)), `rótulo com separador de milhar: ${ds.map((d) => d.t)}`); assert(ds.every((d) => d.cabe), 'cabe na coluna'); await shot(p, 'r3-f5-rotulo-milhar-cel-light'); }
       await p.context().close(); }
     ok('R3 F5 (d): valores de oito dígitos em 390 px: trio da Semana sem encostar (rótulo à esquerda, valor à direita), número grande dentro do cartão, rótulo do gráfico com separador de milhar ("12.558") e abreviado de 100 mil para cima ("20 mi")'); }
+  });
 
   /* 20. Rodada 4, P1: endereço com nome interno do JavaScript (#__proto__, #constructor...) não é tela: cai na Semana */
+  passo(20, 'endereço com nome interno do JavaScript', async () => {
   { const p = await ctx('cel'); const antes = errs.length;
     const estado = () => p.evaluate(() => ({ hash: location.hash, cur: document.querySelector('#nav [aria-current="page"]')?.dataset.v, livre: !!document.querySelector('.hero .big'), h1: document.querySelector('#main h1')?.textContent || '' }));
     for (const h of ['__proto__', 'constructor', 'valueOf', 'toString']) {
@@ -612,8 +681,10 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     assert.deepStrictEqual(errs.slice(antes), [], 'sem erro no console com endereço de nome interno');
     ok('R4 P1: #__proto__, #constructor, #valueOf e #toString, na carga e trocando o endereço com o app aberto, caem na Semana, o endereço é acertado para #semana e não há erro no console');
     await p.context().close(); }
+  });
 
   /* 21. Rodada 4, front-end (D1 a D5): separador por CSS, parcela em 2 linhas de apoio, origem do valor típico, nome sem espaço e folha x endereço */
+  passo(21, 'separador por CSS, parcela em 2 linhas, origem do valor típico, nome sem espaço, folha x endereço', async () => {
   { // D1 e D2: nenhuma linha começa com "·" (Fixas, Planos, Semana e as outras; 3 tamanhos, 2 temas, e 320 px); Notebook com "até" e no máximo 2 linhas de apoio
     const linhas = (p) => p.evaluate(() => { const out = { seps: 0, inicio: 0, ruins: [] };
       for (const c of document.querySelectorAll('.li-t small:not(.txt), .bits')) { if (!c.getClientRects().length) continue;
@@ -700,7 +771,165 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     // o app segue normal depois disso: abrir e fechar folha, trocar de tela
     await lancar(p); await p.waitForSelector('#sheet .modal'); await p.keyboard.press('Escape'); await p.waitForTimeout(250); await vis(p, '#nav [data-v="planos"]').click(); assert.deepStrictEqual(await est(), { hash: '#planos', cur: 'planos', folha: false, v: null });
     ok('R4 D5: com Lançar aberto e 9,99 digitado, trocar para #metas mantém a folha e o valor e devolve o endereço; com a folha vazia, ela fecha, a tela muda e um único "voltar" volta à tela anterior'); await p.context().close(); }
+  });
 
-  await b.close();
-  assert.deepStrictEqual(errs, [], 'erros no console'); ok('nenhum erro no console durante todo o roteiro');
-})().catch((e) => { console.error('FALHOU:', e.message, (e.stack || '').split('\n').filter((l) => l.includes('conferir-tela')).slice(0, 2).join(' | ')); process.exit(1); });
+  /* 22. R5-06: duas miudezas de tela e a barra de baixo com o "Lançar" no meio.
+     (a) a mensagem de sucesso de antes ("Valor salvo.", "Gasto registrado.") sai da tela quando o campo seguinte dá erro;
+     (b) o aviso da tela de entrada diz que outra conta entrando descarta o que estava à espera;
+     (c) em 360 px (e em 320) os cinco itens da barra de baixo cabem sem cortar nem quebrar rótulo.
+     As capturas (3 tamanhos, 2 temas) vão para entregas/rodada-5/frontend/R5-06/, e a captura FALHA se houver mensagem
+     temporária por cima do conteúdo. No fim o passo monta as folhas de contato, uma por estado. */
+  passo(22, 'miudezas: sucesso some no erro seguinte, aviso da entrada fala da outra conta, barra de baixo em 360 px', async () => {
+    const DEST = path.join(RAIZ, 'entregas', 'rodada-5', 'frontend', 'R5-06'); fs.mkdirSync(DEST, { recursive: true });
+    const TEMA = { light: 'claro', dark: 'escuro' }, caps = [];
+    const toastOn = (p) => p.evaluate(() => { const t = document.getElementById('toast'); return t && !t.hidden ? t.innerText.trim() : ''; });
+    const limpa = async (p, nome) => { const t = await toastOn(p); assert.strictEqual(t, '', `${nome}: há mensagem temporária por cima do conteúdo ("${t}")`); await p.screenshot({ path: path.join(DEST, `${nome}.png`) }); caps.push(nome); };
+    // o erro do campo: visível, dentro da janela e fora de qualquer faixa fixa (barra de baixo, rodapé da folha)
+    const erroAVista = (p, sel, onde) => p.evaluate(([s, o]) => {
+      const e = document.querySelector(s); if (!e) return `${o}: sem mensagem de erro`;
+      const r = e.getBoundingClientRect(); if (r.height < 1 || r.top < 0 || r.bottom > innerHeight) return `${o}: o erro está fora da janela (${Math.round(r.top)} a ${Math.round(r.bottom)} de ${innerHeight})`;
+      const el = document.elementFromPoint(r.left + Math.min(r.width, 40) / 2, r.top + r.height / 2); return el === e || e.contains(el) ? '' : `${o}: o erro está coberto por ${el?.tagName}.${el?.className}`;
+    }, [sel, onde]);
+    for (const n of Object.keys(SIZES)) for (const th of ['light', 'dark']) {
+      const p = await ctx(n, th), id = `${n}-${TEMA[th]}`;
+      // (a) na própria tela: salvar o valor típico do mercado e, em seguida, mandar um valor que não vale
+      await open(p, 'planos'); await p.fill('#mk', '200'); await p.click('[data-f="market"] button[type=submit]');
+      assert((await toastOn(p)).startsWith('Valor salvo.'), `${id}: salvar mostra "Valor salvo."`);
+      await p.fill('#mk', 'abc'); await p.click('[data-f="market"] button[type=submit]'); await p.waitForTimeout(120);
+      assert.strictEqual(await toastOn(p), '', `${id}: com o erro no campo, o "Valor salvo." de antes saiu da tela`);
+      assert.strictEqual(await p.locator('[data-f="market"] .ferr').innerText(), 'Não entendi esse valor. Escreva como 1.234,56.'); assert.strictEqual(await p.getAttribute('#mk', 'aria-invalid'), 'true');
+      assert.strictEqual(await erroAVista(p, '[data-f="market"] .ferr', `${id} planos`), ''); await limpa(p, `a-planos-erro-${id}`);
+      await p.fill('#mk', '180'); await p.click('[data-f="market"] button[type=submit]'); assert((await toastOn(p)).startsWith('Valor salvo.'), `${id}: corrigido o campo, o sucesso aparece de novo`); assert.strictEqual(await p.locator('[data-f="market"] .ferr').count(), 0);
+      // (a) na folha: lançar um gasto e, com o "Gasto registrado." ainda na tela, tentar salvar outro sem valor
+      await open(p, 'semana'); await lancar(p); await p.fill('#e-v', '12'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
+      assert.strictEqual(await toastOn(p), 'Gasto registrado.'); await lancar(p); await p.waitForSelector('#sheet .modal');
+      assert.strictEqual(await toastOn(p), 'Gasto registrado.', `${id}: ao abrir o segundo lançamento a mensagem do primeiro ainda está na tela (é o caso da ordem)`);
+      await p.click('#sheet button[type=submit]'); await p.waitForTimeout(120);
+      assert.strictEqual(await toastOn(p), '', `${id}: com o erro no valor, o "Gasto registrado." de antes saiu da tela`); assert.strictEqual(await p.locator('#sheet .ferr').first().innerText(), 'Informe o valor.');
+      assert.strictEqual(await erroAVista(p, '#sheet .ferr', `${id} folha`), ''); await limpa(p, `a-lancar-erro-${id}`);
+      if (id === 'cel-claro') { // mensagem com "Desfazer" não sai: levar o botão junto tiraria da pessoa o desfazer
+        await p.keyboard.press('Escape'); await p.waitForSelector('#sheet', { state: 'hidden' }); await p.locator('[data-a="editentry"]').first().click(); await p.click('[data-a="askdel"]'); await p.click('[data-a="delentry"]'); await p.waitForSelector('#sheet', { state: 'hidden' });
+        assert.strictEqual(await p.locator('#toast button').innerText(), 'Desfazer'); await lancar(p); await p.waitForSelector('#sheet .modal'); await p.click('#sheet button[type=submit]'); await p.waitForTimeout(120);
+        assert.strictEqual(await p.locator('#sheet .ferr').count() > 0 && await p.locator('#toast button').innerText(), 'Desfazer', 'a mensagem com "Desfazer" continua na tela quando um campo dá erro');
+        ok('R5-06 (a): a mensagem com "Desfazer" fica na tela mesmo com erro no campo (o desfazer não se perde)'); }
+      await p.context().close();
+      // (b) tela de entrada com alteração à espera (cópia fictícia plantada no aparelho; nada sai para a internet)
+      const c = await b.newContext({ viewport: { width: SIZES[n][0], height: SIZES[n][1] }, deviceScaleFactor: 2, colorScheme: th, locale: 'pt-BR', serviceWorkers: 'block' }); const q = await c.newPage();
+      q.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); }); q.on('pageerror', (e) => errs.push(e.message));
+      await c.route('**/*', (r) => (/^https?:\/\/(localhost|127\.0\.0\.1)[:/]/.test(r.request().url()) ? r.continue() : r.abort()));
+      await q.goto(`http://localhost:${PORT}/`); await q.waitForSelector('#lg-e');
+      await q.evaluate(() => { const t = new Date(), ym = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`; localStorage.setItem('real:v1', JSON.stringify({ uid: 'conta-ficticia', wait: 1, at: Date.now(), pend: [`m-${ym}`], months: { [ym]: { entries: [{ id: 'e-ficticio', d: `${ym}-01`, v: 91, n: 'Gasto fictício', t: 'out', g: 'outros' }] } } })); });
+      await q.reload(); await q.waitForSelector('#lg-wait'); await q.waitForTimeout(300);
+      assert.strictEqual((await q.locator('#lg-wait').innerText()).replace(/\s+/g, ' ').trim(), 'Há alterações deste aparelho esperando a conta voltar. Elas são enviadas quando a mesma conta entrar. Se outra conta entrar neste aparelho, elas são descartadas. Descartar', `${id}: texto do aviso da entrada`);
+      const m = await q.evaluate(() => { const w = document.getElementById('lg-wait'), r = w.getBoundingClientRect(), bt = w.querySelector('button'), br = bt.getBoundingClientRect(), a = getComputedStyle(bt, '::after'), s = getComputedStyle(w);
+        const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); const px = (cor) => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = cor; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return `rgb(${d[0]}, ${d[1]}, ${d[2]})`; };
+        return { over: document.documentElement.scrollWidth - innerWidth, dentro: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, toque: br.height - parseFloat(a.top) - parseFloat(a.bottom), cor: px(s.color), fundo: px(s.backgroundColor), fonte: parseFloat(s.fontSize), corpo: document.body.innerText }; });
+      assert(m.over <= 0, `${id}: rolagem lateral na entrada`); assert(m.dentro, `${id}: o aviso cabe inteiro na janela`); assert(m.toque >= 44, `${id}: área de toque do Descartar (${m.toque})`); assert(m.fonte >= 12);
+      const ct = ratio(m.cor, m.fundo); assert(ct >= 4.5, `${id}: contraste do aviso ${ct.toFixed(2)}:1`); assert(!/91|fictíci|conta-ficticia/.test(m.corpo), `${id}: o aviso não mostra valor, nome nem id`);
+      await limpa(q, `b-entrada-aviso-${id}`);
+      ok(`R5-06 (${id}): "Valor salvo." e "Gasto registrado." saem da tela quando o campo seguinte dá erro, e o erro fica à vista; o aviso da entrada diz que outra conta descarta o que espera (contraste ${ct.toFixed(2)}:1, toque ${Math.round(m.toque)} px, sem rolagem lateral); 3 capturas sem mensagem por cima`);
+      await c.close();
+    }
+    // (c) barra de baixo em 360 px (a ordem) e em 320 px (o menor aparelho): cinco itens, rótulo inteiro e numa linha só
+    for (const w of [360, 320]) for (const th of ['light', 'dark']) {
+      const c = await b.newContext({ viewport: { width: w, height: 740 }, deviceScaleFactor: 2, colorScheme: th, locale: 'pt-BR' }); const p = await c.newPage(); await p.clock.install({ time: HOJE });
+      p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); }); p.on('pageerror', (e) => errs.push(e.message));
+      const linhas = [];
+      for (const v of VIEWS) { await open(p, v);
+        const r = await p.evaluate(() => [...document.querySelectorAll('#nav button')].map((bt) => { const tn = [...bt.childNodes].find((x) => x.nodeType === 3 && x.textContent.trim()), rg = document.createRange(); rg.selectNodeContents(tn); const t = rg.getBoundingClientRect(), k = bt.getBoundingClientRect(), s = getComputedStyle(bt);
+          return { rot: tn.textContent.trim(), texto: Math.round(t.width * 10) / 10, cabe: Math.round((k.width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)) * 10) / 10, linhas: rg.getClientRects().length, dentro: t.left >= k.left - 0.5 && t.right <= k.right + 0.5 && k.left >= 0 && k.right <= innerWidth, alt: Math.round(k.height), larg: Math.round(k.width), corte: s.overflow !== 'visible' || s.textOverflow === 'ellipsis' }; }));
+        assert.deepStrictEqual(r.map((x) => x.rot), ['Semana', 'Planos', 'Lançar', 'Fixas', 'Metas'], `${w}px ${v}: os cinco itens, com o Lançar no meio`);
+        for (const x of r) { assert(x.texto <= x.cabe && x.dentro && x.linhas === 1, `${w}px ${v}: o rótulo "${x.rot}" não cabe (texto ${x.texto} px, espaço ${x.cabe} px, ${x.linhas} linha(s))`); assert(x.alt >= 44 && x.larg >= 44, `${w}px ${v}: alvo do "${x.rot}" com ${x.larg} x ${x.alt}`); }
+        assert((await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, `${w}px ${v}: rolagem lateral`);
+        if (v === 'semana') linhas.push(...r.map((x) => `${x.rot} ${x.texto}/${x.cabe}`)); }
+      await open(p, 'semana'); await p.screenshot({ path: path.join(DEST, `c-barra-${w}-${TEMA[th]}.png`) }); caps.push(`c-barra-${w}-${TEMA[th]}`);
+      if (th === 'light') ok(`R5-06 (c) ${w} px: os cinco itens da barra cabem nas 5 telas, numa linha, sem corte e com alvo de 44 px ou mais (largura do texto/espaço, em px: ${linhas.join(', ')})`);
+      await c.close();
+    }
+    // folhas de contato: uma por estado, com as capturas lado a lado e o nome embaixo de cada uma
+    const pg = await (await b.newContext({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: 1 })).newPage(); let folhas = 0;
+    for (const [pre, tit] of [['a-planos-erro', '(a) Planos: valor típico do mercado salvo e, em seguida, valor inválido no mesmo campo'], ['a-lancar-erro', '(a) Lançar: gasto registrado e, em seguida, outro sem valor'], ['b-entrada-aviso', '(b) Entrada: aviso de alterações à espera'], ['c-barra', '(c) Barra de baixo em 360 e 320 px']]) {
+      const ns = caps.filter((x) => x.startsWith(pre)); assert.strictEqual(ns.length, pre === 'c-barra' ? 4 : 6, `folha ${pre}: ${ns.length} capturas`);
+      await pg.setContent(`<body style="margin:0;padding:16px;background:#888;font:14px sans-serif;color:#fff"><h1 style="font-size:18px;margin:0 0 12px">R5-06 ${tit} (${ns.length} capturas)</h1><div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap">${ns.map((x) => `<figure style="margin:0"><img style="height:${pre === 'c-barra' ? 640 : 560}px;display:block" src="data:image/png;base64,${fs.readFileSync(path.join(DEST, `${x}.png`)).toString('base64')}"><figcaption style="padding:4px 0">${x}</figcaption></figure>`).join('')}</div></body>`);
+      await pg.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0)); await pg.screenshot({ path: path.join(DEST, '..', `R5-06-folha-${pre}.png`), fullPage: true }); folhas++; }
+    ok(`R5-06: ${caps.length} capturas em entregas/rodada-5/frontend/R5-06/ e ${folhas} folhas de contato em entregas/rodada-5/frontend/R5-06-folha-*.png`);
+  });
+
+  /* 0. Fumaça: uma amostra de cada família de conferência, em menos de 1 minuto. Não substitui o roteiro inteiro:
+     serve para saber em segundos se a mudança quebrou o básico. Só roda com --fumaca (ou --passo 0). */
+  passo(0, 'fumaça: as 5 telas abrem, medem certo, lançam, abrem as folhas e não dão erro', async () => {
+    for (const [n, th] of [['cel', 'light'], ['pc', 'dark']]) { const p = await ctx(n, th); let min = 99;
+      for (const v of VIEWS) { await open(p, v); const m = await measure(p); min = Math.min(min, m.minFont); assert(m.minFont >= 12, `${n} ${v}: texto de ${m.minFont}px (${m.minEl})`); assert.deepStrictEqual(m.small, [], `${n} ${v}: alvo pequeno`); assert(m.over <= 0, `${n} ${v}: rolagem lateral`); assert(!/undefined|NaN|\[object/.test(await p.locator('#main').innerText()), `${n} ${v}: texto quebrado na tela`); }
+      ok(`fumaça (${n}, ${th === 'dark' ? 'escuro' : 'claro'}): as 5 telas abrem; menor texto ${min}px, alvos com 44 x 44, sem rolagem lateral`);
+      if (n === 'cel') { // lançar um gasto: o livre cai exatamente o que foi lançado, e desfazer a exclusão devolve
+        await open(p, 'semana'); const f0 = await free(p); await lancar(p); await p.fill('#e-v', '10'); await p.fill('#e-n', 'Gasto fictício'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
+        assert.strictEqual(await free(p), r2(f0 - 10), 'o livre cai o valor lançado'); assert.strictEqual(await p.locator('[data-a="editentry"]', { hasText: 'Gasto fictício' }).count(), 1);
+        ok(`fumaça: lançar R$ 10,00 tira R$ 10,00 do livre da semana (${f0} → ${r2(f0 - 10)})`);
+        for (const [v, sel] of SHEETS) { await vis(p, v === 'mes' ? '[data-a="go"][data-v="mes"]' : `#nav [data-v="${v}"]`).click(); if (sel === '[data-a="add"]') await p.waitForTimeout(550); await vis(p, sel).click(); await p.waitForSelector('#sheet .modal'); assert.strictEqual(await p.evaluate(() => document.querySelector('#sheet .modal').getAttribute('role')), 'dialog'); await p.keyboard.press('Escape'); await p.waitForSelector('#sheet', { state: 'hidden' }); await p.waitForTimeout(80); }
+        ok(`fumaça: as ${SHEETS.length} folhas abrem como diálogo e fecham com Esc`);
+        for (const h of ['constructor', 'nada']) { await p.goto(`http://localhost:${PORT}/?demo#${h}`); await p.reload(); await p.waitForSelector('#nav button'); await p.waitForTimeout(250); assert.deepStrictEqual(await p.evaluate(() => [location.hash, document.querySelector('#nav [aria-current="page"]')?.dataset.v]), ['#semana', 'semana'], `#${h}`); }
+        ok('fumaça: endereço estranho (#constructor, #nada) cai na Semana');
+        await open(p, 'semana', 'demo=vazio'); assert((await p.locator('.hero').innerText()).includes('Quanto entra por mês?')); ok('fumaça: o primeiro uso (sem nada cadastrado) abre'); }
+      await p.context().close(); }
+    { const c = await b.newContext({ locale: 'pt-BR' }); const p = await c.newPage(); const bloqueios = []; p.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) bloqueios.push(m.text()); });
+      await p.goto(`http://localhost:${PORT}/?demo`); await p.waitForSelector('#main h1'); assert(/script-src 'self'/.test(await p.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')), 'política de conteúdo presente'); assert.deepStrictEqual(bloqueios, [], 'a política não bloqueia nada do próprio app');
+      ok('fumaça: política de conteúdo presente e sem bloquear nada do app'); await c.close(); }
+  });
+}
+PASSOS.sort((x, y) => x.n - y.n);
+
+/* ---------- execução ---------- */
+const onde = (e) => { const l = (e.stack || '').split('\n').find((s) => s.includes('conferir-tela.cjs')); const m = l && l.match(/conferir-tela\.cjs:(\d+)/); return m ? `conferir-tela.cjs:${m[1]}` : ''; };
+/** Roda um passo no navegador `b` já aberto. Nunca lança: devolve { n, nome, ok, conferencias, s, erro, onde }. */
+async function rodaPasso(pp) {
+  errs = []; feitas = []; const t0 = Date.now(); let erro = '', lugar = '';
+  try { await pp.fn(); if (errs.length) throw new Error(`erros no console durante o passo: ${[...new Set(errs)].join(' | ')}`); }
+  catch (e) { erro = String(e.message || e); lugar = onde(e); }
+  for (const c of b.contexts()) await c.close().catch(() => {}); // passo que falhou no meio deixa página aberta: fecha antes do próximo
+  return { n: pp.n, nome: pp.nome, ok: !erro, conferencias: feitas.length, s: r2((Date.now() - t0) / 1000), erro, onde: lugar };
+}
+/** Um passo num processo à parte (cada um com o seu navegador). Passo que trava é encerrado depois de 6 minutos. */
+function rodaFilho(pp) {
+  return new Promise((resolve) => {
+    const t0 = Date.now(); let saida = '';
+    const f = spawn(process.execPath, [__filename, String(PORT), '--passo', String(pp.n), '--filho'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    f.stdout.on('data', (d) => { saida += d; }); f.stderr.on('data', (d) => { saida += d; });
+    const limite = setTimeout(() => f.kill('SIGKILL'), 6 * 60 * 1000);
+    f.on('close', (cod, sinal) => { clearTimeout(limite);
+      const m = saida.match(/^@@RESULTADO (.*)$/m); let r = null; try { r = m && JSON.parse(m[1]); } catch (e) { /* saída cortada */ }
+      const linhas = saida.split('\n').filter((l) => l.startsWith('ok  '));
+      resolve({ r: r || { n: pp.n, nome: pp.nome, ok: false, conferencias: linhas.length, s: r2((Date.now() - t0) / 1000), erro: sinal ? 'o passo passou de 6 minutos e foi encerrado' : `o processo do passo terminou sem resultado (código ${cod}): ${saida.trim().split('\n').slice(-3).join(' | ')}`, onde: '' }, linhas }); });
+  });
+}
+const curta = (m) => { const t = m.replace(/\s+/g, ' ').trim(); return t.length > 320 ? `${t.slice(0, 320)}…` : t; }; // a mensagem inteira vai para o arquivo de resultado
+const mostra = (r, linhas) => { for (const l of linhas || []) console.log(l); console.log(r.ok ? `PASSOU  passo ${r.n} (${r.nome}): ${r.conferencias} conferência(s) em ${r.s} s` : `FALHOU  passo ${r.n} (${r.nome}) em ${r.s} s: ${curta(r.erro)}${r.onde ? ` [${r.onde}]` : ''}`); };
+const git = (c) => { try { return execFileSync('git', c.split(' '), { cwd: RAIZ, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch (e) { return ''; } };
+
+(async () => {
+  if (A.lista) { for (const p of PASSOS) console.log(`${String(p.n).padStart(2)}  ${p.nome}${p.n === 0 ? '  (só com --fumaca)' : ''}`); return; }
+  const escolhidos = A.fumaca ? [0] : A.passos || PASSOS.filter((p) => p.n > 0).map((p) => p.n);
+  const faltam = escolhidos.filter((n) => !PASSOS.some((p) => p.n === n)); if (faltam.length) uso(`Não existe o passo ${faltam.join(', ')}. Os passos vão de 0 a ${PASSOS.at(-1).n} (ver --lista).`);
+  const fila = escolhidos.map((n) => PASSOS.find((p) => p.n === n)); fs.mkdirSync(shots, { recursive: true });
+  const t0 = Date.now(), inicio = new Date().toISOString(), res = [];
+  if (A.filho || A.paralelo === 1 || fila.length === 1) {
+    b = await chromium.launch();
+    for (const pp of fila) { const r = await rodaPasso(pp); res.push(r); if (!A.filho) mostra(r); }
+    await b.close();
+    if (A.filho) { console.log(`@@RESULTADO ${JSON.stringify(res[0])}`); return; }
+  } else {
+    // Vários passos ao mesmo tempo, cada um no seu processo: um passo que quebra ou trava não leva os outros junto.
+    let prox = 0; const um = async () => { while (prox < fila.length) { const pp = fila[prox++]; const { r, linhas } = await rodaFilho(pp); res.push(r); mostra(r, linhas); } };
+    await Promise.all(Array.from({ length: Math.min(A.paralelo, fila.length) }, um));
+    res.sort((x, y) => x.n - y.n);
+  }
+  const total = r2((Date.now() - t0) / 1000), falhas = res.filter((r) => !r.ok), commit = git('rev-parse --short HEAD') || 'sem-commit', sujo = !!git('status --porcelain -- web scripts package.json');
+  const modo = A.fumaca ? 'fumaca' : A.passos ? `passo-${escolhidos.join('-')}` : 'completo';
+  const arq = path.join(A.saida, `conferir-tela-${commit}${sujo ? '-sujo' : ''}-${modo}.json`);
+  fs.mkdirSync(A.saida, { recursive: true });
+  fs.writeFileSync(arq, `${JSON.stringify({ roteiro: 'scripts/conferir-tela.cjs', commit, alteracoes_fora_de_commit: sujo, modo, porta: Number(PORT), relogio_do_navegador: HOJE.toISOString(), inicio, segundos: total, passos: res.length, passaram: res.length - falhas.length, falharam: falhas.length, conferencias: res.reduce((a, r) => a + r.conferencias, 0), resultado: res }, null, 1)}\n`);
+  console.log(`\nResumo (${modo}, commit ${commit}${sujo ? ' com alterações fora de commit' : ''}): ${res.length} passo(s), ${res.length - falhas.length} passaram, ${falhas.length} falharam, ${res.reduce((a, r) => a + r.conferencias, 0)} conferências, ${total} s`);
+  for (const r of falhas) console.log(`  FALHOU  passo ${r.n} (${r.nome}): ${curta(r.erro)}${r.onde ? ` [${r.onde}]` : ''}`);
+  if (!falhas.length) console.log('  nenhuma falha; nenhum erro no console em nenhum passo');
+  console.log(`Resultado gravado em ${path.relative(RAIZ, arq)}`);
+  process.exit(falhas.length ? 1 : 0);
+})().catch((e) => { console.error('O roteiro não conseguiu rodar:', e.message); process.exit(1); });

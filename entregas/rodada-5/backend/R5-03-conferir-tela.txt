@@ -1,0 +1,4 @@
+
+Resumo (completo, commit c78c672): 21 passo(s), 21 passaram, 0 falharam, 59 conferências, 117.49 s
+  nenhuma falha; nenhum erro no console em nenhum passo
+Resultado gravado em entregas/rodada-5/conferir-tela-c78c672-completo.json

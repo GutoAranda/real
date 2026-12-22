@@ -1,0 +1,74 @@
+Revisão de design do Real, build do commit 37c43ed, 2026-12-22T05:06:14.767Z
+Capturas: 362. Folhas de contato: 91. Cenas que não deu para montar: 0. Erros no console: 0.
+
+== CONTRASTE ABAIXO DO LIMITE (agrupado por par de cores e tema) ==
+nenhum
+
+== MENOR CONTRASTE DE TEXTO POR TEMA (os 12 pares mais apertados que passam) ==
+[claro]
+   5.04:1  #FFFFFF sobre #2F7D4F  "Livre nesta semana" (14px) em cel tela-semana-1topo
+   5.05:1  #65625C sobre #ECEAE4  "236" (12px) em cel tela-semana-1topo
+   5.12:1  #855A00 sobre #F7EBCD  "Manga" (12px) em cel tela-semana-2meio
+   5.34:1  #B3261E sobre #FBE3E0  "− R$" (24px) em cel estouro
+   5.43:1  #65625C sobre #F3F2EE  "Esta semana" (14px) em cel tela-semana-1topo
+   5.43:1  #B3261E sobre #ECEAE4  "Apagar" (14px) em cel folha-lancamento-editar
+   5.84:1  #B3261E sobre #F3F2EE  "Informe o valor." (14px) em cel folha-lancar-erro
+   6.03:1  #65625C sobre #FEFEFE  "Planos" (12px) em cel tela-semana-1topo
+   6.08:1  #65625C sobre #FFFFFF  "Marque o que já pagou. Para não esquecer" (14px) em cel tela-semana-1topo
+   6.15:1  #1F4FA8 sobre #DFE7F4  "Aranda" (12px) em cel tela-semana-2meio
+   6.36:1  #B9BEBA sobre #323834  "Transporte" (14px) em cel mes-tema-forcado
+   6.43:1  #1F5E39 sobre #DCEFE2  "Marcar Academia como paga" (12px) em cel folha-extrato
+[escuro]
+   5.04:1  #FFFFFF sobre #2F7D4F  "Livre nesta semana" (14px) em cel tela-semana-1topo
+   5.05:1  #65625C sobre #ECEAE4  "Transporte" (14px) em cel mes-tema-forcado
+   5.43:1  #65625C sobre #F3F2EE  "O Real organiza o seu dinheiro; não é co" (14px) em tab mes-tema-forcado
+   6.03:1  #65625C sobre #FEFEFE  "Semana" (12px) em cel mes-tema-forcado
+   6.08:1  #65625C sobre #FFFFFF  "Dia em que a sua semana começa." (14px) em cel mes-tema-forcado
+   6.36:1  #B9BEBA sobre #323834  "236" (12px) em cel tela-semana-1topo
+   6.43:1  #1F5E39 sobre #DCEFE2  "Mês e ajustes" (15px) em pc mes-tema-forcado
+   7.06:1  #FFB4AA sobre #323834  "Apagar" (14px) em cel folha-lancamento-editar
+   7.23:1  #FFB4AA sobre #4D2C2B  "− R$" (24px) em cel estouro
+   7.64:1  #B9BEBA sobre #262B28  "Marque o que já pagou. Para não esquecer" (14px) em cel tela-semana-1topo
+   7.73:1  #B9BEBA sobre #252A27  "Planos" (12px) em cel tela-semana-1topo
+   7.73:1  #1F5E39 sobre #FFFFFF  "Informar a renda" (16px) em cel vazio-semana
+
+== FOCO (contorno --accent de 2 px sobre cada fundo; limite 3:1) ==
+[claro] --bg 4.5:1 · --surface 5.04:1 · --surface-2 4.19:1 · --hero 1:1 ABAIXO · --danger-soft 4.12:1 · --info-soft 4.05:1 · --warn-soft 4.2:1 · --text 3.31:1
+[escuro] --bg 8.36:1 · --surface 7.22:1 · --surface-2 6.01:1 · --hero 2.53:1 ABAIXO · --danger-soft 6.16:1 · --info-soft 6.24:1 · --warn-soft 5.6:1 · --text 1.78:1 ABAIXO
+
+== ELEMENTOS FIXOS: o que a mensagem rápida cobre (a barra de baixo cobre o que rola por baixo dela, o que é esperado; o que importa é o fim da página) ==
+   cel mensagem-sem-faixa-semana [claro]: cobre button.ico ""
+   cel mensagem-sem-faixa-fixas [claro]: cobre button.ico "", button.btn "Nova fixa"
+   cel mensagem-sem-faixa-mes [claro]: cobre button.ico ""
+   cel mensagem-sem-faixa-semana [escuro]: cobre button.ico ""
+   cel mensagem-sem-faixa-fixas [escuro]: cobre button.ico "", button.btn "Nova fixa"
+   cel mensagem-sem-faixa-mes [escuro]: cobre button.ico ""
+
+== FIM DA PÁGINA x BARRA DE BAIXO (sobra, em px, entre o último bloco e a barra, com a página rolada até o fim; negativo = coberto) ==
+   cel tela-semana: 35
+   cel tela-planos: 35
+   cel tela-fixas: 35
+   cel tela-metas: 146
+   cel tela-mes: 35
+   tab tela-semana: 35
+   tab tela-planos: 35
+   tab tela-fixas: 446
+   tab tela-metas: 715
+   tab tela-mes: 35
+   c360 tela-semana: 35
+   c360 tela-planos: 35
+   c360 tela-fixas: 35
+   c360 tela-metas: 35
+   c360 tela-mes: 35
+
+== FOLHAS: cabem na janela? (topo e base da folha, altura da janela) ==
+   todas dentro da janela
+
+== ROLAGEM LATERAL ==
+   nenhuma
+
+== CENAS QUE NÃO DEU PARA MONTAR ==
+   nenhuma
+
+== ERROS NO CONSOLE ==
+   nenhum

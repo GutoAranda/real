@@ -35,7 +35,18 @@ com o **Supabase** (mesmo projeto e mesma conta do Aranda e do Manga), na tabela
   falta dividido pelos meses até lá, arredondada para cima no centavo (R$ 1.000,00 em 3 meses = R$ 333,34), e a
   previsão é o próprio prazo: nunca passa dele. Com valor por mês, o mês atual conta na previsão só enquanto a
   parcela dele não foi guardada: se você já guardou a parcela deste mês, a contagem do que falta começa no mês que
-  vem. O que sai da renda do mês não muda com o depósito (`goalMonthly` e `goalEta`, em `web/src/logic.js`).
+  vem. A parcela do mês é decidida com o que havia guardado no começo dele e não muda mais dentro do mês: guardar,
+  retirar ou mandar a sobra de uma semana para a meta não mexe no livre do mês nem no valor da semana, e a folha
+  "Guardar" sugere só o que ainda falta da parcela (vazia quando ela já foi guardada). Trocar o "Já guardado" na
+  folha "Editar meta" vale como um Guardar ou Retirar da diferença, feito no dia: fica no histórico da meta e também
+  não mexe no livre (`goalSetSaved`). Meta nova criada já com valor guardado não deixa linha: é o ponto de partida.
+  Quando o mês vira, a parcela é refeita com o guardado de verdade (`goalMonthly`, `goalMonthRest` e `goalEta`, em `web/src/logic.js`; prova em
+  `web/src/rodada5.test.js`). Efeito conhecido, à espera de decisão: a semana que atravessa a virada do mês muda
+  de valor no dia 1 para quem guardou menos ou mais que a parcela, porque até o último dia a conta supõe a parcela
+  guardada inteira (exemplo fictício: sobram R$ 3.349,60, meta de R$ 2.500,00 com R$ 350,00 até mai/27, nada guardado
+  em dezembro: a semana de 28/12 a 03/01 mostra R$ 675,45 até 31/12 e R$ 668,51 a partir de 01/01). Reabrir, num mês, o fechamento de semana feito em mês anterior
+  cuja sobra foi para a meta tira o dinheiro da meta e refaz a parcela do mês atual (o mês do fechamento não muda);
+  reabrir no mesmo mês do fechamento não muda nada.
 
 ## Integração
 
@@ -59,7 +70,7 @@ vizinho, só o que está nas tabelas abaixo. Mudou o código de um lado, muda es
 [INTEGRACAO.md](INTEGRACAO.md) no mesmo commit. O INTEGRACAO.md traz o detalhe: a função de cada linha, o que fica no
 aparelho e o que ainda não foi conferido na conta de verdade.
 
-**O que roda hoje** (código do Real, branch `manga-valor-pago`):
+**O que roda hoje** (código do Real, branch `inicio`):
 
 | Quem | Tabela do vizinho | Lê | Escreve |
 |---|---|---|---|
@@ -90,7 +101,7 @@ para `false` e não escreve em `user_id`, `id` nem `created_at`. São três os m
 - Do Manga, o Real guarda só `when`, `done` e `spent`. Nome do item, quantidade e categoria não ficam na memória
   nem no aparelho.
 
-**O combinado para os vizinhos** (ainda não existe no código deles; é a proposta do lado do Real):
+**O combinado com os vizinhos** (já existe no branch `integracao-real` do Aranda e do Manga; ainda não no `main` deles):
 
 | Quem | O quê | Onde |
 |---|---|---|
@@ -113,15 +124,40 @@ grava no documento dele e o Real lê, como no `spent`.
 - **A cópia do aparelho é da conta que a gravou.** Sair pelo botão apaga a cópia e a memória; outra conta que entrar
   no mesmo navegador não herda nada. Se a sessão for encerrada por fora (outra aba, Aranda ou Manga no mesmo endereço)
   com algo ainda por enviar, fica no aparelho só o que falta enviar, sem nada do Aranda nem do Manga, esperando a mesma
-  conta voltar por até 30 dias, sem aparecer na tela de entrada (INTEGRACAO.md, seção 3). Com sessão, do Manga ficam
+  conta voltar por até 30 dias, sem aparecer na tela de entrada (INTEGRACAO.md, seção 3). Com o Real aberto em mais
+  de uma aba, cada aba guarda a própria fila de envio (`real:pend:<aba>`): a aba que fecha sem enviar não perde o
+  lançamento, a próxima que abrir adota e envia; sair pelo botão apaga todas. Com sessão, do Manga ficam
   só a data da ida, se foi comprado e quanto custou.
 - **Grupos lembrados do extrato** guardam uma chave curta (até 40 caracteres) e não aprendem com PIX (inclusive por
   QR Code), TED, transferência, envio, resgate ou "Pagamento Fulano" sem sinal claro de empresa, nem com descrição que
-  traz CPF. Esquecer apaga o texto: fica só uma marca curta calculada a partir dele (um resumo de 32 bits), limpa em
+  traz CPF ou e-mail. Esquecer apaga o texto: fica só uma marca curta calculada a partir dele (um resumo de 32 bits), limpa em
   90 dias. A marca não guarda o texto, mas não é segredo: quem tem acesso à conta consegue testar descrições prováveis
   contra ela.
-- **Anotação do extrato**: ao importar, sequência com formato de CPF ou CNPJ na descrição vira asteriscos antes de ser
-  gravada (`maskDocs`, em `web/src/extrato.js`). O nome que o banco escreveu continua na anotação.
+- **Anotação do extrato**: ao importar, o que identifica outra pessoa ou empresa na descrição vira asteriscos antes de
+  ser gravado (`maskDocs`, em `web/src/extrato.js`); a pontuação fica e o tamanho do texto não muda. A lista de casos,
+  com exemplos fictícios, é o teste `web/src/extrato-mascara.test.js` (roda no `npm test`).
+  - **Cobre**: CPF com ponto, espaço, hífen, travessão ou barra (`123.456.789-00`, `123 456 789 00`,
+    `123.456.789/00`, `123-456-789-00`, `123.456.789.00`, `123.456.789 -00`, `12345678900`); CNPJ com números, com
+    pontuação ou espaço, inclusive com espaço em volta da barra e ponto no fim (`12.345.678/0001-90`,
+    `12 345 678 0001 90`, `12.345.678 / 0001-90`, `12.345.678/0001.90`); CPF e CNPJ com zeros à esquerda (15 dígitos
+    começando por zero); CPF que perdeu o zero da frente (10 dígitos), só em linha de transferência (PIX, TED, DOC,
+    pagamento); CNPJ com letras, com a barra ou tudo junto (`12.ABC.345/01DE-35`, `12ABC34501DE35`); o que o banco já
+    escondeu pela metade (`***.456.789-**`); e-mail, em qualquer linha, também com acento ou apóstrofo, cortado pelo
+    banco antes do fim (`fulano.detal@exemplo`) ou com um espaço antes da arroba; telefone com DDD em linha que tem a
+    palavra PIX, antes ou depois dela (`(11) 90000-0000`, `+55 11 90000-0000`, `11900000000`, `(11) 9 0000-0000`).
+  - **Não cobre**: o nome que o banco escreveu (continua na anotação); telefone sem DDD ou em linha que não é PIX;
+    chave PIX aleatória; CPF com vírgula, com sublinhado ou com espaço dos dois lados do hífen; CPF de 10 dígitos fora
+    de linha de transferência; CNPJ com letras escrito com espaços, ou cujos 8 primeiros caracteres são todos letras;
+    e-mail por extenso; qualquer outro dado (endereço, agência e conta, placa).
+  - **Não mexe em**: valor, data (com barra, hífen ou ponto, inclusive seguida de hora), mês de referência
+    (`DEZEMBRO/2026-12`), parcela (`03/10`), número de pedido que não tenha 10, 11 ou 14 dígitos, código longo (NSU).
+  - **Mascara a mais, de propósito**: número solto de 11 ou 14 dígitos, de 15 começando por zero, de 10 em linha de
+    transferência, código de 14 letras e números com 6 dígitos ou mais, `palavra@palavra` e, em linha com PIX, número
+    de 10 a 13 dígitos têm a mesma forma de CPF, CNPJ, e-mail ou telefone e são escondidos mesmo que sejam um número
+    de pedido. Na dúvida, esconde. A lista de casos da revisão de segurança está em
+    `entregas/rodada-5/seguranca-privacidade/R5-05-casos-leo.json` e roda no `npm test`.
+  - Vale para o que é importado daqui em diante. Anotação gravada antes desta versão não é reescrita.
+  - Linha com e-mail ou com CPF em qualquer desses formatos também não ensina grupo nem fixa reconhecida.
 - **Extrato**: data fora de 5 anos para trás ou para a frente, linha sem valor ou ilegível e arquivo acima de 10 MB
   não entram, e a tela diz por quê.
 - **Sem internet**, o app abre depois de uma única visita (`web/public/sw.js`).
@@ -163,13 +199,20 @@ Conferência da interface (com o site gerado e servido em outra aba do terminal)
 
 ```bash
 npm run build && npx vite preview web --port 4517
-node scripts/conferir-tela.cjs 4517   # texto mínimo, área de toque, foco, desfazer, extrato, parcelas, cópia
-                                      # o relógio do navegador fica fixo em 21/12/2026 (os valores conferidos dependem do dia); não aceita outro dia
+node scripts/conferir-tela.cjs 4517 --fumaca   # conferência rápida (uns 15 s): rode a cada mudança
+node scripts/conferir-tela.cjs 4517            # os 21 passos, 3 ao mesmo tempo (uns 2 min); não para na primeira falha: lista todas no fim
+node scripts/conferir-tela.cjs 4517 --passo 5  # só um passo (ou vários: --passo 5,9); --lista mostra o que cada um confere
+                                               # o resultado fica em entregas/rodada-5/conferir-tela-<commit>-<modo>.json
+                                               # o relógio do navegador fica fixo em 21/12/2026 (textos conferidos dependem do dia e do mês)
+                                               # as regras de conta são provadas no `npm test` (web/src/conta-da-tela.test.js), não aqui
 node scripts/gerar-icones.cjs         # refaz os PNG do ícone a partir de scripts/icone-app.svg
 node scripts/sync-dois-aparelhos.cjs 4517      # dois aparelhos contra um servidor de mentira
 node scripts/troca-de-conta.cjs 4517           # duas contas no mesmo navegador: nada de uma vai para a outra
 node scripts/conferir-compra-parcelada.cjs 4517 # compra parcelada: os dois lados andam juntos
+node scripts/conferir-guardar.cjs 4517          # guardar a parcela da meta não muda o livre; a folha não sugere segunda parcela
 node scripts/abre-sem-rede.cjs 4517            # abre uma vez, corta a rede e recarrega
+node scripts/tres-apps.cjs                     # os TRÊS apps juntos em /real/, /treinos/ e /manga/ (monta e serve sozinho; ver INTEGRACAO.md, seção 6)
+                                               # roda em todo fecho de rodada e é condição para publicar
 node scripts/capturar.cjs 4517 depois          # capturas das 5 telas, das folhas e da entrada, 3 tamanhos e 2 temas, em shots/
 node scripts/csp-hash.cjs --gravar             # regrava os hashes da política de conteúdo (depois de mexer num script em linha do index.html)
 ```

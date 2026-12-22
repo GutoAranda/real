@@ -1,0 +1,36 @@
+$ node entregas/rodada-5/projetos/conta-da-kaka.mjs web/src/logic.js   (commit e238692)
+K1 | antes de guardar             | reserva | esperado    412,50 | obtido    412,50 | ok
+K1 | antes de guardar             | livre   | esperado   2412,20 | obtido   2412,20 | ok
+K1 | antes de guardar             | semana  | esperado    544,69 | obtido    544,69 | ok
+K1 | depois de guardar 412,50     | reserva | esperado    412,50 | obtido    412,50 | ok
+K1 | depois de guardar 412,50     | livre   | esperado   2412,20 | obtido   2412,20 | ok
+K1 | depois de guardar 412,50     | semana  | esperado    544,69 | obtido    544,69 | ok
+K1 | folha Guardar de novo no mês: esperado vazia (0,00) | obtido 0,00 | ok
+K1 | "Já guardado" 662,50 -> 800,00 | reserva | esperado    412,50 | obtido    412,50 | ok
+K1 | "Já guardado" 662,50 -> 800,00 | livre   | esperado   2412,20 | obtido   2412,20 | ok
+K1 | "Já guardado" 662,50 -> 800,00 | semana  | esperado    544,69 | obtido    544,69 | ok
+K2 | antes de guardar             | reserva | esperado    110,00 | obtido    110,00 | ok
+K2 | antes de guardar             | livre   | esperado   2840,02 | obtido   2840,02 | ok
+K2 | antes de guardar             | semana  | esperado    710,01 | obtido    710,01 | ok
+K2 | depois de guardar 110,00     | reserva | esperado    110,00 | obtido    110,00 | ok
+K2 | depois de guardar 110,00     | livre   | esperado   2840,02 | obtido   2840,02 | ok
+K2 | depois de guardar 110,00     | semana  | esperado    710,01 | obtido    710,01 | ok
+tudo igual ao esperado
+saida 0
+
+$ a mesma conta sobre o logic.js de d547387 (antes da R5-03)
+K1 | antes de guardar             | reserva | esperado    412,50 | obtido    412,50 | ok
+K1 | antes de guardar             | livre   | esperado   2412,20 | obtido   2412,20 | ok
+K1 | antes de guardar             | semana  | esperado    544,69 | obtido    544,69 | ok
+K1 | depois de guardar 412,50     | reserva | esperado    412,50 | obtido    309,38 | ERRADO
+K1 | depois de guardar 412,50     | livre   | esperado   2412,20 | obtido   2515,32 | ERRADO
+K1 | depois de guardar 412,50     | semana  | esperado    544,69 | obtido    567,98 | ERRADO
+file:///home/user/real/entregas/rodada-5/projetos/conta-da-kaka.mjs:22
+  const sug = L.goalMonthRest(g1, '2027-01'); if (sug !== 0) falhas++; console.log(`K1 | folha Guardar de novo no mês: esperado vazia (0,00) | obtido ${br(sug)} | ${sug === 0 ? 'ok' : 'ERRADO'}`);
+                ^
+
+TypeError: L.goalMonthRest is not a function
+    at file:///home/user/real/entregas/rodada-5/projetos/conta-da-kaka.mjs:22:17
+
+Node.js v22.23.5
+(a segunda execução parou no erro acima: o logic.js antigo não tem goalMonthRest; os três números de "depois de guardar" já saíram ERRADOS, que é o defeito da ordem)

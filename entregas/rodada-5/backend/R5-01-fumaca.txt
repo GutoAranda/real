@@ -1,0 +1,13 @@
+ok  fumaça (cel, claro): as 5 telas abrem; menor texto 12px, alvos com 44 x 44, sem rolagem lateral
+ok  fumaça: lançar R$ 10,00 tira R$ 10,00 do livre da semana (57.93 → 47.93)
+ok  fumaça: as 9 folhas abrem como diálogo e fecham com Esc
+ok  fumaça: endereço estranho (#constructor, #nada) cai na Semana
+ok  fumaça: o primeiro uso (sem nada cadastrado) abre
+ok  fumaça (pc, escuro): as 5 telas abrem; menor texto 12px, alvos com 44 x 44, sem rolagem lateral
+ok  fumaça: política de conteúdo presente e sem bloquear nada do app
+PASSOU  passo 0 (fumaça: as 5 telas abrem, medem certo, lançam, abrem as folhas e não dão erro): 7 conferência(s) em 12.06 s
+
+Resumo (fumaca, commit f984b25): 1 passo(s), 1 passaram, 0 falharam, 7 conferências, 12.12 s
+  nenhuma falha; nenhum erro no console em nenhum passo
+Resultado gravado em entregas/rodada-5/conferir-tela-f984b25-fumaca.json
+saida 0 em 12.296614148 s

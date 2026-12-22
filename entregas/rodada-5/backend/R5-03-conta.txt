@@ -1,0 +1,39 @@
+$ node entregas/rodada-5/backend/R5-03-conta.mjs <logic.js do commit d547387, antes da correção>
+Exemplo 1: renda 3.000,00; meta de 1.000,00 até fev/27 (prazo); hoje 22/12/2026; guarda 333,34
+  antes de guardar  | reserva | esperado    333,34 | obtido    333,34 | ok
+  antes de guardar  | livre   | esperado   2666,66 | obtido   2666,66 | ok
+  antes de guardar  | semana  | esperado    602,15 | obtido    602,15 | ok
+  depois de guardar | reserva | esperado    333,34 | obtido    222,22 | ERRADO
+  depois de guardar | livre   | esperado   2666,66 | obtido   2777,78 | ERRADO
+  depois de guardar | semana  | esperado    602,15 | obtido    627,24 | ERRADO
+  folha Guardar sugere (regra antiga, goalMonthly): antes 333,34, depois 222,22
+Exemplo 2: renda 4.250,00; fixa 1.200,00; meta de 5.000,00 com 4.400,00 guardados, 450,00 por mês; hoje 10/03/2027; guarda 450,00
+  antes de guardar  | reserva | esperado    450,00 | obtido    450,00 | ok
+  antes de guardar  | livre   | esperado   2600,00 | obtido   2600,00 | ok
+  antes de guardar  | semana  | esperado    587,10 | obtido    587,10 | ok
+  depois de guardar | reserva | esperado    450,00 | obtido    150,00 | ERRADO
+  depois de guardar | livre   | esperado   2600,00 | obtido   2900,00 | ERRADO
+  depois de guardar | semana  | esperado    587,10 | obtido    654,84 | ERRADO
+  folha Guardar sugere (regra antiga, goalMonthly): antes 450,00, depois 150,00
+6 número(s) diferente(s) do esperado
+saída: 1
+
+$ node entregas/rodada-5/backend/R5-03-conta.mjs web/src/logic.js   (depois da correção)
+Exemplo 1: renda 3.000,00; meta de 1.000,00 até fev/27 (prazo); hoje 22/12/2026; guarda 333,34
+  antes de guardar  | reserva | esperado    333,34 | obtido    333,34 | ok
+  antes de guardar  | livre   | esperado   2666,66 | obtido   2666,66 | ok
+  antes de guardar  | semana  | esperado    602,15 | obtido    602,15 | ok
+  depois de guardar | reserva | esperado    333,34 | obtido    333,34 | ok
+  depois de guardar | livre   | esperado   2666,66 | obtido   2666,66 | ok
+  depois de guardar | semana  | esperado    602,15 | obtido    602,15 | ok
+  folha Guardar sugere: antes 333,34, depois 0,00 (0,00 = campo vazio)
+Exemplo 2: renda 4.250,00; fixa 1.200,00; meta de 5.000,00 com 4.400,00 guardados, 450,00 por mês; hoje 10/03/2027; guarda 450,00
+  antes de guardar  | reserva | esperado    450,00 | obtido    450,00 | ok
+  antes de guardar  | livre   | esperado   2600,00 | obtido   2600,00 | ok
+  antes de guardar  | semana  | esperado    587,10 | obtido    587,10 | ok
+  depois de guardar | reserva | esperado    450,00 | obtido    450,00 | ok
+  depois de guardar | livre   | esperado   2600,00 | obtido   2600,00 | ok
+  depois de guardar | semana  | esperado    587,10 | obtido    587,10 | ok
+  folha Guardar sugere: antes 450,00, depois 0,00 (0,00 = campo vazio)
+tudo igual ao esperado
+saída: 0
