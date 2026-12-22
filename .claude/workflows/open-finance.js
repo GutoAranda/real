@@ -45,6 +45,7 @@ Sugestões que o dono mandou incluir no plano ("pode incluir tudo no plano, pass
 7. Integração mais fina com os vizinhos: compra no mercado fecha a ida do Manga com o valor pago; mensalidade casa com atividade do Aranda.
 8. Fechamento do mês pronto, sem digitação, com o que mudou em relação ao mês anterior.
 9. O Real como conselheiro de educação financeira (ver "Diretrizes do dono" no PENDENCIAS.md, com os limites de privacidade e de frequência de aviso).
+10. Tutorial de primeiro acesso (ver "Diretrizes do dono" no PENDENCIAS.md): o dono precisa entender como o app funciona e qual é o papel dele antes de começar.
 Guardar saldo, fatura ou investimento amplia a regra de "guardar o mínimo": só com justificativa por item, revisão do Léo e dito ao dono no relatório.
 `
 
