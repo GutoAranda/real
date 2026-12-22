@@ -74,7 +74,7 @@ const ctxDe = (e) => ({ ...e, conferir: (a, b) => filaNaSemana(e.of, a, b, e.pla
 const CASOS = [ // [caso, gastos, opções, sobra esperada, separado, do banco]
   ['A igual ao plano', [180], {}, 660, 0, 180], ['B um pouco mais', [187], {}, 653, 0, 187], ['C um pouco menos', [173], {}, 667, 0, 173],
   ['D sem sugestão', [200], {}, 460, 180, 200], ['E dois gastos e um plano só', [180, 180], {}, 480, 0, 360],
-  ['F dois planos, sem sugestão', [180], { plan: [DENT, { ...DENT, id: 'd2', v: 178 }] }, 302, 358, 180],
+  ['F dois planos, sem sugestão', [180], { plan: [DENT, { ...DENT, id: 'd2', v: 178 }] }, 482, 178, 180], // BIA-4: um gasto só tira da conta um plano só; o outro segue separado
   ['G grupo ensinado, 173', [173], { ensinado: true }, 667, 0, 173], ['H grupo ensinado, 100', [100], { ensinado: true }, 740, 0, 100],
   ['I outro nome, só pelo valor', [180], { n: 'PADARIA EXEMPLO' }, 660, 0, 180],
 ];

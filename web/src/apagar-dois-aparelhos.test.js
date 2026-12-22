@@ -80,6 +80,6 @@ test('F6-L3: quem nunca apagou não muda em nada; campos tortos são recusados; 
 });
 test('F6-L3: na tela, a mescla e a limpeza são estas, e toda leitura passa por ofRever', () => {
   const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
-  assert.match(app, /const merge = mesclar;/); assert.match(app, /function ofRever\(\) \{ const est = ofEstado\(\), l = limparApagados\(est\); if \(l !== est\) ofAdota\(l\);/); assert.match(app, /apagarDoBanco\(ofEstado\(\), Date\.now\(\)\)/);
+  assert.match(app, /const merge = mesclar;/); assert.match(app, /function ofRever\(\) \{ const est = ofEstado\(\), l = semGemeos\(limparApagados\(est\)\); if \(l !== est\) ofAdota\(l\);/); assert.match(app, /apagarDoBanco\(ofEstado\(\), Date\.now\(\)\)/);
   assert.equal((app.match(/retoma\(vez\)/g) || []).length, 2, 'Desfazer e restaurar cópia');
 });

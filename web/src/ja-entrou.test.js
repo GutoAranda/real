@@ -88,11 +88,11 @@ test('item 1: na tela, toda conta de semana usa bancoNaSemana', () => {
   const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8'); assert.match(app, /conferir: \(ini, fim\) => \(ofOn\(\) \? bancoNaSemana\(e, ini, fim\) : 0\)/);
 });
 
-// MESMA CAUSA, SEM DECISÃO AINDA (Claudia): hoje contam os dois, sem pergunta. Os testes dizem o que seria certo e ficam pendentes.
-test('PENDENTE: conta criada depois do gasto já lançado (conta de 240 em janeiro): pesa só uma vez', { todo: 'decisão da Claudia' }, () => {
+// Mesma causa, corrigida nas BIA-1 e BIA-2 (casos completos em uma-vez-so.test.js).
+test('conta criada depois do gasto já lançado (conta de 240 em janeiro): pesa só uma vez', () => {
   const e = chega({ ...base(3100), cfg: { ...base(3100).cfg, rules: { 'luz exemplo': 'casa' } } }, linha(1, 240, { desc: 'LUZ EXEMPLO' })); assert.equal(sobra(e), 460);
   const f = { ...e, fixed: setFixed(e, { id: 'luz', kind: 'conta', name: 'Luz', v: 240, day: 12, first: '2027-01', off: false, paid: {} }, H) }; assert.equal(sobra(f), 620, 'na ordem inversa o app já dá 620 (C7-B1)');
 });
-test('PENDENTE: gasto lançado à mão depois do mesmo gasto do banco já lançado: pesa só uma vez até a resposta', { todo: 'decisão da Claudia' }, () => {
+test('gasto lançado à mão depois do mesmo gasto do banco já lançado: pesa só uma vez até a resposta', () => {
   const e = chega(base(), linha(1, 23.7)); assert.equal(sobra({ ...e, entries: [...e.entries, { id: 'mao', d: '2027-01-12', v: 23.7, g: 'comida', n: 'Pão', t: 'out' }] }), 956.3);
 });
