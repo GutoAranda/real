@@ -92,7 +92,7 @@ const ITEM = {
 const REF12 = /^[0-9a-f]{12}$/, ISO_MS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const um = (v) => v === 1 || v === true;
 const instante = (v) => typeof v === 'string' && ISO_MS.test(v) && Number.isFinite(Date.parse(v));
-const anotacao = (v) => isObj(v) && isDate(v.d) && valor(v.v) && VISTOS.includes(v.k) && ou(v.n, (n) => texto(n, 80)) && ou(v.a, carimbo) && ou(v.r, (r) => texto(r, 90)) && ou(v.g, (g) => g === '' || idValido(g)) && ou(v.c, um);
+const anotacao = (v) => isObj(v) && isDate(v.d) && valor(v.v) && VISTOS.includes(v.k) && ou(v.n, (n) => texto(n, 80)) && ou(v.a, carimbo) && ou(v.r, (r) => texto(r, 90)) && ou(v.g, (g) => g === '' || idValido(g)) && ou(v.c, um) && ou(v.pa, isDate) && ou(v.pv0, (x) => valor(x) && x > 0);
 /* Campos do documento `of` que não são lista: [campo, serve?, motivo] e os mapas [campo, chave serve?, valor serve?, nome]. */
 const CAMPOS_OF = [
   ['ini', (v) => v === '' || isDate(v), 'a data de início do banco não é uma data'], ['obs', (v) => typeof v === 'boolean', 'a marca de "só observar" está fora do formato'],

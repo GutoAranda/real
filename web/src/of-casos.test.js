@@ -259,3 +259,28 @@ test('OF-C08 (B4): cada tipo de resposta espera; a que deixa de servir volta a s
   const ap = aprovar(e, { today: HOJE, agora: 4 });
   assert.deepEqual([ap.entraram, ap.estado.of.fila.length, ap.estado.entries[0].of, ap.estado.cfg.income[0].v, ap.estado.fixed[1].v, ap.estado.fixed[1].paid['2027-01'], ap.estado.of.visto[uuid(2)].k], [4, 0, uuid(1), 7180, 296.4, '2027-01-20', 'tr']);
 });
+
+/* ---------- OF-C09 (B5): desfazer o reconhecimento de uma fixa devolve a fixa ao que era antes do banco ---------- */
+
+test('OF-C09 (B5): fixa que o dono já tinha marcado como paga continua paga depois do Desfazer; a que o banco pagou sozinho volta a não paga', async () => {
+  const { desfazer } = await import('./of.js');
+  const { payFixed } = await import('./logic.js');
+  const e0 = base(); e0.fixed = payFixed(e0.fixed, [{ id: 'f1', ym: '2027-01', d: '2027-01-04', v: 1210 }]); // o dono marcou o Aluguel à mão, dia 4, com R$ 1.210,00 pagos
+  const pago = (e) => Math.round(e.fixed.reduce((a, f) => a + (f.paid['2027-01'] ? (f.pv?.['2027-01'] ?? f.v) : 0), 0) * 100);
+  assert.equal(pago(e0), 121000);
+  const e = roda(e0, [L('2027-01-05', 1200, 'ALUGUEL IMOBILIARIA EXEMPLO', { id: uuid(1) }), L('2027-01-20', 240, 'CONTA LUZ E INTERNET EXEMPLO', { id: uuid(2) })]).estado;
+  assert.deepEqual([e.of.visto[uuid(1)].pa, e.of.visto[uuid(1)].pv0, e.of.visto[uuid(2)].pa], ['2027-01-04', 1210, undefined]);
+  assert.equal(conferirDoc('of', e.of).fora.length, 0, 'a anotação com o estado de antes passa pelo validador');
+  assert.equal(pago(e), 144000, 'com o banco: aluguel pelo valor do banco (1.200,00) e luz (240,00)');
+  const d1 = desfazer(e, uuid(1));
+  assert.deepEqual([d1.fixed[0].paid['2027-01'], d1.fixed[0].pv['2027-01']], ['2027-01-04', 1210], 'volta ao dia e ao valor que o dono tinha posto');
+  const d2 = desfazer(d1, uuid(2));
+  assert.deepEqual([d2.fixed[1].paid['2027-01'], d2.fixed[1].pv], [undefined, undefined], 'a que só o banco pagou volta a não paga');
+  assert.equal(pago(d2), pago(e0), 'desfazer tudo devolve o "pago" de antes do banco, no centavo');
+  assert.deepEqual(d2.of.fila.map((f) => [f.m, f.fx]), [['desfeito', 1], ['desfeito', 1]]);
+  // A resposta "é a fixa" da fila guarda o mesmo retrato.
+  const q = roda(e0, [L('2027-01-06', 1500, 'ALUGUEL IMOBILIARIA EXEMPLO', { id: uuid(3) })]).estado;
+  const resp = responder(q, uuid(3), { tipo: 'fixa', id: 'f1', ym: '2027-01', atualizar: true }, { today: HOJE, agora: 2 }).estado;
+  assert.deepEqual([resp.of.visto[uuid(3)].pa, resp.of.visto[uuid(3)].pv0], ['2027-01-04', 1210]);
+  assert.deepEqual(desfazer(resp, uuid(3)).fixed[0].paid, { '2027-01': '2027-01-04' });
+});

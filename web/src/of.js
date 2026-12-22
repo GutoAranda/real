@@ -336,6 +336,13 @@ export function decidir(estado, rows, opts = {}) {
 const novoLanc = (r, g, agora, extra = {}) => ({ id: idLanc(r.of), d: r.d, v: r.v, g: r.dir === 'in' ? '' : g, n: maskDocs(r.desc || '').slice(0, 80), t: r.dir === 'in' ? 'in' : 'out', of: r.of, ofa: agora, ...(r.st === 'pend' ? { ofp: 1 } : {}), ...extra });
 const visto = (r, k, agora, extra = {}) => ({ d: r.d, v: r.v, k, n: maskDocs(r.desc || '').slice(0, 80), a: agora, ...(r.tipo === 'cartao' ? { c: 1 } : {}), ...extra });
 const semId = (lista, id) => lista.filter((x) => x.id !== id);
+/** Como a fixa estava no mês antes de o banco marcá-la: { pa: dia em que o dono a marcou como paga, pv0: valor pago que ele anotou }, ou {} se não estava paga. */
+function pagaAntes(fixed, id, ym) {
+  const f = fixed.find((x) => x?.id === id), dia = isObj(f?.paid) && Object.hasOwn(f.paid, ym) ? f.paid[ym] : null;
+  if (!isDate(dia)) return {};
+  const pv = isObj(f.pv) && Object.hasOwn(f.pv, ym) ? f.pv[ym] : null;
+  return { pa: dia, ...(typeof pv === 'number' && Number.isFinite(pv) && pv > 0 ? { pv0: pv } : {}) };
+}
 const conta = (of, today, auto, perg) => { if (!isDate(today)) return; const ym = mkey(today), [a, p] = own(of.plc, ym) || [0, 0]; of.plc = { ...of.plc, [ym]: [a + auto, p + perg] }; };
 
 /**
@@ -375,8 +382,9 @@ export function aplicar(estado, decisoes, opts = {}) {
       if (i < 0) { paraFila(r, 'grupo'); continue; }
       e.entries[i] = { ...e.entries[i], of: r.of, ofa: agora, ofm: 1, ...(r.st === 'pend' ? { ofp: 1 } : {}) }; n.casou++; cv.casou += c(r.v);
     } else if (d.destino === 'fixa') {
+      const era = pagaAntes(e.fixed, d.fix.id, d.fix.ym);
       e.fixed = payFixed(e.fixed, [{ id: d.fix.id, ym: d.fix.ym, d: r.d, v: r.v }]);
-      e.of.visto[r.of] = visto(r, 'fx', agora, { r: `${d.fix.id}|${d.fix.ym}` }); n.fixas++; cv.fixas += c(r.v);
+      e.of.visto[r.of] = visto(r, 'fx', agora, { r: `${d.fix.id}|${d.fix.ym}`, ...era }); n.fixas++; cv.fixas += c(r.v);
     } else if (d.destino === 'renda') {
       e.of.visto[r.of] = visto(r, 'sal', agora, { r: `${d.inc}|${mkey(r.d)}` }); n.renda++; cv.renda += c(r.v);
     } else if (d.destino === 'visto') {
@@ -576,9 +584,10 @@ export function responder(estado, id, resp, opts = {}) {
   } else if (t === 'fixa') {
     const fx = e.fixed.find((x) => x.id === resp.id);
     if (r.dir !== 'out' || !fx || !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(resp.ym))) return null;
+    const era = pagaAntes(e.fixed, fx.id, resp.ym);
     if (resp.atualizar && fx.kind !== 'parcela') e.fixed = e.fixed.map((x) => (x.id === fx.id ? { ...x, v: r.v } : x));
     e.fixed = payFixed(e.fixed, [{ id: fx.id, ym: resp.ym, d: r.d, v: r.v }]);
-    e.of.visto[id] = visto(r, 'fx', agora, { r: `${fx.id}|${resp.ym}` });
+    e.of.visto[id] = visto(r, 'fx', agora, { r: `${fx.id}|${resp.ym}`, ...era });
     const ak = aliasKey(r.desc);
     if (!pessoa && ak && !reservedKey(ak)) e.cfg.fixAlias = setRule(e.cfg.fixAlias || {}, ak, fx.id);
   } else if (t === 'plano') {
@@ -645,7 +654,9 @@ export function desfazer(estado, id) {
   }
   const v = own(of.visto, id);
   if (!v) return null;
-  if (v.k === 'fx' && typeof v.r === 'string') { const [fid, ym] = v.r.split('|'); e.fixed = unpayFixed(e.fixed, [{ id: fid, ym }]); }
+  // A fixa volta ao que era ANTES do banco (achado B5): se o dono já a tinha marcado como paga, continua paga, no dia e
+  // com o valor que ele tinha posto; só volta a "não paga" a que o banco pagou sozinho.
+  if (v.k === 'fx' && typeof v.r === 'string') { const [fid, ym] = v.r.split('|'); e.fixed = isDate(v.pa) ? payFixed(e.fixed, [{ id: fid, ym, d: v.pa, v: v.pv0 }]) : unpayFixed(e.fixed, [{ id: fid, ym }]); }
   if (v.k === 'es' && v.r) { const c = own(of.visto, v.r); if (c?.k === 'ec') { e.entries.push({ id: idLanc(v.r), d: c.d, v: c.v, g: c.g || '', n: c.n || '', t: 'out', of: v.r, ofa: c.a || 0 }); delete e.of.visto[v.r]; } }
   if (v.k === 'ec') return null; // a compra estornada volta desfazendo o estorno
   delete e.of.visto[id];
