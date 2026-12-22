@@ -1,0 +1,26 @@
+$ node entregas/rodada-5/seguranca-privacidade/R5-04-abas.cjs 4991   (build do commit 83f4443, em cópia de trabalho separada)
+S1 aba B SURDA (não recebe aviso entre abas até acordar) com o 97 por enviar; aba A não regravou a cópia; Sair em A
+   => {"aviso":"Há uma alteração em outra aba do Real que ainda não foi para a conta. Sair apaga a cópia deste aparelho: o que não foi enviado se perde.","naEntrada":false,"naConta":[10],"copia":{"uid":"u-b","pend":["m-2026-12"],"valores":[10,97]}}
+S2 aba B SURDA com o 97 por enviar; aba A volta ao foco (visibilitychange) e a pessoa toca em Sair; B descongela 2 s depois
+   => {"pendAntes":["m-2026-12"],"pendDepoisDoFoco":[],"aviso":null,"naEntrada":true,"copiaLogoDepoisDeSair":null,"bNaEntrada":true,"avisoDeEsperaEmB":0,"copiaDepoisDeBAcordar":null,"naContaDepoisDeEntrarDeNovo":[10]}
+S2 aba B SURDA com o 97 por enviar; aba A volta ao foco (visibilitychange) e a pessoa toca em Sair; B descongela 17 s depois
+   => {"pendAntes":["m-2026-12"],"pendDepoisDoFoco":[],"aviso":null,"naEntrada":true,"copiaLogoDepoisDeSair":null,"bNaEntrada":true,"avisoDeEsperaEmB":1,"copiaDepoisDeBAcordar":{"uid":"u-b","pend":["m-2026-12"],"wait":1,"valores":[10,97]},"naContaDepoisDeEntrarDeNovo":[10,97]}
+S3 aba B ACORDADA com o 97 por enviar; aba A volta ao foco (visibilitychange); Sair em A
+   => {"aviso":"Há uma alteração em outra aba do Real que ainda não foi para a conta. Sair apaga a cópia deste aparelho: o que não foi enviado se perde.","naEntrada":false,"bDentro":true}
+S4 TRÊS abas: B com o 97 e C com o 98 por enviar; Sair em A; depois Ficar e a rede volta
+   => {"aviso":"Há 2 alterações em outra aba do Real que ainda não foram para a conta. Sair apaga a cópia deste aparelho: o que não foi enviado se perde.","naEntrada":false,"tresDentro":[true,true,true],"naConta":[10,97,98]}
+S5 TRÊS abas: B com o 97, C SURDA com o 98 (gravou por último); Sair em A, "Sair mesmo assim"
+   => {"aviso":"Há uma alteração em outra aba do Real que ainda não foi para a conta. Sair apaga a cópia deste aparelho: o que não foi enviado se perde.","naEntrada":false}
+S6 aparelho inteiro SEM REDE (todo pedido falha): B lança o 97; Sair em A
+   => {"aviso":"Há uma alteração em outra aba do Real que ainda não foi para a conta. Sair apaga a cópia deste aparelho: o que não foi enviado se perde.","naEntrada":false,"bDentro":true,"naConta":[10],"copia":{"uid":"u-b","pend":["m-2026-12"],"valores":[10,97]}}
+S7 resposta forjada no canal real:saida (mesmo endereço): n = 1e308 duas vezes, e n = -5
+   => {"aviso":"Há Infinity alterações em outra aba do Real que ainda não foram para a conta. Sair apaga a cópia deste aparelho: o que não foi enviado se perde.","naEntrada":false}
+S8 aba A tem o aviso aberto só pela pendência DELA (96); enquanto isso B lança o 97; "Sair mesmo assim"
+   => {"aviso":"Há uma alteração que ainda não foi para a conta. Sair apaga a cópia deste aparelho: o que não foi enviado se perde.","naEntrada":false,"copiaDepois":null,"naContaDepois":[10]}
+S9 aba B SURDA com o 97 por enviar; A é avisada e escolhe "Sair mesmo assim"; B acorda 17 s depois
+   => {"aviso":"Há uma alteração em outra aba do Real que ainda não foi para a conta. Sair apaga a cópia deste aparelho: o que não foi enviado se perde.","naEntrada":false,"copiaLogoDepoisDeSairMesmoAssim":null,"avisoDeEsperaEmB":1,"copiaDepoisDeBAcordar":{"uid":"u-b","pend":["m-2026-12"],"wait":1,"valores":[10,97]},"caracteres":307}
+S10 SEM tocar em Sair: B lança o 97 sem conseguir enviar e é FECHADA; a aba A (aberta desde antes) volta ao foco; a rede volta; A é recarregada
+   => {"copiaComBFechada":{"uid":"u-b","pend":["m-2026-12"],"valores":[10,97]},"copiaDepoisDeAVoltarAoFoco":{"uid":"u-b","pend":[],"valores":[10]},"naContaNoFim":[10],"copiaNoFim":{"uid":"u-b","pend":[],"valores":[10]}}
+S10 controle: igual, mas a aba A NÃO volta ao foco antes de recarregar
+   => {"naContaNoFim":[10,97]}
+saida 0

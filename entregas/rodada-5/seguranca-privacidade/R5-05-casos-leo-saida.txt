@@ -1,0 +1,100 @@
+$ node entregas/rodada-5/seguranca-privacidade/R5-05-casos-leo.mjs   (rodado na cópia de trabalho em 37c43ed; web/src/extrato.js é o mesmo de cea93ed e de 83f4443: git diff vazio)
+FALHA  telefone depois de PIX que não é escondido
+        entrada:  PIX ENVIADO (11) 9 0000-0000
+        gravado:  PIX ENVIADO (11) 9 0000-0000
+        esperado: PIX ENVIADO (**) * ****-****
+FALHA  telefone depois de PIX que não é escondido
+        entrada:  PIX ENVIADO 11 9 0000 0000
+        gravado:  PIX ENVIADO 11 9 0000 0000
+        esperado: PIX ENVIADO ** * **** ****
+FALHA  telefone depois de PIX que não é escondido
+        entrada:  PIX ENVIADO 55 11 9 0000-0000
+        gravado:  PIX ENVIADO 55 11 9 0000-0000
+        esperado: PIX ENVIADO ** ** * ****-****
+FALHA  telefone depois de PIX que não é escondido
+        entrada:  PIX ENVIADO 11 90000–0000
+        gravado:  PIX ENVIADO 11 90000–0000
+        esperado: PIX ENVIADO ** *****–****
+FALHA  telefone depois de PIX que não é escondido
+        entrada:  PIX*11 90000 0000
+        gravado:  PIX*11 90000 0000
+        esperado: PIX*** ***** ****
+FALHA  telefone na linha de PIX, escrito antes da palavra PIX
+        entrada:  (11) 90000-0000 PIX ENVIADO
+        gravado:  (11) 90000-0000 PIX ENVIADO
+        esperado: (**) *****-**** PIX ENVIADO
+FALHA  e-mail que não é escondido
+        entrada:  PIX ENVIADO fulano.detal@exemplo
+        gravado:  PIX ENVIADO fulano.detal@exemplo
+        esperado: PIX ENVIADO ******.*****@*******
+FALHA  e-mail que não é escondido
+        entrada:  PIX ENVIADO fulano @exemplo.test
+        gravado:  PIX ENVIADO fulano @exemplo.test
+        esperado: PIX ENVIADO ****** @*******.****
+FALHA  e-mail escondido pela metade
+        entrada:  PIX ENVIADO joão.detal@exemplo.test
+        gravado:  PIX ENVIADO joã*.*****@*******.****
+        esperado: PIX ENVIADO ****.*****@*******.****
+FALHA  e-mail escondido pela metade
+        entrada:  PIX ENVIADO o'fulano@exemplo.test
+        gravado:  PIX ENVIADO o'******@*******.****
+        esperado: PIX ENVIADO *'******@*******.****
+FALHA  CPF que não é escondido
+        entrada:  TED FULANO DE TAL 123-456-789-00
+        gravado:  TED FULANO DE TAL 123-456-789-00
+        esperado: TED FULANO DE TAL ***-***-***-**
+FALHA  CPF que não é escondido
+        entrada:  TED FULANO DE TAL 123.456.789.00
+        gravado:  TED FULANO DE TAL 123.456.789.00
+        esperado: TED FULANO DE TAL ***.***.***.**
+FALHA  CPF que não é escondido
+        entrada:  TED FULANO DE TAL 123.456.789–00
+        gravado:  TED FULANO DE TAL 123.456.789–00
+        esperado: TED FULANO DE TAL ***.***.***–**
+FALHA  CPF que não é escondido
+        entrada:  TED FULANO DE TAL 123.456.789 -00
+        gravado:  TED FULANO DE TAL 123.456.789 -00
+        esperado: TED FULANO DE TAL ***.***.*** -**
+FALHA  CPF que não é escondido (15 dígitos, com zeros à esquerda)
+        entrada:  TED FULANO DE TAL 000012345678900
+        gravado:  TED FULANO DE TAL 000012345678900
+        esperado: TED FULANO DE TAL ***************
+FALHA  CPF que não é escondido (10 dígitos, perdeu o zero da frente); decidir: cobrir em linha de transferência ou declarar
+        entrada:  TED FULANO DE TAL 1234567890
+        gravado:  TED FULANO DE TAL 1234567890
+        esperado: TED FULANO DE TAL **********
+FALHA  CNPJ que não é escondido
+        entrada:  PAGTO EMPRESA EXEMPLO 012345678000190
+        gravado:  PAGTO EMPRESA EXEMPLO 012345678000190
+        esperado: PAGTO EMPRESA EXEMPLO ***************
+FALHA  CNPJ que não é escondido
+        entrada:  PAGTO EMPRESA EXEMPLO 12.345.678/0001.90
+        gravado:  PAGTO EMPRESA EXEMPLO 12.345.678/0001.90
+        esperado: PAGTO EMPRESA EXEMPLO **.***.***/****.**
+FALHA  CNPJ que não é escondido
+        entrada:  PAGTO EMPRESA EXEMPLO 12.345.678 / 0001-90
+        gravado:  PAGTO EMPRESA EXEMPLO 12.345.678 / 0001-90
+        esperado: PAGTO EMPRESA EXEMPLO **.***.*** / ****-**
+FALHA  CNPJ que não é escondido
+        entrada:  PAGTO EMPRESA EXEMPLO 12-345-678/0001-90
+        gravado:  PAGTO EMPRESA EXEMPLO 12-345-678/0001-90
+        esperado: PAGTO EMPRESA EXEMPLO **-***-***/****-**
+FALHA  mascara sem dever (mês de referência; o README diz que não mexe em data)
+        entrada:  ALUGUEL DEZEMBRO/2026-12
+        gravado:  ALUGUEL ********/****-**
+        esperado: ALUGUEL DEZEMBRO/2026-12
+FALHA  mascara sem dever (palavra de 8 letras antes de barra e data)
+        entrada:  INTERNET SERVICOS/2026-12
+        gravado:  INTERNET ********/****-**
+        esperado: INTERNET SERVICOS/2026-12
+FALHA  mascara sem dever (data com hífen e hora depois de PIX)
+        entrada:  PIX ENVIADO 21-12-2026 1030 FULANO
+        gravado:  PIX ENVIADO 21-**-**** **** FULANO
+        esperado: PIX ENVIADO 21-12-2026 1030 FULANO
+FALHA  mascara sem dever (data com ponto e hora depois de PIX)
+        entrada:  PIX ENVIADO 21.12.2026 1030 FULANO
+        gravado:  PIX ENVIADO 21.**.**** **** FULANO
+        esperado: PIX ENVIADO 21.12.2026 1030 FULANO
+
+24 casos, 0 passam, 24 falham
+saida 1
