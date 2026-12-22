@@ -365,7 +365,8 @@ test('OF-C13: o cartão "Do banco" e o placar do mês contam a mesma coisa (esto
   const novos = entrouDesde(e, 0), pl = placar(e.of, '2027-01');
   assert.deepEqual(novos.map((x) => x.tipo).sort(), ['cancelada', 'entra', 'estorno', 'fixa']);
   assert.equal(novos.length, pl.sozinho, 'antes: 3 no cartão e 4 no placar');
-  assert.deepEqual(placarPartes(e.of, '2027-01'), { lanc: 2, anotados: 2 }, '2 viraram lançamento (a compra e a padaria); 2 só anotados (estorno e fixa)');
+  assert.deepEqual(placarPartes(e.of, '2027-01'), { lanc: 1, anotados: 3 }, '1 virou lançamento (a padaria); 3 só anotados (a compra desfeita, o estorno e a fixa)');
+  assert.equal(e.entries.filter((x) => x.of).length, 1, 'e é o que existe: um lançamento criado pelo banco');
   assert.equal(desfazer(e, uuid(1)), null, 'a compra desfeita não tem Desfazer próprio: volta desfazendo o estorno');
   // Mês contado antes de a divisão existir (dois números): a tela não inventa a divisão, e a conta segue com dois.
   const velho = roda({ ...base(), of: { ...base().of, plc: { '2027-01': [7, 2] } } }, [L('2027-01-19', 8.9, 'PADARIA EXEMPLO', { id: uuid(3), ref: CARTAO })], { today: HOJE }).estado;

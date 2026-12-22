@@ -1313,7 +1313,7 @@ const ACT = {
   ofg: (d) => { if (groups().some((g) => g.id === d.id)) ofResponde({ tipo: 'grupo', g: d.id }); },
   ofpula: () => { if (SH?.kind !== 'ofq' || !SH.cur) return; SH.pul.push(SH.cur.id); SH.ult = null; drawOfq(); },
   ofdesf: () => { const u = SH?.ult; if (!u) return; ofVolta(u.foto); SH.ult = null; SH.feitas = Math.max(0, SH.feitas - 1); if (SH.passo === 'fim') SH.passo = 'perguntas'; drawOfq(); },
-  ofaprova: () => { if (!S.of?.obs) return; const foto = ofFoto(), r = aprovar(ofEstado(), { today: today(), agora: Date.now() }), n = r.entraram; ofAdota(r.estado); OF.aberto = false; closeSheet(); toast(`Automação ligada. ${n ? plural(n, 'lançamento entrou', 'lançamentos entraram') : 'Nada entrou agora'}.`, undo(() => ofVolta(foto))); },
+  ofaprova: () => { if (!S.of?.obs) return; const foto = ofFoto(), r = aprovar(ofEstado(), { today: today(), agora: Date.now() }), n = r.entraram; ofAdota(r.estado); OF.aberto = false; closeSheet(); toast(`Automação ligada. ${n ? plural(n, 'lançamento do banco resolvido', 'lançamentos do banco resolvidos') : 'Nada entrou agora'}.`, undo(() => ofVolta(foto))); },
   ofobs: () => { if (!ofOn()) return; S.of = { ...S.of, obs: true }; save('of'); render(); toast('O Real voltou a só observar. O que já entrou fica.', undo(() => { S.of = { ...S.of, obs: false }; save('of'); })); },
   ofbusca: () => ofBuscar(true), ofcheck: () => ofConferir(), ofsabe: () => drawOfSabe(),
   ofapaga: () => { const foto = ofFoto(); ofAdota(apagarDoBanco(ofEstado())); closeSheet(); toast('Apagado o que veio do banco. A busca foi desligada.', undo(() => ofVolta(foto))); },

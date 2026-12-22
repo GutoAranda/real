@@ -365,7 +365,7 @@ function pagaAntes(fixed, id, ym) {
 const conta = (of, today, auto, perg, lanc = 0) => {
   if (!isDate(today)) return;
   const ym = mkey(today), p = own(of.plc, ym), [a, q] = Array.isArray(p) ? p : [0, 0], tem = !Array.isArray(p) || p.length === 3 || !(a + q);
-  of.plc = { ...of.plc, [ym]: tem ? [a + auto, q + perg, (Array.isArray(p) && p[2] || 0) + lanc] : [a + auto, q + perg] };
+  of.plc = { ...of.plc, [ym]: tem ? [a + auto, q + perg, Math.max(0, (Array.isArray(p) && p[2] || 0) + lanc)] : [a + auto, q + perg] };
 };
 
 /**
@@ -423,7 +423,7 @@ export function aplicar(estado, decisoes, opts = {}) {
     }
   }
   e.of.fila = [...fila.values()];
-  if (!opts.daFila && !obs) conta(e.of, opts.today, n.entrou + n.casou + n.fixas + n.planos + n.renda + n.naoGasto + n.estornos, n.fila, n.entrou + n.casou + n.planos);
+  if (!opts.daFila && !obs) conta(e.of, opts.today, n.entrou + n.casou + n.fixas + n.planos + n.renda + n.naoGasto + n.estornos, n.fila, n.entrou + n.casou + n.planos - n.estornos); // a compra que um estorno desfez deixa de ser lançamento: os dois ficam só anotados
   return { estado: e, resumo: { ...n, centavos: cv } };
 }
 
