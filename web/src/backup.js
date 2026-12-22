@@ -82,7 +82,7 @@ const ITEM = {
     // Open Finance: id da transação no banco, quando entrou, e as marcas pendente, casado com lançamento à mão e "não conferir mais".
     !ou(e.of, ehUuid) && 'lançamento com id do banco fora do formato', !ou(e.ofa, carimbo) && 'lançamento com hora de entrada fora do formato',
     ['ofp', 'ofm', 'ofx'].some((k) => !ou(e[k], um)) && 'lançamento com marca do banco fora do formato', !ou(e.ofc, (r) => REF12.test(r)) && 'lançamento com conta do banco fora do formato',
-    !ou(e.ofd, isDate) && 'lançamento com o dia do banco fora do formato', !ou(e.ofv, (v) => valor(v) && v > 0) && 'lançamento com o valor do banco fora do formato'),
+    !ou(e.ofg, carimboOk) && 'lançamento com a vez do banco fora do formato', !ou(e.ofd, isDate) && 'lançamento com o dia do banco fora do formato', !ou(e.ofv, (v) => valor(v) && v > 0) && 'lançamento com o valor do banco fora do formato'),
   // Item da fila de conferência do Open Finance (documento `of`): a transação e as pistas, enquanto espera a resposta.
   fila: (f) => primeiro(
     !ehUuid(f.id) && 'item da fila com id fora do formato', !isDate(f.d) && 'item da fila com data que não existe',
@@ -95,6 +95,7 @@ const ITEM = {
     !ou(f.bd, isDate) && 'item da fila com o dia do banco fora do formato', !ou(f.p, idValido) && 'item da fila ligado a um planejado fora do formato',
     !ou(f.fi, idValido) && 'item da fila ligado a uma conta fora do formato'),
 };
+const carimboOk = (v) => num(v, 0, 1e15);
 const REF12 = /^[0-9a-f]{12}$/, ISO_MS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const um = (v) => v === 1 || v === true;
 const instante = (v) => typeof v === 'string' && ISO_MS.test(v) && Number.isFinite(Date.parse(v));
@@ -103,7 +104,7 @@ const anotacao = (v) => isObj(v) && isDate(v.d) && valor(v.v) && VISTOS.includes
 const CAMPOS_OF = [
   ['ini', (v) => v === '' || isDate(v), 'a data de início do banco não é uma data'], ['ate', (v) => v === '' || instante(v), 'a hora da última atualização do banco está fora do formato'],
   ['car', um, 'a marca de cartão ligado está fora do formato'], ['bus', (v) => carimbo(v), 'a hora da última busca está fora do formato'],
-  ['adi', (v) => v === '' || isDate(v), 'o dia de "Esperar mais" não é uma data'], ['avi', um, 'a marca do aviso de primeiro uso está fora do formato'],
+  ['apg', carimboOk, 'a hora em que o banco foi apagado está fora do formato'], ['adi', (v) => v === '' || isDate(v), 'o dia de "Esperar mais" não é uma data'], ['avi', um, 'a marca do aviso de primeiro uso está fora do formato'],
 ];
 const MAPAS_OF = [
   ['cur', (k) => REF12.test(k), instante, 'a lista de carimbos do banco'], ['topo', (k) => REF12.test(k), instante, 'a lista de carimbos em andamento'],
@@ -127,7 +128,7 @@ const MAPAS_CFG = [
   ['closes', isDate, fechamento, 'a lista de semanas fechadas'],
   ['over', isDate, (v) => v === null || FIX_TO.includes(v), 'a lista de escolhas das semanas que passaram do valor'],
 ];
-const carimbo = (v) => num(v, 0, 1e15);
+const carimbo = carimboOk;
 
 /**
  * Confere um documento (id e conteúdo) vindo de fora. Não altera `d`. Devolve { erro, doc, fora }:

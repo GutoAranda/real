@@ -3,14 +3,14 @@
 import { supabase } from './supabase.js';
 import {
   dkey, pkey, addDays, mkey, r2, addMonths, monthsBetween, money, DEFAULT_GROUPS, isDate, isYm, monthDocId, MAX_MONEY, fixedIn, installmentNo, installmentLeft,
-  goalMonthly, goalMonthRest, goalSetSaved, monthPlan, weekInfo, closeWeek, reopenWeek, monthPace, reconcile, idDaTarefa, umPorRef, pending, paidHint, marketEstimate, marketInfo, marketField, applyMarket, weekStart, payFixed, stampDoc, mergeDoc, sameDoc,
+  goalMonthly, goalMonthRest, goalSetSaved, monthPlan, weekInfo, closeWeek, reopenWeek, monthPace, reconcile, idDaTarefa, pending, paidHint, marketEstimate, marketInfo, marketField, applyMarket, weekStart, payFixed, stampDoc, sameDoc,
   weekDues, dueDate, dueDay, installmentPurchase, installmentProblem, purchasePair, purchaseLocked, editPurchase, moneyField, parseIntIn, parseDay, parseTimes,
   weekView, weekFix, setWeekFix, alive, setFixed, removeFixed, setGoal, removeGoal, setIncome, dateRange, ymInRange, fileProblem, goalEta, goalDeposit, isDocId, waitingCopy, pendingElsewhere, TAB_COPY, tabCopy, tabCopies, leftByButton,
 } from './logic.js';
 import { semVirada } from './mascara.js';
 import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames } from './extrato.js';
 import { conferirResposta, semSemanaAberta, buscarPaginas, responder, desfazer, corrigir, trocarGrupo, proximosFicamFora, mudarDia, antesDoDono, emDiaAte, pergunta, podeBuscar, filaNaSemana, bancoNaSemana, filaNoMes, entrouDesde, placar, arrumar, marcarDoBanco, casarFila, placarPartes, camposDoBanco, grupoEnsinado, apagadoPeloDono, JA_NO_BANCO, BUSCA_MS } from './of.js';
-import { GUIA, livreComFila, difPago, filaAoFechar, fraseAoFechar, semanaQueMuda, problemas, bancoParou, chaveVence, lerErro, fraseErro, avisoBusca, avisoRecusados, toqueRepetido, FALTA_LIGAR, mesclaOf, apagarDoBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
+import { GUIA, livreComFila, difPago, filaAoFechar, fraseAoFechar, semanaQueMuda, problemas, bancoParou, chaveVence, lerErro, fraseErro, avisoBusca, avisoRecusados, toqueRepetido, FALTA_LIGAR, mesclar, apagarDoBanco, limparApagados, retomarBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
 import { filaDaSemana, inteiro, paraDepois, contadoAte, podeFechar } from './fila.js';
 import { custo, fechaSoma, mudaSemanas } from './calmo-telas.js';
 import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv, conferirDoc, idTarefa } from './backup.js';
@@ -106,9 +106,7 @@ const ready = () => rendas().length > 0;
 let col = null; const dirty = new Set(); let flushing = false, ftimer = null;
 const SNAP = {}; // cada documento como estava no último carimbo, para saber o que mudou desde então
 const DOCS = ['cfg', 'fixed', 'goals', 'plan', 'of']; // `of`: o que veio do banco e ainda não é lançamento (fila, carimbos, anotações)
-// A mescla de dois aparelhos. O documento `of` tem um ajuste: chave apagada de um mapa não volta (mesclaOf, em of-tela.js).
-// O plano também: tarefa ou ida ao mercado que ganhou um item em cada aparelho fica com um só (umPorRef, em logic.js).
-const merge = (id, a, b) => (id === 'of' ? mesclaOf(mergeDoc(a, b), a, b) : id === 'plan' ? umPorRef(mergeDoc(a, b)) : mergeDoc(a, b));
+const merge = mesclar; // a mescla de dois aparelhos, com o ajuste de cada documento (of-tela.js)
 // `pend` são os documentos com alteração que ainda não chegou à conta: é o que decide se a cópia pode ser apagada sem perda.
 const docId = isDocId;
 function cacheLocal() { if (DEMO || !USER) return false; try { localStorage.setItem(LS, JSON.stringify({ uid: USER, pend: [...dirty], cfg: S.cfg, fixed: S.fixed, goals: S.goals, plan: S.plan, of: S.of, months: S.months, ext: S.ext })); } catch (e) { /* sem espaço: segue só na conta */ } return tabCache(); }
@@ -323,7 +321,9 @@ function backupText() { return exportarTudo(clone(allDocs()), { quando: new Date
 function restoreBackup(text) {
   const r = restaurar(text); if (!r.ok) return r;
   const next = aplicarCopia(allDocs(), r.docs), ids = Object.keys(next);
-  ids.forEach((id) => put(id, next[id])); save(...ids); tidyCfg(); // save carimba: o que voltou vence exclusões antigas, o que saiu vira marca
+  const vez = S.of?.apg || 0; ids.forEach((id) => put(id, next[id]));
+  if (S.of && ((S.of.apg || 0) !== vez || allEntries().some((x) => x.of && (x.ofg || 0) !== vez))) { retoma(vez); ids.push(...localIds().filter((id) => !ids.includes(id) && (id === 'of' || id.startsWith('m-')))); }
+  save(...ids); tidyCfg(); // save carimba: o que voltou vence exclusões antigas, o que saiu vira marca
   return { ok: true, n: ids.length, feito: r.feito };
 }
 /** CSV dos lançamentos entre duas datas (AAAA-MM-DD, inclusivas; vazias = tudo). */
@@ -1302,14 +1302,18 @@ function ofAdota(e) {
 }
 /**
  * A fila revê as dúvidas que dependem de lançamento, conta ou plano (casarFila, em of.js). Quem muda lançamento chama; conta e plano
- * passam sempre por aqui, em `save`; o que vem de outro aparelho, em `pull`/`flush`. Devolve se mudou.
+ * passam sempre por aqui, em `save`; o que vem de outro aparelho, em `pull`/`flush`. Devolve se mudou. Antes, tira o que outro aparelho
+ * trouxe do banco depois de o dono apagar (limparApagados, F6-L3).
  */
-function ofRever() { if (!ofOn() || !(S.of.fila || []).length) return false; const e = casarFila(ofEstado(), { today: today() }); if (e.of === S.of) return false; S.of = e.of; save('of'); return true; }
+function ofRever() { const est = ofEstado(), l = limparApagados(est); if (l !== est) ofAdota(l); if (!ofOn() || !(S.of.fila || []).length) return false; const e = casarFila(ofEstado(), { today: today() }); if (e.of === S.of) return false; S.of = e.of; save('of'); return true; }
+/** O que voltou do banco passa a ser da vez de agora (retomarBanco): senão seria tirado como apagado. `vez`: a última vez conhecida. */
+function retoma(vez = 0) { const e = retomarBanco({ ...ofEstado(), of: { ...S.of, apg: Math.max(vez, S.of.apg || 0) } }, Date.now()); S.of = e.of; for (const m of Object.values(S.months)) m.entries = (m.entries || []).map((x) => (x.of ? { ...x, ofg: e.of.apg } : x)); }
 /** Retrato do que uma ação do banco pode mudar, para o Desfazer devolver igual. */
 const ofFoto = () => clone({ cfg: S.cfg, fixed: S.fixed, plan: S.plan, months: S.months, of: S.of });
 function ofVolta(f) {
   for (const k of Object.keys(S.months)) if (!f.months[k]) f.months[k] = { ...S.months[k], entries: [] }; // mês criado pela ação: fica vazio (a exclusão viaja como marca)
-  S.cfg = f.cfg; S.fixed = f.fixed; S.plan = f.plan; S.months = f.months; S.of = f.of;
+  const vez = S.of?.apg || 0; S.cfg = f.cfg; S.fixed = f.fixed; S.plan = f.plan; S.months = f.months; S.of = f.of;
+  if (S.of && (S.of.apg || 0) !== vez) retoma(vez); // desfez o "Apagar o que veio do banco"
   save(...['cfg', 'fixed', 'plan', 'of', ...Object.keys(S.months).map((k) => `m-${k}`)].filter((id) => body(id) && !sameDoc(body(id), SNAP[id] ?? null)));
 }
 const hora = (x) => { const d = new Date(x); if (!x || Number.isNaN(+d)) return ''; const k = dkey(d); return `${k === today() ? 'hoje' : k === addDays(today(), -1) ? 'ontem' : dm(k)}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -1599,7 +1603,7 @@ const ACT = {
   ofdesf: () => { if (!FEITO) return; const id = FEITO.id; ofVolta(FEITO.foto); FEITO = null; render(); refocus(`#main [data-a="ofabre"][data-id="${id}"]`); },
   ofajustes: () => go('bancos'),
   ofbusca: () => ofBuscar(true), ofcheck: () => ofConferir(), ofsabe: () => drawOfSabe(),
-  ofapaga: () => { const foto = ofFoto(); ofAdota(apagarDoBanco(ofEstado())); closeSheet(); toast('Apagado o que veio do banco. A busca foi desligada.', undo(() => ofVolta(foto))); },
+  ofapaga: () => { const foto = ofFoto(); ofAdota(apagarDoBanco(ofEstado(), Date.now())); closeSheet(); toast('Apagado o que veio do banco. A busca foi desligada.', undo(() => ofVolta(foto))); },
   ofdemo: () => { if (!DEMO || ofOn()) return; demoBanco('primeira'); ofBuscar(false); },
   mkclear: () => { if (C().market > 0) { setMarket(0); $('#mk')?.focus({ preventScroll: true }); } }, // apaga o valor típico definido: a estimativa volta a vir do histórico
   canceldel: () => { $('#sheet .confirm').hidden = true; $('#sheet .normal').hidden = false; $('#sheet [data-a="askdel"]').focus(); },

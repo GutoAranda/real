@@ -1,7 +1,7 @@
 // Open Finance na tela: o que a tela mostra e é conta, ordem ou escolha de texto, em função pura (testado em
 // of-tela.test.js). A regra de "entra sozinho x fila" continua em of.js; aqui só se lê o resultado dela.
 // Também mora aqui o banco FICTÍCIO da demonstração (?demo&banco): nomes, lojas, valores e ids inventados.
-import { r2, mkey, addDays, addMonths, dayDiff, isDate, weekStart, weekDays, weekAllow, payFixed, paidFrom, pad, normalIn, dueDate, installmentNo } from './logic.js';
+import { r2, mkey, addDays, addMonths, dayDiff, isDate, weekStart, weekDays, weekAllow, payFixed, paidFrom, pad, normalIn, dueDate, installmentNo, mergeDoc, umPorRef } from './logic.js';
 
 const isObj = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
 
@@ -187,9 +187,13 @@ export const MAPAS_OF = ['visto', 'esp', 'cur', 'topo', 'cont', 'rend', 'nao', '
  * chave apagada num aparelho voltava da conta (o desfazer e o "apagar o que veio do banco" não se sustentavam).
  * Aqui cada mapa vale inteiro o do lado em que ele mudou por último (`fu`); com o mesmo carimbo, fica a união de antes.
  * m: resultado de mergeDoc(a, b). Não altera nada; devolve outro objeto.
+ * Se um lado apagou o que veio do banco depois do outro (`apg`), vale o documento inteiro dele: o que o outro tem é de antes de apagar, mesmo que
+ * tenha buscado depois, sem saber (F6-L3).
  */
 export function mesclaOf(m, a, b) {
   if (!isObj(m) || !isObj(a) || !isObj(b)) return m;
+  const [ga, gb] = [a.apg || 0, b.apg || 0], u = Math.max(a.u || 0, b.u || 0);
+  if (ga !== gb) return { ...(ga > gb ? a : b), ...(u ? { u } : {}) };
   const out = { ...m };
   for (const k of MAPAS_OF) {
     const fa = (isObj(a.fu) && a.fu[k]) || 0, fb = (isObj(b.fu) && b.fu[k]) || 0;
@@ -205,17 +209,53 @@ export function mesclaOf(m, a, b) {
  * aprendido com descrições do banco no documento `of`; a busca é desligada (`ini` vazio).
  * Ficam: o que a pessoa lançou à mão (só perde a ligação com o banco), as fixas já marcadas como pagas e os grupos
  * lembrados em cfg.rules (são escolhas dela, apagáveis em "Grupos lembrados"). Não altera o que recebe.
+ * `agora` (ms) abre uma vez nova do banco (`apg`): é o que impede outro aparelho, que busque depois sem saber, de trazer tudo de volta.
  */
-export function apagarDoBanco(estado) {
+export function apagarDoBanco(estado, agora = 0) {
+  const antes = isObj(estado.of) ? estado.of : {}, apg = agora > 0 ? { apg: Math.max(agora, (antes.apg || 0) + 1) } : {};
+  return { ...estado, ...semBanco(estado, () => true, () => true), of: { ...antes, ...apg, ini: '', ate: '', adi: '', fila: [], cur: {}, topo: {}, cont: {}, visto: {}, esp: {}, rend: {}, nao: {}, plc: {} } };
+}
+/**
+ * Tira do estado o que o banco trouxe ANTES de o dono apagar e que voltou por outro aparelho (lançamento com `ofg` menor que `of.apg`). Roda
+ * depois de cada mescla. O lançamento feito à mão fica, sem a ligação. Devolve o MESMO estado quando não há nada a tirar.
+ */
+export function limparApagados(estado) {
+  const g = estado.of?.apg || 0, velho = (e) => !!e.of && (e.ofg || 0) < g, off = !!g && !estado.of.ini;
+  if (!g || !((estado.entries || []).some(velho) || (off && (estado.plan || []).some((p) => p.nb)))) return estado;
+  const ids = new Set(estado.entries.filter(velho).map((e) => e.of));
+  return { ...estado, ...semBanco(estado, velho, (tx) => off || ids.has(tx)) };
+}
+/**
+ * A mescla de dois aparelhos, por documento: a comum (mergeDoc, em logic.js) mais o ajuste de cada um. `of`: chave apagada de um mapa não volta
+ * (mesclaOf). Plano: tarefa ou ida ao mercado com um item em cada aparelho fica com um só (umPorRef). Mês: semVezAntiga.
+ */
+export function mesclar(id, a, b) {
+  if (id === 'of') return mesclaOf(mergeDoc(a, b), a, b);
+  if (id === 'plan') return umPorRef(mergeDoc(a, b));
+  return id.startsWith('m-') ? mergeDoc(semVezAntiga(a, b), semVezAntiga(b, a)) : mergeDoc(a, b);
+}
+/** Mescla de um mês: o mesmo lançamento do banco em duas vezes diferentes (apagado e buscado de novo): vale o da vez mais nova, não o carimbo. */
+export function semVezAntiga(a, b) {
+  if (!Array.isArray(a?.entries) || !Array.isArray(b?.entries)) return a;
+  const vez = new Map(b.entries.filter((e) => e.of).map((e) => [e.id, e.ofg || 0])), sai = (e) => e.of && vez.has(e.id) && (e.ofg || 0) < vez.get(e.id);
+  return a.entries.some(sai) ? { ...a, entries: a.entries.filter((e) => !sai(e)) } : a;
+}
+/** O dono trouxe de volta o que tinha apagado (Desfazer, ou cópia restaurada): tudo o que é do banco passa a ser da vez de agora, para a limpeza não o tirar. */
+export function retomarBanco(estado, agora) {
+  const apg = Math.max(agora, (estado.of?.apg || 0) + 1);
+  return { ...estado, of: { ...estado.of, apg }, entries: (estado.entries || []).map((e) => (e.of ? { ...e, ofg: apg } : e)) };
+}
+/** Os lançamentos e os planos sem o que `sai(lançamento)` manda tirar. `txSai(id)`: a anotação "é outro" (`nb`) dessa transação sai do plano. */
+function semBanco(estado, sai, txSai) {
   const sairam = new Set(), entries = [];
   for (const e of estado.entries || []) {
-    if (!e.of) { entries.push(e); continue; }
+    if (!e.of || !sai(e)) { entries.push(e); continue; }
     if (!e.ofm) { sairam.add(e.id); continue; }
-    const { of, ofa, ofm, ofp, ofx, ofc, ofd, ofv, ...resto } = e; entries.push(resto);
+    const { of, ofa, ofm, ofp, ofx, ofc, ofd, ofv, ofg, ...resto } = e; entries.push(resto);
   }
-  // Sai também `nb` do plano: são ids de transações do banco ("é outro", em "É o que já entrou?").
-  const plan = (estado.plan || []).map((p) => (p.nb ? (({ nb, ...resto }) => resto)(p) : p)).map((p) => (p.entry && sairam.has(p.entry) ? (({ entry, ...resto }) => resto)(p) : p));
-  return { ...estado, entries, plan, of: { ...(isObj(estado.of) ? estado.of : {}), ini: '', ate: '', adi: '', fila: [], cur: {}, topo: {}, cont: {}, visto: {}, esp: {}, rend: {}, nao: {}, plc: {} } };
+  const semNb = (p) => { if (!p.nb?.some(txSai)) return p; const { nb, ...resto } = p, l = nb.filter((x) => !txSai(x)); return l.length ? { ...resto, nb: l } : resto; };
+  const plan = (estado.plan || []).map(semNb).map((p) => (p.entry && sairam.has(p.entry) ? (({ entry, ...resto }) => resto)(p) : p));
+  return { entries, plan };
 }
 
 /* ---------- o banco fictício da demonstração ---------- */

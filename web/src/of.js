@@ -383,7 +383,13 @@ export function decidir(estado, rows, opts = {}) {
 
 /** A conta (referência curta) de onde a transação veio: fica no lançamento para o estorno só desfazer compra da mesma conta. */
 const daConta = (r) => (REF.test(String(r.ref)) ? { ofc: r.ref } : {});
-const novoLanc = (r, g, agora, extra = {}) => ({ id: idLanc(r.of), d: r.d, v: r.v, g: r.dir === 'in' ? '' : g, n: maskDocs(r.desc || '').slice(0, 80), t: r.dir === 'in' ? 'in' : 'out', of: r.of, ofa: agora, ...daConta(r), ...(r.st === 'pend' ? { ofp: 1 } : {}), ...(r.bd ? { ofd: r.bd } : {}), ...extra });
+/**
+ * A vez do banco em que este lançamento entrou. "Apagar o que veio do banco" abre uma vez nova (`of.apg`, a hora em que o dono apagou); o
+ * que entra depois leva a hora dela em `ofg`. Lançamento de uma vez anterior foi apagado, mesmo que outro aparelho, sem saber, o tenha
+ * trazido depois (F6-L3; limparApagados, em of-tela.js). Quem nunca apagou não tem nenhum dos dois campos.
+ */
+const geracao = (of) => (of?.apg > 0 ? { ofg: of.apg } : {});
+const novoLanc = (r, g, agora, of, extra = {}) => ({ id: idLanc(r.of), d: r.d, v: r.v, g: r.dir === 'in' ? '' : g, n: maskDocs(r.desc || '').slice(0, 80), t: r.dir === 'in' ? 'in' : 'out', of: r.of, ofa: agora, ...daConta(r), ...geracao(of), ...(r.st === 'pend' ? { ofp: 1 } : {}), ...(r.bd ? { ofd: r.bd } : {}), ...extra });
 const visto = (r, k, agora, extra = {}) => ({ d: r.d, v: r.v, k, n: maskDocs(r.desc || '').slice(0, 80), a: agora, ...(r.tipo === 'cartao' ? { c: 1 } : {}), ...(r.dir === 'in' ? { e: 1 } : {}), ...extra });
 /** O sentido de uma anotação de `visto`. `e` = entrada; anotação de antes desse campo: o tipo diz, e transferência sem ele conta como saída. */
 const sentido = (v) => (v.e || ['sal', 'es', 'rd'].includes(v.k) || (v.k === 'fa' && v.c) ? 'in' : 'out');
@@ -430,16 +436,16 @@ export function aplicar(estado, decisoes, opts = {}) {
     delete e.of.esp[r.of];
     if (d.destino === 'espera') { e.of.esp[r.of] = r.d; n.espera++; cv.espera += c(r.v); continue; }
     if (d.destino === 'fila') { paraFila(r, d.m, ligado(d)); continue; }
-    if (d.destino === 'entra') { e.entries.push(novoLanc(r, d.g, agora)); n.entrou++; cv.entrou += c(r.v); }
+    if (d.destino === 'entra') { e.entries.push(novoLanc(r, d.g, agora, e.of)); n.entrou++; cv.entrou += c(r.v); }
     else if (d.destino === 'plano') {
       const p = e.plan.find((x) => x.id === d.plan);
       if (!p || !holds(p)) { paraFila(r, 'grupo'); continue; }
-      const l = novoLanc(r, d.g, agora, { plan: p.src || 'livre' });
+      const l = novoLanc(r, d.g, agora, e.of, { plan: p.src || 'livre' });
       e.entries.push(l); e.plan = e.plan.map((x) => (x.id === p.id ? { ...x, entry: l.id } : x)); n.planos++; cv.entrou += c(r.v);
     } else if (d.destino === 'casa') {
       const i = e.entries.findIndex((x) => x.id === d.entry && !x.of);
       if (i < 0) { paraFila(r, 'grupo'); continue; }
-      e.entries[i] = { ...e.entries[i], of: r.of, ofa: agora, ofm: 1, ...daConta(r), ...(r.st === 'pend' ? { ofp: 1 } : {}) }; n.casou++; cv.casou += c(r.v);
+      e.entries[i] = { ...e.entries[i], of: r.of, ofa: agora, ofm: 1, ...daConta(r), ...geracao(e.of), ...(r.st === 'pend' ? { ofp: 1 } : {}) }; n.casou++; cv.casou += c(r.v);
     } else if (d.destino === 'fixa') {
       const era = pagaAntes(e.fixed, d.fix.id, d.fix.ym);
       e.fixed = payFixed(e.fixed, [{ id: d.fix.id, ym: d.fix.ym, d: r.d, v: r.v, from: chegouEm(e.cfg, d.fix.ym, r.d, opts.today) }]);
@@ -607,9 +613,9 @@ export function respostaAtrasada(of, ped) {
 export async function buscarPaginas({ estado, chamar, adota, today, agora, valeAinda = () => true, viu = () => {} }) {
   const tot = { recebidos: 0, sozinho: 0, fila: 0 }, vistas = new Set(), lidas = new Set(), fim = (f, erro = null) => ({ fim: f, erro, tot, contas: vistas.size, lidas: lidas.size });
   for (let i = 0; i < 8; i++) { // cada volta lê uma página por conta; o limite evita laço sem fim se o servidor insistir em "tem mais"
-    const ped = pedido(estado(), { today: today() }), r = await chamar(ped);
+    const ped = pedido(estado(), { today: today() }), vez = docOf(estado().of).apg || 0, r = await chamar(ped);
     if (!valeAinda()) return fim('conta');
-    if (respostaAtrasada(estado().of, ped)) return fim('atrasada');
+    if (respostaAtrasada(estado().of, ped) || (docOf(estado().of).apg || 0) !== vez) return fim('atrasada');
     if (r.erro) return fim('', r.erro);
     const conf = conferirResposta(r.j, { today: today() });
     if (conf.erro) return fim('', { erro: 'formato', falta: [], formato: [] });
@@ -649,7 +655,7 @@ export function responder(estado, id, resp, opts = {}) {
     const i = e.entries.findIndex((x) => x.of === id);
     if (i < 0) return { estado: e, resumo: null }; // o lançamento já não existe: a pergunta só sai da fila
     if (t === 'manter' && f.m === 'mudou') e.entries[i] = { ...e.entries[i], ofx: 1 }; // fica como o dono deixou, e o app não pergunta de novo
-    else if (t === 'manter') { const { of: _o, ofa, ofm, ofp, ofc, ofd, ofv, ...resto } = e.entries[i]; e.entries[i] = resto; e.of.visto[id] = { d: f.d, v: f.v, k: 'ig', n: (f.n || '').slice(0, 80), a: agora, ...(f.t === 'in' ? { e: 1 } : {}) }; } // o banco não o conhece mais: vira lançamento do dono
+    else if (t === 'manter') { const { of: _o, ofa, ofm, ofp, ofc, ofd, ofv, ofg, ...resto } = e.entries[i]; e.entries[i] = resto; e.of.visto[id] = { d: f.d, v: f.v, k: 'ig', n: (f.n || '').slice(0, 80), a: agora, ...(f.t === 'in' ? { e: 1 } : {}) }; } // o banco não o conhece mais: vira lançamento do dono
     else if (t === 'atualizar' && f.m === 'mudou') { const { ofp, ofd, ofv, ...resto } = e.entries[i]; e.entries[i] = { ...resto, d: f.d, v: f.v, ...(f.st === 'pend' ? { ofp: 1 } : {}) }; }
     else if (t === 'apagar') { const x = e.entries[i]; e.entries.splice(i, 1); e.plan = e.plan.map((p) => (p.entry === x.id ? (({ entry, ...resto }) => resto)(p) : p)); e.of.visto[id] = { d: x.d, v: x.v, k: 'ig', n: (x.n || '').slice(0, 80), a: agora, ...(x.t === 'in' ? { e: 1 } : {}) }; }
     else return null;
@@ -659,11 +665,11 @@ export function responder(estado, id, resp, opts = {}) {
     if (r.dir !== 'out' || !grupos(e.cfg).includes(resp.g)) return null;
     const { sug } = pergunta(estado, id, opts); // o plano que a pergunta mostrava, e o dono disse que é outro gasto: não volta como "É o que já entrou?"
     e.plan = naoEh(e.plan, [sug.plan, ...(sug.planos || [])], id);
-    e.entries.push(novoLanc(r, resp.g, agora)); ensinaGrupo(resp.g);
+    e.entries.push(novoLanc(r, resp.g, agora, e.of)); ensinaGrupo(resp.g);
   } else if (t === 'mesmo') {
     const i = e.entries.findIndex((x) => x.id === resp.entry && !x.of);
     if (i < 0) return null;
-    e.entries[i] = { ...e.entries[i], of: r.of, ofa: agora, ofm: 1, ...daConta(r), ...(r.st === 'pend' ? { ofp: 1 } : {}) };
+    e.entries[i] = { ...e.entries[i], of: r.of, ofa: agora, ofm: 1, ...daConta(r), ...geracao(e.of), ...(r.st === 'pend' ? { ofp: 1 } : {}) };
   } else if (t === 'outro') {
     e.of.fila = [...e.of.fila, { ...f, nd: 1 }]; // não é duplicado: volta para a decisão sem a pergunta
   } else if (t === 'fixa') {
@@ -678,7 +684,7 @@ export function responder(estado, id, resp, opts = {}) {
   } else if (t === 'plano') {
     const p = e.plan.find((x) => x.id === resp.plan), g = resp.g || p?.g || (p?.src === 'manga' ? 'mercado' : '');
     if (r.dir !== 'out' || !p || !holds(p) || !grupos(e.cfg).includes(g)) return null;
-    const l = novoLanc(r, g, agora, { plan: p.src || 'livre' });
+    const l = novoLanc(r, g, agora, e.of, { plan: p.src || 'livre' });
     e.entries.push(l); e.plan = e.plan.map((x) => (x.id === p.id ? { ...x, entry: l.id } : x)); ensinaGrupo(g);
   } else if (t === 'nao') {
     if (!['tr', 'fa', 'ig'].includes(resp.k)) return null;
@@ -688,7 +694,7 @@ export function responder(estado, id, resp, opts = {}) {
   } else if (t === 'renda') {
     const inc = alive(e.cfg.income).find((i) => i.id === resp.inc);
     if (r.dir !== 'in') return null;
-    if (resp.modo === 'extra') e.entries.push(novoLanc(r, '', agora));
+    if (resp.modo === 'extra') e.entries.push(novoLanc(r, '', agora, e.of));
     else if (resp.modo === 'ignorar') { e.of.visto[id] = visto(r, 'ig', agora); if (!pessoa && k && !reservedKey(k) && resp.sempre) e.of.nao = { ...e.of.nao, [k]: 'ig' }; }
     else if ((resp.modo === 'confirmar' || resp.modo === 'atualizar') && inc) {
       if (resp.modo === 'atualizar') e.cfg.income = setIncome(e, alive(e.cfg.income).map((i) => (i.id === inc.id ? { ...i, v: r.v } : i)), isDate(opts.today) ? opts.today : r.d);
@@ -716,7 +722,7 @@ export function desfazer(estado, id) {
   const i = e.entries.findIndex((x) => x.of === id);
   if (i >= 0) {
     const x = e.entries[i];
-    if (x.ofm) { const { of: _o, ofa, ofm, ofp, ofc, ofd, ofv, ...resto } = x; e.entries[i] = resto; } // era do dono: fica, sem a ligação
+    if (x.ofm) { const { of: _o, ofa, ofm, ofp, ofc, ofd, ofv, ofg, ...resto } = x; e.entries[i] = resto; } // era do dono: fica, sem a ligação
     else { e.entries.splice(i, 1); const era = e.plan.filter((p) => p.entry === x.id).map((p) => p.id); e.plan = naoEh(e.plan.map((p) => (p.entry === x.id ? (({ entry, ...resto }) => resto)(p) : p)), era, id); }
     naFila(x); return e;
   }
@@ -725,7 +731,7 @@ export function desfazer(estado, id) {
   // A fixa volta ao que era ANTES do banco (achado B5): se o dono já a tinha marcado como paga, continua paga, no dia e
   // com o valor que ele tinha posto; só volta a "não paga" a que o banco pagou sozinho.
   if (v.k === 'fx' && typeof v.r === 'string') { const [fid, ym] = v.r.split('|'); e.fixed = isDate(v.pa) ? payFixed(e.fixed, [{ id: fid, ym, d: v.pa, v: v.pv0, from: v.pf0 }]) : unpayFixed(e.fixed, [{ id: fid, ym }]); }
-  if (v.k === 'es' && v.r) { const c = own(of.visto, v.r); if (c?.k === 'ec') { e.entries.push({ id: idLanc(v.r), d: c.d, v: c.v, g: c.g || '', n: c.n || '', t: 'out', of: v.r, ofa: c.a || 0 }); delete e.of.visto[v.r]; } }
+  if (v.k === 'es' && v.r) { const c = own(of.visto, v.r); if (c?.k === 'ec') { e.entries.push({ id: idLanc(v.r), d: c.d, v: c.v, g: c.g || '', n: c.n || '', t: 'out', of: v.r, ofa: c.a || 0, ...geracao(e.of) }); delete e.of.visto[v.r]; } }
   if (v.k === 'ec') return null; // a compra estornada volta desfazendo o estorno
   delete e.of.visto[id];
   naFila({ d: v.d, v: v.v, t: sentido(v), n: v.n, c: v.c });
@@ -893,7 +899,7 @@ export function filaNaSemana(of, start, end, plan = [], fixed = [], mes = false)
  */
 export const filaNoMes = (of, ym, fixed = []) => filaNaSemana(of, `${ym}-01`, `${ym}-31`, [], fixed, true).conferir;
 
-const CAMPOS_BANCO = ['of', 'ofa', 'ofp', 'ofm', 'ofx', 'ofc', 'ofd', 'ofv'];
+const CAMPOS_BANCO = ['of', 'ofa', 'ofp', 'ofm', 'ofx', 'ofc', 'ofd', 'ofv', 'ofg'];
 /** Os campos que ligam um lançamento ao banco (id da transação, quando entrou e as marcas), para a edição não os perder (achado A2). */
 export function camposDoBanco(e) {
   const out = {};
