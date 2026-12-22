@@ -229,6 +229,33 @@ test('R5-03a: a folha Editar meta (app.js) grava o guardado por goalSetSaved, a 
   assert.equal((app.match(/saved: (?!0[,}]|r\.goal\.saved|sv\.v|\d)/g) || []).length, 0);
 });
 
+// R5-03b (achado da Bia): a semana que atravessa a virada do mês. REGRA DE HOJE, À ESPERA DA DECISÃO DA CLAUDIA: até o
+// último dia do mês a conta supõe a parcela guardada inteira; no dia 1 vale o guardado de verdade, e a semana muda
+// sozinha para quem guardou a menos ou a mais. Este teste fixa os números dos dois lados; se a regra mudar, ele muda junto.
+test('R5-03b: semana de 28/12 a 03/01 vista em 31/12 e em 01/01, para quem não guardou, guardou a parcela e guardou a mais', () => {
+  const sem = (c, hoje) => weekInfo(c, '2026-12-28', hoje).allow;
+  // Cenário A (ver R5-03a): sobram 3.349,60; meta de 2.500,00 com 350,00, até mai/27. Dezembro: 358,34, livre 2.991,26.
+  const A = { cfg: { income: [{ v: 3349.6 }], ws: 1 }, fixed: [], goals: [{ id: 'm', target: 2500, saved: 350, due: '2027-05-31' }], plan: [], entries: [] };
+  // Não guardou. Em 31/12 janeiro supõe 358,34 guardados: faltam 1.791,66 em 5 meses = 358,34, livre 2.991,26.
+  // 4 dias x 2.991,26/31 + 3 dias x 2.991,26/31 = 675,45.
+  assert.equal(monthPlan(A, '2027-01', '2026-12').free, 2991.26); assert.equal(sem(A, '2026-12-31'), 675.45);
+  // Em 01/01 vale o guardado de verdade (350,00): faltam 2.150,00 em 5 meses = 430,00, livre 2.919,60.
+  // 4 x 2.991,26/31 + 3 x 2.919,60/31 = 385,969 + 282,542 = 668,51. A semana cai 6,94 no meio dela.
+  assert.equal(monthPlan(A, '2027-01', '2027-01').free, 2919.6); assert.equal(sem(A, '2027-01-01'), 668.51);
+  // Guardou exatamente a parcela: nada muda na virada.
+  const Ap = { ...A, goals: [goalDeposit(A.goals[0], 358.34, '2026-12-10').goal] };
+  assert.equal(sem(Ap, '2026-12-31'), 675.45); assert.equal(sem(Ap, '2027-01-01'), 675.45);
+  // Cenário C: sobram 2.400,00; meta de 900,00 até mar/27 (4 meses): 225,00 por mês, livre 2.175,00.
+  const C = { cfg: { income: [{ v: 2400 }], ws: 1 }, fixed: [], goals: [{ id: 'm', target: 900, saved: 0, due: '2027-03-31' }], plan: [], entries: [] };
+  assert.equal(monthPlan(C, '2026-12', '2026-12').free, 2175);
+  // Guardou os 900,00 de uma vez em dezembro. Em 31/12 janeiro ainda supõe só a parcela (225,00): 2.175,00/31 x 7 = 491,13.
+  const Cm = { ...C, goals: [goalDeposit(C.goals[0], 900, '2026-12-10').goal] };
+  assert.equal(sem(Cm, '2026-12-31'), 491.13);
+  // Em 01/01 a meta está cumprida: janeiro não reserva nada, livre 2.400,00. 4 x 2.175/31 + 3 x 2.400/31 = 512,90 (sobe 21,77).
+  assert.equal(monthPlan(Cm, '2027-01', '2027-01').free, 2400); assert.equal(sem(Cm, '2027-01-01'), 512.9);
+  // Não guardou nada em C: janeiro passa a pedir 300,00 (900/3). 4 x 2.175/31 + 3 x 2.100/31 = 483,87 (cai 7,26).
+  assert.equal(sem(C, '2026-12-31'), 491.13); assert.equal(sem(C, '2027-01-01'), 483.87);
+});
 // R5-04: antes de sair pelo botão, a aba pergunta às outras e olha a cópia do aparelho. A tabela de casos está em
 // entregas/rodada-5/backend/R5-04-casos.md; o caso de ponta a ponta (duas abas de verdade) é o 18 do scripts/troca-de-conta.cjs.
 test('R5-04: pendência fora desta aba conta para o aviso de saída (respostas das abas e cópia do aparelho)', () => {

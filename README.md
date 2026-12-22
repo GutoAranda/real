@@ -41,7 +41,10 @@ com o **Supabase** (mesmo projeto e mesma conta do Aranda e do Manga), na tabela
   folha "Editar meta" vale como um Guardar ou Retirar da diferença, feito no dia: fica no histórico da meta e também
   não mexe no livre (`goalSetSaved`). Meta nova criada já com valor guardado não deixa linha: é o ponto de partida.
   Quando o mês vira, a parcela é refeita com o guardado de verdade (`goalMonthly`, `goalMonthRest` e `goalEta`, em `web/src/logic.js`; prova em
-  `web/src/rodada5.test.js`).
+  `web/src/rodada5.test.js`). Efeito conhecido, à espera de decisão: a semana que atravessa a virada do mês muda
+  de valor no dia 1 para quem guardou menos ou mais que a parcela, porque até o último dia a conta supõe a parcela
+  guardada inteira (exemplo fictício: sobram R$ 3.349,60, meta de R$ 2.500,00 com R$ 350,00 até mai/27, nada guardado
+  em dezembro: a semana de 28/12 a 03/01 mostra R$ 675,45 até 31/12 e R$ 668,51 a partir de 01/01).
 
 ## Integração
 
