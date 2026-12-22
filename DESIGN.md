@@ -978,4 +978,5 @@ Do banco. O pedido Do banco continua contando na fila, porque ele inclui também
   salvar; nunca para dinheiro.
 - A dica "Dá uns R$ 13 por dia." tem 14 px na cor de apoio do cartão e nenhum outro estado.
 - Folha de digitar: título, valor, data e "É entrada extra" à vista e o botão preso embaixo, acima do teclado.
+  Valor e data ficam presos no alto enquanto o resto rola (F5). Com o teclado aberto, data e "É entrada extra" ficam menores e cabem na mesma linha desde 360 px.
 - Alvo de toque de 44 px. Anel de foco de 3 px, afastado 2 px, em `--accent-text`.
