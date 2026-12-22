@@ -287,8 +287,8 @@ Nenhum deles entra em código, commit, `.env` versionado, log ou navegador. Os v
 | conta fixa (`fixed`) | `pf`: por mês, o dia em que esse valor pago chegou (ordem OF-R4) | a diferença só conta da semana desse dia em diante: semana que já passou não muda sozinha |
 | conta fixa, renda e meta | `was`: o que o item valia antes de cada troca feita à mão, com o dia da troca (até 60). `x: 1`: item apagado, sem o nome, que fica só para a conta das semanas passadas (ordem C8) | semana que já terminou não muda quando o dono troca, pausa ou apaga (OF-R4-A1) |
 | meta (`goals`) | `ini`: o mês em que a meta foi criada (ordem OF-R4) | a semana que atravessa a virada do mês não supõe parcela para meta que ainda não existia |
-| documento novo `of` | `ini` (data de início), `obs` (modo "só observar"), `car` (há cartão ligado), `bus` (hora da última busca), `cur` e `cont` (carimbo e continuação por conta), `topo` (maior carimbo visto durante uma leitura em partes), `fila`, `visto` (o que não é gasto: id, data, valor, tipo, e a anotação mascarada de até 80; limpo em 400 dias; na fixa reconhecida, também o dia e o valor com que o dono a tinha marcado como paga antes, `pa` e `pv0`, para o Desfazer devolver; `e: 1` quando é crédito; tipo `ap` = lançamento do banco que o dono apagou à mão, **só com id, data e valor, sem descrição**, OF-S06), `esp` (agendamentos à espera), `rend` (descrição de empresa → renda cadastrada), `nao` (descrição de empresa → "é fatura", "é transferência minha", "ignorar"), `plc` (placar do mês: quantos o Real resolveu sozinho, quantos perguntou e, dos resolvidos, quantos viraram lançamento) | a fila, o descarte e o que foi ensinado têm de valer nos dois aparelhos |
-| item da `fila` | `id`, `d`, `v`, `t`, `n` (descrição mascarada, até 200), `m` (motivo), `ref` e `tp` (conta e tipo), e, **só enquanto a dúvida existe**, as pistas `st`, `op`, `pn`/`pd` (parcela), `meu`, `fi` (a fixa de que a pergunta fala) e `rs` (a resposta que o dono deu em "só observar" e que espera a aprovação: só o tipo e os ids escolhidos) | sem as pistas, a pergunta não pode ser refeita no outro aparelho. Respondida a dúvida, o item some e as pistas com ele |
+| documento novo `of` | `ini` (data de início), `ate` (última hora conhecida de atualização do banco, a mais antiga entre as conexões), `adi` (dia em que o dono tocou em "Esperar mais"), `avi` (já leu o aviso do primeiro uso), `car` (há cartão ligado), `bus` (hora da última busca), `cur` e `cont` (carimbo e continuação por conta), `topo` (maior carimbo visto durante uma leitura em partes), `fila`, `visto` (o que não é gasto: id, data, valor, tipo, e a anotação mascarada de até 80; limpo em 400 dias; na fixa reconhecida, também o dia e o valor com que o dono a tinha marcado como paga antes, `pa` e `pv0`, para o Desfazer devolver; `e: 1` quando é crédito; tipo `ap` = lançamento do banco que o dono apagou à mão, **só com id, data e valor, sem descrição**, OF-S06), `esp` (agendamentos à espera), `rend` (descrição de empresa → renda cadastrada), `nao` (descrição de empresa → "é fatura", "é transferência minha", "ignorar"), `plc` (placar do mês: quantos o Real resolveu sozinho, quantos perguntou e, dos resolvidos, quantos viraram lançamento) | a fila, o descarte e o que foi ensinado têm de valer nos dois aparelhos |
+| item da `fila` | `id`, `d`, `v`, `t`, `n` (descrição mascarada, até 200), `m` (motivo), `ref` e `tp` (conta e tipo), e, **só enquanto a dúvida existe**, as pistas `st`, `op`, `pn`/`pd` (parcela), `meu`, `fi` (a fixa de que a pergunta fala) e `bd` (o dia que o banco deu, quando o dono já trocou o dia) | sem as pistas, a pergunta não pode ser refeita no outro aparelho. Respondida a dúvida, o item some e as pistas com ele |
 | `cfg.rules`, `cfg.fixAlias` | os grupos e as fixas lembrados, **os mesmos do extrato** | o que o dono já ensinou importando arquivo vale para o banco no primeiro dia |
 
 Do banco ficam guardados **só data, valor, descrição e id da transação**. A descrição segue as regras do extrato:
@@ -376,9 +376,7 @@ Ordem de avaliação: de cima para baixo, a primeira linha que casar decide.
 **D6, quanto a fila pesa no Livre** (`filaNaSemana`): só o que é gasto na certa é descontado. Motivos que pesam como
 gasto: `grupo`, `pessoa`, `fixa_valor` (só o que passa do valor da fixa, que já está em Fixas; ordem OF-C01),
 `parcela`, `parcelar`, `plano_valor` (só o excedente), `desfeito`. Motivos mostrados à parte, sem descontar: `dup`,
-`meu`, `fatura`, `sinal`. O resto não pesa (`fixa_qual` e `fixa_fechada` inclusive: a fixa já está na conta). Em "só observar" nada é
-descontado: o que o Real lançaria aparece como "esperando você aprovar, fora da conta" (ordem OF-C02; **decisão que
-era da Claudia, tomada pela recomendação do design, reversível**). Exemplo do
+`meu`, `fatura`, `sinal`. O resto não pesa (`fixa_qual` e `fixa_fechada` inclusive: a fixa já está na conta). Exemplo do
 plano, em teste: valor da semana R$ 700,00, gasto R$ 310,00, reservado R$ 120,00, na fila R$ 84,90 e R$ 30,00 sem
 grupo e uma possível transferência sua de R$ 500,00 → Livre **R$ 155,10**, com R$ 500,00 "a conferir". Sem descontar
 nada daria R$ 270,00 (otimista em R$ 114,90); descontando tudo, R$ 344,90 negativos (estouro falso). O valor vale igual em toda conta de semana (`ctx.conferir`,
@@ -389,13 +387,19 @@ marca `ofp`. Quando confirma com o mesmo valor e a mesma data, perde a marca sem
 mudam (gorjeta, ajuste), **nada muda sozinho**: fila (`mudou`), com "atualizar" ou "manter". Se some do banco com a
 leitura completa, fila (`sumiu`): "apagar" ou "manter".
 
-**Desfazer e observar.** Tudo o que entra sozinho pode ser desfeito (`desfazer`): o lançamento sai (ou perde a
+**Desfazer e corrigir.** Tudo o que entra sozinho pode ser desfeito (`desfazer`): o lançamento sai (ou perde a
 ligação, se era do dono), a fixa volta ao que era antes do banco (não paga, ou paga no dia e com o valor que o dono
 tinha posto à mão; ordem OF-C09), o plano reabre, a compra estornada volta; o item vai para a fila como `desfeito` e
-nunca mais entra sozinho. No modo "só observar" (`of.obs`), nada entra: o que entraria fica na fila como `auto`, e
-`aprovar` aplica o lote e liga a automação. A resposta dada em "só observar" **ensina na hora e não lança**: fica
-guardada no item (`rs`), que passa a esperar a aprovação com os outros (ordem OF-C08; **decisão que era da Claudia,
-tomada pela recomendação do QA, reversível**).
+nunca mais entra sozinho. O dono também corrige sem desfazer:
+`trocarGrupo` (ensina quando foi o banco que criou o lançamento), `corrigir` ("Não é gasto", entrada extra, outra
+resposta; esquece o que levou ao engano) e `mudarDia`. O dia e o valor que o banco deu ficam em `ofd` e `ofv` (`bd` na
+fila), para a busca seguinte não achar que "o banco mudou". O modo "só observar", o "Ensine o Real" e a aprovação em
+lote saíram na ordem C5: o que o Real reconhece entra sozinho desde a primeira busca.
+
+**Até quando está contado, e fechar a semana (ordem C5, decisão D3).** O banco entrega com um dia de atraso: a tela diz
+"O banco está contado até" a véspera da última atualização, no máximo ontem (`contadoAte`, em `fila.js`). A semana só
+fecha depois que essa data chega ao último dia dela (`podeFechar`): na segunda sem o domingo, espera sem botão; do dia
+seguinte em diante, "Fechar assim mesmo" e "Esperar mais". Sem banco, ou em semana anterior a `ini`, fecha como sempre.
 
 **Lançado à mão, apagado à mão, importado por arquivo (ordens OF-C03, OF-C04 e OF-C11).** O item que espera na fila
 e é o mesmo gasto que o dono lançou depois vira a pergunta "é o mesmo que você lançou?" e sai da conta do Livre
@@ -567,8 +571,8 @@ issue ou arquivo do repositório.**
 6. **Publicar a função.** Na pasta do Real: `supabase functions deploy pluggy`. (A função existe no branch
    `open-finance`. Comando **não verificado** aqui: ninguém da equipe tem a ferramenta nem o acesso.)
 7. **Conferir.** Abra o Real → Mês e ajustes → Bancos → "Conferir a ligação". Cada conexão deve aparecer "em dia", com
-   a hora da última atualização. Escolha a data de início e toque em "Começar": o Real fica só observando. Na Semana,
-   "Ensinar o Real" começa pedindo para conferir 5 lançamentos contra o app do banco (dúvida 1). (A tela existe e foi
+   a hora da última atualização. Escolha a data de início e toque em "Começar": o que o Real reconhece entra
+   sozinho e o resto espera em Do banco. Confira o dia de alguns lançamentos contra o app do banco (dúvida 1). (A tela existe e foi
    conferida só na demonstração, com banco fictício; contra a função publicada **nunca foi testada**.)
 8. **Daqui a seis meses** (o app avisa): gerar novo secret no Passport e trocar `API_KEY_PLUGGY` e
    `PLUGGY_CHAVE_DESDE`.
@@ -598,8 +602,8 @@ issue ou arquivo do repositório.**
 - **Não testado de verdade, e não dá para testar aqui:** nenhuma chamada à API da Pluggy; nenhuma função publicada;
   nenhum segredo lido; `index.ts` nunca rodou (não há Deno nesta máquina); o empacotamento do `deploy`; a sessão real
   do Supabase. Tudo o que está marcado **[doc]** é leitura de documentação, não fato observado.
-- **Construído depois, pelo front-end (conferido só na demonstração):** a tela (Bancos, cartão "Do banco", fila,
-  "Ensine o Real", desfazer), a busca ao abrir e ao voltar ao app, a simulação em `?demo&banco` e o uso de
+- **Construído depois, pelo front-end (conferido só na demonstração):** a tela (Bancos e "Do banco": Falta você, Entrou
+  sozinho, desfazer; refeita na ordem C5), a busca ao abrir e ao voltar ao app, a simulação em `?demo&banco` e o uso de
   `filaNaSemana` no Livre. Roteiro: `node scripts/conferir-of.cjs <porta>`. Quem nunca ligou o banco só vê a seção
   "Bancos" em Mês e ajustes; o app não chama a função antes de a pessoa tocar em "Conferir a ligação".
 - **Correções da revisão (segurança, QA e design), ordens OF-C01 a OF-C18:** os casos estão em

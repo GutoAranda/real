@@ -65,6 +65,6 @@ test('C4-T2: o Mês desconta o gasto do banco sem resposta, como a Semana', () =
   // Plano: na semana o valor separado já saiu, e só pesa o excesso. O Mês não separa plano: pesa inteiro.
   const plan = [{ id: 'p', d: '2027-01-08', v: 60 }], o = of(q({ m: 'plano_valor', p: 'p' }));
   assert.equal(filaNaSemana(o, '2027-01-04', '2027-01-10', plan).conferir, 40); assert.equal(filaNoMes(o, '2027-01'), 100); assert.equal(filaNoMes(of(q({ m: 'plano_qual' })), '2027-01'), 100);
-  // Conta: o valor normal já saiu do mês. "Só observar" não desconta nada, como na Semana.
-  assert.equal(filaNoMes(of(q({ m: 'fixa_valor', fi: 'f' })), '2027-01', [fx({ v: 80 })]), 20); assert.equal(filaNoMes({ obs: true, ...o }, '2027-01'), 0);
+  // Conta: o valor normal já saiu do mês.
+  assert.equal(filaNoMes(of(q({ m: 'fixa_valor', fi: 'f' })), '2027-01', [fx({ v: 80 })]), 20);
 });

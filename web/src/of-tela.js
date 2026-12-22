@@ -1,8 +1,7 @@
 // Open Finance na tela: o que a tela mostra e é conta, ordem ou escolha de texto, em função pura (testado em
 // of-tela.test.js). A regra de "entra sozinho x fila" continua em of.js; aqui só se lê o resultado dela.
 // Também mora aqui o banco FICTÍCIO da demonstração (?demo&banco): nomes, lojas, valores e ids inventados.
-import { r2, mkey, addDays, addMonths, dayDiff, isDate, weekStart, weekDays, weekAllow, payFixed, paidFrom, pad, fixedIn, normalIn, holds, dueDate, installmentNo } from './logic.js';
-import { ruleKey, personTransfer } from './extrato.js';
+import { r2, mkey, addDays, addMonths, dayDiff, isDate, weekStart, weekDays, weekAllow, payFixed, paidFrom, pad, normalIn, dueDate, installmentNo } from './logic.js';
 
 const isObj = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
 
@@ -11,29 +10,16 @@ const isObj = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
 /**
  * O livre da semana com a fila do banco (decisão D6 do plano): só o gasto certo que espera o grupo é descontado
  * (`conferir`); o que ainda pode não ser gasto fica numa linha à parte (`fora`) e não mexe no livre.
- * Em "só observar" nada é descontado: `aprovar` é o que o Real lançaria e espera a aprovação, fora da conta.
- * w: resultado de weekInfo; fq: resultado de filaNaSemana. Devolve { free, perDay, conferir, fora, aprovar, n }.
+ * w: resultado de weekInfo; fq: resultado de filaNaSemana. Devolve { free, perDay, conferir, fora, n }.
  */
 export function livreComFila(w, fq) {
-  const conferir = r2(fq?.conferir || 0), fora = r2(fq?.fora || 0), aprovar = r2(fq?.aprovar || 0), free = r2(w.free - conferir);
-  return { free, conferir, fora, aprovar, n: fq?.n || 0, perDay: w.daysLeft ? r2(free / w.daysLeft) : 0 };
-}
-
-/**
- * "Ainda vai cair neste mês": fixas e parcelas do mês que não estão pagas, mais os planejados que ainda seguram
- * dinheiro de hoje até o fim do mês. Não usa saldo nem dado do banco. Devolve { v, n }.
- */
-export function aindaVaiCair({ fixed = [], plan = [] }, today) {
-  if (!isDate(today)) return { v: 0, n: 0 };
-  const ym = mkey(today); let v = 0, n = 0;
-  for (const f of fixed) { const x = fixedIn(f, ym); if (x > 0 && !f.paid?.[ym]) { v += x; n++; } }
-  for (const p of plan) if (holds(p) && isDate(p.d) && p.d >= today && mkey(p.d) === ym) { v += p.v; n++; }
-  return { v: r2(v), n };
+  const conferir = r2(fq?.conferir || 0), fora = r2(fq?.fora || 0), free = r2(w.free - conferir);
+  return { free, conferir, fora, n: fq?.n || 0, perDay: w.daysLeft ? r2(free / w.daysLeft) : 0 };
 }
 
 /**
  * O aviso de antes de fechar a semana (decisão 7 da Claudia, ordem OF-R6): o que veio do banco com data dentro da
- * semana e ainda espera o dono (pergunta, ou aprovação do primeiro lote em "só observar"). O valor do
+ * semana e ainda espera o dono. O valor do
  * fechamento já desconta o que é gasto certo (ctx.conferir); a resposta ainda pode mudá-lo. Devolve { n, nSai, sai, nEntra, entra }: quantos são e quanto somam as saídas e as entradas (em
  * centavos inteiros na soma, para não sobrar meio centavo). Não altera nada.
  */
@@ -76,56 +62,8 @@ export function semanaQueMuda(ctx, { id, ym, v, d }, today) {
   return de === para ? null : { k, de, para };
 }
 
-/* ---------- a fila ---------- */
-
-// Dúvidas em que a resposta "é do grupo X" vira regra e resolve as outras iguais de uma vez.
-const ENSINA = ['grupo', 'parcela', 'parcelar'];
-const chaveDe = (f) => (f.t === 'out' && ENSINA.includes(f.m) && !f.fx && !personTransfer(f.n || '') ? ruleKey(f.n || '') : '');
-
-/**
- * A ordem das perguntas: dúvidas iguais (mesma descrição, mesma pergunta de grupo) viram UMA pergunta; primeiro a que
- * resolve mais lançamentos, depois a mais antiga. O que o Real faria sozinho e espera aprovação (`auto`) não é pergunta.
- * Devolve [{ id, iguais, ids }]: `id` é o item que representa o grupo (o mais antigo), `iguais` quantos outros vão junto.
- */
-export function ordemFila(of) {
-  const grupos = new Map();
-  for (const f of of?.fila || []) {
-    if (!f || f.m === 'auto') continue;
-    const k = chaveDe(f), chave = k ? `g|${k}` : `i|${f.id}`;
-    if (!grupos.has(chave)) grupos.set(chave, []);
-    grupos.get(chave).push(f);
-  }
-  const antes = (a, b) => (a.d !== b.d ? (a.d < b.d ? -1 : 1) : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-  return [...grupos.values()].map((l) => l.sort(antes)).sort((a, b) => b.length - a.length || antes(a[0], b[0])).map((l) => ({ id: l[0].id, iguais: l.length - 1, ids: l.map((f) => f.id) }));
-}
-
-/** O que o Real faria sozinho e espera a aprovação do primeiro lote: { n, gasto, por: { entra, casa, fixa, plano, renda, visto, estorno } }. */
-export function resumoAuto(of) {
-  const por = { entra: 0, casa: 0, fixa: 0, plano: 0, renda: 0, visto: 0, estorno: 0 }; let n = 0, gasto = 0;
-  for (const f of of?.fila || []) {
-    if (f?.m !== 'auto') continue;
-    n++; if (Object.hasOwn(por, f.a)) por[f.a]++;
-    if ((f.a === 'entra' || f.a === 'plano') && f.t === 'out') gasto += f.v;
-  }
-  return { n, gasto: r2(gasto), por };
-}
-
-/** Até cinco lançamentos para o dono conferir a data com o app do banco: os mais recentes, de dias diferentes quando der. */
-export function cincoDatas(of) {
-  const l = [...(of?.fila || [])].filter((f) => f && isDate(f.d)).sort((a, b) => (a.d !== b.d ? (a.d < b.d ? 1 : -1) : a.id < b.id ? -1 : 1));
-  const out = [], dias = new Set();
-  for (const f of l) { if (out.length < 5 && !dias.has(f.d)) { out.push(f); dias.add(f.d); } }
-  for (const f of l) { if (out.length < 5 && !out.includes(f)) out.push(f); }
-  return out.sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0));
-}
-
 /* ---------- a situação dos bancos ---------- */
 
-/** A hora mais antiga entre as conexões que estão em dia: até quando o banco está "em dia". null se nenhuma informa. */
-export function emDiaAte(conexoes) {
-  const l = (conexoes || []).filter((c) => (c.situacao === 'ok' || c.situacao === 'atualizando') && c.bancoAtualizouEm).map((c) => c.bancoAtualizouEm).sort();
-  return l[0] || null;
-}
 /** Conexões que pedem ação do dono: [{ con, banco, tipo, desde }], tipo = 'venceu' | 'revogado' | 'reconectar' | 'sumiu' | 'atrasado' | 'semdado'. */
 export function problemas(conexoes) {
   const out = [];
@@ -136,9 +74,9 @@ export function problemas(conexoes) {
   return out;
 }
 /**
- * O segundo toque de um toque duplo (achado A3): o conteúdo da folha mudou debaixo do dedo (a pergunta seguinte da
- * fila) e o segundo toque cairia no botão que apareceu no mesmo lugar, respondendo o que o dono não leu.
- * g: { t, x, y } de quando a folha mudou por um toque; devolve true se o toque em (x, y) no instante `agora` deve ser
+ * O segundo toque de um toque duplo (achado A3): a tela mudou debaixo do dedo (a linha respondida saiu da lista) e o
+ * segundo toque cairia no botão que apareceu no mesmo lugar, respondendo o que o dono não leu.
+ * g: { t, x, y } de quando a tela mudou por um toque; devolve true se o toque em (x, y) no instante `agora` deve ser
  * ignorado: menos de 500 ms depois e a menos de 30 px (as mesmas medidas da guarda de quando a folha fecha).
  */
 export const toqueRepetido = (g, x, y, agora) => !!g && agora - g.t >= 0 && agora - g.t < 500 && Math.hypot(x - g.x, y - g.y) < 30;
@@ -163,7 +101,7 @@ const NAO_LIDO = {
 };
 /**
  * O aviso de "Buscar agora" (achado A1): nunca diz "nada novo" quando o banco não foi lido.
- * r: { recebidos, sozinho, fila (contagens da busca), obs (só observando), contas (quantas contas a função listou),
+ * r: { recebidos, sozinho, fila (contagens da busca), contas (quantas contas a função listou),
  * lidas (quantas ela leu de verdade), problemas (resultado de `problemas`) }. Devolve o texto (sem nada vindo de fora).
  */
 export function avisoBusca(r) {
@@ -174,8 +112,7 @@ export function avisoBusca(r) {
   }
   const resto = naoLidas ? ` ${naoLidas === 1 ? '1 conta não foi lida' : `${naoLidas} contas não foram lidas`}: veja em Bancos.` : '';
   if (!r.recebidos) return `${naoLidas ? 'Nada novo nas contas lidas.' : 'Nada novo no banco.'}${resto}`;
-  if (r.obs) return `${n('recebidos', 'lançamento chegou', 'lançamentos chegaram')} do banco. Nada entrou: o Real está só observando.${resto}`;
-  return `${[r.sozinho ? n('sozinho', 'entrou sozinho', 'entraram sozinhos') : '', r.fila ? `${r.fila} para conferir` : ''].filter(Boolean).join('\u00a0· ') || 'Nada novo no banco.'}${resto}`;
+  return `${[r.sozinho ? n('sozinho', 'entrou sozinho', 'entraram sozinhos') : '', r.fila ? n('fila', 'falta você', 'faltam você') : ''].filter(Boolean).join('\u00a0· ') || 'Nada novo no banco.'}${resto}`;
 }
 
 /** Prazo da chave da Pluggy pela documentação (180 dias desde a geração; não confirmado para o acesso pessoal). */
@@ -260,7 +197,7 @@ export function mesclaOf(m, a, b) {
 
 /**
  * "Apagar o que veio do banco": saem os lançamentos que o banco criou, a fila, as anotações, os carimbos e o que foi
- * aprendido com descrições do banco no documento `of`; a busca é desligada (`ini` vazio) e o modo volta a "só observar".
+ * aprendido com descrições do banco no documento `of`; a busca é desligada (`ini` vazio).
  * Ficam: o que a pessoa lançou à mão (só perde a ligação com o banco), as fixas já marcadas como pagas e os grupos
  * lembrados em cfg.rules (são escolhas dela, apagáveis em "Grupos lembrados"). Não altera o que recebe.
  */
@@ -269,10 +206,10 @@ export function apagarDoBanco(estado) {
   for (const e of estado.entries || []) {
     if (!e.of) { entries.push(e); continue; }
     if (!e.ofm) { sairam.add(e.id); continue; }
-    const { of, ofa, ofm, ofp, ofx, ofc, ...resto } = e; entries.push(resto);
+    const { of, ofa, ofm, ofp, ofx, ofc, ofd, ofv, ...resto } = e; entries.push(resto);
   }
   const plan = (estado.plan || []).map((p) => (p.entry && sairam.has(p.entry) ? (({ entry, ...resto }) => resto)(p) : p));
-  return { ...estado, entries, plan, of: { ...(isObj(estado.of) ? estado.of : {}), ini: '', obs: true, fila: [], cur: {}, topo: {}, cont: {}, visto: {}, esp: {}, rend: {}, nao: {}, plc: {} } };
+  return { ...estado, entries, plan, of: { ...(isObj(estado.of) ? estado.of : {}), ini: '', ate: '', adi: '', fila: [], cur: {}, topo: {}, cont: {}, visto: {}, esp: {}, rend: {}, nao: {}, plc: {} } };
 }
 
 /* ---------- o banco fictício da demonstração ---------- */
@@ -280,7 +217,7 @@ export function apagarDoBanco(estado) {
 export const DEMO_CONTA = 'aaaaaaaaaaa1', DEMO_POUP = 'aaaaaaaaaaa2', DEMO_CARTAO = 'bbbbbbbbbbb1', DEMO_CON = 'cccccccccccc';
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const tipoDe = (ref) => (ref === DEMO_CARTAO ? 'cartao' : 'conta');
-/** O que a demonstração já sabe quando o banco entra "com a automação ligada" (?demo&banco=ligado): como se o dono já tivesse respondido. */
+/** O que a demonstração já sabe quando o banco entra "já ensinado" (?demo&banco=ligado): como se o dono já tivesse respondido. */
 export const DEMO_ENSINADO = { rules: { 'mercado exemplo ltda': 'mercado', 'app transporte exemplo': 'transporte', 'restaurante exemplo': 'comida' }, rend: { 'pagto salario empresa exemplo ltda': 'i' } };
 /** Regra que a demonstração com banco acrescenta às três de sempre (padaria, posto, farmácia). */
 export const DEMO_REGRAS = { 'loja exemplo online': 'compras' };
@@ -348,7 +285,7 @@ export function respostaDemo(today, ped = {}, opts = {}) {
   const rever = Array.isArray(ped.rever) ? ped.rever : [];
   return {
     contas, revistos: vencido ? [] : txs.filter((t) => rever.includes(t.id)).map((t) => ({ ...item(t), ref: t.ref })), sumiram: [], reverCompleto: !vencido, chaveGeradaEm: opts.variante === 'chave' ? addDays(today, -160) : addDays(today, -20),
-    conexoes: [{ con: DEMO_CON, banco: 'Banco Exemplo', situacao: vencido ? 'reconectar' : 'ok', motivo: vencido ? 'venceu' : '', bancoAtualizouEm: `${addDays(today, vencido ? -9 : -1)}T21:00:00.000Z`, consentimentoVence: vencido ? `${addDays(today, -9)}T12:00:00.000Z` : null, contas: refs.map((ref) => ({ ref, tipo: tipoDe(ref) })) }],
+    conexoes: [{ con: DEMO_CON, banco: 'Banco Exemplo', situacao: vencido ? 'reconectar' : 'ok', motivo: vencido ? 'venceu' : '', bancoAtualizouEm: `${addDays(today, vencido ? -9 : 0)}T09:00:00.000Z`, consentimentoVence: vencido ? `${addDays(today, -9)}T12:00:00.000Z` : null, contas: refs.map((ref) => ({ ref, tipo: tipoDe(ref) })) }],
   };
 }
 
@@ -364,7 +301,7 @@ export function demoD6(today, ws = 1) {
     income: [{ id: 'i', name: 'Salário', v: 100 * dias, day: 5 }],
     entries: [{ id: 'd6a', d: seg, v: 310, g: 'mercado', n: 'Compra da semana', t: 'out' }],
     plan: [{ id: 'd6p', src: 'livre', name: 'Jantar de sexta', d: addDays(seg, 4) < today ? today : addDays(seg, 4), v: 120, g: 'comida' }],
-    of: { ini: addDays(today, -30), obs: false, cur: {}, visto: {}, esp: {}, rend: {}, nao: {}, plc: { [ym]: [12, 3] }, bus: 0,
+    of: { ini: addDays(today, -30), avi: 1, cur: {}, visto: {}, esp: {}, rend: {}, nao: {}, plc: { [ym]: [12, 3] }, bus: 0,
       fila: [f(1, 84.9, 'MERCADINHO EXEMPLO', 'grupo', { ref: DEMO_CARTAO, tp: 'cartao' }), f(2, 30, 'BANCA EXEMPLO', 'grupo', { ref: DEMO_CARTAO, tp: 'cartao' }), f(3, 500, 'TED CORRETORA EXEMPLO MESMA TITULARIDADE', 'meu', { meu: 1, op: 'TED' })] },
   };
 }

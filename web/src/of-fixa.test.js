@@ -218,7 +218,7 @@ test('OF-R4 dado e desfazer: desmarcar e marcar à mão tiram o dia da chegada; 
 test('OF-R4 no caminho do banco: entra sozinho com o dia de hoje; mês sem semana aberta vai para a fila; a resposta do dono muda só a última semana; desfazer devolve', () => {
   const HOJE = '2027-01-20', uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
   const L = (id, d, v, desc) => ({ of: uuid(id), d, v, dir: 'out', desc, st: 'ok', op: 'BOLETO', parc: null, meu: false, amb: false, ref: 'aaaaaaaaaaa1', tipo: 'conta' });
-  const base = () => ({ cfg: { income: [{ id: 'i1', name: 'Salário', v: 3000, day: 5 }], rules: {}, fixAlias: {}, ws: 1, closes: {} }, fixed: [fixa({ day: 20 })], goals: [], plan: [], entries: [], of: { ini: '2027-01-01', obs: false, cur: {}, fila: [], visto: {}, esp: {}, rend: {}, nao: {}, plc: {} } });
+  const base = () => ({ cfg: { income: [{ id: 'i1', name: 'Salário', v: 3000, day: 5 }], rules: {}, fixAlias: {}, ws: 1, closes: {} }, fixed: [fixa({ day: 20 })], goals: [], plan: [], entries: [], of: { ini: '2027-01-01', cur: {}, fila: [], visto: {}, esp: {}, rend: {}, nao: {}, plc: {} } });
   const semanas = (e) => JAN.map((k) => sem(e.fixed, k, e));
   // 1. Chega em 20/01 o pagamento de 19/01, R$ 1.230,00 (dentro da tolerância): entra sozinho, e só as semanas abertas mudam.
   const linha = L(1, '2027-01-19', 1230, 'ALUGUEL IMOBILIARIA EXEMPLO');
@@ -232,7 +232,7 @@ test('OF-R4 no caminho do banco: entra sozinho com o dia de hoje; mês sem seman
   const e2 = aplicar(base(), d2, { today: '2027-02-01', agora: 5000 }).estado;
   assert.equal(e2.fixed[0].paid['2027-01'], undefined); assert.deepEqual(semanas(e2), [406.45, 406.45, 406.45, 406.45]);
   assert.equal(conferirDoc('of', e2.of).erro, ''); assert.equal(conferirDoc('of', e2.of).fora.length, 0);
-  assert.deepEqual(filaNaSemana(e2.of, '2027-01-18', '2027-01-24', [], e2.fixed), { conferir: 0, fora: 0, aprovar: 0, n: 1 }, 'enquanto espera, não pesa no livre de semana nenhuma');
+  assert.deepEqual(filaNaSemana(e2.of, '2027-01-18', '2027-01-24', [], e2.fixed), { conferir: 0, fora: 0, n: 1 }, 'enquanto espera, não pesa no livre de semana nenhuma');
   // Em 31/01 (domingo) a semana de 25 a 31 ainda está aberta: entra sozinho, e só ela muda.
   assert.equal(decidir(base(), [linha], { today: '2027-01-31' })[0].destino, 'fixa');
   assert.deepEqual(semanas(aplicar(base(), decidir(base(), [linha], { today: '2027-01-31' }), { today: '2027-01-31', agora: 5000 }).estado), [406.45, 406.45, 406.45, 376.45]);

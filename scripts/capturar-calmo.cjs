@@ -68,7 +68,7 @@ const TELAS = [
   ['31-zero', 'demo#semana', cru(docs(3100, [E(21, 700)])), 'Não sobra nada, nada passou'],
   ['32-mudar-dia', 'demo#semana', seq(cru(docs(3100, [E(21, 200)], {}, [PLANO])), toca('[data-a="pday"]')), 'Mudar o dia do plano', { folha: 1 }],
   ['35-mes', 'demo#mes', null, 'Mês (só o nome Contas e os centavos)'],
-  ['36-banco-tela', 'demo=1&banco=ligado#banco', null, 'Do banco (provisório; a C5 refaz)'],
+  ['36-banco-tela', 'demo=1&banco=ligado#banco', null, 'Do banco'],
   // ---- ordem C4: Contas, Planos, Metas e primeiro uso ----
   ['40-contas', 'demo#fixas', null, 'Contas do mês', { antes: 1 }],
   ['41-conta-tocada', 'demo#fixas', toca('#c-falta [data-a="abreconta"]'), 'Tocar na conta: Lembrar no Aranda e Editar'],

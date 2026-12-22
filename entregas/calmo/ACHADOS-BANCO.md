@@ -16,11 +16,16 @@ Corrigido quer dizer: código e teste no `npm test`. Nenhum foi revisado ainda. 
 | OF-R2-03 | corrigido: o lançamento guarda a conta (`ofc`); outra conta vai para a fila. Compra guardada antes disso não prova a conta e também pergunta |
 | OF-R2-04 | corrigido: CPF já escondido conta como pessoa; o nome não vira regra |
 | OF-R2-07 | na dúvida, vai para a fila: reembolso de pessoa, por PIX ou TED, ou sem tipo de operação |
-| OF-R4-A1 | regra e fila corrigidas. **Na folha de editar ainda acontece**, até a Duda trocar a gravação (abaixo) |
+| OF-R4-A1 | regra e fila corrigidas. a folha de editar passou a usar a gravação nova na C4 (`fb7776b`) |
 | OF-R4-A2 | corrigido em `applyMarket`, já vale na tela |
 | D4 | fechado: a parte do banco já estava na OF-R4; o que faltava era A1 e A2. Achado novo da mesma causa: segundo pagamento da mesma conta no mês trocava o valor pago; agora pergunta |
 | OF-R5-01 (troca de conta) | causa corrigida em `web/src/porta.js`: pedido de dados sem sessão não sai. Resultado em `backend/C8-troca-de-conta.txt` |
-| OF-D01 a D04, OF-R2-05, OF-R2-06 | da Duda, na C5 (abaixo) |
+| OF-D01 | corrigido (C5): em Do banco toda entrada de dinheiro leva "+ ", inclusive a que não entra na conta. Conferido em `conferir-of.cjs`, cena 11 |
+| OF-D02 | corrigido (C5): uma contagem só (`S.of.fila.length`) na Semana, em Do banco, em Bancos e em "O que o Real sabe" (cenas 04, 11, 14 e 15) |
+| OF-D03 | corrigido (C5): "R$ 500,00 que podem não ser gasto esperam sua resposta, fora da conta." (cena 21) |
+| OF-D04 | corrigido (C5): o texto de Bancos em dois parágrafos |
+| OF-R2-05 | deixou de existir (C5): sem aprovação em lote há um caminho e uma contagem |
+| OF-R2-06 | deixou de existir (C5): "Deixar para depois" saiu. A guarda de toque duplo agora vale na tela inteira, não só na folha |
 
 Roteiro parado: `scripts/conferir-of.cjs` para na cena 14 (`#c-bancos` não aparece ao trocar de tela na mesma página), igual no
 commit `9ebffae`, de antes da C8. Causa não procurada.

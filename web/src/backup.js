@@ -1,7 +1,7 @@
 // Cópia de segurança do Real, sem tela e sem rede (testada em backup.test.js).
 // A cópia é um JSON com a versão do formato e todos os documentos de real_docs, exatamente como estão guardados.
 import { mkey, canon, isDate, isYm, MAX_MONEY, WAS_MAX, MAX_FILE, reservedKey, FIX_TO } from './logic.js';
-import { OPS, MOTIVOS, VISTOS, DESTINOS_AUTO, ehUuid, respostaOk } from './of.js';
+import { OPS, MOTIVOS, VISTOS, ehUuid } from './of.js';
 
 export const FORMATO = 1;
 
@@ -80,7 +80,8 @@ const ITEM = {
     !ou(e.buy, idValido) && 'lançamento com id de compra fora do formato',
     // Open Finance: id da transação no banco, quando entrou, e as marcas pendente, casado com lançamento à mão e "não conferir mais".
     !ou(e.of, ehUuid) && 'lançamento com id do banco fora do formato', !ou(e.ofa, carimbo) && 'lançamento com hora de entrada fora do formato',
-    ['ofp', 'ofm', 'ofx'].some((k) => !ou(e[k], um)) && 'lançamento com marca do banco fora do formato', !ou(e.ofc, (r) => REF12.test(r)) && 'lançamento com conta do banco fora do formato'),
+    ['ofp', 'ofm', 'ofx'].some((k) => !ou(e[k], um)) && 'lançamento com marca do banco fora do formato', !ou(e.ofc, (r) => REF12.test(r)) && 'lançamento com conta do banco fora do formato',
+    !ou(e.ofd, isDate) && 'lançamento com o dia do banco fora do formato', !ou(e.ofv, (v) => valor(v) && v > 0) && 'lançamento com o valor do banco fora do formato'),
   // Item da fila de conferência do Open Finance (documento `of`): a transação e as pistas, enquanto espera a resposta.
   fila: (f) => primeiro(
     !ehUuid(f.id) && 'item da fila com id fora do formato', !isDate(f.d) && 'item da fila com data que não existe',
@@ -90,9 +91,8 @@ const ITEM = {
     !ou(f.st, (t) => t === 'ok' || t === 'pend') && 'item da fila com situação desconhecida', !ou(f.op, (o) => OPS.includes(o)) && 'item da fila com operação desconhecida',
     !((falta(f.pn) && falta(f.pd)) || (Number.isInteger(f.pn) && Number.isInteger(f.pd) && f.pn >= 1 && f.pd >= 2 && f.pn <= f.pd && f.pd <= 420)) && 'item da fila com parcela fora do formato',
     ['meu', 'amb', 'fx', 'nd'].some((k) => !ou(f[k], um)) && 'item da fila com marca fora do formato',
-    !ou(f.a, (a) => DESTINOS_AUTO.includes(a)) && 'item da fila com destino desconhecido', !ou(f.p, idValido) && 'item da fila ligado a um planejado fora do formato',
-    !ou(f.fi, idValido) && 'item da fila ligado a uma conta fora do formato',
-    !ou(f.rs, (r) => f.m === 'auto' && respostaOk(r)) && 'item da fila com resposta guardada fora do formato'),
+    !ou(f.bd, isDate) && 'item da fila com o dia do banco fora do formato', !ou(f.p, idValido) && 'item da fila ligado a um planejado fora do formato',
+    !ou(f.fi, idValido) && 'item da fila ligado a uma conta fora do formato'),
 };
 const REF12 = /^[0-9a-f]{12}$/, ISO_MS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const um = (v) => v === 1 || v === true;
@@ -100,8 +100,9 @@ const instante = (v) => typeof v === 'string' && ISO_MS.test(v) && Number.isFini
 const anotacao = (v) => isObj(v) && isDate(v.d) && valor(v.v) && VISTOS.includes(v.k) && ou(v.n, (n) => texto(n, 80)) && ou(v.a, carimbo) && ou(v.r, (r) => texto(r, 90)) && ou(v.g, (g) => g === '' || idValido(g)) && ou(v.c, um) && ou(v.e, um) && ou(v.pa, isDate) && ou(v.pv0, (x) => valor(x) && x > 0) && ou(v.pf0, isDate);
 /* Campos do documento `of` que não são lista: [campo, serve?, motivo] e os mapas [campo, chave serve?, valor serve?, nome]. */
 const CAMPOS_OF = [
-  ['ini', (v) => v === '' || isDate(v), 'a data de início do banco não é uma data'], ['obs', (v) => typeof v === 'boolean', 'a marca de "só observar" está fora do formato'],
+  ['ini', (v) => v === '' || isDate(v), 'a data de início do banco não é uma data'], ['ate', (v) => v === '' || instante(v), 'a hora da última atualização do banco está fora do formato'],
   ['car', um, 'a marca de cartão ligado está fora do formato'], ['bus', (v) => carimbo(v), 'a hora da última busca está fora do formato'],
+  ['adi', (v) => v === '' || isDate(v), 'o dia de "Esperar mais" não é uma data'], ['avi', um, 'a marca do aviso de primeiro uso está fora do formato'],
 ];
 const MAPAS_OF = [
   ['cur', (k) => REF12.test(k), instante, 'a lista de carimbos do banco'], ['topo', (k) => REF12.test(k), instante, 'a lista de carimbos em andamento'],

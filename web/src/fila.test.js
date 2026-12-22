@@ -1,7 +1,7 @@
 // A fila "um pedido por vez" (DESIGN.md, seção 15) e os números sem centavos do visual calmo. Dados fictícios.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filaDaSemana, inteiro, paraDepois, contadoAte } from './fila.js';
+import { filaDaSemana, inteiro, paraDepois, contadoAte, podeFechar } from './fila.js';
 import { weekView, setWeekFix } from './logic.js';
 
 const V = (o = {}) => ({ when: 'cur', state: 'sobra', fix: null, closed: null, ...o });
@@ -38,9 +38,32 @@ test('"Para depois" mostra a primeira conta não paga e quantas mais', () => {
   assert.deepEqual(paraDepois([{ id: 1, paid: true }, { id: 2 }, { id: 3 }]), { f: { id: 2 }, mais: 1 });
 });
 
-test('banco contado até: o dia da atualização, no máximo ontem', () => {
+test('banco contado até: a véspera da atualização, no máximo ontem', () => {
   assert.equal(contadoAte(new Date(2026, 11, 22, 9).toISOString(), '2026-12-22'), '2026-12-21');
-  assert.equal(contadoAte(new Date(2026, 11, 21, 18).toISOString(), '2026-12-22'), '2026-12-21');
-  assert.equal(contadoAte(new Date(2026, 11, 13, 18).toISOString(), '2026-12-22'), '2026-12-13');
+  assert.equal(contadoAte(new Date(2026, 11, 21, 18).toISOString(), '2026-12-22'), '2026-12-20', 'sem atualização nova o texto não anda sozinho');
+  assert.equal(contadoAte(new Date(2026, 11, 13, 18).toISOString(), '2026-12-22'), '2026-12-12');
   assert.equal(contadoAte(null, '2026-12-22'), null); assert.equal(contadoAte('x', '2026-12-22'), null);
+});
+
+test('fechar (D3): só na segunda, depois de o banco trazer o domingo; 24 h sem atualização liberam "Fechar assim mesmo"', () => {
+  const fim = '2026-12-27', ini = '2026-11-22', em = (dia, h) => new Date(2026, 11, dia, h).toISOString();
+  const sit = (today, quando) => podeFechar({ ini, ate: contadoAte(quando, today), fim, today });
+  assert.equal(sit('2026-12-28', em(28, 6)), 'pode', 'segunda, atualizado hoje cedo: o domingo já veio');
+  assert.equal(sit('2026-12-28', em(27, 23)), 'espera', 'segunda, atualizado no domingo à noite: o domingo ainda não fechou');
+  assert.equal(sit('2026-12-28', null), 'espera');
+  assert.equal(sit('2026-12-29', em(27, 23)), 'atraso', 'terça sem atualização nova');
+  assert.equal(sit('2026-12-29', em(29, 6)), 'pode');
+  assert.equal(sit('2027-01-05', em(20, 6)), 'atraso', 'banco parado há semanas não trava para sempre');
+});
+
+test('fechar: sem banco, e semana de antes de o banco ser ligado, fecham como sempre, sem espera', () => {
+  assert.equal(podeFechar({ ini: '', ate: null, fim: '2026-12-27', today: '2026-12-28' }), 'pode');
+  assert.equal(podeFechar({ ini: undefined, ate: null, fim: '2026-12-27', today: '2026-12-28' }), 'pode');
+  assert.equal(podeFechar({ ini: '2026-12-28', ate: null, fim: '2026-12-27', today: '2026-12-28' }), 'pode');
+  assert.equal(podeFechar({ ini: '2026-12-27', ate: null, fim: '2026-12-27', today: '2026-12-28' }), 'espera');
+});
+
+test('fila: "Esperar mais" manda o pedido de fechar para "e mais N", mesmo quando ele é o único', () => {
+  assert.deepEqual(tipos(filaDaSemana({ v: V(), past: P, adiado: true })), [null, ['fechar']]);
+  assert.deepEqual(tipos(filaDaSemana({ v: V(), past: P, banco: 2, pend: [{ id: 'a', d: '2026-12-15' }], adiado: true })), ['plano', ['banco', 'fechar']]);
 });

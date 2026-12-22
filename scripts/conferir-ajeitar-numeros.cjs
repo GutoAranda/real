@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 const PORT = process.argv[2] || 4517, res = [];
 const T = (s) => s.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ');
 const E = (d, v) => ({ id: `e${d}`, d: `2026-12-${d}`, v, g: 'comida', n: '', t: 'out' });
-const of = (d, v) => ({ ini: '2026-11-22', obs: false, cur: {}, visto: {}, esp: {}, rend: {}, nao: {}, plc: {}, bus: 0, fila: [{ id: '00000000-0000-4000-8000-000000000001', d: `2026-12-${d}`, v, t: 'out', n: 'LOJA EXEMPLO', m: 'grupo', ref: 'conta', tp: 'conta', st: 'ok' }] });
+const of = (d, v) => ({ ini: '2026-11-22', cur: {}, visto: {}, esp: {}, rend: {}, nao: {}, plc: {}, bus: 0, fila: [{ id: '00000000-0000-4000-8000-000000000001', d: `2026-12-${d}`, v, t: 'out', n: 'LOJA EXEMPLO', m: 'grupo', ref: 'conta', tp: 'conta', st: 'ok' }] });
 const docs = (entries, x = {}) => ({ cfg: { income: [{ id: 'i', name: 'Salário', v: 3100, day: 5 }], ws: 1, market: 0, rules: {}, closes: {}, over: {} }, fixed: { items: [] }, goals: { items: [] }, plan: { items: [] }, ...x, 'm-2026-12': { entries } });
 const vale = (s) => { const m = T(s).match(/R\$ ?([\d.]+)/); return m ? Number(m[1].replace(/\./g, '')) : null; };
 const confere = (nome, prometido, mostrado) => { const ok = prometido === mostrado; res.push(ok); console.log(`${ok ? 'ok    ' : 'FALHOU'} ${nome}: a frase diz ${prometido}, o número da semana é ${mostrado}`); };
@@ -30,9 +30,9 @@ const confere = (nome, prometido, mostrado) => { const ok = prometido === mostra
     const diz = vale((await p.locator('#resposta .sub').innerText()).split('começa')[1]); await semana(p, 1); confere('5. "ela começa com", com plano separado na semana que vem', diz, await grande(p)); }
   { // 6. exemplo D6 depois que a semana vira (22/12 -> 29/12): 155,10 na lista, no cartão de cima, no pedido de fechar, na Semana e no que é levado.
     const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'pt-BR' })).newPage(); await p.clock.install({ time: new Date('2026-12-22T12:00:00') }); await p.goto(`http://localhost:${PORT}/?demo=d6#semana`); await p.waitForSelector('#resposta');
-    await p.clock.setFixedTime(new Date('2026-12-29T12:00:00')); await p.click('[data-a="conta"]'); confere('6. D6 virou a semana: pedido na Semana', vale(await p.locator('#wk-close .t').innerText()), 155);
+    await p.clock.setFixedTime(new Date('2026-12-29T12:00:00')); await p.click('[data-a="conta"]'); confere('6. D6 virou a semana: pedido na Semana (o banco não trouxe o domingo: "Fechar assim mesmo", D3)', vale(await p.locator('#wk-close .d').innerText()), 155);
     await p.click('#conta [data-v="semanas"]'); const l = p.locator('[data-a="verwk"][data-k="2026-12-21"]'); confere('6. D6: lista de Outras semanas', vale(await l.locator('.num').innerText()), 155); await l.click(); await p.waitForSelector('[data-a="wk"][data-n="0"]');
-    confere('6. D6: cartão de cima e pedido de fechar', vale(await p.locator('#wk-close .t').innerText()), await grande(p)); await p.click('#wk-close [data-a="closewk"]'); confere('6. D6: folha de fechar', vale(await p.locator('#sh-t').innerText()), 155);
+    confere('6. D6: cartão de cima e pedido de fechar', vale(await p.locator('#wk-close .d').innerText()), await grande(p)); await p.click('#wk-close [data-a="closewk"]'); confere('6. D6: folha de fechar', vale(await p.locator('#sh-t').innerText()), 155);
     const frase = T(await p.locator('#cl-fila').innerText()); const ok = /O valor pode mudar quando você responder\./.test(frase) && !/não está/.test(frase); res.push(ok); console.log(`${ok ? 'ok    ' : 'FALHOU'} 6. D6: frase da folha: ${frase}`);
     await p.click('#sheet [type="submit"]'); confere('6. D6: mensagem do fechamento', vale(await p.locator('#toast').innerText()), 155); await p.click('[data-a="wk"][data-n="0"]'); await p.click('[data-a="conta"]').catch(() => {}); if (!(await p.locator('#ct-veio').count())) await p.click('[data-a="conta"]'); confere('6. D6: levado para esta semana', vale(await p.locator('#ct-veio').innerText()), 155); }
   await b.close(); process.exit(res.every(Boolean) ? 0 : 1);

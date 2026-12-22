@@ -2,7 +2,7 @@
 // Tudo fictício. A tabela de casos está no OPEN-FINANCE.md, seção 6; cada teste diz a linha ou a decisão (D1 a D7).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OPS, conferirResposta, conferirItem, linhas, decidir, aplicar, receber, responder, desfazer, reexaminar, aprovar, pergunta, pedido, podeBuscar, filaNaSemana, entrouDesde, placar, arrumar, ensinado, BUSCA_MS } from './of.js';
+import { OPS, conferirResposta, conferirItem, linhas, decidir, aplicar, receber, responder, desfazer, reexaminar, pergunta, pedido, podeBuscar, filaNaSemana, entrouDesde, arrumar, ensinado, BUSCA_MS } from './of.js';
 import { OPS as OPS_FUNCAO } from '../../supabase/functions/pluggy/nucleo.js';
 import { conferirDoc } from './backup.js';
 import { weekInfo, monthPlan, mergeDoc, r2, mkey, dateRange } from './logic.js';
@@ -17,7 +17,7 @@ const L = (d, v, desc, x = {}) => ({ of: x.id || uuid(seq++), d, v, dir: x.dir |
 const base = (extra = {}) => ({
   cfg: { income: [{ id: 'i1', name: 'Salário', v: 7000, day: 5 }], rules: { 'mercado exemplo': 'mercado', 'mercado exemplo ltda': 'mercado', 'padaria exemplo': 'mercado', 'posto exemplo': 'transporte' }, fixAlias: {}, ws: 1, closes: {} },
   fixed: [{ id: 'f1', kind: 'conta', name: 'Aluguel', v: 1200, day: 5, first: '', paid: {} }, { id: 'f2', kind: 'conta', name: 'Luz', v: 180, day: 12, first: '', paid: {} }],
-  goals: [], plan: [], entries: [], of: { ini: '2027-01-01', obs: false, cur: {}, fila: [], visto: {}, esp: {}, rend: {}, nao: {}, plc: {} }, ...extra,
+  goals: [], plan: [], entries: [], of: { ini: '2027-01-01', cur: {}, fila: [], visto: {}, esp: {}, rend: {}, nao: {}, plc: {} }, ...extra,
 });
 const um = (e, row, opts = {}) => decidir(e, [row], { today: HOJE, ...opts })[0];
 const roda = (e, rows, opts = {}) => aplicar(e, decidir(e, rows, { today: HOJE, ...opts }), { today: HOJE, agora: 5000, ...opts });
@@ -81,14 +81,14 @@ test('OF validador do documento `of` e dos campos novos do lançamento (conferir
   assert.equal(conferirDoc('m-2027-01', { entries: e.entries }).fora.length, 0);
   assert.equal(conferirDoc('fixed', { items: e.fixed }).fora.length, 0);
   const f = e.of.fila[0];
-  for (const x of [{ id: 'x' }, { d: '2027-02-31' }, { v: -1 }, { v: '30' }, { t: 'x' }, { n: 7 }, { n: 'A'.repeat(201) }, { m: 'inventado' }, { m: '__proto__' }, { ref: 'XYZ' }, { tp: 'x' }, { st: 'x' }, { op: 'x' }, { pn: 2 }, { pn: 4, pd: 3 }, { meu: 'sim' }, { a: 'apagar_tudo' }, { p: '<b>' }])
+  for (const x of [{ id: 'x' }, { d: '2027-02-31' }, { v: -1 }, { v: '30' }, { t: 'x' }, { n: 7 }, { n: 'A'.repeat(201) }, { m: 'inventado' }, { m: '__proto__' }, { ref: 'XYZ' }, { tp: 'x' }, { st: 'x' }, { op: 'x' }, { pn: 2 }, { pn: 4, pd: 3 }, { meu: 'sim' }, { bd: 'ontem' }, { p: '<b>' }])
     assert.equal(conferirDoc('of', { ...e.of, fila: [{ ...f, ...x }] }).doc.fila.length, 0, JSON.stringify(x));
-  for (const [campo, v] of [['ini', '2027-02-31'], ['obs', 'sim'], ['bus', -1], ['cur', { XYZ: '2027-01-01T00:00:00.000Z' }], ['cur', { [CONTA]: 'ontem' }], ['cur', []], ['cont', { [CONTA]: 'a b' }], ['visto', { x: { d: '2027-01-01', v: 1, k: 'tr' } }], ['visto', { [uuid(1)]: { d: '2027-01-01', v: 1, k: 'zz' } }], ['visto', { [uuid(1)]: { d: 'x', v: 1, k: 'tr' } }], ['visto', { [uuid(1)]: { d: '2027-01-01', v: 1, k: 'tr', n: 'A'.repeat(81) } }], ['esp', { [uuid(1)]: 'x' }], ['rend', { 'salario exemplo': '<b>' }], ['nao', { 'x y': 'gasto' }], ['plc', { '2027-01': [1] }], ['plc', { '2027-13': [1, 1] }], ['fila', 'x']]) {
+  for (const [campo, v] of [['ini', '2027-02-31'], ['ate', 'ontem'], ['adi', 'amanhã'], ['avi', 'sim'], ['bus', -1], ['cur', { XYZ: '2027-01-01T00:00:00.000Z' }], ['cur', { [CONTA]: 'ontem' }], ['cur', []], ['cont', { [CONTA]: 'a b' }], ['visto', { x: { d: '2027-01-01', v: 1, k: 'tr' } }], ['visto', { [uuid(1)]: { d: '2027-01-01', v: 1, k: 'zz' } }], ['visto', { [uuid(1)]: { d: 'x', v: 1, k: 'tr' } }], ['visto', { [uuid(1)]: { d: '2027-01-01', v: 1, k: 'tr', n: 'A'.repeat(81) } }], ['esp', { [uuid(1)]: 'x' }], ['rend', { 'salario exemplo': '<b>' }], ['nao', { 'x y': 'gasto' }], ['plc', { '2027-01': [1] }], ['plc', { '2027-13': [1, 1] }], ['fila', 'x']]) {
     const c = conferirDoc('of', { ...e.of, [campo]: v });
     assert.equal(c.erro, ''); assert.equal(c.fora.length, 1, `${campo} ${JSON.stringify(v)}`);
   }
   assert.equal(conferirDoc('of', { ...e.of, nao: JSON.parse('{"__proto__":"tr","constructor":"tr"}') }).fora.length, 1, 'chave interna do JavaScript não entra');
-  for (const x of [{ of: 'x' }, { of: 7 }, { ofa: -1 }, { ofp: 'sim' }, { ofm: 2 }, { ofx: [] }]) assert.equal(conferirDoc('m-2027-01', { entries: [{ ...e.entries[0], ...x }] }).fora.length, 1, JSON.stringify(x));
+  for (const x of [{ of: 'x' }, { of: 7 }, { ofa: -1 }, { ofp: 'sim' }, { ofm: 2 }, { ofd: 'x' }, { ofv: -1 }, { ofx: [] }]) assert.equal(conferirDoc('m-2027-01', { entries: [{ ...e.entries[0], ...x }] }).fora.length, 1, JSON.stringify(x));
 });
 
 /* ---------- as linhas e o extrato ---------- */
@@ -358,16 +358,15 @@ test('OF D6, a fila desconta do Livre só o gasto certo: o exemplo do plano dá 
   // possível transferência sua de R$ 500,00.
   const e = roda(base(), [L('2027-01-19', 84.9, 'LOJA SEM REGRA UM'), L('2027-01-20', 30, 'LOJA SEM REGRA DOIS'), L('2027-01-20', 500, 'TED MESMA TITULARIDADE', { meu: true }), L('2027-01-20', 250, 'PIX RECEBIDO DE ALGUEM', { dir: 'in' })]).estado;
   const f = filaNaSemana(e.of, '2027-01-18', '2027-01-24');
-  const tres = ({ conferir, fora, n }) => ({ conferir, fora, n }); // só os três campos de D6 (a função ganhou `aprovar`, do modo "só observar")
-  assert.deepEqual(tres(f), { conferir: 114.9, fora: 500, n: 4 });
+  assert.deepEqual(f, { conferir: 114.9, fora: 500, n: 4 });
   assert.equal(r2(700 - 310 - 120 - f.conferir), 155.1);
   assert.equal(r2(700 - 310 - 120), 270, 'sem descontar nada: otimista em R$ 114,90');
   assert.equal(r2(700 - 310 - 120 - f.conferir - f.fora), -344.9, 'descontando tudo: estouro falso');
-  assert.deepEqual(tres(filaNaSemana(e.of, '2027-01-11', '2027-01-17')), { conferir: 0, fora: 0, n: 0 }, 'outra semana não é afetada');
+  assert.deepEqual(filaNaSemana(e.of, '2027-01-11', '2027-01-17'), { conferir: 0, fora: 0, n: 0 }, 'outra semana não é afetada');
   // Planejado que já reserva: "é a ida ao mercado, com outro valor?" pesa só o que passa do reservado.
   const ida = { id: 'p1', src: 'manga', ref: '2027-01-19', name: 'Ida ao mercado', d: '2027-01-19', v: 400, g: 'mercado' };
   const p = roda(base({ plan: [ida] }), [L('2027-01-19', 470, 'MERCADO EXEMPLO LTDA')]).estado;
-  assert.deepEqual(tres(filaNaSemana(p.of, '2027-01-18', '2027-01-24', p.plan)), { conferir: 70, fora: 0, n: 1 });
+  assert.deepEqual(filaNaSemana(p.of, '2027-01-18', '2027-01-24', p.plan), { conferir: 70, fora: 0, n: 1 });
 });
 
 test('OF D7, semana fechada: o que mexeria numa semana já fechada vai para a fila, não entra sozinho', () => {
@@ -480,14 +479,14 @@ test('OF limite de frequência: uma busca a cada 30 minutos; sem data de início
   assert.equal(podeBuscar({ ini: '2027-01-01', bus: t + 99999 }, t), true, 'relógio que andou para trás não trava a busca para sempre');
 });
 
-/* ---------- desfazer, observar, o que a tela lê ---------- */
+/* ---------- desfazer, o que a tela lê ---------- */
 
 test('OF desfazer: cada coisa que entrou sozinha volta atrás e vai para a fila, sem entrar de novo sozinha', () => {
   const e0 = base({ entries: [{ id: 'm1', d: '2027-01-16', v: 50, g: 'comida', n: 'Almoço', t: 'out' }], plan: [{ id: 'p1', src: 'manga', ref: '2027-01-16', name: 'Ida ao mercado', d: '2027-01-16', v: 400, g: 'mercado' }] });
   const rows = [L('2027-01-10', 84.9, 'MERCADO EXEMPLO'), L('2027-01-16', 50, 'RESTAURANTE'), L('2027-01-05', 1260, 'ALUGUEL IMOBILIARIA'), L('2027-01-15', 400, 'MERCADO EXEMPLO'), L('2027-01-28', 3, 'RENDIMENTO', { dir: 'in', op: 'RENDIMENTO_APLIC_FINANCEIRA' })];
   const e = roda(e0, rows).estado;
-  assert.deepEqual(entrouDesde(e, 0).map((x) => x.tipo).sort(), ['casa', 'entra', 'entra', 'fixa', 'nao']);
-  assert.deepEqual(entrouDesde(e, 5000), [], 'nada novo desde a última visita');
+  assert.deepEqual(entrouDesde(e).map((x) => x.tipo).sort(), ['casa', 'entra', 'entra', 'fixa', 'nao']);
+  assert.deepEqual(entrouDesde(e, '2027-01-15').map((x) => x.d), ['2027-01-28', '2027-01-16', '2027-01-15'], 'do dia pedido em diante, do mais novo para o mais antigo');
   let d = e;
   for (const r of rows) { d = desfazer(d, r.of); assert.ok(d, r.desc); }
   assert.deepEqual(d.entries, e0.entries, 'o lançamento do dono fica, sem a ligação; os outros saem');
@@ -500,19 +499,6 @@ test('OF desfazer: cada coisa que entrou sozinha volta atrás e vai para a fila,
   const comprado = roda(base(), [L('2027-01-13', 239.9, 'PADARIA EXEMPLO', { ref: CARTAO })]).estado, est = L('2027-01-17', 239.9, 'ESTORNO PADARIA', { dir: 'in', ref: CARTAO, op: 'ESTORNO' });
   const volta = desfazer(roda(comprado, [est]).estado, est.of);
   assert.deepEqual(volta.entries.map((x) => [x.d, x.v, x.g]), [['2027-01-13', 239.9, 'mercado']]);
-});
-
-test('OF só observar: nada entra sozinho até o dono aprovar; aprovado, o lote entra e a automação liga', () => {
-  const e0 = base(); e0.of.obs = true;
-  const rows = [L('2027-01-10', 84.9, 'MERCADO EXEMPLO'), L('2027-01-05', 1200, 'ALUGUEL IMOBILIARIA'), L('2027-01-11', 30, 'LOJA SEM REGRA')];
-  const o = roda(e0, rows);
-  assert.equal(o.estado.entries.length, 0); assert.deepEqual(o.estado.fixed, e0.fixed);
-  assert.deepEqual(o.estado.of.fila.map((f) => [f.m, f.a]), [['auto', 'entra'], ['auto', 'fixa'], ['grupo', undefined]]);
-  assert.deepEqual(placar(o.estado.of, '2027-01'), { sozinho: 0, perguntou: 0 });
-  assert.equal(conferirDoc('of', o.estado.of).fora.length, 0);
-  const a = aprovar(o.estado, { today: HOJE, agora: 9 });
-  assert.equal(a.estado.of.obs, false); assert.equal(a.estado.entries.length, 1); assert.equal(a.estado.fixed[0].paid['2027-01'], '2027-01-05');
-  assert.deepEqual(a.estado.of.fila.map((f) => f.m), ['grupo']); assert.deepEqual(placar(a.estado.of, '2027-01'), { sozinho: 2, perguntou: 1 });
 });
 
 test('OF pergunta: a sugestão é recalculada com o que o app sabe agora; item que não existe devolve null', () => {

@@ -240,7 +240,6 @@ label.field .inp { font-weight: 400; }
 .check.on, .check-row[aria-checked="true"] .check { background: var(--accent); border-color: var(--accent); }
 .check-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 4px 0; }
 .check-row .check::after { content: none; }
-.flabel { font: 500 14px/1.3 var(--body); color: var(--muted); }
 
 /* ---------- listas ---------- */
 .li { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 2px; min-height: 52px; border-bottom: 1px solid var(--border); }
@@ -343,23 +342,8 @@ body.out #main { max-width: 720px; }
 .tag.bk { display: inline-flex; align-items: center; gap: 4px; vertical-align: -3px; }
 .tag.bk svg { width: 12px; height: 12px; flex: none; }
 .tag.wn { background: var(--warn-soft); color: var(--text); }
-.of-sum { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; text-align: left; font-size: 14px; line-height: 1.45; color: var(--text); }
-.of-sum:disabled { cursor: default; }
-.of-seta { display: grid; flex: none; color: var(--muted); }
-.of-seta svg { width: 20px; height: 20px; }
-.of-sum[aria-expanded="true"] .of-seta { transform: rotate(90deg); }
-#of-lista { display: flex; flex-direction: column; gap: 12px; }
-.ofi { width: 26px; height: 26px; display: grid; place-items: center; flex: none; color: var(--muted); }
-.ofi svg { width: 18px; height: 18px; }
-.of-q { font: 500 19px/1.3 var(--display); overflow-wrap: anywhere; }
-/* O enunciado recebe o foco quando a pergunta não tem sugestão (para o leitor de tela e para o Tab seguir dali), mas não
-   é controle: sem anel, que faria parecer um campo ou uma escolha já feita. */
-.of-q:focus { outline: none; }
 .of-con .li-t { padding: 4px 0; gap: 4px; }
-.of-l { display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45; }
-.of-l span { display: flex; align-items: baseline; gap: 6px; }
 #sheet .m-foot .btn.block { white-space: normal; line-height: 1.25; text-align: center; }
-.imp .of-dias { grid-column: 2 / 4; }
 
 /* ================= visual calmo: Semana, as telas de dentro dela e Lançar (DESIGN.md, seção 15) ================= */
 #main.calmo { max-width: 560px; padding-left: 20px; padding-right: 20px; padding-bottom: calc(112px + var(--safe-bottom)); gap: 20px; }
@@ -574,3 +558,32 @@ span.when { display: flex; align-items: center; }
 .field1 + .ferr { margin-top: 8px; }
 .primeiro #main.calmo { padding-bottom: 20px; }
 .calmo .ferr { scroll-margin-bottom: calc(96px + var(--safe-bottom)); }
+
+/* ---------- Do banco (ordem C5) ---------- */
+.rows button.ln { width: 100%; padding: 6px 0; }
+.rows .num.in { color: var(--ok-ink); }
+.tagq { display: inline-block; font-size: 13px; font-weight: 500; line-height: 1; padding: 4px 8px; margin-top: 2px; border-radius: 99px; background: var(--surface-2); color: var(--text); white-space: nowrap; }
+.card.linhas > .small:first-child, .card.linhas > .okline { padding: 10px 0 4px; }
+.card.linhas > .okline { font-size: 16px; }
+.cnt { font: 500 14px/1 var(--display); color: var(--muted); }
+.rows .pn button { min-height: 44px; }
+.rows .pn .pq { margin-bottom: 10px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.rows .pn .acts { margin-bottom: 12px; }
+.rows .pn .acts .btn { padding: 8px 16px; white-space: normal; text-align: center; line-height: 1.25; max-width: 100%; }
+.rows .pn .chip { width: auto; justify-content: center; padding: 6px 16px; border-radius: 99px; font-size: 15px; color: var(--text); text-align: center; }
+.rows .pn .chip::after { content: none; }
+.rows .pn .chip.line2 { background: transparent; box-shadow: inset 0 0 0 1.5px var(--field-bd); }
+.rows .pn .chip.on { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+.pn-dia { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; margin-top: 12px; }
+.rows .pn .pn-dia .small { margin-top: 0; }
+.stp { display: inline-flex; align-items: center; background: var(--surface-2); border-radius: 99px; }
+.stp b { min-width: 104px; padding: 0 6px; font-weight: 500; font-size: 15px; text-align: center; }
+.rows .stp .ico { width: 44px; height: 44px; margin: 0; padding: 0; justify-content: center; border-radius: 50%; color: var(--text); }
+.rows .stp .ico:disabled { opacity: .35; }
+.morebtn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; margin: 8px 0; border-radius: 99px; background: var(--surface-2); font-weight: 600; font-size: 15px; }
+.doneline { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; padding: 4px 6px 4px 16px; border-radius: 14px; background: var(--accent-soft); font-size: 15px; line-height: 1.4; }
+.doneline span { padding: 6px 0; overflow-wrap: anywhere; }
+.rows .doneline button { flex: none; width: auto; min-height: 44px; padding: 0 12px; font-weight: 600; color: var(--ok-ink); text-decoration: underline; text-underline-offset: 3px; }
+.banner.aviso { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.banner.aviso .link { flex: none; min-height: 44px; padding: 0 6px; }
+.card.pede.quieto { background: transparent; box-shadow: none; border: 1.5px dashed var(--field-bd); }

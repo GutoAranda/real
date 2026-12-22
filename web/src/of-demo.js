@@ -36,7 +36,7 @@ export function estadoInicial() {
       { id: 'm2', d: '2027-01-14', v: 50, g: 'comida', n: 'Almoço (dinheiro)', t: 'out' },
       { id: 'm3', d: '2027-02-03', v: 38.5, g: 'comida', n: 'Jantar', t: 'out' },
     ],
-    of: { ini: '2027-01-01', obs: false, cur: {}, fila: [], visto: {}, esp: {}, rend: {}, nao: {}, plc: {} },
+    of: { ini: '2027-01-01', cur: {}, fila: [], visto: {}, esp: {}, rend: {}, nao: {}, plc: {} },
   };
 }
 
