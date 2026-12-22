@@ -365,3 +365,69 @@ test('OF-C17 observações da segurança: origem só https (ou localhost); sem d
   assert.deepEqual((await (await pedir(w, 'estado', {})).json()).falta, ['PLUGGY_CLIENT_ID']);
   assert.deepEqual(Object.keys(await (await pedir(w, 'estado', {}, { token: T_OUTRO })).json()).sort(), ['erro', 'msg']);
 });
+
+/* ---------- OF-C18: os casos da revisão de segurança num lugar só (escritos pelo back-end; tabela NÃO validada pelo Léo) ---------- */
+
+const NAO_PODE_SAIR = [SEGREDO, CHAVE, '99999999-9999-4999-8999-999999999999', T_DONO, T_OUTRO, 'dono@exemplo.test', CPF_TITULAR, '12345678909', NOME_TITULAR, 'Titular', '98765', '0001/', 'xxxx4242', '4242', '20000', '1500.55', '4321.09',
+  'Categoria Paga', 'Loja Paga', '12345678000190', 'NSU777', ITEM, CONTA, CARTAO, 'anon-ficticia', 'texto da Pluggy', 'invalid JWT'];
+const limpoDe = (texto, onde) => { for (const p of NAO_PODE_SAIR) assert.ok(!texto.includes(p), `${onde} traz "${p}"`); };
+
+test('OF-C18 matriz da porta: 10 pedidos, a resposta de cada um e quantas chamadas chegam à Pluggy', async () => {
+  const cru = (w, { metodo = 'POST', token = T_DONO, rota = 'estado', corpo = '{}' } = {}) => w.atender(new Request(`${SB}/functions/v1/pluggy/${rota}`, { method: metodo, headers: token ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } : {}, ...(metodo === 'POST' ? { body: corpo } : {}) }));
+  const MATRIZ = [
+    // nº, pedido, ambiente, HTTP esperado, código esperado, chamadas à Pluggy
+    [1, { token: '' }, {}, 401, 'sem_sessao', 0],
+    [2, { token: 'curto' }, {}, 401, 'sem_sessao', 0],
+    [3, { token: 'sessao-ficticia-que-nao-existe-0009' }, {}, 401, 'sem_sessao', 0],
+    [4, { token: T_OUTRO, rota: 'lancamentos', corpo: JSON.stringify(LANC) }, {}, 403, 'nao_e_o_dono', 0],
+    [5, { metodo: 'GET' }, {}, 405, 'metodo', 0],
+    [6, { metodo: 'OPTIONS', token: '' }, {}, 204, '', 0],
+    [7, { rota: 'saldo' }, {}, 404, 'rota', 0],
+    [8, { rota: 'lancamentos', corpo: JSON.stringify({ ...LANC, itemId: ITEM2, url: 'https://outro.exemplo.test' }) }, {}, 400, 'pedido_invalido', 0],
+    [9, {}, { REAL_DONO_ID: '' }, 503, 'nao_configurado', 0],
+    [10, {}, {}, 200, '', 3],
+  ];
+  for (const [n, pedido, env, http, cod, pluggy] of MATRIZ) {
+    const w = mundo({ env }), r = await cru(w, pedido), t = await r.text();
+    assert.equal(r.status, http, `pedido ${n}: HTTP`);
+    if (http !== 204) assert.equal(JSON.parse(t).erro || '', cod, `pedido ${n}: código`); else assert.equal(t, '', `pedido ${n}: sem corpo`);
+    assert.equal(w.chamadas.filter((c) => !c.includes('SB/')).length, pluggy, `pedido ${n}: chamadas à Pluggy (${w.chamadas.join(' | ')})`);
+    limpoDe(t + w.linhas.join('\n'), `pedido ${n}`);
+    if (http >= 400) assert.deepEqual(Object.keys(JSON.parse(t)).sort(), ['erro', 'msg'], `pedido ${n}: a recusa traz só código e frase`);
+  }
+  // Quem não é o dono recebe a MESMA resposta com o servidor inteiro, pela metade ou sem configuração: não descobre o que falta nem que rota existe.
+  const vistas = new Set();
+  for (const env of [{}, { API_KEY_PLUGGY: '' }, { PLUGGY_ITEM_IDS: 'x' }, { REAL_ORIGEM: '' }]) for (const rota of ['estado', 'lancamentos', 'saldo']) vistas.add(await (await cru(mundo({ env }), { token: T_OUTRO, rota })).text());
+  assert.equal(vistas.size, 1);
+});
+
+test('OF-C18 cinco casos de vazamento: o que a Pluggy e o Supabase sabem e não pode aparecer na resposta nem no registro', async () => {
+  const tudo = async (w, rota, corpo) => { const r = await pedir(w, rota, corpo); return (await r.text()) + '\n' + w.linhas.join('\n'); };
+  // 1. busca completa, com conta, cartão e lançamentos cheios de dado a mais
+  limpoDe(await tudo(mundo(), 'lancamentos', LANC), 'caso 1 (busca)');
+  // 2. estado das conexões (a Pluggy devolve o CPF do titular em `parameter` e o número da conta)
+  limpoDe(await tudo(mundo(), 'estado', {}), 'caso 2 (estado)');
+  // 3. a Pluggy responde erro com texto e com eco da chave
+  for (const status of [400, 401, 403, 404, 429, 500]) {
+    const w = mundo({ dados: (u, json) => json(status, { code: status, message: `texto da Pluggy ${SEGREDO} ${CHAVE}`, details: { cpf: CPF_TITULAR } }) });
+    limpoDe(await tudo(w, 'lancamentos', LANC), `caso 3 (erro ${status} da Pluggy)`);
+  }
+  // 4. o login na Pluggy falha devolvendo o que recebeu
+  limpoDe(await tudo(mundo({ auth: (json) => json(401, { message: `Client keys are invalid: ${SEGREDO}`, clientId: '99999999-9999-4999-8999-999999999999' }) }), 'estado', {}), 'caso 4 (login recusado)');
+  // 5. a rede cai com uma exceção que carrega o endereço e a chave
+  const w5 = mundo({ rede: (u, opts, json) => { if (u.origin === SB) return json(200, { id: DONO, email: 'dono@exemplo.test' }); throw new Error(`falha ao chamar ${u.href} com ${SEGREDO} ${opts.headers?.['X-API-KEY'] || ''}`); } });
+  const t5 = await tudo(w5, 'lancamentos', LANC); limpoDe(t5, 'caso 5 (exceção da rede)'); assert.ok(!t5.includes('pluggy.exemplo.test'), 'nem o endereço chamado');
+});
+
+test('OF-C18 transação com dados a mais: do lançamento saem só os dez campos do contrato', async () => {
+  const cheia = tx(7, { description: 'PIX ENVIADO BELTRANO DE TAL 987.654.321-00', descriptionRaw: 'bruto com conta 0001/98765-4', amountInAccountCurrency: -17, balance: 4321.09, category: 'Categoria Paga', categoryId: '05000000',
+    paymentData: { payer: { name: NOME_TITULAR, documentNumber: { type: 'CPF', value: CPF_TITULAR }, accountNumber: '98765-4', branchNumber: '0001', routingNumber: '001' }, receiver: { name: 'Beltrano de Tal', documentNumber: { type: 'CPF', value: '987.654.321-00' }, accountNumber: '11111-1' }, paymentMethod: 'PIX', referenceNumber: 'E123', reason: 'texto livre' },
+    creditCardMetadata: { cardNumber: 'xxxx4242', billId: 'fatura-ficticia', totalInstallments: 3, installmentNumber: 1, payeeMCC: 5411 }, merchant: { name: 'Loja Paga', businessName: 'Loja Paga LTDA', cnpj: '12345678000190', cnae: '4711' },
+    acquirerData: { nsu: 'NSU777' }, operationType: 'PIX', providerId: 'id-do-banco', __proto__: { herdado: 1 }, extra: { qualquer: 'coisa' } });
+  const j = await (await pedir(mundo({ txs: { [CONTA]: [cheia], [CARTAO]: [] } }), 'lancamentos', LANC)).json();
+  const it = j.contas.flatMap((c) => c.itens)[0];
+  assert.deepEqual(Object.keys(it).sort(), ['amb', 'd', 'desc', 'id', 'meu', 'op', 'parc', 'st', 't', 'v']);
+  assert.deepEqual([it.d, it.v, it.t, it.op, it.parc], ['2026-12-10', 17, 'out', 'PIX', { n: 1, de: 3 }]);
+  assert.equal(it.desc, 'PIX ENVIADO BELTRANO DE TAL ***.***.***-**', 'o nome que o banco escreveu fica; o CPF sai');
+  const t = JSON.stringify(j); limpoDe(t, 'a resposta'); for (const p of ['Beltrano de Tal', '987', '11111-1', 'E123', 'texto livre', 'fatura-ficticia', '5411', '4711', 'herdado', 'qualquer', 'bruto']) assert.ok(!t.includes(p), `a resposta traz "${p}"`);
+});
