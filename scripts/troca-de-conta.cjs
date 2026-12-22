@@ -338,10 +338,14 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   await aba4.goto(`http://localhost:${PORT}/`); await aba4.waitForSelector('#side .brand'); await sleep(800);
   semRede = true;
   await aba4.click('#side [data-a=add]'); await aba4.fill('#e-v', '97'); await aba4.click('form[data-f=entry] button[type=submit]'); await sleep(1200);
+  // R5-04a (achado do Léo): no uso real a aba do botão SEMPRE recebe o evento de foco antes do toque em Sair. Antes ela
+  // regravava a cópia do aparelho sem a pendência da outra e saía sem aviso; agora adota a fila da outra aba (real:pend:*).
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await sleep(1500);
   await noMes(); await page.click('[data-a=logout]'); await page.waitForSelector('#sheet .modal');
-  assert.match(await page.textContent('#sheet [role=alert]'), /^Há uma alteração em outra aba do Real que ainda não foi para a conta\./, '18c: aba dormindo, o aviso vem da cópia do aparelho');
+  assert.match(await page.textContent('#sheet [role=alert]'), /^Há (uma alteração|alterações, nesta aba e em outra aba do Real,) que ainda não (foi|foram) para a conta\./, '18c: aba dormindo e aba do botão de volta ao foco: o aviso aparece (a pendência foi adotada)');
   await page.click('[data-a=logoutgo]'); await page.waitForSelector('#lg-e'); await aba4.waitForSelector('#lg-e'); await sleep(800);
   assert.equal(await copia(), null, '18c: "Sair mesmo assim": nenhuma cópia fica no aparelho');
+  assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('real:pend:'))), [], '18c: nem a fila de aba nenhuma');
   assert.deepEqual(errs4, [], 'sem erro de página na aba 4'); await aba4.close();
   semRede = false; await sleep(600); await entrar(page, 'b@exemplo.test'); await sleep(1500);
   assert.deepEqual(valores('u-b'), [...antes18, 96].sort((a, b) => a - b), '18c: o 97 se perdeu, como o aviso disse; o 96 segue na conta');
