@@ -3,7 +3,7 @@
 import { supabase } from './supabase.js';
 import {
   dkey, pkey, addDays, mkey, r2, addMonths, monthsBetween, money, DEFAULT_GROUPS, isDate, isYm, monthDocId, MAX_MONEY, fixedIn, installmentNo, installmentLeft,
-  goalMonthly, monthPlan, weekInfo, closeWeek, reopenWeek, monthPace, reconcile, pending, marketEstimate, holds, weekStart, payFixed, stampDoc, mergeDoc, sameDoc,
+  goalMonthly, monthPlan, weekInfo, closeWeek, reopenWeek, monthPace, reconcile, pending, paidHint, marketEstimate, holds, weekStart, payFixed, stampDoc, mergeDoc, sameDoc,
   weekDues, dueDate, installmentPurchase, installmentProblem, purchasePair, purchaseLocked, editPurchase, moneyField, parseIntIn, parseDay, parseTimes,
   dateRange, ymInRange, fileProblem, goalEta, goalDeposit,
 } from './logic.js';
@@ -56,6 +56,7 @@ const dateMsg = (far) => `Informe uma data entre ${dMin().slice(0, 4)} e ${dMax(
 /* ---------- estado ---------- */
 const DEMO = new URLSearchParams(location.search).has('demo');
 const DEMO_EMPTY = new URLSearchParams(location.search).get('demo') === 'vazio'; // ?demo=vazio: demonstração de primeiro uso, sem nada cadastrado
+const DEMO_PAID = DEMO && new URLSearchParams(location.search).has('pago'); // ?demo&pago: o Manga simulado traz uma ida já comprada, com o valor pago
 const DEMO_SLOW = DEMO && new URLSearchParams(location.search).has('lento'); // ?demo&lento: o Aranda simulado demora a responder (para conferir os botões travados)
 const LS = 'real:v1';
 const newCfg = () => ({ income: [], ws: 1, groups: clone(DEFAULT_GROUPS), rules: {}, market: 0 });
@@ -365,7 +366,7 @@ function vSemana() {
     <div class="hbar" role="img" aria-label="Gasto ${brl(w.spent)}, reservado ${brl(w.reserved)}, de ${brl(total)}">${w.spent > 0 ? `<i class="sp" style="width:${pct((w.spent / base) * 100)}%"></i>` : ''}${w.reserved > 0 ? `<i class="rs" style="width:${pct((w.reserved / base) * 100)}%"></i>` : ''}</div>
     <div class="trio ${trio.some((x) => x.length > 9) ? 'tight' : ''} ${trio.some((x) => x.length > 11) ? 'rows' : ''}"><div><span>Valor da semana</span><b>${trio[0]}</b></div><div><span><i class="lg sp"></i>Gasto</span><b>${trio[1]}</b></div><div><span><i class="lg rs"></i>Reservado</span><b>${trio[2]}</b></div></div></section>
   ${closeBlock(w, t, cur)}
-  ${pend.length ? `<div class="stack tight">${pend.map((p) => `<div class="banner warn"><span>${srcTag(p)} <b>${esc(p.name)}</b> · ${brl(p.v)}<br>${p.gone ? 'Não está mais no Aranda.' : p.done ? `Feito${p.src === 'manga' ? ' no Manga' : p.src === 'aranda' ? ' no Aranda' : ''}.` : `Era para ${relDate(p.d)}.`} Quanto custou?</span><span class="acts"><button class="btn sm ghost" data-a="pskip" data-id="${esc(p.id)}">Não gastei</button><button class="btn sm" data-a="pdone" data-id="${esc(p.id)}">Lançar</button></span></div>`).join('')}</div>` : ''}
+  ${pend.length ? `<div class="stack tight">${pend.map((p) => `<div class="banner warn"><span>${srcTag(p)} <b>${esc(p.name)}</b> · ${brl(p.v)}<br>${p.gone ? 'Não está mais no Aranda.' : p.done ? `Feito${p.src === 'manga' ? ' no Manga' : p.src === 'aranda' ? ' no Aranda' : ''}.` : `Era para ${relDate(p.d)}.`} ${paidHint(p) ? `Lá consta ${brl(paidHint(p))}. Confira e lance.` : 'Quanto custou?'}</span><span class="acts"><button class="btn sm ghost" data-a="pskip" data-id="${esc(p.id)}">Não gastei</button><button class="btn sm" data-a="pdone" data-id="${esc(p.id)}">Lançar</button></span></div>`).join('')}</div>` : ''}
   ${dues.length ? `<section class="card"><div class="card-title"><h2>Vence nesta semana</h2><span class="val">${brl(dues.reduce((a, f) => a + f.v, 0))}</span></div><p class="lead">Marque o que já pagou. Para não esquecer, crie a tarefa de pagar na Rotina do Aranda.</p><div class="list">${dues.map(dueRow).join('')}</div></section>` : ''}
   </div><div class="stack">
   <section class="card"><h2>Gasto por dia</h2><div class="days">${w.days.map((d) => `<div class="${d === t ? 'td' : ''}"><small>${w.byDay[d] ? nfmt(w.byDay[d]) : ''}</small><div class="col"><i style="height:${pct((w.byDay[d] / maxDay) * 100)}%"></i></div><span>${WD[pkey(d).getDay()]}</span></div>`).join('')}</div></section>
@@ -577,7 +578,8 @@ function drawEntry(focus = '') {
   sheet({ title: e.id ? (lock ? 'Editar compra parcelada' : 'Editar lançamento') : e.pid ? 'Quanto custou?' : 'Lançar', form: 'entry', focus, body: `
     ${e.pid || lock ? '' : `<div class="seg" role="radiogroup" aria-label="Tipo"><button type="button" class="${e.t !== 'in' ? 'on' : ''}" data-a="etype" data-t="out" role="radio" aria-checked="${e.t !== 'in'}">Gasto</button><button type="button" class="${e.t === 'in' ? 'on' : ''}" data-a="etype" data-t="in" role="radio" aria-checked="${e.t === 'in'}">Entrada extra</button></div>`}
     ${lock ? '<div class="banner" id="e-lock">Compra parcelada: o valor e a data ficam travados, porque as parcelas em Fixas dependem deles. Aqui dá para mudar a anotação e o grupo. Para mudar o resto, apague a compra e lance de novo.</div>' : ''}
-    <label class="field">${canParc && e.parc ? 'Valor total da compra' : lock ? 'Valor da 1ª parcela' : 'Valor'}<input class="inp amt" id="e-v" inputmode="decimal" placeholder="0,00" value="${inVal(e.v)}" autocomplete="off" ${lock ? 'readonly aria-describedby="e-lock"' : ''}></label>
+    <label class="field">${canParc && e.parc ? 'Valor total da compra' : lock ? 'Valor da 1ª parcela' : 'Valor'}<input class="inp amt" id="e-v" inputmode="decimal" placeholder="0,00" value="${inVal(e.v)}" autocomplete="off" ${lock ? 'readonly aria-describedby="e-lock"' : e.sp ? 'aria-describedby="e-sp"' : ''}></label>
+    ${e.sp ? `<p class="small muted" id="e-sp">Valor informado no Manga: ${brl(e.sp)}. Confira com a nota antes de salvar.</p>` : ''}
     ${e.t === 'in' ? '<p class="small muted">Dinheiro fora da renda do mês (um reembolso, uma venda). Soma ao valor da semana.</p>' : gChips(e.g)}
     <div class="grid2"><label class="field">Data<input class="inp" id="e-d" type="date" ${dAttr()} value="${esc(e.d)}" ${lock ? 'readonly aria-describedby="e-lock"' : ''}></label><label class="field">${canParc && e.parc ? 'O que é' : 'Anotação'}<input class="inp" id="e-n" value="${esc(e.n)}" maxlength="80" placeholder="${canParc && e.parc ? 'ex.: geladeira' : 'opcional'}"></label></div>
     ${canParc ? `${checkRow('eparc', e.parc, 'Parcelar a compra')}${e.parc ? `<label class="field">Número de parcelas<input class="inp" id="e-q" type="number" inputmode="numeric" min="2" max="420" value="${int(e.q) || ''}"></label><p class="small muted" id="e-ph">${parcHint(e.v, e.q, e.d)}</p>` : ''}` : ''}`,
@@ -863,7 +865,7 @@ const ACT = {
     toast(p.src === 'livre' ? 'Planejado apagado.' : 'Custo retirado.', undo(() => { if (manga) delete p.skip; else putBack(S.plan.items, r); save('plan'); }));
   },
   // "Feito" só abre a folha do valor: a tarefa do Aranda é concluída quando o lançamento é salvo (commitEntry).
-  pdone: (d) => { const p = planOf(d.id); if (p) openEntry({ v: p.spent > 0 ? p.spent : p.v, g: p.g, n: p.name, d: p.d > today() ? today() : p.d, pid: p.id, plan: p.src }); },
+  pdone: (d) => { const p = planOf(d.id); if (p) openEntry({ v: paidHint(p) || p.v, sp: paidHint(p), g: p.g, n: p.name, d: p.d > today() ? today() : p.d, pid: p.id, plan: p.src }); },
   pskip: (d) => { const p = planOf(d.id); if (!p) return; p.skip = true; save('plan'); if (p.src === 'aranda' && !p.done && !p.gone) finishTodo(p.ref); render(); toast('Certo: nada foi lançado.'); },
   newfixed: () => openFixed(), editfixed: (d) => openFixed(clone(fixedById(d.id))),
   fkind: (d) => { if (fixedLocked(SH.f)) return; readFixed(); SH.f.kind = d.k; if (d.k === 'parcela' && !SH.f.first) SH.f.first = mkey(today()); drawFixed(); },
@@ -1001,7 +1003,8 @@ function buildDemo() {
   es.forEach((e) => month(mkey(e.d)).entries.push(e));
   S.ext.todos = [{ id: 1, date: addDays(t, 1), text: 'Cinema com a turma', done: false }, { id: 2, date: addDays(t, 2), text: 'Cortar o cabelo', done: false }, { id: 3, date: addDays(t, 9), text: 'Presente de aniversário', done: false }, { id: 4, date: t, text: 'Levar o carro na revisão', done: false }, { id: 5, date: addDays(t, 3), text: 'Ligar para o dentista', done: false }];
   S.ext.shop = [{ when: addDays(t, 3), done: false }, { when: addDays(t, 3), done: false }, { when: addDays(t, 3), done: true }, { when: addDays(t, 10), done: false }];
-  S.plan.items = [{ id: 'p1', src: 'aranda', ref: 1, name: '', d: t, v: 70, g: 'lazer' }, { id: 'p2', src: 'aranda', ref: 2, name: '', d: t, v: 55, g: 'compras' }, { id: 'p3', src: 'aranda', ref: 3, name: '', d: t, v: 150, g: 'compras' }];
+  if (DEMO_PAID) S.ext.shop.push({ when: t, done: true, spent: 148.9 }, { when: t, done: true, spent: 37.45 }); // ida de hoje, já comprada, com o valor pago em dois itens
+  S.plan.items = [...(DEMO_PAID ? [{ id: 'p0', src: 'manga', ref: t, name: 'Ida ao mercado', d: t, v: 260, g: 'mercado', n: 2 }] : []), { id: 'p1', src: 'aranda', ref: 1, name: '', d: t, v: 70, g: 'lazer' }, { id: 'p2', src: 'aranda', ref: 2, name: '', d: t, v: 55, g: 'compras' }, { id: 'p3', src: 'aranda', ref: 3, name: '', d: t, v: 150, g: 'compras' }];
   applyExt();
 }
 

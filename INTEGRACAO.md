@@ -3,6 +3,9 @@
 Os três apps usam a **mesma conta** e o **mesmo projeto Supabase**. Este arquivo diz, linha por linha, o que cada um
 lê e escreve nos dados do outro, o que cada um guarda no aparelho e o que ainda não foi conferido na conta de verdade.
 
+O resumo (quem lê e quem escreve o quê) está também no README.md, seção "Contrato entre os três apps"; os dois
+mudam juntos.
+
 Regra geral: cada app é dono dos próprios dados. Tocar no dado do vizinho só pelo que está escrito aqui. Mudou o
 código de um lado? Muda este arquivo no mesmo commit.
 
@@ -50,7 +53,8 @@ O Real **nunca** apaga tarefa, nunca muda texto ou data de tarefa existente e n�
 | M1 | **Lê** a lista de compras, ao entrar e sempre que o app volta para a frente | `data.items[]`: usa só `when`, `done` e `spent` | `web/src/app.js`, `loadExt` |
 | M2 | Joga fora o resto antes de guardar: nome do item, quantidade e categoria **não ficam** na memória nem no aparelho | fica `{ when, done, spent? }` | `web/src/app.js`, `shopItem` e `cleanExt` |
 | M3 | Cada data com item por comprar vira uma "ida ao mercado" reservada na semana, com valor estimado | nada é escrito no Manga | `web/src/logic.js`, `reconcile` e `marketEstimate` |
-| M4 | Quando os itens de uma data trazem `spent`, a soma aparece como sugestão em "Quanto custou?" | soma de `spent` por `when` | `web/src/logic.js`, `reconcile` (campo `spent` do planejado); `web/src/app.js`, ação `pdone` |
+| M4 | Quando os itens de uma data trazem `spent`, a soma aparece no aviso da Semana ("Lá consta R$ ...") e como valor já preenchido em "Quanto custou?", com a origem escrita embaixo do campo. Nada é lançado sozinho | soma de `spent` por `when`; soma zero não vira sugestão | `web/src/logic.js`, `reconcile` (campo `spent` do planejado) e `paidHint`; `web/src/app.js`, ação `pdone` e `drawEntry` |
+| M5 | `spent` corrigido no Manga: vale o valor novo. Apagado com a ida ainda na lista: a sugestão sai. Data fora da lista: a última sugestão fica. Ida já lançada ou "não gastei": não muda mais | nada é escrito no Manga | `web/src/logic.js`, `reconcile`; regra travada em `web/src/logic.test.js` |
 
 O Real **não escreve nada** no Manga.
 

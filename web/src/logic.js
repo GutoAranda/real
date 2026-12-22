@@ -430,7 +430,8 @@ export function monthPace(ctx, ym, today) {
  * todos: tarefas do Aranda [{ id, date, text, done }] ou null se não deu para ler.
  * shop: itens da lista de compras do Manga [{ when, done, spent? }] ou null. est: valor estimado de uma ida ao mercado.
  * `spent` (quanto custou, em reais; o Manga passa a gravar no item comprado) é somado por data e vai para o planejado
- * como `spent`, para a tela já sugerir o valor pago em "Quanto custou?". Sem `spent`, nada muda.
+ * como `spent`, para a tela já sugerir o valor pago em "Quanto custou?". Sem `spent`, nada muda. Se a ida continua na
+ * lista e nenhum item traz mais `spent`, a sugestão sai; se a data some da lista (lista limpa), a última sugestão fica.
  */
 export function reconcile(items, { todos, shop, today, est = 0, newId }) {
   let changed = false;
@@ -460,7 +461,10 @@ export function reconcile(items, { todos, shop, today, est = 0, newId }) {
       if (p.src !== 'manga' || p.entry || p.skip) continue;
       const t = trips.get(p.ref);
       if (!t) set(p, { done: true });
-      else set(p, { n: t.n, done: t.open === 0, d: t.open && p.ref < today ? today : p.ref, ...(t.spent != null ? { spent: Math.min(t.spent, MAX_MONEY) } : {}) });
+      else {
+        set(p, { n: t.n, done: t.open === 0, d: t.open && p.ref < today ? today : p.ref, ...(t.spent != null ? { spent: Math.min(t.spent, MAX_MONEY) } : {}) });
+        if (t.spent == null && 'spent' in p) { delete p.spent; changed = true; } // o valor foi apagado no Manga: a sugestão antiga não fica valendo
+      }
     }
     for (const [when, t] of trips) {
       if (!t.open || out.some((p) => p.src === 'manga' && p.ref === when)) continue;
@@ -472,6 +476,9 @@ export function reconcile(items, { todos, shop, today, est = 0, newId }) {
 }
 
 /** Planejados que pedem uma decisão: feitos ou sumidos no outro app, ou com a data já passada. */
+/** Valor pago que o Manga informou para uma ida ao mercado ainda não lançada; 0 quando não há o que sugerir. */
+export const paidHint = (p) => (p && p.src === 'manga' && !p.entry && !p.skip && typeof p.spent === 'number' && Number.isFinite(p.spent) && p.spent > 0 ? r2(p.spent) : 0);
+
 export const pending = (items, today) => items.filter((p) => !p.entry && !p.skip && (p.done || p.gone || p.d < today));
 
 /** Valor típico de uma ida ao mercado: mediana das últimas idas lançadas; sem histórico, o valor informado. */

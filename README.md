@@ -40,12 +40,61 @@ com o **Supabase** (mesmo projeto e mesma conta do Aranda e do Manga), na tabela
   planejado acompanha; concluída lá, o Real pede o valor real. "Feito" e "Não gastei" aqui concluem a tarefa lá,
   mas só depois de salvar: abrir a folha e desistir não mexe na rotina.
 - **Manga**: cada data da lista de compras (documento `shop` em `manga_docs`) vira uma **ida ao mercado** com valor
-  estimado (a mediana das suas últimas idas, ou o valor típico que você informar). Só leitura.
+  estimado (a mediana das suas últimas idas, ou o valor típico que você informar). Quando o Manga informa quanto
+  custou a compra (campo `spent` do item), o Real mostra esse valor no aviso da Semana ("Lá consta R$ ...") e já
+  abre "Quanto custou?" com ele preenchido, dizendo de onde veio. Nada é lançado sozinho: você confere e salva.
+  Só leitura.
 
-O Real não altera nada no Manga; no Aranda, só cria e conclui tarefas.
+## Contrato entre os três apps
 
-O contrato completo entre os três apps (o que cada um lê e escreve, o que fica no aparelho e o que ainda não foi
-conferido na conta de verdade) está em [INTEGRACAO.md](INTEGRACAO.md).
+Real, Aranda e Manga usam a mesma conta e o mesmo projeto Supabase. Cada app é dono dos próprios dados; no dado do
+vizinho, só o que está nas tabelas abaixo. Mudou o código de um lado, muda este trecho e o
+[INTEGRACAO.md](INTEGRACAO.md) no mesmo commit. O INTEGRACAO.md traz o detalhe: a função de cada linha, o que fica no
+aparelho e o que ainda não foi conferido na conta de verdade.
+
+**O que roda hoje** (código do Real, branch `manga-valor-pago`):
+
+| Quem | Tabela do vizinho | Lê | Escreve |
+|---|---|---|---|
+| Real | `todos` (Aranda) | `id`, `date`, `text`, `done` das tarefas dos últimos 45 dias | **Cria** linha com `text` (até 200 caracteres), `date` e `done: false`; `id`, `user_id` e `created_at` ficam por conta do banco. **Atualiza só `done` para `true`**, na linha de um `id` que ele conhece |
+| Real | `manga_docs`, documento `shop` (Manga) | de cada item de `data.items[]`, só `when`, `done` e `spent` | nada |
+| Real | `user_settings` (Aranda: `todo_plan`, `todo_recurring`) e as demais tabelas dos dois | nada | nada |
+| Aranda | `real_docs` (Real) | nada, por enquanto | nada |
+| Manga | `real_docs` (Real) | nada, por enquanto | nada |
+
+Em `todos`, o Real **nunca** apaga linha, nunca muda `text` nem `date` de tarefa que já existe, nunca volta `done`
+para `false` e não escreve em `user_id`, `id` nem `created_at`. São três os momentos em que ele escreve:
+
+1. Planejar uma atividade com custo, com "Criar também como tarefa" marcado: cria a tarefa.
+2. Tocar em "+ Tarefa" numa fixa que vence na semana: cria a tarefa "Pagar X".
+3. Salvar o gasto de um planejado, tocar em "Não gastei" ou marcar a fixa como paga: `done: true` na tarefa ligada.
+   Desmarcar o "pago" depois não reabre a tarefa.
+
+**O campo de valor pago do Manga** (`spent`):
+
+- Fica no item comprado de `shop.items[]`. É um número em reais, de 0 a 9.999.999,99. Texto, negativo ou valor fora
+  da faixa é ignorado.
+- O Real soma os `spent` dos itens com a mesma data (`when`). Para informar o total da ida de uma vez, o Manga grava
+  o total em um item e deixa os outros sem o campo.
+- A soma vira sugestão, nunca lançamento. Soma zero não vira sugestão: a folha abre com a estimativa.
+- Corrigido no Manga, vale o valor novo. Apagado no Manga com a ida ainda na lista, a sugestão sai. Se a data some
+  da lista (lista limpa depois da compra), a última sugestão fica até você lançar ou tocar em "Não gastei".
+- Depois de lançada ou marcada como "Não gastei", a ida não muda mais com o que vier do Manga.
+- Do Manga, o Real guarda só `when`, `done` e `spent`. Nome do item, quantidade e categoria não ficam na memória
+  nem no aparelho.
+
+**O combinado para os vizinhos** (ainda não existe no código deles; é a proposta do lado do Real):
+
+| Quem | O quê | Onde |
+|---|---|---|
+| Manga escreve no próprio `shop` | `spent` no item comprado | regras acima |
+| Manga lê `real_docs` | valor reservado para a ida: documento `plan`, item com `src: "manga"` e `ref` igual à data (`when`); `v` é o reservado, `entry` preenchido quer dizer que a compra já foi lançada | só leitura |
+| Aranda lê `real_docs` | custo da tarefa: documento `plan`, item com `src: "aranda"` e `ref` igual ao `id` da tarefa; `v` é o custo, `entry` = lançado, `skip: true` = "não gastei" | só leitura |
+| Aranda lê `real_docs` | tarefa "Pagar X": documento `fixed`, `task["AAAA-MM"]` é o `id` da tarefa, `v` o valor, `paid["AAAA-MM"]` a data do pagamento | só leitura |
+
+Ninguém escreve em `real_docs` além do Real: os documentos levam carimbos de sincronização (`u`, `del`, `fu`) e quem
+gravar sem eles apaga dado ou traz de volta o que foi excluído. Se um vizinho precisar mandar algo para o Real, ele
+grava no documento dele e o Real lê, como no `spent`.
 
 ## Cuidados com os dados
 
@@ -92,6 +141,7 @@ npm test
 Abra com `?demo` no endereço para ver o app com dados fictícios, sem entrar na conta e sem salvar nada.
 `?demo=vazio` mostra o primeiro uso, sem nada cadastrado.
 `?demo&lento` faz o Aranda simulado demorar a responder (para conferir os botões que esperam a rede).
+`?demo&pago` faz o Manga simulado trazer uma ida ao mercado já comprada, com o valor pago (para conferir a sugestão).
 
 Conferência da interface (com o site gerado e servido em outra aba do terminal):
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { purchasePair, purchaseLocked, editPurchase, removePurchase, money, parseMoney, moneyField, parseIntIn, parseDay, parseTimes, installmentProblem, MAX_MONEY, isDate, isYm, monthDocId, weekStart, weekDays, fixedIn, installmentNo, installmentLeft, goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, payFixed, stampDoc, mergeDoc, sameDoc, weekDues, installmentPurchase, installmentValue, closeWeek, reopenWeek } from './logic.js';
+import { paidHint, purchasePair, purchaseLocked, editPurchase, removePurchase, money, parseMoney, moneyField, parseIntIn, parseDay, parseTimes, installmentProblem, MAX_MONEY, isDate, isYm, monthDocId, weekStart, weekDays, fixedIn, installmentNo, installmentLeft, goalMonthly, monthPlan, weekInfo, monthPace, reconcile, pending, marketEstimate, payFixed, stampDoc, mergeDoc, sameDoc, weekDues, installmentPurchase, installmentValue, closeWeek, reopenWeek } from './logic.js';
 import { personTransfer, listRules, removeRule, clearRules, tidyRules, RULE_MAX, parseCsv, parseOfx, parseDate, readDate, classify, ruleKey, prepare, matchFixed, fixOptions, importPlan } from './extrato.js';
 import { exportarTudo, restaurar } from './backup.js';
 
@@ -614,6 +614,40 @@ test('Manga: o valor pago (`spent`) dos itens de uma ida é somado e chega ao pl
   const ida = b.items.find((p) => p.ref === '2026-12-23');
   assert.deepEqual([ida.done, ida.spent, ida.v], [true, 0.3, 260]); // soma em centavos; a estimativa continua guardada
   assert.equal('spent' in b.items.find((p) => p.ref === '2026-12-30'), false); // valor que não é número não entra
+});
+
+test('Manga: valor pago apagado lá sai da sugestão; lista limpa guarda a última; lançado ou "não gastei" não muda mais', () => {
+  let i = 0; const newId = () => `m${++i}`; const dia = '2026-12-23';
+  const base = reconcile([], { todos: null, shop: [{ when: dia, done: false }], today: dia, est: 260, newId }).items;
+  const pago = reconcile(base, { todos: null, shop: [{ when: dia, done: true, spent: 186.35 }], today: dia, est: 260, newId });
+  assert.equal(pago.changed, true); assert.equal(paidHint(pago.items[0]), 186.35);
+  // o mesmo de novo não marca alteração (senão o documento seria regravado a cada leitura)
+  assert.equal(reconcile(pago.items, { todos: null, shop: [{ when: dia, done: true, spent: 186.35 }], today: dia, est: 260, newId }).changed, false);
+  // corrigido no Manga: vale o valor novo; apagado no Manga: a sugestão sai
+  assert.equal(reconcile(pago.items, { todos: null, shop: [{ when: dia, done: true, spent: 190 }], today: dia, est: 260, newId }).items[0].spent, 190);
+  const sem = reconcile(pago.items, { todos: null, shop: [{ when: dia, done: true }], today: dia, est: 260, newId });
+  assert.equal(sem.changed, true); assert.equal('spent' in sem.items[0], false); assert.equal(paidHint(sem.items[0]), 0);
+  // a data saiu da lista (lista limpa depois da compra): fica feita e a última sugestão continua
+  const limpa = reconcile(pago.items, { todos: null, shop: [], today: dia, est: 260, newId });
+  assert.deepEqual([limpa.items[0].done, limpa.items[0].spent], [true, 186.35]);
+  // não deu para ler o Manga (shop null): nada muda
+  assert.equal(reconcile(pago.items, { todos: null, shop: null, today: dia, est: 260, newId }).changed, false);
+  // já lançada ou marcada como "não gastei": o Manga não mexe mais
+  for (const fim of [{ entry: 'e1' }, { skip: true }]) {
+    const r = reconcile([{ ...base[0], ...fim }], { todos: null, shop: [{ when: dia, done: true, spent: 50 }], today: dia, est: 260, newId });
+    assert.equal(r.changed, false); assert.equal('spent' in r.items[0], false); assert.equal(paidHint({ ...pago.items[0], ...fim }), 0);
+  }
+});
+
+test('Manga: a sugestão de valor pago só vale para ida ao mercado com número maior que zero', () => {
+  const ida = { id: 'p', src: 'manga', ref: '2026-12-23', v: 260 };
+  assert.equal(paidHint({ ...ida, spent: 0.105 + 0.2 }), 0.31); // arredonda em centavos
+  for (const x of [0, -5, NaN, Infinity, '12', null, undefined]) assert.equal(paidHint({ ...ida, spent: x }), 0);
+  assert.equal(paidHint({ ...ida, src: 'aranda', spent: 30 }), 0); assert.equal(paidHint({ ...ida, src: undefined, spent: 30 }), 0);
+  assert.equal(paidHint(null), 0); assert.equal(paidHint(undefined), 0);
+  // zero informado no Manga chega ao planejado, mas não vira sugestão: a folha abre com a estimativa
+  const r = reconcile([ida], { todos: null, shop: [{ when: '2026-12-23', done: true, spent: 0 }], today: '2026-12-23', est: 260, newId: () => 'x' });
+  assert.equal(r.items[0].spent, 0); assert.equal(paidHint(r.items[0]), 0);
 });
 
 /* ---------- regras de importação sob controle ---------- */
