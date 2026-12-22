@@ -404,7 +404,9 @@ seguinte em diante, "Fechar assim mesmo" e "Esperar mais". Sem banco, ou em sema
 
 **Lançado à mão, apagado à mão, importado por arquivo (ordens OF-C03, OF-C04 e OF-C11).** O item que espera na fila
 e é o mesmo gasto que o dono lançou depois vira a pergunta "é o mesmo que você lançou?" e sai da conta do Livre
-(`casarFila`, depois de salvar, importar ou apagar). No arquivo de extrato, a linha que o banco já resolveu ou que
+(`casarFila`, depois de salvar, importar ou apagar). O mesmo vale para conta e plano (C7-B1):
+criar, editar ou apagar, neste ou em outro aparelho, refaz a dúvida do gasto que espera. Ex.: gasto "LUZ" de R$ 240,00 na fila e
+conta Luz de R$ 240,00 criada depois: a conta tira R$ 80,00 da semana e o gasto não pesa de novo. No arquivo de extrato, a linha que o banco já resolveu ou que
 está na fila vem desmarcada, com o motivo (`marcarDoBanco`). Editar um lançamento do banco mantém a ligação; trocar o
 grupo de um lançamento criado pelo banco ensina a descrição. Apagar à mão um lançamento do banco anota a transação
 (`ap`, sem a descrição) e ela não volta na busca seguinte. Se a função de verdade reenvia um id já entregue, **não sabemos** (só uma

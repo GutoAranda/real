@@ -488,22 +488,29 @@ export function pergunta(estado, id, opts = {}) {
   return { item, ...duvida(d, item) };
 }
 
+/** Dúvidas cujo peso na semana depende de um lançamento, de uma conta ou de um plano: são as que casarFila refaz. */
+const DEPENDE = ['dup', 'fixa_valor', 'fixa_qual', 'fixa_fechada', 'plano_valor', 'plano_qual'];
 /**
- * Atualiza as DÚVIDAS da fila com o que o dono lançou depois que elas chegaram (achado B3), sem lançar nem resolver nada:
- * o item que agora tem um lançamento do dono de mesmo valor e data próxima passa a ser "possível duplicado" (`dup`), que
- * fica fora da conta do Livre e pergunta "é o mesmo que você lançou?"; o `dup` cujo lançamento foi apagado volta à dúvida
- * que seria. A tela chama depois de lançar à mão, importar arquivo, editar ou apagar um lançamento.
- * Item fixado e item a que o dono já respondeu "não é o mesmo" não mudam.
+ * Atualiza as DÚVIDAS da fila com o que o dono mexeu depois que elas chegaram, sem lançar nem resolver nada:
+ * - lançamento igual feito à mão (achado B3): a dúvida vira "possível duplicado" (`dup`), fora da conta do Livre; apagado o
+ *   lançamento, volta à dúvida que seria;
+ * - conta ou plano criado, editado ou apagado (achado C7-B1): a dúvida vira a pergunta da conta ou do plano, com o peso dela. A
+ *   conta já tira o dinheiro do mês, e o gasto do banco que a paga não desconta de novo; sem a conta, volta a pesar inteiro.
+ * As outras dúvidas ficam como estão. Item fixado não muda; "não é o mesmo", dito pelo dono, continua valendo (`nd`).
+ * A tela chama depois de mexer em lançamento, conta ou plano, e depois de receber isso de outro aparelho.
  * Devolve o MESMO estado quando nada muda (dá para comparar por identidade).
  */
 export function casarFila(estado, opts = {}) {
-  const of = docOf(estado.of), soltos = of.fila.filter((f) => !f.fx && !f.nd);
+  const of = docOf(estado.of), soltos = of.fila.filter((f) => !f.fx);
   if (!soltos.length) return estado;
   const novo = new Map(), porId = new Map(soltos.map((f) => [f.id, f]));
   for (const d of decidir({ ...estado, of }, soltos.map(linhaDe).sort(ordem), { today: opts.today, daFila: true })) {
-    const f = porId.get(d.linha.of), q = duvida(d, f);
-    if (q.m === f.m || (q.m !== 'dup' && f.m !== 'dup')) continue; // só entra e sai de "possível duplicado"; as outras dúvidas ficam como estão
-    novo.set(f.id, comDuvida(f, q));
+    const f = porId.get(d.linha.of); let q = duvida(d, f);
+    if (!DEPENDE.includes(q.m) && !DEPENDE.includes(f.m)) continue;
+    // A conta ou o plano sumiu e a semana do gasto já fechou: "fechada" não pesa, e o gasto deixaria de contar em qualquer lugar.
+    if (q.m === 'fechada' && f.m !== 'dup') q = { m: 'grupo', sug: q.sug };
+    const y = comDuvida(f, q);
+    if (y.m !== f.m || y.p !== f.p || y.fi !== f.fi) novo.set(f.id, y);
   }
   return novo.size ? { ...estado, of: { ...of, fila: of.fila.map((f) => novo.get(f.id) || f) } } : estado;
 }

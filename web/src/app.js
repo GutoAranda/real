@@ -226,7 +226,10 @@ const localIds = () => [...DOCS, ...Object.keys(S.months).map((k) => `m-${k}`)].
 const snap = (id) => { const b = body(id); if (b) SNAP[id] = clone(b); else delete SNAP[id]; };
 /** Guarda: carimba o que mudou (item novo ou alterado, exclusão, campo), copia no aparelho e agenda o envio. */
 function save(...ids) {
-  FEITO = null;
+  FEITO = null; guarda(ids);
+  if (ids.includes('fixed') || ids.includes('plan')) ofRever(); // conta ou plano mudou: o gasto do banco que espera resposta pode ser o pagamento dele (C7-B1)
+}
+function guarda(ids) {
   if (DEMO) return; const now = Date.now();
   ids.forEach((id) => { const b = body(id); if (!b) return; put(id, stampDoc(SNAP[id] ?? (id === 'cfg' ? newCfg() : undefined), b, now)); snap(id); dirty.add(id); });
   cacheLocal(); if (col) { clearTimeout(ftimer); ftimer = setTimeout(flush, 500); }
@@ -261,6 +264,7 @@ async function flush() {
   }
   flushing = false;
   cacheLocal(); // a lista do que falta enviar (pend) acompanha a fila
+  if (redraw) ofRever(); // conta criada em outro aparelho e gasto do banco recebido neste
   if (redraw && !SH) render();
   const st = $('#sync'); if (st) st.textContent = syncText();
 }
@@ -303,7 +307,7 @@ async function initRemote(user) {
     return;
   }
   if (ep !== EPOCH) return;
-  S.online = true; SEMCONTA = false; col = c; tidyCfg(); cacheLocal(); flush(); if (!SH) render(); warnRejected();
+  S.online = true; SEMCONTA = false; col = c; tidyCfg(); ofRever(); cacheLocal(); flush(); if (!SH) render(); warnRejected();
   await loadExt(); if (ep === EPOCH && !SH) render();
   if (ep === EPOCH) ofAuto(); // o banco: busca sozinho ao abrir (no máximo uma vez a cada 30 minutos)
 }
@@ -1255,7 +1259,10 @@ function ofAdota(e) {
   if (!sameDoc(e.of, S.of)) { S.of = e.of; ids.push('of'); }
   save(...ids); return ids;
 }
-/** Depois de o dono lançar, editar ou apagar à mão (ou por arquivo): a fila revê quem virou possível duplicado (casarFila, em of.js). Devolve se mudou. */
+/**
+ * A fila revê as dúvidas que dependem de lançamento, conta ou plano (casarFila, em of.js). Quem muda lançamento chama; conta e plano
+ * passam sempre por aqui, em `save`; o que vem de outro aparelho, em `pull`/`flush`. Devolve se mudou.
+ */
 function ofRever() { if (!ofOn() || !(S.of.fila || []).length) return false; const e = casarFila(ofEstado(), { today: today() }); if (e.of === S.of) return false; S.of = e.of; save('of'); return true; }
 /** Retrato do que uma ação do banco pode mudar, para o Desfazer devolver igual. */
 const ofFoto = () => clone({ cfg: S.cfg, fixed: S.fixed, plan: S.plan, months: S.months, of: S.of });
@@ -1757,7 +1764,7 @@ addEventListener('keydown', (e) => {
   if (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
 });
 // Ao voltar para o app: busca o que outro aparelho gravou e relê Aranda e Manga.
-document.addEventListener('visibilitychange', () => { const ep = EPOCH; if (!document.hidden && started && !DEMO && adoptTabs() && !col && !SH) render(); if (!document.hidden && col) pull(col).catch(() => false).then(() => { if (ep !== EPOCH) return null; tidyCfg(); cacheLocal(); flush(); return loadExt(); }).then(() => { if (ep !== EPOCH) return; if (!SH) render(); ofAuto(); }); });
+document.addEventListener('visibilitychange', () => { const ep = EPOCH; if (!document.hidden && started && !DEMO && adoptTabs() && !col && !SH) render(); if (!document.hidden && col) pull(col).catch(() => false).then(() => { if (ep !== EPOCH) return null; tidyCfg(); ofRever(); cacheLocal(); flush(); return loadExt(); }).then(() => { if (ep !== EPOCH) return; if (!SH) render(); ofAuto(); }); });
 
 /* ---------- demonstração (dados fictícios, ?demo) ---------- */
 function buildDemo() {
@@ -1923,7 +1930,7 @@ async function signOut() {
 function start(user) {
   if (started && !DEMO && user !== USER) reset(); // entrou outra conta sem passar pela saída: nada da anterior fica na memória
   if (started) return; reset(); started = true; USER = user; SINCE = Date.now(); shell(true); themeColor();
-  if (DEMO) buildDemo(); else { loadLocal(); adoptTabs(); tidyCfg(); applyExt(!!S.ext.todos, !!S.ext.shop); warnRejected(); }
+  if (DEMO) buildDemo(); else { loadLocal(); adoptTabs(); tidyCfg(); ofRever(); applyExt(!!S.ext.todos, !!S.ext.shop); warnRejected(); }
   S.view = viewOf(location.hash.slice(1)); if (location.hash.length > 1) syncHash(); render(); window.__hideSplash?.(); // endereço que não é tela (#xyz, #constructor): já abre na Semana, com o endereço acertado
   if (!DEMO) { initRemote(user).catch(() => {}); }
   else if (ofOn() && DEMO_BANCO !== 'd6') ofBuscar(false).then(() => (['vencido', 'erro'].includes(DEMO_BANCO) ? ofBuscar(false) : null)); // demonstração: o banco fictício responde na hora
