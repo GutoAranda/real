@@ -31,7 +31,11 @@ com o **Supabase** (mesmo projeto e mesma conta do Aranda e do Manga), na tabela
 - **Extrato**: importa CSV ou OFX do banco para conferir o que faltou. O arquivo é lido no aparelho; só o que você
   confirma vira lançamento, e o que parece já lançado vem desmarcado. O grupo escolhido é lembrado.
 - **Fixas**: contas, assinaturas e parcelas (parcela N de M, quando termina, quanto falta), com "pago" por mês.
-- **Metas**: valor e prazo, ou valor por mês; quanto guardar e quando chega.
+- **Metas**: valor e prazo, ou valor por mês; quanto guardar e quando chega. Com prazo, a parcela do mês é o que
+  falta dividido pelos meses até lá, arredondada para cima no centavo (R$ 1.000,00 em 3 meses = R$ 333,34), e a
+  previsão é o próprio prazo: nunca passa dele. Com valor por mês, o mês atual conta na previsão só enquanto a
+  parcela dele não foi guardada: se você já guardou a parcela deste mês, a contagem do que falta começa no mês que
+  vem. O que sai da renda do mês não muda com o depósito (`goalMonthly` e `goalEta`, em `web/src/logic.js`).
 
 ## Integração
 
@@ -40,7 +44,10 @@ com o **Supabase** (mesmo projeto e mesma conta do Aranda e do Manga), na tabela
   planejado acompanha; concluída lá, o Real pede o valor real. "Feito" e "Não gastei" aqui concluem a tarefa lá,
   mas só depois de salvar: abrir a folha e desistir não mexe na rotina.
 - **Manga**: cada data da lista de compras (documento `shop` em `manga_docs`) vira uma **ida ao mercado** com valor
-  estimado (a mediana das suas últimas idas, ou o valor típico que você informar). Quando o Manga informa quanto
+  estimado: o valor típico que você definir em Planos e, enquanto não houver um definido, a mediana das suas últimas
+  idas lançadas. O valor definido vale sobre o histórico até ser apagado; zero e campo vazio são recusados. As idas
+  previstas que você não ajustou à mão acompanham a estimativa sempre que ela muda (ida lançada, corrigida ou
+  apagada, valor definido ou apagado), não só ao salvar o campo. Quando o Manga informa quanto
   custou a compra (campo `spent` do item), o Real mostra esse valor no aviso da Semana ("Lá consta R$ ...") e já
   abre "Quanto custou?" com ele preenchido, dizendo de onde veio. Nada é lançado sozinho: você confere e salva.
   Só leitura.
@@ -105,11 +112,16 @@ grava no documento dele e o Real lê, como no `spent`.
   mensagem embaixo do campo; no extrato, a linha aparece como "com problema" e não vira lançamento.
 - **A cópia do aparelho é da conta que a gravou.** Sair pelo botão apaga a cópia e a memória; outra conta que entrar
   no mesmo navegador não herda nada. Se a sessão for encerrada por fora (outra aba, Aranda ou Manga no mesmo endereço)
-  com algo ainda por enviar, a cópia espera a mesma conta voltar, sem aparecer na tela de entrada (INTEGRACAO.md,
-  seção 3). Do Manga ficam só a data da ida, se foi comprado e quanto custou.
-- **Grupos lembrados do extrato** guardam uma chave curta (até 40 caracteres) e não aprendem com PIX, TED,
-  transferência ou "Pagamento Fulano" sem sinal claro de empresa. Esquecer apaga o texto: fica só uma marca
-  embaralhada, limpa em 90 dias.
+  com algo ainda por enviar, fica no aparelho só o que falta enviar, sem nada do Aranda nem do Manga, esperando a mesma
+  conta voltar por até 30 dias, sem aparecer na tela de entrada (INTEGRACAO.md, seção 3). Com sessão, do Manga ficam
+  só a data da ida, se foi comprado e quanto custou.
+- **Grupos lembrados do extrato** guardam uma chave curta (até 40 caracteres) e não aprendem com PIX (inclusive por
+  QR Code), TED, transferência, envio, resgate ou "Pagamento Fulano" sem sinal claro de empresa, nem com descrição que
+  traz CPF. Esquecer apaga o texto: fica só uma marca curta calculada a partir dele (um resumo de 32 bits), limpa em
+  90 dias. A marca não guarda o texto, mas não é segredo: quem tem acesso à conta consegue testar descrições prováveis
+  contra ela.
+- **Anotação do extrato**: ao importar, sequência com formato de CPF ou CNPJ na descrição vira asteriscos antes de ser
+  gravada (`maskDocs`, em `web/src/extrato.js`). O nome que o banco escreveu continua na anotação.
 - **Extrato**: data fora de 5 anos para trás ou para a frente, linha sem valor ou ilegível e arquivo acima de 10 MB
   não entram, e a tela diz por quê.
 - **Sem internet**, o app abre depois de uma única visita (`web/public/sw.js`).

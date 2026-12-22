@@ -1,5 +1,31 @@
 # Pendências do Real
 
+## Rodada 4, relato do back-end (Rafa, 22/12/2026)
+
+Ordens P1 a P8 do arquivo de ordens da CEO. Conferido com `npm test` (81 de 81), no modo demonstração (`?demo`, dados
+fictícios) e com servidor de mentira, sobre build próprio (fora de `web/dist`). Nada foi conferido na conta real.
+
+| Ordem | Status | Evidência |
+|---|---|---|
+| P1 Endereço com nome interno (`#__proto__`, `#constructor`...) | Feito | Passo 20 do `conferir-tela.cjs`; no build anterior, tela quebrada e 9 erros no console. Mesma causa achada e corrigida em `weekInfo` (grupo com id `constructor`), `stampDoc`/`mergeDoc`, `ACT`, `FORMS` e `readIncome`; 3 testes em `rodada4.test.js`. |
+| P2 Meta com prazo | Feito | Parcela arredondada para cima no centavo; "chega em" igual ao prazo nos dois casos da ordem; regra do mês corrente escrita em `goalEta` e no README; 2 testes. |
+| P3 Valor típico do mercado | Feito no back-end | A estimativa é refeita quando o histórico muda; valor digitado vale mais que o histórico; zero e vazio recusados; 3 testes. Falta o botão de apagar o valor (ação `mkclear` pronta, sem botão: ordem D3 do front-end). |
+| P4 Cópia à espera da conta | Feito | Caso 16 do `troca-de-conta.cjs`: só os documentos pendentes, sem `ext`, com data; some com o relógio 31 dias à frente. Tabela do INTEGRACAO.md atualizada. |
+| P5 Nome e documento no extrato | Feito, com um limite | 3 testes; 8 exemplos fictícios montados por mim a partir das brechas da ordem (não achei a lista original do Léo). Limite que continua: nome sozinho, sem outra chave de pagamento da mesma pessoa, não é distinguido de nome de loja. |
+| P6 Quatro acertos | Feito | 4 testes; `abre-sem-rede.cjs` navega até `manifest.webmanifest` e `icon.svg` (falhava no build anterior); caso 15 do `troca-de-conta.cjs` (o servidor de mentira recusa pedido a `todos` e `manga_docs` sem `user_id`). |
+| P7 Duas abas | Reproduz só com a outra aba atrasada; corrigido | Caso 14: com as duas abas ativas não reproduz; com a aba 2 recebendo os avisos 1,5 s depois (aba em segundo plano), a cópia era regravada. Aviso entre abas pelo canal `real:saida`. |
+| P8 Fecho | Feito | INTEGRACAO.md (pasta própria, A1 e A2 como pré-requisito), README (a marca não é segredo), este arquivo. Nenhum push. |
+
+Fica para decidir ou para outra pessoa:
+
+1. **Botão de apagar o valor típico** (D3, front-end): a ação `mkclear` existe e foi testada pela tela só por chamada direta.
+2. **Texto morto em Metas**: "dá menos de um centavo por mês..." não aparece mais (a parcela mínima agora é R$ 0,01). Sobrou no `app.js`; é texto de tela, do front-end.
+3. **Meta com prazo depois de guardar no mês**: a parcela é refeita sobre o que falta, então a reserva do mês diminui depois do depósito (ex.: 300 vira 262,50). Não mudei; precisa de decisão.
+4. **Regras já aprendidas com "qrs" ou "loja" depois de PIX** (ex.: `pix qrs uber do bra`) saem na próxima abertura, porque passaram a ser tratadas como pagamento a pessoa. A pessoa terá de escolher o grupo de novo nessas linhas.
+5. **Prazo de 30 dias da cópia à espera** só é conferido quando o Real é aberto. Vale o relógio do aparelho.
+6. **A1 e A2** (guardião de arquivos do Aranda e do Manga; cópia `manga:v1` sem dono) são pré-requisito para publicar os três no mesmo endereço. São mudanças nos vizinhos, fora destas ordens.
+7. Não verificado: conta e banco de verdade (inclusive `user_id` em `todos` e `manga_docs` contra o Supabase real), evento de saída entre abas em navegador que não seja o Chromium do roteiro, endereço publicado, celular.
+
 ## Auditoria da rodada 3 (Kaká, 22/12/2026)
 
 Conferido por mim sobre o commit `59df5fe` do branch `inicio`, no modo demonstração (`?demo`, dados fictícios) e com
