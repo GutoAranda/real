@@ -231,7 +231,7 @@ test('OF-C08 (B4): só observando, responder "Transporte" a 4 lançamentos iguai
   assert.deepEqual([ap.entraram, ap.estado.entries.length, ap.estado.of.fila.length, ap.estado.of.obs], [5, 5, 0, false]);
   assert.equal(Math.round(ap.estado.entries.reduce((a, x) => a + x.v, 0) * 100), 9810, 'o que esperava é o que entrou, no centavo');
   assert.deepEqual(ap.estado.entries.filter((x) => x.g === 'transporte').length, 4);
-  assert.deepEqual(ap.estado.of.plc['2027-01'], [4, 1], 'placar: 4 sozinhos (a regra ensinada e a padaria) e 1 pergunta respondida');
+  assert.deepEqual(ap.estado.of.plc['2027-01'], [4, 1, 4], 'placar: 4 sozinhos (a regra ensinada e a padaria), 1 pergunta respondida; os 4 viraram lançamento');
   // Resposta guardada é dado que vem da conta e da cópia: forma estranha é recusada pelo validador.
   for (const rs of [{ tipo: 'grupo', g: 7 }, { tipo: 'grupo', g: 'x', extra: 1 }, { tipo: 'apagar' }, { tipo: 'outro' }, { tipo: 'renda', modo: 'outra' }, { tipo: 'grupo', g: 'a'.repeat(65) }, { tipo: 'grupo', g: 'x\u0000' }, { tipo: 'grupo' , g: ['x'] }, 'grupo', null, []]) assert.equal(respostaOk(rs), false, JSON.stringify(rs));
   for (const rs of [{ tipo: 'grupo', g: 'transporte' }, { tipo: 'fixa', id: 'f2', ym: '2027-01', atualizar: true }, { tipo: 'renda', inc: 'i1', modo: 'confirmar' }, { tipo: 'nao', k: 'tr' }]) assert.equal(respostaOk(rs), true, JSON.stringify(rs));
@@ -333,7 +333,7 @@ test('OF-C11 (suspeita 1): lançamento do banco apagado à mão não volta quand
   // Antes da correção: apagar só tirava o lançamento, e o reenvio o trazia de volta.
   assert.equal(roda({ ...e, entries: [] }, [linha()]).estado.entries.length, 1, 'sem a anotação, volta (era o defeito)');
   const of = apagadoPeloDono(e.of, x, { agora: 9 });
-  assert.deepEqual(of.visto[uuid(1)], { d: '2027-01-19', v: 8.9, k: 'ig', n: 'PADARIA EXEMPLO', a: 9 });
+  assert.deepEqual(of.visto[uuid(1)], { d: '2027-01-19', v: 8.9, k: 'ap', n: 'PADARIA EXEMPLO', a: 9 });
   assert.equal(conferirDoc('of', of).fora.length, 0);
   const de_novo = roda({ ...e, entries: [], of }, [linha()]);
   assert.deepEqual([de_novo.estado.entries.length, de_novo.resumo.ignorados, de_novo.estado.of.fila.length], [0, 1, 0], 'o banco reenviou e nada voltou');
@@ -354,4 +354,37 @@ test('OF-C12 (A3): toque no mesmo lugar, menos de meio segundo depois de a folha
   assert.equal(toqueRepetido(g, 195, 740, 1100), false, 'outro botão (a mais de 30 px) vale na hora');
   assert.equal(toqueRepetido(null, 195, 780, 1100), false, 'resposta pelo teclado não arma a guarda');
   assert.equal(toqueRepetido(g, 195, 780, 900), false);
+});
+
+/* ---------- OF-C13 (cosméticos do QA e achado médio do design): uma contagem só ---------- */
+
+test('OF-C13: o cartão "Do banco" e o placar do mês contam a mesma coisa (estorno e compra desfeita são 2 nos dois); o placar diz quantos viraram lançamento', async () => {
+  const { entrouDesde, placar, placarPartes, desfazer } = await import('./of.js');
+  const e = roda(base(), [L('2027-01-10', 239.9, 'PADARIA EXEMPLO', { id: uuid(1), ref: CARTAO }), L('2027-01-12', 239.9, 'ESTORNO PADARIA EXEMPLO', { id: uuid(2), ref: CARTAO, dir: 'in', op: 'ESTORNO' }),
+    L('2027-01-19', 8.9, 'PADARIA EXEMPLO', { id: uuid(3), ref: CARTAO }), L('2027-01-05', 1200, 'ALUGUEL IMOBILIARIA EXEMPLO', { id: uuid(4) })], { today: HOJE }).estado;
+  const novos = entrouDesde(e, 0), pl = placar(e.of, '2027-01');
+  assert.deepEqual(novos.map((x) => x.tipo).sort(), ['cancelada', 'entra', 'estorno', 'fixa']);
+  assert.equal(novos.length, pl.sozinho, 'antes: 3 no cartão e 4 no placar');
+  assert.deepEqual(placarPartes(e.of, '2027-01'), { lanc: 2, anotados: 2 }, '2 viraram lançamento (a compra e a padaria); 2 só anotados (estorno e fixa)');
+  assert.equal(desfazer(e, uuid(1)), null, 'a compra desfeita não tem Desfazer próprio: volta desfazendo o estorno');
+  // Mês contado antes de a divisão existir (dois números): a tela não inventa a divisão, e a conta segue com dois.
+  const velho = roda({ ...base(), of: { ...base().of, plc: { '2027-01': [7, 2] } } }, [L('2027-01-19', 8.9, 'PADARIA EXEMPLO', { id: uuid(3), ref: CARTAO })], { today: HOJE }).estado;
+  assert.deepEqual([velho.of.plc['2027-01'], placarPartes(velho.of, '2027-01')], [[8, 2], null]);
+  assert.equal(conferirDoc('of', e.of).fora.length + conferirDoc('of', velho.of).fora.length, 0);
+});
+
+test('OF-C13 (cosmético 4): lançamento recusado pelo validador é dito com data e valor, nunca com a descrição', async () => {
+  const { avisoRecusados, respostaDemo } = await import('./of-tela.js');
+  const resp = respostaDemo('2026-12-22', {}, {}), conta = resp.contas.find((c) => c.itens.filter((i) => i.t === 'out').length >= 3), [a, b, c] = conta.itens.filter((i) => i.t === 'out');
+  a.desc = '<img src=x onerror=alert(1)>'.padEnd(201, 'x'); a.d = '2026-12-10'; a.v = 57.3;   // descrição de 201 letras
+  b.v = 12.345; b.d = '2026-12-12';                                                             // valor com 3 casas
+  c.d = '2026-02-31'; c.v = -5;                                                                 // nem data nem valor servem
+  const conf = conferirResposta(resp, { today: '2026-12-22' }), rec = conf.fora.filter((f) => f.onde === 'itens');
+  assert.deepEqual(rec.map(({ motivo, ...r }) => r), [{ onde: 'itens', d: '2026-12-10', v: 57.3, dir: 'out' }, { onde: 'itens', d: '2026-12-12', v: 12.35, aprox: true, dir: 'out' }, { onde: 'itens', dir: 'out' }]);
+  assert.ok(!JSON.stringify(conf.fora).includes('onerror'), 'o texto recusado não é copiado');
+  const fmt = { dia: (d) => d.slice(8) + '/' + d.slice(5, 7), brl: (v) => `R$ ${v.toFixed(2).replace('.', ',')}` };
+  assert.equal(avisoRecusados(rec, fmt), '3 lançamentos do banco vieram fora do formato e não entraram: 10/12, R$ 57,30; 12/12, cerca de R$ 12,35 (1 sem data ou valor legível). Confira no app do banco e lance à mão.');
+  assert.equal(avisoRecusados([{ d: '2026-12-10', v: 9, dir: 'in' }], fmt), '1 lançamento do banco veio fora do formato e não entrou: 10/12, entrada de R$ 9,00. Confira no app do banco e lance à mão.');
+  assert.equal(avisoRecusados([{}], fmt), '1 lançamento do banco veio fora do formato e não entrou. Confira no app do banco e lance à mão.');
+  assert.equal(avisoRecusados([], fmt), '');
 });

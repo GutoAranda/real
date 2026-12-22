@@ -76,11 +76,26 @@ function conferirConexao(c) {
 }
 
 /**
+ * O que dá para dizer ao dono de um lançamento recusado, para ele achar no app do banco e lançar à mão: a data e o
+ * valor, e só quando cada um é, sozinho, um dado bem formado (data que existe e está na faixa; número positivo dentro do
+ * limite, arredondado ao centavo). A descrição nunca: é texto de fora que não passou pelo validador.
+ */
+function pista(it, faixa) {
+  const out = {};
+  if (!isObj(it)) return out;
+  if (isDate(it.d) && it.d >= faixa.min && it.d <= faixa.max) out.d = it.d;
+  if (typeof it.v === 'number' && Number.isFinite(it.v) && it.v > 0 && it.v <= 1e7) { out.v = Math.round(it.v * 100) / 100; if (Math.abs(out.v - it.v) > 1e-9) out.aprox = true; }
+  if (it.t === 'in' || it.t === 'out') out.dir = it.t;
+  return out;
+}
+
+/**
  * Confere a resposta da rota `lancamentos` (ou `estado`, que só tem `conexoes` e `chaveGeradaEm`).
  * Devolve { erro, contas, revistos, sumiram, completo, conexoes, chaveGeradaEm, fora }:
  * - erro: por que a resposta inteira não serve ('' = serve). Com erro, as listas vêm vazias.
  * - contas: [{ ref, con, tipo, itens (só os que passaram), desde, mais, cont, lida }];
- * - fora: [{ onde, motivo }] com cada coisa recusada (o texto recusado NÃO é copiado: pode ser hostil).
+ * - fora: [{ onde, motivo, d?, v?, aprox?, dir? }] com cada coisa recusada (o texto recusado NÃO é copiado: pode ser
+ *   hostil; de um lançamento recusado vão só a data e o valor, quando são dados bem formados: ver `pista`).
  * O mesmo id duas vezes na resposta: vale o primeiro, o outro é recusado.
  * `today` (AAAA-MM-DD): a faixa de datas é a do extrato para trás (5 anos) e 1 ano para a frente (agendamento).
  */
@@ -102,7 +117,7 @@ export function conferirResposta(j, { today }) {
     const itens = [];
     for (const it of c.itens) {
       const motivo = conferirItem(it, faixa) || (vistos.has(it.id) ? 'id repetido' : '');
-      if (motivo) { fora.push({ onde: 'itens', motivo }); continue; }
+      if (motivo) { fora.push({ onde: 'itens', motivo, ...pista(it, faixa) }); continue; }
       vistos.add(it.id); itens.push({ ...it, parc: it.parc ? { n: it.parc.n, de: it.parc.de } : null });
     }
     for (let i = 0; i < c.fora; i++) fora.push({ onde: 'itens', motivo: 'recusado na função' });
@@ -145,7 +160,7 @@ export const MOTIVOS = {
   dup: 'fora', meu: 'fora', fatura: 'fora', sinal: 'fora', plano_qual: 'nada', estorno: 'nada', entrada: 'nada', renda_valor: 'nada', fechada: 'nada', mudou: 'nada', sumiu: 'nada', auto: 'nada',
 };
 /** Tipos de anotação em `of.visto`: transferência sua, fatura, rendimento, estorno, compra estornada, ignorado, fixa paga, salário. */
-export const VISTOS = ['tr', 'fa', 'rd', 'es', 'ec', 'ig', 'fx', 'sal'];
+export const VISTOS = ['tr', 'fa', 'rd', 'es', 'ec', 'ig', 'fx', 'sal', 'ap']; // 'ap': lançamento do banco que o dono apagou à mão (não volta na busca seguinte)
 /** Destinos automáticos (o que `a` pode guardar num item `auto`, em "só observar"). */
 export const DESTINOS_AUTO = ['entra', 'casa', 'fixa', 'plano', 'renda', 'visto', 'estorno'];
 
@@ -343,7 +358,13 @@ function pagaAntes(fixed, id, ym) {
   const pv = isObj(f.pv) && Object.hasOwn(f.pv, ym) ? f.pv[ym] : null;
   return { pa: dia, ...(typeof pv === 'number' && Number.isFinite(pv) && pv > 0 ? { pv0: pv } : {}) };
 }
-const conta = (of, today, auto, perg) => { if (!isDate(today)) return; const ym = mkey(today), [a, p] = own(of.plc, ym) || [0, 0]; of.plc = { ...of.plc, [ym]: [a + auto, p + perg] }; };
+// O placar do mês: [resolvidos sozinho, perguntas, dos resolvidos quantos viraram lançamento]. O terceiro número veio
+// depois (ordem OF-C13): mês anotado antes dele segue com dois, e a tela não mostra a divisão que não sabe.
+const conta = (of, today, auto, perg, lanc = 0) => {
+  if (!isDate(today)) return;
+  const ym = mkey(today), p = own(of.plc, ym), [a, q] = Array.isArray(p) ? p : [0, 0], tem = !Array.isArray(p) || p.length === 3 || !(a + q);
+  of.plc = { ...of.plc, [ym]: tem ? [a + auto, q + perg, (Array.isArray(p) && p[2] || 0) + lanc] : [a + auto, q + perg] };
+};
 
 /**
  * Aplica as decisões ao estado. Não altera o que recebe; devolve { estado, resumo }.
@@ -400,7 +421,7 @@ export function aplicar(estado, decisoes, opts = {}) {
     }
   }
   e.of.fila = [...fila.values()];
-  if (!opts.daFila && !obs) conta(e.of, opts.today, n.entrou + n.casou + n.fixas + n.planos + n.renda + n.naoGasto + n.estornos, n.fila);
+  if (!opts.daFila && !obs) conta(e.of, opts.today, n.entrou + n.casou + n.fixas + n.planos + n.renda + n.naoGasto + n.estornos, n.fila, n.entrou + n.casou + n.planos);
   return { estado: e, resumo: { ...n, centavos: cv } };
 }
 
@@ -461,7 +482,8 @@ export function aprovar(estado, opts = {}) {
     e = r ? r.estado : pergunta0; if (r) respondidos++;
   }
   const r = reexaminar(e, { ...opts, forcar: true }), sozinho = r.resumo ? r.resumo.recebidos - r.resumo.fila : 0;
-  conta(r.estado.of, opts.today, sozinho, (r.resumo ? r.resumo.fila : 0) + respondidos);
+  const ligados = (x) => (x.entries || []).filter((y) => y.of).length;
+  conta(r.estado.of, opts.today, sozinho, (r.resumo ? r.resumo.fila : 0) + respondidos, Math.max(0, Math.min(sozinho, ligados(r.estado) - ligados(e))));
   return { ...r, entraram: sozinho + respondidos };
 }
 
@@ -728,7 +750,7 @@ export function grupoEnsinado(antes, depois) {
 export function apagadoPeloDono(of, e, { agora = 0, desfaz = false } = {}) {
   if (!isObj(e) || !ehUuid(e.of) || !isObj(of)) return of;
   const d = docOf(of), visto = { ...d.visto };
-  if (desfaz) { if (visto[e.of]?.k !== 'ig') return of; delete visto[e.of]; } else visto[e.of] = { d: e.d, v: e.v, k: 'ig', n: maskDocs(e.n || '').slice(0, 80), a: agora };
+  if (desfaz) { if (visto[e.of]?.k !== 'ap') return of; delete visto[e.of]; } else visto[e.of] = { d: e.d, v: e.v, k: 'ap', n: maskDocs(e.n || '').slice(0, 80), a: agora };
   return { ...d, visto, fila: d.fila.filter((f) => f.id !== e.of || desfaz) };
 }
 
@@ -763,16 +785,19 @@ export function marcarDoBanco(rows, of) {
   });
 }
 
-/** O que entrou sozinho desde `desde` (ms): [{ id, d, v, n, tipo: 'entra' | 'casa' | 'fixa' | 'renda' | 'nao' | 'estorno', pend }], do mais novo para o mais antigo. */
+/** O que entrou sozinho desde `desde` (ms): [{ id, d, v, n, tipo: 'entra' | 'casa' | 'fixa' | 'renda' | 'nao' | 'estorno' | 'cancelada' (a compra que um estorno desfez), pend }], do mais novo para o mais antigo. */
 export function entrouDesde(estado, desde = 0) {
   const out = [];
   for (const x of estado.entries || []) if (x.of && (x.ofa || 0) > desde) out.push({ id: x.of, d: x.d, v: x.v, n: x.n || '', tipo: x.ofm ? 'casa' : 'entra', g: x.g || '', pend: !!x.ofp, a: x.ofa });
-  for (const [id, v] of Object.entries(docOf(estado.of).visto)) if (isObj(v) && (v.a || 0) > desde && v.k !== 'ec') out.push({ id, d: v.d, v: v.v, n: v.n || '', tipo: v.k === 'fx' ? 'fixa' : v.k === 'sal' ? 'renda' : v.k === 'es' ? 'estorno' : 'nao', k: v.k, pend: false, a: v.a });
+  for (const [id, v] of Object.entries(docOf(estado.of).visto)) if (isObj(v) && (v.a || 0) > desde && v.k !== 'ap') out.push({ id, d: v.d, v: v.v, n: v.n || '', tipo: v.k === 'fx' ? 'fixa' : v.k === 'sal' ? 'renda' : v.k === 'es' ? 'estorno' : v.k === 'ec' ? 'cancelada' : 'nao', k: v.k, pend: false, a: v.a });
   return out.sort((a, b) => b.a - a.a || (a.d < b.d ? 1 : -1));
 }
 
 /** Placar do mês: quantos o Real lançou sozinho e quantos perguntou. */
 export const placar = (of, ym) => { const p = own(docOf(of).plc, ym); return Array.isArray(p) ? { sozinho: p[0] || 0, perguntou: p[1] || 0 } : { sozinho: 0, perguntou: 0 }; };
+
+/** Como os "resolvidos sozinho" do mês se dividem: { lanc: viraram lançamento, anotados: só anotados }, ou null se o mês foi contado antes de a divisão existir. */
+export const placarPartes = (of, ym) => { const p = own(docOf(of).plc, ym); return Array.isArray(p) && p.length === 3 ? { lanc: Math.min(p[2], p[0]), anotados: Math.max(0, p[0] - p[2]) } : null; };
 
 /** Limpa do documento `of` o que já não serve: anotação de "não é gasto" com mais de 400 dias. Não altera o que recebe. */
 export function arrumar(of, today) {

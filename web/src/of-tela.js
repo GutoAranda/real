@@ -104,6 +104,18 @@ export function problemas(conexoes) {
  */
 export const toqueRepetido = (g, x, y, agora) => !!g && agora - g.t >= 0 && agora - g.t < 500 && Math.hypot(x - g.x, y - g.y) < 30;
 
+/**
+ * O aviso de lançamento do banco recusado pelo validador (cosmético 4 do QA): é gasto que não entra, então o dono
+ * precisa saber qual. `lista`: os recusados ({ d?, v?, aprox?, dir? }); `fmt`: { dia(AAAA-MM-DD), brl(n) } da tela.
+ * Diz a data e o valor dos que têm os dois (até 3) e quantos ficaram sem; nunca a descrição.
+ */
+export function avisoRecusados(lista, fmt) {
+  const n = lista.length; if (!n) return '';
+  const com = lista.filter((x) => x.d && x.v), um = (x) => `${fmt.dia(x.d)}, ${x.dir === 'in' ? 'entrada de ' : ''}${x.aprox ? 'cerca de ' : ''}${fmt.brl(x.v)}`;
+  const quais = com.length ? `: ${com.slice(0, 3).map(um).join('; ')}${com.length > 3 ? ` e mais ${com.length - 3}` : ''}${n > com.length ? ` (${n - com.length} sem data ou valor legível)` : ''}` : '';
+  return `${n === 1 ? '1 lançamento do banco veio' : `${n} lançamentos do banco vieram`} fora do formato e não ${n === 1 ? 'entrou' : 'entraram'}${quais}. Confira no app do banco e lance à mão.`;
+}
+
 const NAO_LIDO = {
   venceu: 'a autorização venceu. Renove a conexão no Meu Pluggy; o consentimento é refeito no app do banco',
   revogado: 'o acesso foi revogado no banco. Refaça a conexão no Meu Pluggy',

@@ -8,8 +8,8 @@ import {
   dateRange, ymInRange, fileProblem, goalEta, goalDeposit, isDocId, waitingCopy, pendingElsewhere, TAB_COPY, tabCopy, tabCopies, leftByButton,
 } from './logic.js';
 import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames, classify } from './extrato.js';
-import { conferirResposta, receber, responder, desfazer, aprovar, pergunta, pedido, podeBuscar, filaNaSemana, entrouDesde, placar, arrumar, marcarDoBanco, casarFila, camposDoBanco, grupoEnsinado, apagadoPeloDono, JA_NO_BANCO, BUSCA_MS } from './of.js';
-import { livreComFila, aindaVaiCair, difPago, ordemFila, resumoAuto, cincoDatas, emDiaAte, problemas, chaveVence, lerErro, fraseErro, avisoBusca, toqueRepetido, FALTA_LIGAR, mesclaOf, apagarDoBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
+import { conferirResposta, receber, responder, desfazer, aprovar, pergunta, pedido, podeBuscar, filaNaSemana, entrouDesde, placar, arrumar, marcarDoBanco, casarFila, placarPartes, camposDoBanco, grupoEnsinado, apagadoPeloDono, JA_NO_BANCO, BUSCA_MS } from './of.js';
+import { livreComFila, aindaVaiCair, difPago, ordemFila, resumoAuto, cincoDatas, emDiaAte, problemas, chaveVence, lerErro, fraseErro, avisoBusca, avisoRecusados, toqueRepetido, FALTA_LIGAR, mesclaOf, apagarDoBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
 import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv, conferirDoc, idTarefa } from './backup.js';
 import { IRMAOS } from './irmaos.js';
 import MARK from './assets/real-mark.svg?raw';
@@ -151,7 +151,12 @@ function vet(id, d, de) {
   return c.erro ? null : c.doc;
 }
 /** Avisa uma vez, em palavras simples, que algo foi deixado de lado. O front-end pode listar com rejected(). */
-function warnRejected() { if (REJ.length > rejSeen) { const n = REJ.length - rejSeen; rejSeen = REJ.length; toast(`${n} ${n === 1 ? 'registro estava' : 'registros estavam'} fora do formato e ${n === 1 ? 'foi ignorado' : 'foram ignorados'}. O restante segue normal.`); } }
+function warnRejected() {
+  if (REJ.length <= rejSeen) return;
+  const novos = REJ.slice(rejSeen), banco = novos.filter((x) => x.de === 'banco' && x.onde === 'itens'), n = novos.length - banco.length; rejSeen = REJ.length;
+  const outros = n ? `${n} ${n === 1 ? 'registro estava' : 'registros estavam'} fora do formato e ${n === 1 ? 'foi ignorado' : 'foram ignorados'}. O restante segue normal.` : '';
+  toast([avisoRecusados(banco, { dia: dm, brl }), outros].filter(Boolean).join(' '));
+}
 const rejected = () => clone(REJ);
 /** Do Aranda e do Manga só fica o que tem o formato esperado (o que está guardado no aparelho também é dado de fora). */
 function cleanExt(x) {
@@ -1071,7 +1076,7 @@ async function ofBuscar(manual = false) {
 /** Busca automática: ao abrir e ao voltar para o app, no máximo uma a cada 30 minutos (podeBuscar, em of.js), também depois de erro. */
 function ofAuto() { const t = Date.now(); if (ofOn() && !OF.busy && podeBuscar(S.of, t) && (t - OF.tentou >= BUSCA_MS || t < OF.tentou)) ofBuscar(false).catch(() => { OF.busy = false; }); }
 
-const TIPOS_OF = { entra: 'gasto', casa: 'era o que você lançou', fixa: 'fixa paga', renda: 'renda do mês', nao: 'não é gasto', estorno: 'estorno' };
+const TIPOS_OF = { entra: 'gasto', casa: 'era o que você lançou', fixa: 'fixa paga', renda: 'renda do mês', nao: 'não é gasto', estorno: 'estorno', cancelada: 'compra desfeita pelo estorno' };
 const tagBanco = (pend) => `<span class="tag bk">${IC.banco}do banco</span>${pend ? '<span class="tag">pendente</span>' : ''}`;
 const SIT = { ok: ['ok', '✓ em dia'], atualizando: ['', 'atualizando'], venceu: ['wn', '! autorização vencida'], revogado: ['wn', '! acesso revogado'], reconectar: ['wn', '! precisa reconectar'], atrasado: ['wn', '! atrasado'], sumiu: ['wn', '! não encontrada'], semdado: ['', 'sem informação'] };
 const sitDe = (c) => (c.situacao === 'reconectar' && (c.motivo === 'venceu' || c.motivo === 'revogado') ? c.motivo : Object.hasOwn(SIT, c.situacao) ? c.situacao : 'semdado');
@@ -1094,18 +1099,19 @@ function ofCard(t) {
   const ate = emDiaAte(OF.con), prob = problemas(OF.con), cai = aindaVaiCair({ fixed: S.fixed.items, plan: S.plan.items }, t);
   const linhas = `${prob.map((p) => { const c = OF.con.find((x) => x.con === p.con); return `<div class="banner warn of-prob"><span><b>${esc(p.banco)}</b>: ${esc(fraseCon(c))}</span><span class="acts"><button class="btn sm" data-a="go" data-v="mes">Ver em Bancos</button></span></div>`; }).join('')}
     ${OF.erro && !FALTA_LIGAR.includes(OF.erro.erro) ? `<p class="small" id="of-err"><span class="tag wn">! sem buscar</span> ${esc(fraseErro(OF.erro))}</p>` : ''}
-    ${cai.n ? `<p class="small muted" id="of-cai">Ainda vai cair neste mês: <b>${brl(cai.v)}</b> (${plural(cai.n, 'conta ou planejado', 'contas e planejados')}).</p>` : ''}`;
+    ${cai.n ? `<p class="small muted" id="of-cai">Ainda vai cair neste mês: <b>${brl(cai.v)}</b> (${plural(cai.n, 'conta ou plano', 'contas e planejados')}).</p>` : ''}`;
   if (of.obs) {
     const n = (of.fila || []).length, resp = (of.fila || []).filter((f) => f.m === 'auto' && f.rs).length;
     return `<section class="card" id="c-of"><div class="card-title"><h2>Do banco</h2>${n ? '<button class="btn sm primary" data-a="ofensina">Ensinar o Real</button>' : ''}</div>
-      <p class="lead">${OF.busy && !n ? 'Buscando no banco…' : n ? `O Real está só observando: ${plural(n, 'lançamento chegou', 'lançamentos chegaram')} do banco e nenhum entrou. ${au.n ? `Ele lançaria ${int(au.n)}${resp ? ', contando o que você já respondeu,' : ' sozinho'}` : 'Ele não lançaria nenhum sozinho'}${k ? ` e tem ${plural(ordem.length, 'pergunta', 'perguntas')} para você.` : '.'}` : `O Real está só observando. Nada chegou do banco ainda${ate ? `; banco em dia até ${hora(ate)}` : ''}.`}</p>${linhas}</section>`;
+      <p class="lead">${OF.busy && !n ? 'Buscando no banco…' : n ? `O Real está só observando: ${plural(n, 'lançamento chegou', 'lançamentos chegaram')} do banco e nenhum entrou. ${au.n ? `Ele lançaria ${int(au.n)}${resp ? ', contando o que você já respondeu,' : ' sozinho'}` : 'Ele não lançaria nenhum sozinho'}${k ? ` e tem ${plural(ordem.length, 'pergunta', 'perguntas')} para você.` : '.'}` : `O Real está só observando. Nada chegou do banco ainda${ate ? `; banco atualizado ${hora(ate)}` : ''}.`}</p>${linhas}</section>`;
   }
-  const resumo = bits(novos.length ? plural(novos.length, 'entrou sozinho', 'entraram sozinhos') : 'nada novo entrou', k ? `${int(k)} para conferir` : 'nada para conferir', OF.busy ? 'buscando…' : ate ? `banco em dia até ${hora(ate)}` : prob.length ? '' : 'sem a hora do banco');
-  const item = (x) => { const e = x.tipo === 'entra' || x.tipo === 'casa' ? allEntries().find((y) => y.of === x.id) : null, nome = esc(x.n || 'Sem descrição'), sm = `<small>${tagBanco(x.pend)}${bits(cap(relShort(x.d)), e && e.t !== 'in' ? esc(grp(e.g).name) : TIPOS_OF[x.tipo] || '')}</small>`;
-    return `<div class="li">${e ? `<button class="li-t" data-a="editentry" data-id="${esc(e.id)}"><span class="nm">${nome}</span>${sm}</button>` : `<span class="li-t"><span class="nm">${nome}</span>${sm}</span>`}<span class="val ${x.tipo === 'renda' || x.tipo === 'estorno' ? 'in' : ''}">${brl(x.v)}</span><button class="btn sm ghost" data-a="ofundo" data-id="${esc(x.id)}" aria-label="Desfazer: ${nome}">Desfazer</button></div>`; };
+  const resumo = bits(novos.length ? plural(novos.length, 'resolvido sozinho', 'resolvidos sozinhos') : 'nada novo do banco', k ? `${int(k)} para conferir` : 'nada para conferir', OF.busy ? 'buscando…' : ate ? `banco atualizado ${hora(ate)}` : prob.length ? '' : 'sem a hora do banco');
+  const entra = (x) => x.tipo === 'renda' || x.tipo === 'estorno'; // entrada de dinheiro leva "+ ": a cor nunca é o único sinal (DESIGN.md, seção 6)
+  const item = (x) => { const e = x.tipo === 'entra' || x.tipo === 'casa' ? allEntries().find((y) => y.of === x.id) : null, nome = esc(x.n || 'Sem descrição'), sm = `<small>${x.pend ? '<span class="tag">pendente</span>' : ''}${bits(cap(relShort(x.d)), e && e.t !== 'in' ? esc(grp(e.g).name) : TIPOS_OF[x.tipo] || '')}</small>`;
+    return `<div class="li">${e ? `<button class="li-t" data-a="editentry" data-id="${esc(e.id)}"><span class="nm">${nome}</span>${sm}</button>` : `<span class="li-t"><span class="nm">${nome}</span>${sm}</span>`}<span class="val ${entra(x) ? 'in' : ''}">${entra(x) ? '+ ' : ''}${brl(x.v)}</span>${x.tipo === 'cancelada' ? '' : `<button class="btn sm ghost" data-a="ofundo" data-id="${esc(x.id)}" aria-label="Desfazer: ${nome}">Desfazer</button>`}</div>`; };
   return `<section class="card" id="c-of"><div class="card-title"><h2>Do banco</h2>${k ? `<button class="btn sm primary" data-a="offila">Conferir ${int(k)}</button>` : ''}</div>
     <button class="of-sum" data-a="ofabre" aria-expanded="${OF.aberto}" aria-controls="of-lista" ${novos.length ? '' : 'disabled'}><span class="bits">${resumo}</span>${novos.length ? `<span class="of-seta" aria-hidden="true">${IC.next}</span>` : ''}</button>
-    ${OF.aberto && novos.length ? `<div id="of-lista"><div class="list">${novos.slice(0, 60).map(item).join('')}</div>${novos.length > 60 ? `<p class="none">E mais ${int(novos.length - 60)}, mais antigos.</p>` : ''}<div class="row"><button class="btn sm" data-a="ofvisto">Marcar como visto</button></div></div>` : ''}${linhas}</section>`;
+    ${OF.aberto && novos.length ? `<div id="of-lista"><p class="small muted" id="of-desde">${OF.visto ? 'Desde a sua última visita.' : 'Desde que o banco foi ligado.'} Cada linha é um lançamento do banco que o Real resolveu sem perguntar.</p><div class="list">${novos.slice(0, 60).map(item).join('')}</div>${novos.length > 60 ? `<p class="none">E mais ${int(novos.length - 60)}, mais antigos.</p>` : ''}<div class="row"><button class="btn sm" data-a="ofvisto">Marcar como visto</button></div></div>` : ''}${linhas}</section>`;
 }
 
 /* fila de conferência: a folha do extrato, uma pergunta por vez */
@@ -1219,12 +1225,12 @@ function drawOfq(focus = '') {
       foot: of.obs ? `<button type="button" class="btn primary block" data-a="ofaprova">${au.n ? `Aprovar os ${int(au.n)} e ligar a automação` : 'Ligar a automação'}</button><button type="button" class="btn block" data-a="close">Continuar só observando</button>` : '<button type="button" class="btn primary block" data-a="close">Fechar</button>' });
   }
   const o = resta[0], Q = ofPerguntaDe(o); SH.cur = o; SH.btns = Q.btns;
-  const total = SH.feitas + resta.length, iguais = o.ids.map((id) => of.fila.find((f) => f.id === id)).filter(Boolean);
-  const prim = Q.btns.findIndex((b) => b.p);
-  sheet({ title: tit, full: true, focus: focus || (prim >= 0 ? `#sheet [data-a="ofr"][data-i="${prim}"]` : '#sheet .m-body [data-a="ofg"], #sheet [data-a="ofr"]'), body: `${feito}<p class="small muted" id="of-n">Pergunta ${int(SH.feitas + 1)} de ${int(SH.ensino ? Math.min(total, ENSINO_MAX) : total)}</p>
+  const vistas = SH.feitas + SH.pul.length, total = vistas + resta.length, iguais = o.ids.map((id) => of.fila.find((f) => f.id === id)).filter(Boolean);
+  const prim = Q.btns.findIndex((b) => b.p), sugerido = Q.btns.find((b) => b.p && b.r?.tipo === 'grupo')?.r.g || ''; // o grupo sugerido já é o botão principal: não se repete entre os outros
+  sheet({ title: tit, full: true, focus: focus || (prim >= 0 ? `#sheet [data-a="ofr"][data-i="${prim}"]` : '#of-q'), body: `${feito}<p class="small muted" id="of-n">Pergunta ${int(vistas + 1)} de ${int(SH.ensino ? Math.max(vistas + 1, Math.min(total, ENSINO_MAX + SH.pul.length)) : total)}</p>
     <div class="list">${iguais.length > 2 ? filaJunta(iguais) : iguais.map(filaRow).join('')}</div>${Q.extra ? `<div class="list">${Q.extra}</div>` : ''}
-    <p class="of-q" id="of-q">${Q.q}</p>${Q.nota ? `<p class="small muted">${Q.nota}</p>` : ''}
-    ${Q.chips ? `<p class="flabel" id="of-gl">${Q.btns.some((b) => b.p) ? 'Outro grupo' : 'Grupo'}</p><div class="chips" role="group" aria-labelledby="of-gl">${groups().map((g) => `<button type="button" class="chip" data-a="ofg" data-id="${esc(g.id)}"><i class="dot" style="--c:var(${gc(g.c)})"></i>${esc(g.name)}</button>`).join('')}</div>` : ''}`,
+    <p class="of-q" id="of-q" tabindex="-1">${Q.q}</p>${Q.nota ? `<p class="small muted">${Q.nota}</p>` : ''}
+    ${Q.chips ? `<p class="flabel" id="of-gl">${Q.btns.some((b) => b.p) ? 'Outro grupo' : 'Grupo'}</p><div class="chips" role="group" aria-labelledby="of-gl">${groups().filter((g) => g.id !== sugerido).map((g) => `<button type="button" class="chip" data-a="ofg" data-id="${esc(g.id)}"><i class="dot" style="--c:var(${gc(g.c)})"></i>${esc(g.name)}</button>`).join('')}</div>` : ''}`,
     foot: `${Q.btns.map((b, i) => `<button type="button" class="btn ${b.p ? 'primary' : ''} block" data-a="ofr" data-i="${i}">${esc(b.l)}</button>`).join('')}<div class="extra"><button type="button" class="btn sm ghost" data-a="ofpula">Deixar para depois</button></div>` });
 }
 /** Aplica a resposta à pergunta da vez (e às iguais), mostra o que foi feito com Desfazer e passa para a próxima. */
@@ -1243,13 +1249,13 @@ function ofResponde(resp) {
 
 /* o que o Real sabe do banco, e apagar */
 function drawOfSabe() {
-  const of = S.of || {}, ents = allEntries().filter((e) => e.of), criados = ents.filter((e) => !e.ofm).length, fila = (of.fila || []).length, vistos = Object.keys(of.visto || {}).length;
+  const of = S.of || {}, ents = allEntries().filter((e) => e.of), criados = ents.filter((e) => !e.ofm).length, fila = ordemFila(of).reduce((a, o) => a + o.ids.length, 0), aprovar = (of.fila || []).filter((f) => f.m === 'auto').length, vistos = Object.keys(of.visto || {}).length;
   SH = { kind: 'ofs' };
-  sheet({ title: 'O que o Real sabe do banco', focus: '#sheet [data-a="close"]', body: `<p>De cada lançamento do banco o Real guarda quatro coisas: <b>a data, o valor, a descrição e o identificador</b> da transação. CPF, CNPJ, e-mail e telefone que apareçam na descrição são mascarados antes de guardar.</p>
+  sheet({ title: 'O que o Real sabe do banco', focus: '#sheet [data-a="close"]', body: `<p>De cada lançamento do banco o Real guarda quatro coisas: <b>a data, o valor, a descrição e o identificador</b> da transação. CPF, CNPJ e e-mail que apareçam na descrição são mascarados antes de guardar; telefone, quando é chave de Pix.</p>
     <p>Não guarda saldo, limite, número de conta ou de agência. O nome de quem recebeu ou pagou um Pix fica guardado quando o banco o escreve na descrição.</p>
     <p id="of-pluggy"><b>Isso vale para o Real.</b> A Pluggy, que faz a ponte com o banco, recebe e guarda do lado dela o que o banco entrega, saldo e dados da conta inclusive (pela documentação dela). Apagar aqui não apaga lá: isso é no Meu Pluggy.</p>
     <p class="small muted" id="of-parar">Para o banco parar de enviar, pela documentação da Pluggy: revogue o consentimento no app do seu banco (área de Open Finance) ou apague a conexão no Meu Pluggy. Para invalidar a chave, gere outra no Pluggy Passport. A equipe não testou esses caminhos.</p>
-    <div class="list"><div class="eq"><span>Lançamentos criados pelo banco</span><span class="val">${int(criados)}</span></div><div class="eq"><span>Lançamentos seus ligados ao banco</span><span class="val">${int(ents.length - criados)}</span></div><div class="eq"><span>Na fila de conferência</span><span class="val">${int(fila)}</span></div><div class="eq"><span>Anotados sem virar lançamento</span><span class="val">${int(vistos)}</span></div><div class="eq"><span>Última busca</span><span class="val">${of.bus ? hora(of.bus) : 'nunca'}</span></div></div>
+    <div class="list"><div class="eq"><span>Lançamentos criados pelo banco</span><span class="val">${int(criados)}</span></div><div class="eq"><span>Lançamentos seus ligados ao banco</span><span class="val">${int(ents.length - criados)}</span></div><div class="eq"><span>Na fila de conferência</span><span class="val">${int(fila)}</span></div>${aprovar ? `<div class="eq"><span>Esperando a sua aprovação</span><span class="val">${int(aprovar)}</span></div>` : ''}<div class="eq"><span>Anotados sem virar lançamento</span><span class="val">${int(vistos)}</span></div><div class="eq"><span>Última busca</span><span class="val">${of.bus ? hora(of.bus) : 'nunca'}</span></div></div>
     <p class="small muted">Onde fica: na sua conta (tabela real_docs do seu Supabase) e na cópia deste aparelho, junto com o resto do Real. As chaves da Pluggy ficam só no servidor; este app nunca as recebe.</p>`,
     foot: `<div class="normal stack tight"><button type="button" class="btn primary block" data-a="close">Fechar</button><div class="extra"><button type="button" class="btn sm danger" data-a="askdel">Apagar o que veio do banco</button></div></div><div class="confirm" hidden><p><b>Apagar o que veio do banco?</b> Saem ${plural(criados, 'lançamento criado', 'lançamentos criados')} pelo banco, a fila e as anotações. O que você lançou à mão fica, sem a ligação. Fixas marcadas como pagas continuam pagas. A busca é desligada. Apaga só no Real: o que a Pluggy guarda continua lá até você apagar a conexão no Meu Pluggy.</p><div class="acts"><button type="button" class="btn" data-a="canceldel">Cancelar</button><button type="button" class="btn danger" data-a="ofapaga">Apagar</button></div></div>` });
 }
@@ -1257,7 +1263,7 @@ function drawOfSabe() {
 function ofBancos() {
   const of = S.of, on = ofOn(), t = today(), e = OF.erro, falta = e && FALTA_LIGAR.includes(e.erro);
   const texto = '<p class="lead">Os lançamentos vêm do seu banco pelo Open Finance, por meio da Pluggy (acesso pessoal, Meu Pluggy), e passam pelo seu servidor no Supabase antes de chegar aqui. A Pluggy é uma empresa de fora: ela recebe e guarda do lado dela o que o banco entrega, saldo e dados da conta inclusive (pela documentação dela); o Real guarda só data, valor, descrição e identificador. Lançar à mão e importar o arquivo continuam valendo.</p>';
-  const passos = `<ol class="steps"><li>Criar a conta no Meu Pluggy e ligar o banco lá. O consentimento é dado no app do próprio banco.</li><li>Guardar as chaves da Pluggy como segredos da função no Supabase. Elas nunca entram neste app.</li><li>Publicar a função <b>pluggy</b> no Supabase.</li><li>Voltar aqui e conferir a ligação.</li></ol><p class="small muted">São alguns passos fora do Real, feitos uma vez. O roteiro completo está no arquivo OPEN-FINANCE.md do projeto, seção 10.</p>`;
+  const passos = `<ol class="steps"><li>Criar a conta no Meu Pluggy e ligar o banco lá. O consentimento é dado no app do próprio banco.</li><li>Guardar as chaves da Pluggy como segredos da função no Supabase. Elas nunca entram neste app.</li><li>Publicar a função <b>pluggy</b> no Supabase.</li><li>Voltar aqui e conferir a ligação.</li></ol><p class="small muted">São alguns passos fora do Real, feitos uma vez.${falta && /OPEN-FINANCE\.md/.test(fraseErro(e)) ? '' : ' O roteiro completo está no arquivo OPEN-FINANCE.md do projeto, seção 10.'}</p>`;
   const cons = (OF.con || []).map((c) => { const s = sitDe(c), nc = (c.contas || []).filter((x) => x.tipo === 'conta').length, nk = (c.contas || []).length - nc, fr = fraseCon(c);
     return `<div class="li of-con"><span class="li-t"><span class="nm">${esc(c.banco || 'Banco')}</span><small><span class="tag ${SIT[s][0]}">${SIT[s][1]}</span>${bits(c.bancoAtualizouEm ? `atualizado ${hora(c.bancoAtualizouEm)}` : 'sem a hora da atualização', [nc ? plural(nc, 'conta', 'contas') : '', nk ? plural(nk, 'cartão', 'cartões') : ''].filter(Boolean).join(' e '))}</small>${fr ? `<small class="txt">${esc(fr)}</small>` : ''}</span></div>`; }).join('');
   const btn = (a, l, cls = '') => `<button class="btn ${cls}" data-a="${a}" ${OF.busy ? 'disabled aria-busy="true"' : ''}>${OF.busy ? 'Conferindo…' : l}</button>`;
@@ -1267,18 +1273,18 @@ function ofBancos() {
     if (OF.est === 'ok' && (OF.con || []).length) {
       return `<section class="card" id="c-bancos"><h2>Bancos</h2>${texto}<div class="list">${cons}</div>
         <form class="stack tight" data-f="ofini" data-errbox novalidate><label class="field" for="of-ini">Buscar lançamentos desde</label><div class="row"><input class="inp grow" id="of-ini" type="date" min="${addDays(t, -360)}" max="${t}" value="${mkey(t)}-01" aria-describedby="of-ini-h"><button class="btn primary h48" type="submit">Começar</button></div></form>
-        <p class="small muted" id="of-ini-h">O Real começa só observando: mostra o que faria e não lança nada até você aprovar. Antes dessa data nada é buscado; o que você já lançou à mão depois dela é reconhecido, não duplicado.</p></section>`;
+        <p class="small muted" id="of-ini-h">Quanto mais para trás, mais lançamentos chegam de uma vez para conferir: comece pelo mês atual e volte depois, se quiser. O Real começa só observando: mostra o que faria e não lança nada até você aprovar. Antes dessa data nada é buscado; o que você já lançou à mão depois dela é reconhecido, não duplicado.</p></section>`;
     }
     return `<section class="card" id="c-bancos"><h2>Bancos</h2>${texto}
       <p class="small" id="of-falta">${OF.est === 'ok' ? 'O servidor respondeu, mas nenhum banco está ligado na Pluggy.' : falta ? esc(fraseErro(e)) : 'Nenhum banco ligado nesta conta ainda.'}</p>${erro}${passos}${demoBtn || `<div class="row">${btn('ofcheck', OF.est ? 'Conferir de novo' : 'Conferir a ligação')}</div>`}</section>`;
   }
-  const pl = placar(of, mkey(t)), ch = chaveVence(OF.chave, t, { semCorte: DEMO }), k = ordemFila(of).reduce((a, o) => a + o.ids.length, 0);
+  const pl = placar(of, mkey(t)), pp = placarPartes(of, mkey(t)), ch = chaveVence(OF.chave, t, { semCorte: DEMO }), k = ordemFila(of).reduce((a, o) => a + o.ids.length, 0);
   return `<section class="card" id="c-bancos"><div class="card-title"><h2>Bancos</h2><button class="btn sm" data-a="ofbusca" ${OF.busy ? 'disabled aria-busy="true"' : ''}>${OF.busy ? 'Buscando…' : 'Buscar agora'}</button></div>${texto}
     ${erro}${falta ? `<div class="banner warn" id="of-berr"><span>${esc(fraseErro(e))}</span></div>` : ''}
     ${cons ? `<div class="list">${cons}</div>` : `<p class="none">${OF.busy ? 'Conferindo as conexões…' : 'A situação das conexões aparece depois da próxima busca.'}</p>`}
     ${ch?.avisar ? `<div class="banner warn" id="of-chave"><span>${ch.dias < 0 ? `A chave da Pluggy pode ter vencido em ${dm(ch.em)}` : `A chave da Pluggy vence em ${dm(ch.em)} (${ch.dias === 0 ? 'hoje' : `faltam ${plural(ch.dias, 'dia', 'dias')}`})`}, ${ch.antiga ? 'pela regra da documentação para chaves geradas antes de 24/11/2026' : 'pelo prazo de 180 dias da documentação'}. Gere outra no Pluggy Passport e troque o segredo API_KEY_PLUGGY no Supabase.</span></div>` : ''}
     <div class="list"><div class="eq"><span>Última busca</span><span class="val">${of.bus ? hora(of.bus) : 'nenhuma ainda'}</span></div><div class="eq"><span>Buscando desde</span><span class="val">${dmy(of.ini)}</span></div><div class="eq"><span>Para conferir</span><span class="val">${int(k)}</span></div></div>
-    <p class="small" id="of-placar">Neste mês o Real lançou <b>${int(pl.sozinho)}</b> sozinho e perguntou <b>${int(pl.perguntou)}</b>.</p>
+    <p class="small" id="of-placar">Neste mês o Real resolveu <b>${int(pl.sozinho)}</b> sozinho${pp && pl.sozinho ? ` (${pp.lanc === 1 ? '1 virou lançamento' : `${int(pp.lanc)} viraram lançamento`}, ${pp.anotados === 1 ? '1 foi só anotado' : `${int(pp.anotados)} foram só anotados`}: fixa paga, renda, transferência sua, estorno)` : ''} e perguntou <b>${int(pl.perguntou)}</b>.</p>
     <p class="small" id="of-modo">${of.obs ? '<span class="tag">só observando</span> Nada entra sozinho: o Real mostra o que faria e espera você aprovar.' : '<span class="tag ok">✓ automação ligada</span> O que o Real reconhece entra sozinho, marcado “do banco”, com desfazer. A dúvida vai para a fila.'}</p>
     <div class="row wrap">${of.obs ? ((of.fila || []).length ? '<button class="btn primary" data-a="ofensina">Ensinar o Real</button>' : '') : `${k ? `<button class="btn primary" data-a="offila">Conferir ${int(k)}</button>` : ''}<button class="btn" data-a="ofobs">Voltar para só observar</button>`}<button class="btn" data-a="ofsabe">O que o Real sabe do banco</button></div>
     ${ch || !OF.con ? '' : '<p class="small muted">Sem a data em que a chave foi gerada (segredo PLUGGY_CHAVE_DESDE), o Real não consegue avisar antes de ela vencer.</p>'}</section>`;

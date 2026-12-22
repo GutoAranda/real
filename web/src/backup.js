@@ -103,7 +103,7 @@ const MAPAS_OF = [
   ['cont', (k) => REF12.test(k), (v) => typeof v === 'string' && /^[A-Za-z0-9+/=_-]{1,400}$/.test(v), 'a lista de continuações da busca'],
   ['visto', ehUuid, anotacao, 'a lista do que veio do banco e não é lançamento'], ['esp', ehUuid, isDate, 'a lista de agendamentos'],
   ['rend', (k) => chaveRegra(k), idValido, 'a lista de rendas reconhecidas'], ['nao', (k) => chaveRegra(k), (v) => ['tr', 'fa', 'ig'].includes(v), 'a lista do que não é gasto'],
-  ['plc', isYm, (v) => Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n) && n >= 0 && n <= 1e6), 'o placar'],
+  ['plc', isYm, (v) => Array.isArray(v) && (v.length === 2 || v.length === 3) && v.every((n) => Number.isInteger(n) && n >= 0 && n <= 1e6), 'o placar'],
 ];
 const LISTAS = { cfg: { income: 'renda', groups: 'grupo' }, fixed: { items: 'fixa' }, goals: { items: 'meta' }, plan: { items: 'plano' }, of: { fila: 'fila' } };
 const OBRIGATORIA = { fixed: 'items', goals: 'items', plan: 'items' };
