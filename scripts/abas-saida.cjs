@@ -14,7 +14,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function cenario(nome, fn) {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 } });
-  const table = new Map(); const st = { semRede: false };
+  const st = { semRede: false }, table = new Map([['cfg', { id: 'cfg', data: { income: [{ id: 'i', name: 'Renda', v: 3000, day: 5 }], ws: 1 }, updated_at: '2026-01-01T00:00:00+00:00' }]]); // a conta já tem renda: sem renda, o primeiro uso (C4, aprovado) não tem barra nem "Lançar"
   await ctx.route('**/*', async (route) => {
     const req = route.request(), url = new URL(req.url());
     if (url.hostname === 'localhost') return route.continue();
