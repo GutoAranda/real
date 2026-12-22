@@ -1,0 +1,21 @@
+$ npm test   (árvore de trabalho que vira o commit da R5-05; pai: 2382e06)
+ok 19 - R5-05: a lista tem pelo menos 12 exemplos, com os que não devem ser mascarados
+ok 20 - R5-05: CPF com espaço ou barra, CNPJ com letras, e-mail e telefone depois de PIX saem mascarados
+ok 21 - R5-05: valor, data, número de pedido e palavra comum NÃO são mascarados
+ok 22 - R5-05: limites declarados: o que a máscara não cobre fica como veio
+ok 23 - R5-05: mascara a mais quando o número solto tem a forma de documento ou de telefone
+ok 24 - R5-05: no caminho inteiro (arquivo, conferência, lançamento), a anotação gravada sai mascarada
+ok 25 - R5-05: linha com e-mail ou com CPF em qualquer dos formatos não ensina regra (a chave guardaria dado de alguém)
+ok 26 - R5-05, entrada hostil: tipo errado, HTML e texto enorme não quebram nem travam a máscara
+not ok 105 - R5-03 pendente: trocar o "Já guardado" na folha Editar meta não deveria mudar o livre do mês # TODO aguarda decisão: a folha Editar meta grava a diferença no histórico?
+ok 106 - R5-04: pendência fora desta aba conta para o aviso de saída (respostas das abas e cópia do aparelho)
+ok 107 - R5-04, entrada hostil: cópia de outra conta, sem dono ou torta e resposta que não é número não inventam nem escondem pendência
+# tests 107
+# pass 106
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 1
+
+$ node scripts/extrato-na-tela.cjs 4871 | tail -1
+ok: extrato e meta na tela (rodada 3)

@@ -164,29 +164,61 @@ const EMPRESA = /\b(ltda|epp|cia|comercio|comercial|servicos|pagamentos|industri
 // Palavra que só começa com "pix" ("Pixel", "Pixar") não é PIX.
 const MOVE = /\b(pix(?!el|ar\b|ie\b)\w*|p i x|ted|doc|tev|tran[sz]?f\w*|pagamento|pagto|pgto|pag|rem|remet\w*|remessa|envio|envi[ao]d[oa]s?|resgate\w*)\b/;
 const SO_PESSOA = /\b(mei|eireli|cpf)\b/;
-// Número com formato de CPF (11 dígitos) ou CNPJ (14), com ou sem pontuação, inclusive já meio escondido pelo banco
-// ("***.456.789-**"). Não pega o que está grudado em mais dígitos (código de barras, NSU).
+// Número com formato de CPF (11 dígitos) ou CNPJ (14), inclusive já meio escondido pelo banco ("***.456.789-**").
+// Separadores aceitos: CPF com ponto ou espaço entre os blocos e hífen, barra ou espaço antes dos dois últimos
+// ("123.456.789-00", "123 456 789 00", "123.456.789/00", "12345678900"); CNPJ com ponto ou espaço, barra ou espaço e
+// hífen ou espaço ("12.345.678/0001-90", "12 345 678 0001 90"). Não pega o que está grudado em mais dígitos (NSU).
 const D = '[\\d*•]';
-const DOC_NUM = new RegExp(`(?<![\\d*•])(?:${D}{2}\\.?${D}{3}\\.?${D}{3}/?${D}{4}-?${D}{2}|${D}{3}\\.?${D}{3}\\.?${D}{3}-?${D}{2})(?![\\d*•])`, 'g');
-const CPF = /(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)/;
+const DOC_NUM = new RegExp(`(?<![\\d*•])(?:${D}{2}[. ]?${D}{3}[. ]?${D}{3}[/ ]?${D}{4}[- ]?${D}{2}|${D}{3}[. ]?${D}{3}[. ]?${D}{3}[-/ ]?${D}{2})(?![\\d*•])`, 'g');
+// CNPJ com letras (formato novo: 12 letras ou números e 2 dígitos no fim). Escrito com a barra ("12.ABC.345/01DE-35",
+// pontos e hífen opcionais, sem espaço) ou tudo junto ("12ABC34501DE35"). Para não pegar palavra comum, com a barra
+// exige ao menos 4 dígitos; tudo junto exige ao menos uma letra e 6 dígitos.
+const A = '[A-Za-z\\d]', FORA = '[A-Za-z\\d*•]';
+const CNPJ_ALFA = new RegExp(`(?<!${FORA})${A}{2}\\.?${A}{3}\\.?${A}{3}/${A}{4}-?\\d{2}(?!${FORA})`, 'g');
+const CNPJ_ALFA_JUNTO = new RegExp(`(?<!${FORA})${A}{12}\\d{2}(?!${FORA})`, 'g');
+const nDig = (m) => m.replace(/\D/g, '').length;
+const CPF = /(?<!\d)\d{3}[. ]?\d{3}[. ]?\d{3}[-/ ]?\d{2}(?!\d)/;
+// E-mail (chave PIX ou não): tamanhos limitados para o texto longo não travar a leitura.
+const EMAIL = /[A-Za-z\d._%+*-]{1,64}@[A-Za-z\d-]{1,63}(?:\.[A-Za-z\d-]{1,63}){1,4}/g;
+// Onde começa o PIX na descrição ("PIX", "PIXFULANO", "P I X"; "Pixel" e "Pixar" não são PIX).
+const PIX = /\bpix(?!el|ar\b|ie\b)|\bp i x\b/i;
+// Telefone com DDD, só depois de PIX (chave PIX): "(11) 90000-0000", "11 90000 0000", "+55 11 90000-0000",
+// "5511900000000", "1130000000". Sem DDD não é reconhecido. Não começa depois de "/" (resto de data) nem é seguido de
+// centavos (valor).
+const FONE = /(?<![\d*•/])(?:\+?55[ .-]?)?\(?0?\d{2}\)?[ .-]?9?\d{4}[ .-]?\d{4}(?![\d*•])(?![.,]\d)/g;
+const estrelas = (m) => m.replace(/[A-Za-z\d•]/g, '*');
 /**
- * Esconde, num texto de extrato, as sequências com formato de CPF ou CNPJ: os dígitos viram "*" e a pontuação fica
- * ("123.456.789-00" -> "***.***.***-**"). É o que vai para a anotação do lançamento importado: o número do documento
- * de quem recebeu não é guardado no aparelho nem enviado à conta. Sequência sem nenhum dígito (só máscara) fica igual.
+ * Esconde, num texto de extrato, o que identifica outra pessoa ou empresa, trocando letras e dígitos por "*" e deixando
+ * a pontuação ("123.456.789-00" -> "***.***.***-**"; "fulano@exemplo.test" -> "******@*******.****"):
+ * - e-mail, em qualquer descrição;
+ * - telefone com DDD, só no trecho depois da palavra PIX;
+ * - CPF e CNPJ nos formatos de DOC_NUM, e CNPJ com letras (CNPJ_ALFA, CNPJ_ALFA_JUNTO).
+ * É o que vai para a anotação do lançamento importado: esses dados não são guardados no aparelho nem enviados à conta.
+ * O tamanho do texto não muda. Sequência sem nenhum dígito (só máscara) fica igual. O NOME que o banco escreveu fica.
+ * O que cobre e o que não cobre, com exemplos: web/src/extrato-mascara.test.js e README ("Anotação do extrato").
  */
-export const maskDocs = (s) => String(s ?? '').replace(DOC_NUM, (m) => (/\d{3}/.test(m.replace(/\D/g, '')) ? m.replace(/[\d•]/g, '*') : m));
+export function maskDocs(s) {
+  let t = String(s ?? '').replace(EMAIL, estrelas);
+  const px = t.match(PIX);
+  if (px) { const i = px.index + px[0].length; t = t.slice(0, i) + t.slice(i).replace(FONE, estrelas); }
+  return t
+    .replace(CNPJ_ALFA, (m) => (nDig(m) >= 4 ? estrelas(m) : m))
+    .replace(CNPJ_ALFA_JUNTO, (m) => (nDig(m) >= 6 && /[A-Za-z]/.test(m) ? estrelas(m) : m))
+    .replace(DOC_NUM, (m) => (/\d{3}/.test(m.replace(/\D/g, '')) ? m.replace(/[\d•]/g, '*') : m));
+}
 /**
  * A linha pode ser um pagamento a uma pessoa? Dessas o Real não aprende regra nem fixa reconhecida: a chave guardaria
  * o nome de alguém, e o mesmo nome não diz o grupo do gasto. Vale para PIX, TED, DOC, transferência, "Pagamento ...",
  * "REM:", envio e resgate (MOVE): só ensinam quando a descrição tem sinal claro de empresa (EMPRESA: "ltda",
  * "comercio"...). Palavra de grupo conhecido NÃO conta como sinal: "Claro", "Feira", "Show" e "Vivo" também são
  * sobrenomes; "loja" e "qrs" também não. Na dúvida, é pessoa.
- * Descrição com "MEI", "EIRELI", "CPF" ou um número com formato de CPF é sempre tratada como pessoa.
+ * Descrição com "MEI", "EIRELI", "CPF", um número com formato de CPF (com ponto, espaço, hífen ou barra) ou um
+ * e-mail ("@") é sempre tratada como pessoa.
  * Limite: descrição que é só um nome, sem nada disso, não dá para distinguir de nome de loja.
  */
 export function personTransfer(desc) {
   const k = fullKey(desc);
-  if (SO_PESSOA.test(k) || CPF.test(String(desc ?? ''))) return true;
+  if (SO_PESSOA.test(k) || CPF.test(String(desc ?? '')) || /@/.test(String(desc ?? ''))) return true;
   return MOVE.test(k) && !EMPRESA.test(k);
 }
 /** O nome que sobra de uma chave de pagamento a pessoa, sem as palavras do movimento ("pix enviado fulano claro" -> "fulano claro"). */
