@@ -220,14 +220,14 @@ export function restaurar(texto) {
   let o;
   try { o = JSON.parse(String(texto ?? '').replace(/^\uFEFF/, '')); } catch (e) { return nao('Este arquivo não é uma cópia do Real: não dá para ler o conteúdo.'); }
   if (!isObj(o) || o.app !== 'real') return nao('Este arquivo não é uma cópia de segurança do Real.');
-  if (!Number.isInteger(o.formato) || o.formato < 1) return nao('A cópia não informa a versão do formato. Nada foi alterado.');
+  if (!Number.isInteger(o.formato) || o.formato < 1) return nao('Esta cópia está incompleta e não dá para usar. Nada foi alterado.');
   if (o.formato > FORMATO) return nao('Esta cópia foi feita por uma versão mais nova do Real. Atualize o app e tente de novo. Nada foi alterado.');
-  if (!isObj(o.docs)) return nao('A cópia está incompleta: faltam os documentos. Nada foi alterado.');
+  if (!isObj(o.docs)) return nao('Esta cópia está incompleta e não dá para usar. Nada foi alterado.');
   const docs = {};
   for (const id of Object.keys(o.docs)) {
-    if (!DOC_ID.test(id)) return nao(`A cópia tem um documento que o Real não conhece ("${id.slice(0, 24).replace(/[^A-Za-z0-9_-]/g, '?')}"). Nada foi alterado.`);
-    const c = conferirDoc(id, o.docs[id]), d = c.erro || c.fora[0]?.motivo;
-    if (d) return nao(`A cópia está danificada em "${id}": ${d}. Nada foi alterado.`);
+    if (!DOC_ID.test(id)) return nao('Esta cópia tem algo que o Real não conhece, e por isso não entra. Nada foi alterado.');
+    const c = conferirDoc(id, o.docs[id]);
+    if (c.erro || c.fora.length) return nao('Esta cópia está com defeito e não dá para usar. Tente outro arquivo. Nada foi alterado.'); // o motivo técnico não vai para a tela (F3)
     // Dois grupos com o mesmo nome: a tela não deixa criar (não diferencia maiúsculas nem espaços nas pontas) e a cópia também não entra.
     if (id === 'cfg' && Array.isArray(o.docs[id].groups)) {
       const nomes = o.docs[id].groups.map((g) => String(g.name).trim().toLocaleLowerCase('pt-BR'));

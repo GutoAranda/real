@@ -94,12 +94,12 @@ function medir([raiz, topo]) {
     const respondeTudo = async () => { let n = 0; while (n < 30 && (await p.locator('#l-falta .ln').count())) { if (!(await p.locator('#l-falta .pn').count())) await p.locator('#l-falta .ln').first().click(); await passa(); const b1 = p.locator('.pn .btn.primary'); await ((await b1.count()) ? b1.first() : p.locator('.pn .chip').nth(2)).click(); await passa(); n++; } return n; };
 
     // 1. sem banco: a seção explica o que falta, sem cara de erro
-    await abre('demo', 'mes'); await confere('01-bancos-desligado', { alvo: '#c-bancos' });
-    await espera(`${onde0} 01`, '#c-bancos', /Nenhum banco ligado.*OPEN-FINANCE\.md/);
+    await abre('demo', 'bancos'); await confere('01-bancos-desligado', { alvo: '#c-bancos' });
+    await espera(`${onde0} 01`, '#c-bancos', /Nenhum banco ligado.*guia de ligar o banco.*pela Pluggy/);
     if (await p.locator('#c-bancos .banner.err, #c-bancos .ferr').count()) falha(onde0, 'seção Bancos desligada com cara de erro');
-    await abre('demo&banco=falta', 'mes'); await confere('02-bancos-falta-configurar', { alvo: '#c-bancos' });
-    await espera(`${onde0} 02`, '#of-falta', /^Falta criar no Supabase: API_KEY_PLUGGY, PLUGGY_ITEM_IDS\./);
-    await p.click('[data-a="ofcheck"]'); await p.clock.runFor(100); await espera(`${onde0} 02`, '#of-falta', /^Falta criar no Supabase: API_KEY_PLUGGY, PLUGGY_ITEM_IDS\./); if (!(await p.locator('#toast').isHidden())) falha(onde0, 'servidor sem configurar virou aviso de erro');
+    await abre('demo&banco=falta', 'bancos'); await confere('02-bancos-falta-configurar', { alvo: '#c-bancos' });
+    await espera(`${onde0} 02`, '#of-falta', /^Falta completar a ligação do banco: itens 1 e 3 da tabela do guia\./);
+    await p.click('[data-a="ofcheck"]'); await p.clock.runFor(100); await espera(`${onde0} 02`, '#of-falta', /^Falta completar a ligação do banco: itens 1 e 3 da tabela do guia\./); if (!(await p.locator('#toast').isHidden())) falha(onde0, 'servidor sem configurar virou aviso de erro');
     // 2. primeira busca: aviso de uma frase, as duas listas, e a mesma contagem na Semana, em Do banco, em Bancos e em "O que o Real sabe"
     await abre('demo&banco', 'semana'); await confere('03-semana-primeira-busca'); await espera(`${onde0} 03`, '#of-ate', /^O banco está contado até segunda, 21\/12\. O de hoje chega amanhã\.$/);
     await abre('demo&banco', 'banco'); await confere('04-do-banco-primeira-busca');
@@ -130,15 +130,15 @@ function medir([raiz, topo]) {
     await p.locator('.pn .chip', { hasText: 'Compras' }).click(); await passa(); await espera(`${onde0} 13`, '#feito', /^PADARIA EXEMPLO ficou em Compras\. Desfazer$/); await p.click('[data-a="ofdesf"]'); await passa();
     await abreLinha('auto', 'Farmácia'); await p.locator('.pn .chip', { hasText: 'Não é o mesmo' }).click(); await passa(); if ((await contagem('falta')) !== 6) falha(`${onde0} 13`, '"Não é o mesmo" não voltou para Esperam você');
     // busca que chega: mesma contagem em todo lugar
-    await abre('demo&banco=ligado', 'mes'); await confere('14-bancos-ligado', { alvo: '#c-bancos' });
-    await espera(`${onde0} 14`, '#c-bancos', /Banco Exemplo ✓ em dia atualizado hoje, 06:00 2 contas e 1 cartão.*Banco contado até segunda, 21\/12 Esperam você 5 Neste mês o Real resolveu 30 sozinho \(18 viraram lançamento, 12 foram só anotados: conta paga, renda, transferência sua, estorno\) e perguntou 5\./);
+    await abre('demo&banco=ligado', 'bancos'); await confere('14-bancos-ligado', { alvo: '#c-bancos' });
+    await espera(`${onde0} 14`, '#c-bancos', /Banco Exemplo ✓ em dia atualizado hoje, 06:00 · 2 contas e 1 cartão.*Banco contado até segunda, 21\/12 Esperam você 5 .*Neste mês o Real resolveu 30 sozinho \(18 viraram lançamento, 12 foram só anotados: conta paga, renda, transferência sua, estorno\) e perguntou 5\./);
     await p.click('[data-a="ofbusca"]'); await p.clock.runFor(100); await espera(`${onde0} 14`, '#toast', /1 entrou sozinho · 2 esperam você/); await espera(`${onde0} 14`, '#c-bancos', /Esperam você 7 /);
     await p.click('[data-a="ofbusca"]'); await p.clock.runFor(100); await espera(`${onde0} 14`, '#toast', /Nada novo no banco\./); await semAviso(`${onde0} 14`);
-    await p.click('[data-a="ofsabe"]'); await confere('15-o-que-o-real-sabe', { folha: true }); await espera(`${onde0} 15`, '#sheet .m-body', /a data, o valor, a descrição e o identificador.*Esperam você 7 /);
+    await p.click('[data-a="ofsabe"]'); await confere('15-o-que-o-real-sabe', { folha: true }); await espera(`${onde0} 15`, '#sheet .m-body', /a data, o valor, a descrição e um código.*Pluggy.*recebe e guarda do lado dela.*Para o banco parar de enviar.*Esperam você 7 /);
     await p.click('#sheet [data-a="askdel"]'); await p.click('#sheet [data-a="ofapaga"]'); await p.clock.runFor(100); await espera(`${onde0} 15`, '#toast', /Apagado o que veio do banco.*Desfazer/); await espera(`${onde0} 15`, '#c-bancos', /Banco Exemplo ✓ em dia.*Buscar lançamentos desde/);
     await p.click('#toast [data-a="toastact"]'); await p.clock.runFor(100); await espera(`${onde0} 15`, '#c-bancos', /resolveu 31 sozinho/); await semAviso(`${onde0} 15`);
     // ligar de novo: data errada dá erro no campo; "Começar" busca e o que o Real reconhece entra
-    await abre('demo&banco=ligado', 'mes'); await p.click('[data-a="ofsabe"]'); await p.click('#sheet [data-a="askdel"]'); await p.click('#sheet [data-a="ofapaga"]'); await confere('22-bancos-comecar', { alvo: '#c-bancos' });
+    await abre('demo&banco=ligado', 'bancos'); await p.click('[data-a="ofsabe"]'); await p.click('#sheet [data-a="askdel"]'); await p.click('#sheet [data-a="ofapaga"]'); await confere('22-bancos-comecar', { alvo: '#c-bancos' });
     await p.fill('#of-ini', '2027-03-01'); await p.click('#c-bancos [type="submit"]'); await espera(`${onde0} 22`, '#c-bancos .ferr', /Informe uma data dos últimos 12 meses, até hoje\./);
     await p.fill('#of-ini', '2026-12-01'); await p.click('#c-bancos [type="submit"]'); await p.clock.runFor(100); await espera(`${onde0} 22`, '#toast', /entraram sozinhos · \d+ esperam você/); await semAviso(`${onde0} 22`);
     await abre('demo&banco=ligado', 'fixas'); await p.locator('[data-a="pagas"]').click(); await p.locator('#c-pagas li', { hasText: 'Academia' }).locator('button.nm').click(); await passa(); await confere('16-contas-acima-do-normal', { alvo: '#c-pagas' }); await espera(`${onde0} 16`, '#main', /Veio R\$ 5 acima do normal/);
@@ -167,9 +167,9 @@ function medir([raiz, topo]) {
     await confere('27-sem-banco');
     // 5. consentimento vencido, erro de busca, chave perto de vencer
     await abre('demo&banco=vencido', 'banco'); await confere('17-do-banco-consentimento-vencido'); await espera(`${onde0} 17`, '#main .of-prob', /^A ligação com o Banco Exemplo venceu em 13 dez\. Renove no Meu Pluggy e confirme no app do banco\. Até lá, lance os gastos à mão\.$/); await p.locator('#main .morebtn').first().click().catch(() => {}); if (/(ontem|hoje|1[3-9]|2\d)( ·|, | confira| R)/.test((await p.locator('#main .ln .s').allInnerTexts()).filter((x) => !/nov/.test(x)).join(' R'))) falha(`${onde0} 17`, 'gasto do banco depois do dia contado'); await espera(`${onde0} 17`, '#main .headline', /contado até sábado, 12\/12\.$/);
-    await abre('demo&banco=vencido', 'mes'); await confere('18-bancos-consentimento-vencido', { alvo: '#c-bancos' }); await espera(`${onde0} 18`, '#c-bancos', /! autorização vencida/);
-    await abre('demo&banco=erro', 'mes'); await confere('19-bancos-erro', { alvo: '#c-bancos' }); await espera(`${onde0} 19`, '#of-berr', /Não foi possível falar com o banco agora/);
-    await abre('demo&banco=chave', 'mes'); await confere('20-bancos-chave-vencendo', { alvo: '#c-bancos' }); await espera(`${onde0} 20`, '#of-chave', /A chave da Pluggy vence em 11 jan \(faltam 20 dias\)/);
+    await abre('demo&banco=vencido', 'bancos'); await confere('18-bancos-consentimento-vencido', { alvo: '#c-bancos' }); await espera(`${onde0} 18`, '#c-bancos', /! ligação vencida/);
+    await abre('demo&banco=erro', 'bancos'); await confere('19-bancos-erro', { alvo: '#c-bancos' }); await espera(`${onde0} 19`, '#of-berr', /Não foi possível falar com o banco agora/);
+    await abre('demo&banco=chave', 'bancos'); await confere('20-bancos-chave-vencendo', { alvo: '#c-bancos' }); await espera(`${onde0} 20`, '#of-chave', /A chave de acesso ao banco vence em 11 jan \(faltam 20 dias\)/);
     // 6. o exemplo da decisão D6: 700 − 310 − 114,90 − 120 = 155,10; os 500,00 ficam fora
     await abre('demo=d6', 'semana'); await p.click('[data-a="conta"]'); await confere('21-d6-conta-da-semana', { alvo: '#conta' });
     const conta = await espera(`${onde0} 21`, '#conta', /Dinheiro da semana R\$ 700,00 Você já gastou − R\$ 310,00 Do banco, esperando você − R\$ 114,90 Separado para 1 plano − R\$ 120,00 Sobram R\$ 155,10 R\$ 500,00 que podem não ser gasto esperam sua resposta, fora da conta\./);

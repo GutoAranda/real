@@ -10,7 +10,7 @@ import {
 import { semVirada } from './mascara.js';
 import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames } from './extrato.js';
 import { conferirResposta, semSemanaAberta, buscarPaginas, responder, desfazer, corrigir, trocarGrupo, proximosFicamFora, mudarDia, antesDoDono, emDiaAte, pergunta, podeBuscar, filaNaSemana, filaNoMes, entrouDesde, placar, arrumar, marcarDoBanco, casarFila, placarPartes, camposDoBanco, grupoEnsinado, apagadoPeloDono, JA_NO_BANCO, BUSCA_MS } from './of.js';
-import { livreComFila, difPago, filaAoFechar, fraseAoFechar, semanaQueMuda, problemas, bancoParou, chaveVence, lerErro, fraseErro, avisoBusca, avisoRecusados, toqueRepetido, FALTA_LIGAR, mesclaOf, apagarDoBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
+import { GUIA, livreComFila, difPago, filaAoFechar, fraseAoFechar, semanaQueMuda, problemas, bancoParou, chaveVence, lerErro, fraseErro, avisoBusca, avisoRecusados, toqueRepetido, FALTA_LIGAR, mesclaOf, apagarDoBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
 import { filaDaSemana, inteiro, paraDepois, contadoAte, podeFechar } from './fila.js';
 import { custo, fechaSoma, mudaSemanas } from './calmo-telas.js';
 import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv, conferirDoc, idTarefa } from './backup.js';
@@ -169,7 +169,7 @@ function vet(id, d, de) {
 function warnRejected() {
   if (REJ.length <= rejSeen) return;
   const novos = REJ.slice(rejSeen), banco = novos.filter((x) => x.de === 'banco' && x.onde === 'itens'), n = novos.length - banco.length; rejSeen = REJ.length;
-  const outros = n ? `${n} ${n === 1 ? 'registro estava' : 'registros estavam'} fora do formato e ${n === 1 ? 'foi ignorado' : 'foram ignorados'}. O restante segue normal.` : '';
+  const outros = n ? `${n} ${n === 1 ? 'registro veio' : 'registros vieram'} com defeito e ${n === 1 ? 'foi ignorado' : 'foram ignorados'}. O restante segue normal.` : '';
   toast([avisoRecusados(banco, { dia: dm, brl }), outros].filter(Boolean).join(' '));
 }
 const rejected = () => clone(REJ);
@@ -267,6 +267,7 @@ async function flush() {
   if (redraw) ofRever(); // conta criada em outro aparelho e gasto do banco recebido neste
   if (redraw && !SH) render();
   const st = $('#sync'); if (st) st.textContent = syncText();
+  const ct = $('#conta-sit'); if (ct) ct.textContent = contaTxt(); // "Está tudo salvo" só aparece quando é verdade
 }
 // Toda consulta leva o id da conta (.eq('user_id', user)), além da regra de acesso por linha do banco: são duas travas.
 // Na gravação nova (insert, upsert) o user_id vai na própria linha.
@@ -402,9 +403,7 @@ const sibs = () => (DEMO ? IRMAOS.map((a) => ({ ...a, href: '' })) : IRMAOS.filt
 const sibLink = (a, cls) => (a.href ? `<a class="${cls}" href="${esc(a.href)}" data-app="${esc(a.id)}">${IC.out}Abrir o ${esc(a.nome)}</a>` : `<button class="${cls}" data-a="sibdemo" data-app="${esc(a.id)}">${IC.out}Abrir o ${esc(a.nome)}</button>`);
 const DEST = [['semana', 'Semana'], ['planos', 'Planos'], ['fixas', 'Contas'], ['metas', 'Metas']];
 const srcTag = (p) => (p.src === 'aranda' ? '<span class="tag ar">Aranda</span>' : p.src === 'manga' ? '<span class="tag mg">Manga</span>' : '');
-const mesBtn = () => `<button class="ico only-m" data-a="go" data-v="mes" aria-label="Mês e ajustes" ${S.view === 'mes' ? 'aria-current="page"' : ''}>${IC.mes}</button>`; // na tela Mês o botão fica marcado: é ele o destino atual
-// eyebrowHtml e titleHtml: só para texto montado pelo próprio app (nunca dado da pessoa), quando um pedaço muda com a largura.
-const head = ({ eyebrow = '', title = '', eyebrowHtml = '', titleHtml = '', actions = '', sym = false, cls = '' }) => `<header class="page-head ${cls}"><div class="ph-t">${sym ? `<span class="only-m">${mark(28)}</span>` : ''}<div>${eyebrow || eyebrowHtml ? `<p class="eyebrow">${eyebrowHtml || esc(eyebrow)}</p>` : ''}<h1>${titleHtml || esc(title)}</h1></div></div><div class="ph-a">${actions}${mesBtn()}</div></header>`;
+const mesBtn = () => `<button class="ico only-m" data-a="go" data-v="mes" aria-label="Mês e ajustes" >${IC.mes}</button>`;
 const num2 = (n) => Math.abs(Number(n || 0)).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 // "21 a 27 dez"; quando a semana não termina no ano atual, o ano entra: "28 dez a 3 jan 2027".
 const range = (a, b) => `${mkey(a) === mkey(b) ? `${pkey(a).getDate()} a ${dm(b)}` : `${dm(a)} a ${dm(b)}`}${b.slice(0, 4) === today().slice(0, 4) ? '' : ` ${b.slice(0, 4)}`}`;
@@ -547,7 +546,7 @@ const abre = (a, open, txt, id, cls = '') => `<button class="later ${cls}" data-
  */
 let PRIM = '', SEMCONTA = false;
 function vPrimeiro() {
-  const marca = `<p class="brand">${mark(28)}Real</p>`, ajustes = '<p class="small muted mid">Tem uma cópia dos seus dados? Ela volta por <button class="link" data-a="go" data-v="mes">Mês e ajustes</button>.</p>';
+  const marca = `<p class="brand">${mark(28)}Real</p>`, ajustes = '<p class="small muted mid">Tem uma cópia dos seus dados? Ela volta por <button class="link" data-a="ajcopia">Ajustes</button>.</p>';
   if (!DEMO && !S.online) return `<div class="first">${marca}<div><h1>${SEMCONTA ? 'Não deu para buscar os seus dados.' : 'Buscando os seus dados…'}</h1><p>${SEMCONTA ? 'Confira a internet e tente de novo. Nada se perdeu.' : 'Só um instante.'}</p></div>${SEMCONTA ? '<button class="btn primary block" data-a="buscaconta">Tentar de novo</button>' : ''}${ajustes}</div>`;
   return `<form class="first" data-f="first" novalidate>${marca}<div><h1>Vamos começar pelo começo.</h1><p id="pr-t">Quanto entra por mês? Pode ser um valor aproximado. Dá para mudar depois.</p></div>
     <div data-errbox><label class="field1"><small aria-hidden="true">R$</small><input id="pr-v" aria-label="Quanto entra por mês, em reais" aria-describedby="pr-t" inputmode="decimal" placeholder="0" autocomplete="off" value="${esc(PRIM)}"></label></div>
@@ -581,8 +580,8 @@ function vSemana() {
     ${conta}`;
 }
 
-/* telas de dentro da Semana: abrem por ela e voltam para ela */
-const dentro = (titulo, sub = '') => `<header class="top"><button class="back" data-a="volta">${IC.prev}Semana</button></header><div class="headline"><h1>${titulo}</h1>${sub ? `<p>${sub}</p>` : ''}</div>`;
+/* telas de dentro: abrem por outra tela e voltam para ela (PAIS, em "rotas") */
+const dentro = (titulo, sub = '') => `<header class="top"><button class="back" data-a="volta">${IC.prev}${NOME_PAI[pai(S.view)]}</button></header><div class="headline"><h1>${titulo}</h1>${sub ? `<p>${sub}</p>` : ''}</div>`;
 /** "Como ajeitar" (D2): as duas saídas de uma semana que passou, com a consequência de cada uma. */
 function vAjeitar() {
   const t = today(), k = AJ?.k || weekStart(t, C().ws), f = ajeite(k);
@@ -703,33 +702,59 @@ function vMetas() {
   ${linhaMais('newgoal', 'Nova meta')}`;
 }
 
-const syncText = () => (DEMO ? 'Demonstração: nada é salvo' : !S.online ? 'Sem conexão: salvo neste aparelho' : dirty.size ? 'Enviando para a conta…' : 'Sincronizado');
+const syncText = () => (DEMO ? 'Demonstração: nada é salvo' : !S.online ? 'Sem conexão: salvo neste aparelho' : dirty.size ? 'Enviando para a conta…' : 'Tudo salvo');
 /** Contas reconhecidas no extrato (cfg.fixAlias): [{ key, id, name }]; name vazio se a fixa não existe mais. */
 const rememberedFixed = () => listRules(C().fixAlias).map((r) => ({ key: r.key, id: r.g, name: fixedById(r.g)?.name || '' }));
 /** Quem passa da renda quando o livre do mês é negativo. Não é gasto: ninguém gastou nada ainda. */
 const passam = (p) => `${p.fixed > 0 && p.goals > 0 ? 'As contas e as metas' : p.goals > 0 ? 'As metas' : 'As contas'} passam`;
+/** O que passou de fato: só com a conta respondendo e nada na fila de envio dá para dizer "está tudo salvo". */
+const contaTxt = () => (DEMO ? 'Na demonstração, nada é salvo.' : !S.online ? 'Sem conexão com a conta agora. O que você fez está salvo neste aparelho e vai para a conta depois.' : dirty.size ? 'O que você mudou agora ainda não foi para a conta. Está salvo neste aparelho.' : 'Está tudo salvo.');
+/** "Como o mês está indo": o gasto do mês contra o previsto até hoje e o que resta. Os valores vêm de monthPace; aqui só há texto. */
+function ritmo(p) {
+  const d = pkey(today()).getDate(), g = custo(p.spent), dif = p.ahead >= 0 ? inteiro(p.ahead) : custo(-p.ahead), r = inteiro(p.left), b = (n) => `<b>${brl0(n)}</b>`, semNada = p.free < 0 || (p.free < 1 && p.spent <= 0); // sem dinheiro para as semanas não há previsto nem resta a dizer
+  const gasto = p.spent > 0 ? `Até hoje você gastou ${b(g)}.` : p.spent < 0 ? `Até hoje entraram ${b(inteiro(-p.spent))} a mais do que saíram.` : 'Até hoje você não gastou nada.';
+  const previsto = semNada ? '' : dif ? ` ${p.spent > 0 ? (dif === 1 ? 'É' : 'São') : 'Isso dá'} ${brl0(dif)} a ${p.ahead >= 0 ? 'menos' : 'mais'} do que o previsto para o dia ${d}.` : ` É o previsto para o dia ${d}.`;
+  const resta = semNada ? '' : p.left < 0 ? ` Passou ${b(custo(-p.left))} do que ficou para as semanas.` : r ? ` Ainda ${r === 1 ? 'resta' : 'restam'} ${b(r)}.` : ' O dinheiro das semanas acabou, sem passar.';
+  const extra = inteiro(ctx().entries.reduce((s, e) => s + (e.t === 'in' && mkey(e.d) === mkey(today()) ? e.v : 0), 0));
+  return `<section class="card ritmo"><h2 class="t">Como o mês está indo</h2>${p.free > 0 ? `<div class="bar" role="img" aria-label="${brl0(Math.max(0, g))} gastos de ${rs(p.free)}"><i style="width:${pct((Math.max(0, p.spent) / p.free) * 100)}%"></i></div>` : ''}
+    <p class="d" id="mes-ritmo">${gasto}${previsto}${resta}</p>
+    ${p.conferir > 0 ? `<p class="small muted" id="mes-banco">Já conta ${sai(p.conferir)} do banco que ${custo(p.conferir) === 1 ? 'espera' : 'esperam'} a sua resposta.</p>` : ''}${extra && p.spent > 0 ? `<p class="small muted" id="mes-extra">Já desconta ${brl0(extra)} de entrada extra.</p>` : ''}</section>`;
+}
 function vMes() {
-  const t = today(), ym = mkey(t), p = monthPace(ctx(), ym, t), c = C();
-  const theme = document.documentElement.getAttribute('data-theme') || 'auto', nr = rememberedRules().length + rememberedFixed().length;
-  // Ordem do código = ordem do celular. PC: esquerda, o dinheiro do mês e o extrato (conta, ritmo, renda, extrato, grupos
-  // lembrados); direita, os ajustes (grupos de gasto, semana, aparência, cópia de segurança, conta).
-  return `${head({ eyebrow: monthName(ym), title: 'Mês' })}<div class="cols half"><div class="stack">
-  <section class="card"><h2>Conta do mês</h2><div class="list"><div class="eq"><span>Renda</span><span class="val">${rs(p.income)}</span></div><div class="eq"><span>Contas</span><span class="val">${brl0(-custo(p.fixed) || 0)}</span></div><div class="eq pre"><span>Metas</span><span class="val">${brl0(-custo(p.goals) || 0)}</span></div>
-    <div class="eq tot"><span>Livre no mês</span><span class="val">${rs(p.free)}</span></div><div class="eq"><span>Em média, por semana</span><span class="val">${rs((p.free / new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate()) * 7)}</span></div></div>${fechaSoma([inteiro(p.income), -custo(p.fixed), -custo(p.goals)], inteiro(p.free)) ? '' : VARIA}</section>
-  ${ready() ? `<section class="card"><h2>Ritmo de ${MONF[+ym.slice(5) - 1]}</h2><div class="row between"><span class="small muted">Gasto do livre até hoje</span><span class="val">${sai(p.spent)}</span></div>${p.free < 0 ? '' : `<div class="bar"><i class="${p.ahead >= 0 ? '' : 'bad'}" style="width:${pct(p.free > 0 ? (Math.max(0, p.spent) / p.free) * 100 : p.spent > 0 ? 100 : 0)}%"></i></div>`}
-    ${p.conferir > 0 ? `<p class="small muted" id="mes-banco">Já conta ${sai(p.conferir)} do banco que ${custo(p.conferir) === 1 ? 'espera' : 'esperam'} a sua resposta.</p>` : ''}<p class="small" id="mes-ritmo">${p.free < 0 ? `${passam(p)} do que entra em ${sai(-p.free)} neste mês. Se faltou alguma renda, acrescente em “Renda”.</p></section>` : `${p.ahead >= 0 ? `Você gastou ${rs(p.ahead)} a menos do que o previsto até hoje.` : `Você gastou ${sai(-p.ahead)} a mais do que o previsto até hoje.`} <span class="muted">${p.left < 0 ? `Passou ${sai(-p.left)} do livre do mês.` : `Restam ${rs(p.left)} do livre do mês.`}</span></p></section>`}` : ''}
-  <section class="card"><div class="card-title"><h2>Renda</h2><button class="btn sm ghost" data-a="income">Editar</button></div>${ready() ? `<div class="list">${rendas().map((i) => `<div class="li"><span class="li-t"><span class="nm">${esc(i.name)}</span>${int(i.day) ? `<small>Cai dia ${int(i.day)}</small>` : ''}</span><span class="val">${rs(i.v)}</span></div>`).join('')}</div>` : `<p class="none">Informe quanto entra por mês para o Real calcular a semana.</p>`}</section>
-  ${ofBancos()}
-  <section class="card"><h2>Extrato do banco</h2><p class="lead">Confira o que faltou lançar com o arquivo do banco (CSV ou OFX). Ele é lido neste aparelho; só o que você confirmar vira lançamento.</p><div class="row"><button class="btn" data-a="pick" data-t="stmt">Escolher arquivo</button><input type="file" id="stmt" accept=".csv,.ofx,.txt,text/csv" hidden tabindex="-1"></div></section>
-  <section class="card" id="c-rules"><h2>Grupos lembrados</h2>${nr ? `<p class="lead">Ao conferir o extrato, o Real lembra em que grupo você pôs cada descrição. Há ${nr} ${nr === 1 ? 'descrição lembrada' : 'descrições lembradas'}.</p><div class="row"><button class="btn" data-a="rules">Ver e apagar</button></div>` : '<p class="lead">Nenhuma descrição lembrada ainda. Elas aparecem depois que você confere um extrato.</p>'}</section>
-  </div><div class="stack">
-  <section class="card"><h2>Grupos de gasto</h2><div class="chips">${groups().map((g) => `<button class="chip" data-a="editgroup" data-id="${esc(g.id)}"><i class="dot" style="--c:var(${gc(g.c)})"></i>${esc(g.name)}</button>`).join('')}<button class="chip" data-a="editgroup" data-id="">+ Novo</button></div></section>
-  <section class="card"><h2>Semana</h2><p class="lead">Dia em que a sua semana começa.</p><div class="chips">${WDS.map((w, i) => `<button class="chip ${c.ws === i ? 'on' : ''}" data-a="ws" data-i="${i}" aria-pressed="${c.ws === i}" aria-label="${WDF[i]}">${w}</button>`).join('')}</div></section>
-  <section class="card"><h2>Aparência</h2><div class="chips">${[['auto', 'Automática'], ['light', 'Clara'], ['dark', 'Escura']].map(([k, l]) => `<button class="chip ${theme === k ? 'on' : ''}" data-a="theme" data-t="${k}" aria-pressed="${theme === k}">${l}</button>`).join('')}</div></section>
-  <section class="card"><h2>Cópia de segurança</h2><p class="lead">Baixe um arquivo com tudo o que está no Real, ou volte a um arquivo baixado antes. O arquivo tem todos os seus valores: guarde em lugar seguro e não envie por mensagem.</p><div class="row wrap"><button class="btn" data-a="export">Exportar dados</button><button class="btn" data-a="pick" data-t="bkp">Restaurar de arquivo</button><input type="file" id="bkp" accept=".json,application/json" hidden tabindex="-1"></div><p><button class="link" data-a="exportcsv">Baixar os lançamentos em planilha (CSV)</button></p></section>
-  <section class="card" id="c-conta"><h2>Conta</h2><p class="lead">${DEMO ? 'Modo de demonstração: dados fictícios, nada é salvo.' : S.online ? (dirty.size ? 'Mesma conta do Aranda e do Manga. Há alterações ainda não enviadas.' : 'Mesma conta do Aranda e do Manga. Dados sincronizados.') : 'Sem conexão com a conta agora. Os dados seguem neste aparelho.'}</p>${sibs().length ? `<div class="row wrap" id="c-apps">${sibs().map((a) => sibLink(a, 'btn')).join('')}</div>` : ''}${DEMO ? '' : '<div class="row"><button class="btn" data-a="logout">Sair</button></div>'}</section>
-  </div></div>
-  <p class="lead">O Real organiza o seu dinheiro; não é consultoria financeira nem de investimentos.</p>`;
+  const t = today(), ym = mkey(t), p = monthPace(ctx(), ym, t), nome = cap(MONF[+ym.slice(5) - 1]), semana = inteiro((p.free / new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate()) * 7), livre = inteiro(p.free);
+  const ajustes = `<section class="card linhas set"><ul class="rows"><li>${linha('data-a="go" data-v="ajustes"', 'Ajustes', 'banco, grupos, aparência, cópia de segurança e conta')}</li></ul></section>`;
+  if (!ready()) return `${dentro(nome, 'Diga quanto entra por mês, e o Real mostra quanto fica para as semanas.')}<button class="btn primary block" data-a="income">Dizer quanto entra</button>${ajustes}`;
+  const frase = p.free < 0 ? `${passam(p)} do que entra em <b>${sai(-p.free)}</b> neste mês. Se faltou alguma renda, acrescente em “Mudar o que entra”.`
+    : `Depois das contas e das metas, ${livre ? `${livre === 1 ? 'fica' : 'ficam'} <b>${rs(p.free)}</b> para as semanas` : 'não sobra nada para as semanas'}.`;
+  const l = (nm, v, cls = '') => `<div ${cls ? `class="${cls}"` : ''}><dt>${nm}</dt><dd class="num">${v}</dd></div>`;
+  return `${dentro(nome, frase)}
+  <section class="card" id="mes-conta"><dl class="sum">${l('Entra no mês', rs(p.income))}${l('Contas', brl0(-custo(p.fixed) || 0))}${l('Metas', brl0(-custo(p.goals) || 0))}${p.free < 0 ? l('Falta', sai(-p.free), 'tot') : l('Fica para as semanas', rs(p.free), 'tot')}</dl>
+    ${semana > 0 ? `<p class="small muted">Dá uns ${brl0(semana)} por semana.</p>` : ''}${fechaSoma([inteiro(p.income), -custo(p.fixed), -custo(p.goals)], p.free < 0 ? -custo(-p.free) : livre) ? '' : VARIA}</section>
+  ${ritmo(p)}
+  <div class="sec"><h2>O que entra</h2><span class="num">${rs(p.income)}</span></div>
+  <section class="card linhas" id="mes-renda"><ul class="rows">${rendas().map((i) => `<li class="ln"><span class="nm">${esc(i.name)}${int(i.day) ? `<span class="s">cai no dia ${int(i.day)}</span>` : ''}</span><span class="num">${rs(i.v)}</span></li>`).join('')}</ul></section>
+  <button class="addline" data-a="income">Mudar o que entra</button>
+  ${ajustes}`;
+}
+/** Uma linha de Ajustes: leva a outra tela, ou abre ali mesmo (`aberto`: { id, on, corpo }). */
+const linha = (a, nome, s = '', aberto = null) => `<button class="ln" ${a} ${aberto ? `aria-expanded="${aberto.on}" ${aberto.on ? `aria-controls="${aberto.id}"` : ''}` : ''}><span class="nm">${nome}${s ? `<span class="s">${s}</span>` : ''}</span>${chev(aberto?.on)}</button>${aberto?.on ? `<div class="pn" id="${aberto.id}">${aberto.corpo}</div>` : ''}`;
+function vAjustes() {
+  const c = C(), tema = document.documentElement.getAttribute('data-theme') || 'auto', nr = rememberedRules().length + rememberedFixed().length, con = OF.con || [], ate = bancoAte();
+  const abre2 = (k, nome, s, corpo) => `<li class="col">${linha(`data-a="${k}"`, nome, s, { id: `aj-${k}`, on: !!ABERTO[k], corpo })}</li>`, dia = `${c.ws === 0 || c.ws === 6 ? 'no' : 'na'}`;
+  const banco = ofOn() ? linha('data-a="go" data-v="banco"', con.length === 1 && con[0].banco ? esc(con[0].banco) : 'Banco', ofRuim() ? 'precisa de atenção' : `ligado${ate ? `${DOT}contado até ${WDF[pkey(ate).getDay()]}, ${ddmm(ate)}` : ''}`)
+    : linha('data-a="go" data-v="bancos"', 'Ligar o banco', 'para os gastos entrarem sozinhos');
+  return `${dentro('Ajustes')}
+  <section class="card linhas set"><ul class="rows"><li class="col">${banco}</li>
+    ${abre2('grupos', 'Grupos de gasto', plural(groups().length, 'grupo', 'grupos'), `<div class="chips">${groups().map((g) => `<button class="chip" data-a="editgroup" data-id="${esc(g.id)}"><i class="dot" style="--c:var(${gc(g.c)})"></i>${esc(g.name)}</button>`).join('')}<button class="chip line2" data-a="editgroup" data-id="">+ Novo</button></div>`)}
+    ${abre2('diasem', `A semana começa ${dia}`, WDF[c.ws], `<div class="chips" role="group" aria-label="Dia em que a semana começa">${WDS.map((w, i) => `<button class="chip ${c.ws === i ? 'on' : ''}" data-a="ws" data-i="${i}" aria-pressed="${c.ws === i}" aria-label="${WDF[i]}">${w}</button>`).join('')}</div>`)}</ul></section>
+  <section class="card" id="c-tema"><h2 class="lbl">Aparência</h2><div class="chips" role="group" aria-label="Aparência">${[['auto', 'Automática'], ['light', 'Clara'], ['dark', 'Escura']].map(([k, l]) => `<button class="chip ${tema === k ? 'on' : ''}" data-a="theme" data-t="${k}" aria-pressed="${tema === k}">${l}</button>`).join('')}</div></section>
+  <section class="card linhas set"><ul class="rows">
+    ${abre2('arquivo', 'Conferir com um arquivo do banco', 'para quem não ligou o banco, ou quer conferir', '<p class="small muted">Baixe o extrato no site ou no app do banco (CSV ou OFX) e escolha o arquivo aqui. Ele é lido neste aparelho, e só entra o que você confirmar.</p><div class="acts"><button class="btn sm primary" data-a="pick" data-t="stmt">Escolher o arquivo</button></div>')}
+    <li class="col" id="c-rules">${linha('data-a="rules"', 'O que o Real aprendeu', nr ? `${nr === 1 ? '1 nome que ele já sabe' : `${int(nr)} nomes que ele já sabe`} em que grupo pôr` : 'nada ainda')}</li>
+    ${abre2('copia', 'Cópia de segurança', 'baixar tudo ou voltar a um arquivo', '<p class="small muted">O arquivo tem todos os seus valores: guarde em lugar seguro e não envie por mensagem.</p><div class="acts"><button class="btn sm primary" data-a="export">Baixar tudo</button><button class="btn sm" data-a="pick" data-t="bkp">Voltar a um arquivo</button><button class="btn sm" data-a="exportcsv">Baixar os lançamentos em planilha</button></div>')}</ul></section>
+  <input type="file" id="stmt" accept=".csv,.ofx,.txt,text/csv" hidden tabindex="-1"><input type="file" id="bkp" accept=".json,application/json" hidden tabindex="-1">
+  <section class="card pede" id="c-conta"><h2 class="t">Conta</h2><p class="d">É a mesma conta do Aranda e do Manga. <span id="conta-sit">${contaTxt()}</span></p><div class="acts">${sibs().length ? `<span class="acts0" id="c-apps">${sibs().map((a) => sibLink(a, 'btn sm')).join('')}</span>` : ''}${DEMO ? '' : '<button class="btn ghost sm" data-a="logout">Sair</button>'}</div></section>
+  <p class="small muted pad0">O Real organiza o seu dinheiro. Não é consultoria financeira nem de investimentos.</p>`;
 }
 
 /**
@@ -742,12 +767,18 @@ function marketSrc(i) {
   return '<p class="small muted" id="mk-src">Sem estimativa ainda: defina um valor aqui, ou lance uma ida ao mercado para o Real usar o seu histórico.</p>';
 }
 
-const VIEWS = { semana: vSemana, planos: vPlanos, fixas: vFixas, metas: vMetas, mes: vMes, ajeitar: vAjeitar, gastos: vGastos, separado: vSeparado, vencem: vVencem, semanas: vSemanas, banco: vBanco };
-// Telas de dentro da Semana: na barra, quem fica marcada é a Semana. `PELAAPP`: ela foi aberta por um toque, então "Semana" é o voltar do navegador.
-const DENTRO = new Set(['ajeitar', 'gastos', 'separado', 'vencem', 'semanas', 'banco']);
-let PELAAPP = false;
-/** Ao trocar de área o que estava aberto fecha (a Semana e as telas de dentro dela são uma área só). */
-const saiu = (de, para) => { if (de !== para) FEITO = null; const s = (x) => x === 'semana' || DENTRO.has(x); if (de !== para && !(s(de) && s(para))) ABERTO = {}; };
+const VIEWS = { semana: vSemana, planos: vPlanos, fixas: vFixas, metas: vMetas, mes: vMes, ajustes: vAjustes, bancos: vBancos, ajeitar: vAjeitar, gastos: vGastos, separado: vSeparado, vencem: vVencem, semanas: vSemanas, banco: vBanco };
+// De onde cada tela de dentro pode ter sido aberta (o primeiro é o de costume). O botão de cima volta para lá.
+const PAIS = { ajeitar: ['semana'], gastos: ['semana'], separado: ['semana'], vencem: ['semana'], semanas: ['semana'], banco: ['semana', 'ajustes'], mes: ['semana', 'planos', 'fixas', 'metas'], ajustes: ['mes', 'semana'], bancos: ['ajustes', 'banco'] };
+const NOME_PAI = { semana: 'Semana', planos: 'Planos', fixas: 'Contas', metas: 'Metas', mes: 'Mês', ajustes: 'Ajustes', banco: 'Do banco' };
+let VOLTA = {}, VOLTANDO = 0;
+const pai = (v) => VOLTA[v] || PAIS[v]?.[0] || 'semana';
+/** `v` foi aberta de `de`? Se `de` pode ser o pai dela, o botão de cima passa a dizer isso. */
+const veioDe = (v, de) => { const ok = !!PAIS[v]?.includes(de); VOLTA[v] = ok ? de : ''; return ok; };
+/** A área que fica marcada na barra: a Semana para as telas de dentro dela; Mês, Ajustes e Bancos são uma área só. */
+const raiz = (v) => (v === 'mes' || v === 'ajustes' ? 'mes' : PAIS[v] ? raiz(pai(v)) : v);
+/** Ao trocar de área o que estava aberto fecha. `area`: a de antes. */
+const saiu = (de, para, area) => { if (de === para) return; FEITO = null; if (area !== raiz(para)) ABERTO = {}; };
 // O nome da tela vem de fora (o endereço, #semana) e VIEWS é um objeto comum: `VIEWS['constructor']` e `VIEWS['__proto__']` existem
 // por herança. Só vale o que é do próprio mapa. A mesma regra serve para ACT e FORMS (o nome vem do HTML).
 const isView = (v) => typeof v === 'string' && Object.hasOwn(VIEWS, v);
@@ -755,9 +786,9 @@ const viewOf = (v) => (isView(v) ? v : 'semana');
 let NAV_HTML = '';
 function render() {
   keep(() => {
-    const calmo = S.view !== 'mes', cur = (v) => (S.view === v || (v === 'semana' && DENTRO.has(S.view)) ? 'aria-current="page"' : ''), demo = 'Demonstração com dados fictícios. Nada é salvo.';
-    $('#main').classList.toggle('calmo', calmo); document.body.classList.toggle('primeiro', S.view === 'semana' && !ready()); // primeiro uso: sem barra, uma pergunta só
-    $('#main').innerHTML = (DEMO && !calmo ? `<div class="banner">${demo}</div>` : '') + VIEWS[viewOf(S.view)]() + (DEMO && calmo ? `<p class="proto">${demo}</p>` : '');
+    const cur = (v) => (raiz(S.view) === v ? 'aria-current="page"' : ''), demo = 'Demonstração com dados fictícios. Nada é salvo.';
+    $('#main').classList.add('calmo'); document.body.classList.toggle('primeiro', S.view === 'semana' && !ready()); // primeiro uso: sem barra, uma pergunta só
+    $('#main').innerHTML = VIEWS[viewOf(S.view)]() + (DEMO ? `<p class="proto">${demo}</p>` : '');
     const navBtn = ([v, l]) => `<button data-a="go" data-v="${v}" ${cur(v)}><span class="pill">${IC[v]}</span>${l}</button>`;
     // "Lançar" fica no meio da barra de baixo (não flutua): nenhum valor da lista fica coberto.
     // A barra só é refeita quando muda: refazer a cada desenho trocava o botão debaixo do dedo e o toque se perdia.
@@ -774,8 +805,11 @@ function render() {
  * - Endereço digitado, favorito ou "voltar" e "avançar": fromHash() troca a tela (hashchange e popstate).
  * Com um "voltar" pedido pelo próprio app ainda a caminho (HSKIP), espera ele chegar (popstate) antes de mexer no endereço.
  */
-function syncHash(push = false) { if (HSKIP || location.hash.slice(1) === S.view) return; try { history[push ? 'pushState' : 'replaceState'](null, '', `${location.search}#${S.view}`); } catch (e) { /* sem histórico: a tela muda do mesmo jeito */ } }
-function go(v) { const to = viewOf(v), changed = to !== S.view; saiu(S.view, to); PELAAPP = changed && S.view === 'semana' && DENTRO.has(to); S.view = to; syncHash(changed); render(); scrollTo(0, 0); }
+// O estado da entrada guarda de onde a tela foi aberta (`de`): é ele que diz se o botão de cima pode ser o "voltar" do navegador, também depois de recarregar.
+function syncHash(push = false, de = '') { if (HSKIP || location.hash.slice(1) === S.view) return; try { history[push ? 'pushState' : 'replaceState'](de ? { de } : null, '', `${location.search}#${S.view}`); } catch (e) { /* sem histórico: a tela muda do mesmo jeito */ } }
+function go(v) { const to = viewOf(v), de = S.view, changed = to !== de, area = raiz(de), ok = changed && veioDe(to, de); saiu(de, to, area); S.view = to; syncHash(changed, ok ? de : ''); render(); scrollTo(0, 0); }
+/** Troca de tela pelo endereço ou pelo navegador. */
+function vaiPara(v) { const de = S.view, area = raiz(de); VOLTANDO = 0; veioDe(v, history.state?.de); saiu(de, v, area); S.view = v; render(); scrollTo(0, 0); }
 // O endereço é o da tela atual? (sem nada depois do "#", é a Semana do primeiro carregamento)
 const hashIsView = () => { const h = location.hash.slice(1); return h === S.view || (h === '' && S.view === 'semana'); };
 function fromHash() {
@@ -791,11 +825,11 @@ function fromHash() {
     }
     // Folha sem nada digitado: fecha e vai para a tela pedida. A entrada da folha, que ficou embaixo, passa a ser a da tela
     // nova (um "voltar" do app até ela e o endereço é reescrito ali): o "voltar" seguinte já cai na tela anterior.
-    const hist = HIST; closeSheet(true); saiu(S.view, v); PELAAPP = false; S.view = v; render(); scrollTo(0, 0);
+    const hist = HIST; closeSheet(true); vaiPara(v);
     if (hist) backSilently(true); else syncHash();
     return;
   }
-  if (v !== S.view) { saiu(S.view, v); PELAAPP = false; S.view = v; render(); scrollTo(0, 0); }
+  if (v !== S.view) vaiPara(v);
   if (v !== h) syncHash(); // endereço que não é tela nenhuma (#xyz): vale a Semana e o endereço é acertado
 }
 addEventListener('hashchange', fromHash);
@@ -1075,7 +1109,7 @@ function commitFixed() {
 function askLeave(n, fora, grew = false) {
   SH = { kind: 'msg', out: { n, fora } };
   const oque = fora ? (n ? 'Há alterações, nesta aba e em outra aba do Real, que ainda não foram' : fora === 1 ? 'Há uma alteração em outra aba do Real que ainda não foi' : `Há ${int(fora)} alterações em outra aba do Real que ainda não foram`) : n === 1 ? 'Há uma alteração que ainda não foi' : `Há ${int(n)} alterações que ainda não foram`;
-  sheet({ title: 'Sair sem enviar?', focus: '#sheet [data-a="close"].btn', body: `<div class="banner warn" role="alert">${grew ? 'Apareceu mais uma alteração enquanto este aviso estava aberto. ' : ''}${oque} para a conta. Sair apaga a cópia deste aparelho: o que não foi enviado se perde.</div><p class="small muted">${fora ? 'Sair aqui também sai da outra aba. ' : ''}Com internet, espere aparecer “Sincronizado” e saia depois. Para garantir, exporte os dados antes de sair.</p>`,
+  sheet({ title: 'Sair sem enviar?', focus: '#sheet [data-a="close"].btn', body: `<div class="banner warn" role="alert">${grew ? 'Apareceu mais uma alteração enquanto este aviso estava aberto. ' : ''}${oque} para a conta. Sair apaga a cópia deste aparelho: o que não foi enviado se perde.</div><p class="small muted">${fora ? 'Sair aqui também sai da outra aba. ' : ''}Com internet, espere aparecer “Tudo salvo” e saia depois. Para garantir, exporte os dados antes de sair.</p>`,
     foot: '<button type="button" class="btn primary block" data-a="close">Ficar</button><button type="button" class="btn danger block" data-a="logoutgo">Sair mesmo assim</button>' });
 }
 
@@ -1178,18 +1212,18 @@ function forgetRule(key, map = 'rules') {
 function forgetAllRules() {
   const c = S.cfg || (S.cfg = newCfg()), pairs = (m) => Object.fromEntries(listRules(m).map((r) => [r.key, r.g])), was = { rules: pairs(c.rules), fixAlias: pairs(c.fixAlias) }; if (!Object.keys(was.rules).length && !Object.keys(was.fixAlias).length) return;
   c.rules = clearRules(c.rules, today()); c.fixAlias = clearRules(c.fixAlias, today()); save('cfg'); closeSheet(); if (!SH) render();
-  toast('Todos os grupos lembrados foram esquecidos.', undo(() => { const x = S.cfg || c; x.rules = learnAll(x.rules, was.rules); x.fixAlias = learnAll(x.fixAlias, was.fixAlias); save('cfg'); }));
+  toast('O Real esqueceu todos os nomes.', undo(() => { const x = S.cfg || c; x.rules = learnAll(x.rules, was.rules); x.fixAlias = learnAll(x.fixAlias, was.fixAlias); save('cfg'); }));
 }
-/** Folha "Grupos lembrados" (DESIGN.md, seção 13): o que está guardado, com apagar um a um e apagar tudo. */
+/** Folha "O que o Real aprendeu" (DESIGN.md, seção 13): o que está guardado, com apagar um a um e apagar tudo. */
 function openRules() { SH = { kind: 'rules' }; drawRules(); }
 function drawRules() {
   const rs = rememberedRules(), fx = rememberedFixed(), n = rs.length + fx.length;
   const row = (dot, key, sub, map) => `<div class="li">${dot}<span class="li-t"><span class="nm">${esc(key)}</span><small>${sub}</small></span><button type="button" class="btn sm" data-a="delrule" data-key="${esc(key)}" data-map="${map}" aria-label="Esquecer ${esc(key)}">Esquecer</button></div>`;
-  sheet({ title: 'Grupos lembrados', focus: '#sheet [data-a="delrule"]', body: n ? `<p class="small muted">O Real usa estas descrições para sugerir o grupo na próxima conferência do extrato. Apagar não mexe nos lançamentos já feitos.</p>
+  sheet({ title: 'O que o Real aprendeu', focus: '#sheet [data-a="delrule"]', body: n ? `<p class="small muted">Quando um destes nomes aparece de novo, o Real já sabe o grupo. Esquecer um nome não mexe no que já foi lançado.</p>
     ${rs.length ? `<div class="list" id="rl-g">${rs.map((r) => row(`<i class="dot" style="--c:var(${gc(grp(r.g).c)})"></i>`, r.key, esc(r.name), 'rules')).join('')}</div>` : ''}
     ${fx.length ? `<h3 class="section-title">Contas reconhecidas</h3><div class="list" id="rl-f">${fx.map((r) => row('', r.key, r.name ? `Paga a conta ${esc(r.name)}` : 'Conta que não existe mais', 'fixAlias')).join('')}</div>` : ''}`
-    : '<p class="none">Nenhuma descrição lembrada.</p>',
-  foot: n ? `<div class="normal"><button type="button" class="btn danger block" data-a="askdel">Esquecer todos</button></div><div class="confirm" hidden><p><b>Esquecer todos os grupos lembrados?</b> O Real volta a sugerir o grupo só pelas palavras da descrição.</p><div class="acts"><button type="button" class="btn" data-a="canceldel">Cancelar</button><button type="button" class="btn danger" data-a="clearrules">Esquecer todos</button></div></div>` : '' });
+    : '<p class="none">Nada ainda. Os nomes aparecem aqui conforme você escolhe os grupos do que vem do banco ou do arquivo.</p>',
+  foot: n ? `<div class="normal"><button type="button" class="btn danger block" data-a="askdel">Esquecer todos</button></div><div class="confirm" hidden><p><b>Esquecer tudo o que o Real aprendeu?</b> Ele volta a adivinhar o grupo só pelas palavras do nome.</p><div class="acts"><button type="button" class="btn" data-a="canceldel">Cancelar</button><button type="button" class="btn danger" data-a="clearrules">Esquecer todos</button></div></div>` : '' });
 }
 
 /* fechamento da semana (DESIGN.md, seção 15.4). A conta está em closeWeek e reopenWeek (logic.js). */
@@ -1333,7 +1367,7 @@ async function ofBuscar(manual = false) {
 function ofAuto() { const t = Date.now(); if (ofOn() && !OF.busy && podeBuscar(S.of, t) && (t - OF.tentou >= BUSCA_MS || t < OF.tentou)) ofBuscar(false).catch(() => { OF.busy = false; }); }
 
 const tagBanco = (pend) => `<span class="tag bk">${IC.banco}do banco</span>${pend ? '<span class="tag">pendente</span>' : ''}`;
-const SIT = { ok: ['ok', '✓ em dia'], atualizando: ['', 'atualizando'], venceu: ['wn', '! autorização vencida'], revogado: ['wn', '! acesso revogado'], reconectar: ['wn', '! precisa reconectar'], atrasado: ['wn', '! atrasado'], sumiu: ['wn', '! não encontrada'], semdado: ['', 'sem informação'] };
+const SIT = { ok: ['ok', '✓ em dia'], atualizando: ['', 'atualizando'], venceu: ['wn', '! ligação vencida'], revogado: ['wn', '! ligação cancelada'], reconectar: ['wn', '! pede nova entrada'], atrasado: ['wn', '! atrasado'], sumiu: ['wn', '! não encontrada'], semdado: ['', 'sem informação'] };
 const sitDe = (c) => (c.situacao === 'reconectar' && (c.motivo === 'venceu' || c.motivo === 'revogado') ? c.motivo : Object.hasOwn(SIT, c.situacao) ? c.situacao : 'semdado');
 /** O que fazer com uma conexão que pede ação, em uma frase (texto nosso; o nome do banco vem de fora e passa por esc). */
 function fraseCon(c) {
@@ -1342,9 +1376,9 @@ function fraseCon(c) {
   if (s === 'venceu') return `A ligação ${com} venceu${c.consentimentoVence ? ` em ${dm(dkey(new Date(c.consentimentoVence)))}` : ''}. Renove no Meu Pluggy e confirme no app do banco.${resto}`;
   if (s === 'revogado') return `A ligação ${com} foi cancelada no banco. Refaça no Meu Pluggy.${resto}`;
   if (s === 'reconectar') return `A ligação ${com} caiu: ele pede que você entre de novo. Refaça no Meu Pluggy.${resto}`;
-  if (s === 'atrasado') return `A Pluggy não conseguiu atualizar este banco.${desde} O que chegar pode estar incompleto.`;
-  if (s === 'sumiu') return `Esta conexão não existe mais na Pluggy. Confira o segredo PLUGGY_ITEM_IDS no Supabase.${resto}`;
-  if (s === 'semdado') return `A Pluggy não informou a situação deste banco.${desde}`;
+  if (s === 'atrasado') return `A Pluggy, que traz os dados do banco, não conseguiu atualizar.${desde} O que chegar pode estar incompleto.`;
+  if (s === 'sumiu') return `Esta ligação não existe mais na Pluggy. Confira o item 3 da tabela do guia de ligar o banco.${resto}`;
+  if (s === 'semdado') return `A Pluggy, que traz os dados do banco, não disse como ele está.${desde}`;
   return '';
 }
 /* ---------- Do banco (DESIGN.md, seção 15.6) ---------- */
@@ -1470,7 +1504,7 @@ function bancoLista(k, l) {
   return `${li.length ? `<ul class="rows" id="l-${k}">${li.join('')}</ul>` : ''}${resta ? `<button class="morebtn" data-a="ofmais" data-t="${k}" data-n="${n}">${resta === 1 ? 'Ver o outro' : `Ver os outros ${int(resta)}`}</button>` : ''}`;
 }
 function vBanco() {
-  if (!ofOn()) return `${dentro('Do banco')}<p class="none">O banco não está ligado. Dá para ligar em Mês e ajustes.</p>`;
+  if (!ofOn()) return `${dentro('Do banco')}<p class="none">O banco não está ligado. Lançar à mão funciona do mesmo jeito.</p><button class="btn block" data-a="go" data-v="bancos">Ligar o banco</button>`;
   const F = faltam(), A = sozinhos(), con = OF.con || [], sec = (t, n, corpo, id) => `<div class="sec"><h2>${t}</h2><span class="cnt">${int(n)}</span></div><section class="card linhas" id="${id}">${corpo}</section>`;
   const prob = problemas(con).map((p) => `<div class="banner warn of-prob"><span>${['venceu', 'revogado', 'reconectar'].includes(p.tipo) ? '' : `<b>${esc(p.banco)}</b>: `}${esc(fraseCon(con.find((x) => x.con === p.con)))}</span></div>`).join('');
   return `${dentro('Do banco', ateTxt(bancoAte()))}${prob}${OF.erro && !FALTA_LIGAR.includes(OF.erro.erro) ? `<div class="banner warn" id="of-err"><span>${esc(fraseErro(OF.erro))}</span></div>` : ''}
@@ -1484,51 +1518,50 @@ function vBanco() {
 function drawOfSabe() {
   const of = S.of || {}, ents = allEntries().filter((e) => e.of), criados = ents.filter((e) => !e.ofm).length, vistos = Object.keys(of.visto || {}).length;
   SH = { kind: 'ofs' };
-  sheet({ title: 'O que o Real sabe do banco', focus: '#sheet [data-a="close"]', body: `<p>De cada lançamento do banco o Real guarda quatro coisas: <b>a data, o valor, a descrição e o identificador</b> da transação. CPF, CNPJ e e-mail que apareçam na descrição são mascarados antes de guardar; telefone, quando é chave de Pix.</p>
+  sheet({ title: 'O que o Real sabe do banco', focus: '#sheet [data-a="close"]', body: `<p>De cada lançamento do banco o Real guarda quatro coisas: <b>a data, o valor, a descrição e um código</b> que o banco dá a ele. CPF, CNPJ e e-mail que apareçam na descrição são escondidos antes de guardar; telefone, quando é chave de Pix.</p>
     <p>Não guarda saldo, limite, número de conta ou de agência. O nome de quem recebeu ou pagou um Pix fica guardado quando o banco o escreve na descrição.</p>
-    <p id="of-pluggy"><b>Isso vale para o Real.</b> A Pluggy, que faz a ponte com o banco, recebe e guarda do lado dela o que o banco entrega, saldo e dados da conta inclusive (pela documentação dela). Apagar aqui não apaga lá: isso é no Meu Pluggy.</p>
-    <p class="small muted" id="of-parar">Para o banco parar de enviar, pela documentação da Pluggy: revogue o consentimento no app do seu banco (área de Open Finance) ou apague a conexão no Meu Pluggy. Para invalidar a chave, gere outra no Pluggy Passport. A equipe não testou esses caminhos.</p>
+    <p id="of-pluggy"><b>Isso vale para o Real.</b> A Pluggy, que faz a ponte com o banco, recebe e guarda do lado dela o que o banco entrega, com saldo e dados da conta. É o que ela mesma informa. Apagar aqui não apaga lá: isso é no Meu Pluggy, o site dela para uso pessoal.</p>
+    <p class="small muted" id="of-parar">Para o banco parar de enviar, segundo a Pluggy: cancele a autorização no app do seu banco (área de Open Finance) ou apague a ligação no Meu Pluggy. Para a chave de acesso deixar de valer, gere outra no Pluggy Passport, o site das chaves. A equipe não testou esses caminhos.</p>
     <div class="list"><div class="eq"><span>Lançamentos criados pelo banco</span><span class="val">${int(criados)}</span></div><div class="eq"><span>Lançamentos seus ligados ao banco</span><span class="val">${int(ents.length - criados)}</span></div><div class="eq"><span>Esperam você</span><span class="val">${int(faltamBanco())}</span></div><div class="eq"><span>Anotados sem virar lançamento</span><span class="val">${int(vistos)}</span></div><div class="eq"><span>Última busca</span><span class="val">${of.bus ? hora(of.bus) : 'nunca'}</span></div></div>
-    <p class="small muted">Onde fica: na sua conta (tabela real_docs do seu Supabase) e na cópia deste aparelho, junto com o resto do Real. As chaves da Pluggy ficam só no servidor; este app nunca as recebe.</p>`,
-    foot: `<div class="normal stack tight"><button type="button" class="btn primary block" data-a="close">Fechar</button><div class="extra"><button type="button" class="btn sm danger" data-a="askdel">Apagar o que veio do banco</button></div></div><div class="confirm" hidden><p><b>Apagar o que veio do banco?</b> Saem ${plural(criados, 'lançamento criado', 'lançamentos criados')} pelo banco, o que ainda espera você e as anotações. O que você lançou à mão fica, sem a ligação. Contas marcadas como pagas continuam pagas. A busca é desligada. Apaga só no Real: o que a Pluggy guarda continua lá até você apagar a conexão no Meu Pluggy.</p><div class="acts"><button type="button" class="btn" data-a="canceldel">Cancelar</button><button type="button" class="btn danger" data-a="ofapaga">Apagar</button></div></div>` });
+    <p class="small muted">Onde fica: na sua conta do Real, na internet, e na cópia deste aparelho, junto com o resto. As chaves de acesso ao banco não passam por este aparelho.</p>`,
+    foot: `<div class="normal stack tight"><button type="button" class="btn primary block" data-a="close">Fechar</button><div class="extra"><button type="button" class="btn sm danger" data-a="askdel">Apagar o que veio do banco</button></div></div><div class="confirm" hidden><p><b>Apagar o que veio do banco?</b> Saem ${plural(criados, 'lançamento criado', 'lançamentos criados')} pelo banco, o que ainda espera você e as anotações. O que você lançou à mão fica, sem a ligação. Contas marcadas como pagas continuam pagas. A busca é desligada. Apaga só no Real: o que a Pluggy guarda continua lá até você apagar a ligação no Meu Pluggy.</p><div class="acts"><button type="button" class="btn" data-a="canceldel">Cancelar</button><button type="button" class="btn danger" data-a="ofapaga">Apagar</button></div></div>` });
 }
-/** Seção "Bancos" de Mês e ajustes: cada conexão, o modo, o placar, a busca e o que fazer quando algo falta. */
-function ofBancos() {
+/** Tela "Bancos": cada ligação, a busca, desde quando buscar, o que o Real fez sozinho e o que fazer quando algo falta. */
+function vBancos() {
   const of = S.of, on = ofOn(), t = today(), e = OF.erro, falta = e && FALTA_LIGAR.includes(e.erro);
-  const texto = '<p class="lead">Os lançamentos vêm do seu banco pelo Open Finance, por meio da Pluggy (acesso pessoal, Meu Pluggy), e passam pelo seu servidor no Supabase antes de chegar aqui.</p><p class="small">A Pluggy é uma empresa de fora: ela recebe e guarda do lado dela o que o banco entrega, saldo e dados da conta inclusive (pela documentação dela); o Real guarda só data, valor, descrição e identificador. Lançar à mão e importar o arquivo continuam valendo.</p>';
-  const passos = `<ol class="steps"><li>Criar a conta no Meu Pluggy e ligar o banco lá. O consentimento é dado no app do próprio banco.</li><li>Guardar as chaves da Pluggy como segredos da função no Supabase. Elas nunca entram neste app.</li><li>Publicar a função <b>pluggy</b> no Supabase.</li><li>Voltar aqui e conferir a ligação.</li></ol><p class="small muted">São alguns passos fora do Real, feitos uma vez.${falta && /OPEN-FINANCE\.md/.test(fraseErro(e)) ? '' : ' O roteiro completo está no arquivo OPEN-FINANCE.md do projeto, seção 10.'}</p>`;
+  const texto = '<section class="card pede" id="of-quem"><h2 class="t">Quem vê o quê</h2><p class="d">O banco manda os lançamentos pela Pluggy, uma empresa de fora que faz essa ponte (Open Finance). Ela recebe e guarda do lado dela o que o banco entrega, com saldo e dados da conta. É o que ela mesma informa.</p><p class="d">O Real guarda só a data, o valor, a descrição e um código de cada lançamento. Lançar à mão e usar o arquivo do banco continuam valendo.</p></section>';
+  const passos = `<ol class="steps"><li>Criar a conta no Meu Pluggy, o site da Pluggy para uso pessoal, e ligar o banco lá. Quem autoriza é você, no app do próprio banco.</li><li>Guardar as chaves de acesso junto da sua conta do Real. Elas nunca passam por este aparelho.</li><li>Pôr no ar a parte do Real que fala com o banco.</li><li>Voltar aqui e conferir a ligação.</li></ol><p class="small muted">São alguns passos fora do Real, feitos uma vez.${falta && fraseErro(e).includes(GUIA) ? '' : ` ${GUIA}`}</p>`;
   const cons = (OF.con || []).map((c) => { const s = sitDe(c), nc = (c.contas || []).filter((x) => x.tipo === 'conta').length, nk = (c.contas || []).length - nc, fr = fraseCon(c);
-    return `<div class="li of-con"><span class="li-t"><span class="nm">${esc(c.banco || 'Banco')}</span><small><span class="tag ${SIT[s][0]}">${SIT[s][1]}</span>${bits(c.bancoAtualizouEm ? `atualizado ${hora(c.bancoAtualizouEm)}` : 'sem a hora da atualização', [nc ? plural(nc, 'conta', 'contas') : '', nk ? plural(nk, 'cartão', 'cartões') : ''].filter(Boolean).join(' e '))}</small>${fr ? `<small class="txt">${esc(fr)}</small>` : ''}</span></div>`; }).join('');
+    return `<div class="of-con"><div class="nm"><b>${esc(c.banco || 'Banco')}</b> <span class="tag ${SIT[s][0]}">${SIT[s][1]}</span></div><p class="small muted">${[c.bancoAtualizouEm ? `atualizado ${hora(c.bancoAtualizouEm)}` : 'sem a hora da atualização', [nc ? plural(nc, 'conta', 'contas') : '', nk ? plural(nk, 'cartão', 'cartões') : ''].filter(Boolean).join(' e ')].filter(Boolean).join(DOT)}</p>${fr ? `<p class="small">${esc(fr)}</p>` : ''}</div>`; }).join('');
   const btn = (a, l, cls = '') => `<button class="btn ${cls}" data-a="${a}" ${OF.busy ? 'disabled aria-busy="true"' : ''}>${OF.busy ? 'Conferindo…' : l}</button>`;
-  const erro = e && !falta ? `<div class="banner warn" id="of-berr"><span>${esc(fraseErro(e))}</span></div>` : '';
+  const erro = e && !falta ? `<div class="banner warn" id="of-berr"><span>${esc(fraseErro(e))}</span></div>` : '', tela = (corpo) => `${dentro('Bancos')}<div id="c-bancos">${corpo}</div>`;
   if (!on) {
-    const demoBtn = DEMO && !DEMO_BANCO ? '<p class="small muted">Na demonstração não há banco de verdade.</p><div class="row"><button class="btn primary" data-a="ofdemo">Ligar o banco de exemplo</button></div>' : '';
+    const demoBtn = DEMO && !DEMO_BANCO ? '<p class="small muted">Na demonstração não há banco de verdade.</p><button class="btn primary block" data-a="ofdemo">Ligar o banco de exemplo</button>' : '';
     if (OF.est === 'ok' && (OF.con || []).length) {
-      return `<section class="card" id="c-bancos"><h2>Bancos</h2>${texto}<div class="list">${cons}</div>
+      return tela(`<section class="card">${cons}
         <form class="stack tight" data-f="ofini" data-errbox novalidate><label class="field" for="of-ini">Buscar lançamentos desde</label><div class="row"><input class="inp grow" id="of-ini" type="date" min="${addDays(t, -360)}" max="${t}" value="${mkey(t)}-01" aria-describedby="of-ini-h"><button class="btn primary h48" type="submit">Começar</button></div></form>
-        <p class="small muted" id="of-ini-h">Quanto mais para trás, mais lançamentos chegam de uma vez para conferir: comece pelo mês atual e volte depois, se quiser. O que o Real reconhece entra sozinho e você corrige com um toque; o resto espera você em Do banco. Antes dessa data nada é buscado; o que você já lançou à mão depois dela é reconhecido, não duplicado.</p></section>`;
+        <p class="small muted" id="of-ini-h">Comece pelo mês atual: quanto mais para trás, mais lançamentos chegam de uma vez para conferir. O que o Real reconhece entra sozinho e você corrige com um toque; o resto espera você em Do banco. Antes dessa data nada é buscado. O que você já lançou à mão depois dela é reconhecido, não duplicado.</p></section>${texto}`);
     }
-    return `<section class="card" id="c-bancos"><h2>Bancos</h2>${texto}
-      <p class="small" id="of-falta">${OF.est === 'ok' ? 'O servidor respondeu, mas nenhum banco está ligado na Pluggy.' : falta ? esc(fraseErro(e)) : 'Nenhum banco ligado nesta conta ainda.'}</p>${erro}${passos}${demoBtn || `<div class="row">${btn('ofcheck', OF.est ? 'Conferir de novo' : 'Conferir a ligação')}</div>`}</section>`;
+    return tela(`<section class="card"><p id="of-falta">${OF.est === 'ok' ? 'A ligação respondeu, mas ainda não há nenhum banco nela.' : falta ? esc(fraseErro(e)) : 'Nenhum banco ligado nesta conta ainda.'}</p>${erro}${passos}${demoBtn || btn('ofcheck', OF.est ? 'Conferir de novo' : 'Conferir a ligação', 'block')}</section>${texto}`);
   }
-  const pl = placar(of, mkey(t)), pp = placarPartes(of, mkey(t)), ch = chaveVence(OF.chave, t, { semCorte: DEMO }), ate = bancoAte();
-  return `<section class="card" id="c-bancos"><div class="card-title"><h2>Bancos</h2><button class="btn sm" data-a="ofbusca" ${OF.busy ? 'disabled aria-busy="true"' : ''}>${OF.busy ? 'Buscando…' : 'Buscar agora'}</button></div>${texto}
-    ${erro}${falta ? `<div class="banner warn" id="of-berr"><span>${esc(fraseErro(e))}</span></div>` : ''}
-    ${cons ? `<div class="list">${cons}</div>` : `<p class="none">${OF.busy ? 'Conferindo as conexões…' : 'A situação das conexões aparece depois da próxima busca.'}</p>`}
-    ${ch?.avisar ? `<div class="banner warn" id="of-chave"><span>${ch.dias < 0 ? `A chave da Pluggy pode ter vencido em ${dm(ch.em)}` : `A chave da Pluggy vence em ${dm(ch.em)} (${ch.dias === 0 ? 'hoje' : `faltam ${plural(ch.dias, 'dia', 'dias')}`})`}, ${ch.antiga ? 'pela regra da documentação para chaves geradas antes de 24/11/2026' : 'pelo prazo de 180 dias da documentação'}. Gere outra no Pluggy Passport e troque o segredo API_KEY_PLUGGY no Supabase.</span></div>` : ''}
-    <div class="list"><div class="eq"><span>Última busca</span><span class="val">${of.bus ? hora(of.bus) : 'nenhuma ainda'}</span></div><div class="eq"><span>Buscando desde</span><span class="val">${dmy(of.ini)}</span></div>${ate ? `<div class="eq"><span>Banco contado até</span><span class="val">${WDF[pkey(ate).getDay()]}, ${ddmm(ate)}</span></div>` : ''}<div class="eq"><span>Esperam você</span><span class="val">${int(faltamBanco())}</span></div></div>
-    <p class="small" id="of-placar">Neste mês o Real resolveu <b>${int(pl.sozinho)}</b> sozinho${pp && pl.sozinho ? ` (${pp.lanc === 1 ? '1 virou lançamento' : `${int(pp.lanc)} viraram lançamento`}, ${pp.anotados === 1 ? '1 foi só anotado' : `${int(pp.anotados)} foram só anotados`}: conta paga, renda, transferência sua, estorno)` : ''} e perguntou <b>${int(pl.perguntou)}</b>.</p>
-    <p class="small" id="of-modo">O que o Real reconhece entra sozinho. O resto espera você em Do banco.</p>
-    <div class="row wrap"><button class="btn" data-a="offila">Abrir Do banco</button><button class="btn" data-a="ofsabe">O que o Real sabe do banco</button></div>
-    ${ch || !OF.con ? '' : '<p class="small muted">Sem a data em que a chave foi gerada (segredo PLUGGY_CHAVE_DESDE), o Real não consegue avisar antes de ela vencer.</p>'}</section>`;
+  const pl = placar(of, mkey(t)), pp = placarPartes(of, mkey(t)), ch = chaveVence(OF.chave, t, { semCorte: DEMO }), ate = bancoAte(), l = (nm, v) => `<div><dt>${nm}</dt><dd class="val">${v}</dd></div>`;
+  return tela(`${erro}${falta ? `<div class="banner warn" id="of-berr"><span>${esc(fraseErro(e))}</span></div>` : ''}
+    ${ch?.avisar ? `<div class="banner warn" id="of-chave"><span>${ch.dias < 0 ? `A chave de acesso ao banco pode ter vencido em ${dm(ch.em)}` : `A chave de acesso ao banco vence em ${dm(ch.em)} (${ch.dias === 0 ? 'hoje' : `${ch.dias === 1 ? 'falta' : 'faltam'} ${plural(ch.dias, 'dia', 'dias')}`})`}. É o prazo que a Pluggy informa. Gere outra no Pluggy Passport, o site das chaves, e troque no item 1 da tabela do guia de ligar o banco.</span></div>` : ''}
+    <section class="card">${cons || `<p class="none">${OF.busy ? 'Conferindo a ligação…' : 'A situação do banco aparece depois da próxima busca.'}</p>`}
+    <dl class="sum">${l('Última busca', of.bus ? hora(of.bus) : 'nenhuma ainda')}${l('Buscando desde', dmy(of.ini))}${ate ? l('Banco contado até', `${WDF[pkey(ate).getDay()]}, ${ddmm(ate)}`) : ''}${l('Esperam você', int(faltamBanco()))}</dl>
+    <button class="btn primary block" data-a="ofbusca" ${OF.busy ? 'disabled aria-busy="true"' : ''}>${OF.busy ? 'Buscando…' : 'Buscar agora'}</button></section>
+    <section class="card pede"><h2 class="t">O que o Real fez</h2><p class="d" id="of-placar">Neste mês o Real resolveu <b>${int(pl.sozinho)}</b> sozinho${pp && pl.sozinho ? ` (${pp.lanc === 1 ? '1 virou lançamento' : `${int(pp.lanc)} viraram lançamento`}, ${pp.anotados === 1 ? '1 foi só anotado' : `${int(pp.anotados)} foram só anotados`}: conta paga, renda, transferência sua, estorno)` : ''} e perguntou <b>${int(pl.perguntou)}</b>.</p>
+    <p class="d" id="of-modo">O que o Real reconhece entra sozinho. O resto espera você em Do banco.</p>
+    <div class="acts"><button class="btn sm" data-a="offila">Abrir Do banco</button><button class="btn sm" data-a="ofsabe">O que o Real sabe do banco</button></div></section>
+    ${texto}${ch || !OF.con ? '' : '<p class="small muted pad0" id="of-semchave">O Real não sabe quando a chave de acesso foi criada, então não avisa antes de ela vencer. Para ter o aviso, preencha o item 6 da tabela do guia de ligar o banco.</p>'}`);
 }
 
 /* ---------- ações ---------- */
 const planOf = (id) => S.plan.items.find((p) => p.id === id);
 const ACT = {
   go: (d, el) => { if (d.v === 'semana' && el?.closest('#nav,#side')) S.week = today(); go(d.v); }, // pela barra, "Semana" é sempre a de hoje
-  volta: () => { if (PELAAPP && !HSKIP) { PELAAPP = false; try { history.back(); return; } catch (e) { /* sem histórico */ } } go('semana'); },
-  ...Object.fromEntries(['conta', 'mais', 'pagas', 'todos', 'mercado'].map((k) => [k, () => { ABERTO[k] = !ABERTO[k]; render(); }])),
+  volta: () => { const p = pai(S.view); if (Date.now() - VOLTANDO < 600) return; if (!HSKIP && PAIS[S.view] && history.state?.de === p) { VOLTANDO = Date.now(); try { history.back(); return; } catch (e) { VOLTANDO = 0; } } go(p); },
+  ...Object.fromEntries(['conta', 'mais', 'pagas', 'todos', 'mercado', 'grupos', 'diasem', 'arquivo', 'copia'].map((k) => [k, () => { ABERTO[k] = !ABERTO[k]; render(); }])),
   abreconta: (d) => { // da Semana, leva à conta em Contas, já aberta
     if (d.t !== 'fora') { ABERTO.fx = ABERTO.fx === d.id ? '' : d.id; render(); return; }
     if (!isYm(d.ym)) return; S.fmonth = d.ym; go('fixas'); ABERTO = { fx: d.id, pagas: !!fixedById(d.id)?.paid?.[d.ym] }; render();
@@ -1551,7 +1584,8 @@ const ACT = {
   reopenwk: (d) => { if (reopen(d.k)) { render(); toast('Semana reaberta.'); } },
   rules: () => openRules(),
   // banco (Open Finance)
-  offila: () => { go('banco'); ABERTO.falta = true; render(); },
+  ajcopia: () => { go('ajustes'); ABERTO.copia = true; render(); },
+  offila: () => { if (S.view === 'bancos' && pai('bancos') === 'banco') { ACT.volta(); return; } go('banco'); ABERTO.falta = true; render(); },
   esperawk: () => { S.of = { ...S.of, adi: today() }; save('of'); S.week = today(); render(); scrollTo(0, 0); $('[data-a="mais"]')?.focus({ preventScroll: true }); },
   ofaviso: () => { S.of = { ...S.of, avi: 1 }; save('of'); render(); $('#main [data-a="ofabre"]')?.focus({ preventScroll: true }); },
   ofabre: (d) => { FEITO = null; ABERTO.of = ABERTO.of === d.id ? '' : d.id; render(); },
@@ -1560,7 +1594,7 @@ const ACT = {
   ofg: (d) => { if (groups().some((g) => g.id === d.g)) ofResponde(d.id, { tipo: 'grupo', g: d.g }); },
   ofdia: (d) => { const x = doBanco(d.id), e = x && mudarDia(ofEstado(), d.id, addDays(x.d, +d.n), { today: today() }); if (!e) return; ofAdota(e); render(); },
   ofdesf: () => { if (!FEITO) return; const id = FEITO.id; ofVolta(FEITO.foto); FEITO = null; render(); refocus(`#main [data-a="ofabre"][data-id="${id}"]`); },
-  ofajustes: () => { go('mes'); $('#c-bancos')?.scrollIntoView({ block: 'start' }); },
+  ofajustes: () => go('bancos'),
   ofbusca: () => ofBuscar(true), ofcheck: () => ofConferir(), ofsabe: () => drawOfSabe(),
   ofapaga: () => { const foto = ofFoto(); ofAdota(apagarDoBanco(ofEstado())); closeSheet(); toast('Apagado o que veio do banco. A busca foi desligada.', undo(() => ofVolta(foto))); },
   ofdemo: () => { if (!DEMO || ofOn()) return; demoBanco('primeira'); ofBuscar(false); },
@@ -1827,7 +1861,7 @@ async function doLogin() {
   const b = $('#main button[type="submit"]'); logging = true; if (b) { b.disabled = true; b.setAttribute('aria-busy', 'true'); }
   let error = null; try { ({ error } = await supabase.auth.signInWithPassword({ email, password })); } catch (e) { error = e || {}; }
   logging = false;
-  if (error) showLogin(error.code === 'invalid_credentials' ? 'E-mail ou senha incorretos.' : error.status ? 'Não foi possível entrar. Tente de novo.' : 'Sem conexão com o servidor. Verifique a internet.', email);
+  if (error) showLogin(error.code === 'invalid_credentials' ? 'E-mail ou senha incorretos.' : error.status ? 'Não foi possível entrar. Tente de novo.' : 'Sem conexão agora. Verifique a internet.', email);
 }
 /** A cor da barra do navegador acompanha o tema (claro, escuro ou o do aparelho). */
 function themeColor() { const c = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(); if (c) document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.removeAttribute('media'); m.setAttribute('content', c); }); }
@@ -1929,12 +1963,12 @@ function start(user) {
   if (started && !DEMO && user !== USER) reset(); // entrou outra conta sem passar pela saída: nada da anterior fica na memória
   if (started) return; reset(); started = true; USER = user; SINCE = Date.now(); shell(true); themeColor();
   if (DEMO) buildDemo(); else { loadLocal(); adoptTabs(); tidyCfg(); ofRever(); applyExt(!!S.ext.todos, !!S.ext.shop); warnRejected(); }
-  S.view = viewOf(location.hash.slice(1)); if (location.hash.length > 1) syncHash(); render(); window.__hideSplash?.(); // endereço que não é tela (#xyz, #constructor): já abre na Semana, com o endereço acertado
+  S.view = viewOf(location.hash.slice(1)); veioDe(S.view, history.state?.de); if (location.hash.length > 1) syncHash(); render(); window.__hideSplash?.(); // endereço que não é tela (#xyz, #constructor): já abre na Semana, com o endereço acertado
   if (!DEMO) { initRemote(user).catch(() => {}); }
   else if (ofOn() && DEMO_BANCO !== 'd6') ofBuscar(false).then(() => (['vencido', 'erro'].includes(DEMO_BANCO) ? ofBuscar(false) : null)); // demonstração: o banco fictício responde na hora
 }
 // `cru` põe documentos na memória SEM passar pelo conferente (só existe na demonstração): é como o roteiro prova que a tela
 // escapa o que mostra mesmo se um dado ruim chegasse até ela.
 if (DEMO) { window.__realDemo = { tarefas: () => clone(S.ext.todos || []), regras: rememberedRules, descartados: rejected, cru: (docs) => { Object.entries(docs).forEach(([id, b]) => put(id, b)); render(); } }; start(null); } // só na demonstração: deixa o roteiro de conferência ver o Aranda simulado
-else if (!supabase) { shell(false); $('#main').innerHTML = `<div class="login-wrap"><div class="card login"><div class="brand">${mark(64)}<h1>Configuração pendente</h1></div><p class="muted">Falta informar o projeto Supabase em web/.env. Veja o README.</p></div></div>`; window.__hideSplash?.(); }
+else if (!supabase) { shell(false); $('#main').innerHTML = `<div class="login-wrap"><div class="card login"><div class="brand">${mark(64)}<h1>Falta um passo</h1></div><p class="muted">O Real ainda não foi ligado à conta. O passo a passo vem com o projeto do Real.</p></div></div>`; window.__hideSplash?.(); }
 else supabase.auth.onAuthStateChange((ev, s) => { if (s) start(s.user.id); else if (ev === 'SIGNED_OUT') { const botao = LEAVING || byButtonMark(); leave(undefined, botao); } else if (ev === 'INITIAL_SESSION') { dropIdleCopy(); showLogin(); } }); // abriu sem sessão: cópia sem nada por enviar é apagada

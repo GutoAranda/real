@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { weekInfo, addDays, addMonths, mergeDoc, stampDoc, DEFAULT_GROUPS, payFixed } from './logic.js';
 import { conferirResposta, receber, pedido, pergunta, responder, desfazer, filaNaSemana, entrouDesde, placar, emDiaAte } from './of.js';
 import { conferirDoc } from './backup.js';
-import { livreComFila, difPago, filaAoFechar, fraseAoFechar, problemas, bancoParou, chaveVence, lerErro, fraseErro, ERROS, SEGREDOS, mesclaOf, apagarDoBanco, demoTransacoes, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
+import { livreComFila, difPago, filaAoFechar, fraseAoFechar, problemas, bancoParou, chaveVence, lerErro, fraseErro, avisoBusca, GUIA, ERROS, SEGREDOS, mesclaOf, apagarDoBanco, demoTransacoes, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
 
 const HOJE = '2026-12-22', YM = '2026-12', SEG = '2026-12-21';
 /** A demonstração de sempre (buildDemo, em app.js) no dia 22/12/2026, com o banco ainda sem nada. */
@@ -119,7 +119,7 @@ test('situação dos bancos: contado até a atualização mais antiga, inclusive
 test('erro da função: só código nosso e nome de segredo conhecido chegam à tela; texto de fora nunca', () => {
   const hostil = '<img src=x onerror=alert(1)>';
   assert.deepEqual(lerErro(503, { erro: 'nao_configurado', msg: hostil, falta: ['PLUGGY_CLIENT_ID', hostil, 'OUTRO'], formato: ['API_KEY_PLUGGY', 7] }), { erro: 'nao_configurado', falta: ['PLUGGY_CLIENT_ID'], formato: ['API_KEY_PLUGGY'] });
-  assert.equal(fraseErro(lerErro(503, { erro: 'nao_configurado', falta: ['PLUGGY_CLIENT_ID'], formato: ['API_KEY_PLUGGY'] })), 'Falta criar no Supabase: PLUGGY_CLIENT_ID. Confira o valor de: API_KEY_PLUGGY. O passo a passo está no arquivo OPEN-FINANCE.md do projeto, seção 10.');
+  assert.equal(fraseErro(lerErro(503, { erro: 'nao_configurado', falta: ['PLUGGY_CLIENT_ID'], formato: ['API_KEY_PLUGGY'] })), `Falta completar a ligação do banco: item 2 da tabela do guia. Confira o item 1 da tabela do guia: o valor não serve. ${GUIA}`);
   assert.deepEqual(lerErro(502, { erro: hostil }), { erro: 'pluggy_fora', falta: [], formato: [] });
   assert.deepEqual([0, 401, 403, 404, 429, 500].map((s) => lerErro(s, null).erro), ['sem_rede', 'sem_sessao', 'nao_e_o_dono', 'sem_funcao', 'devagar', 'pluggy_fora']);
   assert.equal(lerErro(400, { erro: 'constructor' }).erro, 'pluggy_fora');
@@ -127,6 +127,11 @@ test('erro da função: só código nosso e nome de segredo conhecido chegam à 
   for (const k of Object.keys(ERROS)) assert.ok(!/[<>]/.test(fraseErro({ erro: k })) && fraseErro({ erro: k }).length > 20, k);
   assert.equal(fraseErro({ erro: hostil }), '');
   assert.equal(SEGREDOS.length, 6);
+  // F3: nenhuma frase traz termo técnico nem nome de segredo; o número é o do guia (OPEN-FINANCE.md, seção 10).
+  const TEC = /supabase|segredo|OPEN-FINANCE|PLUGGY_|API|_|servidor|função|Client/;
+  for (const k of Object.keys(ERROS)) assert.doesNotMatch(fraseErro({ erro: k }), TEC, k);
+  const f3 = fraseErro(lerErro(503, { erro: 'nao_configurado', falta: ['PLUGGY_ITEM_IDS', 'API_KEY_PLUGGY', 'REAL_ORIGEM'] })); assert.match(f3, /: itens 1, 3 e 5 da tabela do guia\./); assert.doesNotMatch(f3, TEC);
+  for (const tipo of ['venceu', 'revogado', 'reconectar', 'sumiu', 'x']) assert.doesNotMatch(avisoBusca({ contas: 2, lidas: 0, problemas: [{ tipo }] }), TEC, tipo);
 });
 
 test('mescla do documento `of`: chave apagada de um mapa não volta da conta; a fila segue a mescla comum', () => {

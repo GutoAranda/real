@@ -34,11 +34,11 @@ const num = (s) => Number((s.match(/R\$ ?([\d.]+)/) || [0, 'NaN'])[1].replace(/\
       await clica('[data-a="pskip"]'); await vai('semana'); const dif = num(T(await p.locator('#resposta').innerText())) - antes; ok(dif === (to === 'zero' ? 0 : 200), `B2 "${to}": esta semana mudou ${dif}`);
     }
     // B3
-    await cru(docs({ renda: 1234.56, fixed: [CONTA] })); await vai('mes'); { const t = await main(); ok(t.includes('As contas passam do que entra em R$ 98.766 neste mês.') && !t.includes('Você gastou'), 'B3 Mês não afirma gasto que não houve'); } await p.locator('#mes-ritmo').scrollIntoViewIfNeeded(); await foto('b3-mes');
+    await cru(docs({ renda: 1234.56, fixed: [CONTA] })); await vai('mes'); { const t = await main(); ok(t.includes('As contas passam do que entra em R$ 98.766 neste mês.') && !/[Vv]ocê gastou/.test(t), 'B3 Mês não afirma gasto que não houve'); } await p.locator('#mes-ritmo').scrollIntoViewIfNeeded(); await foto('b3-mes');
     await vai('semana'); { const t = await main(); ok(t.includes('Esta semana já começou sem dinheiro.') && !t.includes('já foi usado'), 'B3 Semana não diz que o dinheiro foi usado'); } await foto('b3-semana');
     // T2
     for (const [q, n] of [['demo=d6', 'd6'], ['demo&banco=ligado', 'ligado']]) {
-      await abre(`${q}#mes`, '2026-12-22'); await p.waitForTimeout(700); const m = (await main()).match(/Gasto do livre até hoje R\$ [\d.]+|Já conta R\$ [\d.]+ do banco[^.]+\.|Restam R\$ [\d.]+/g);
+      await abre(`${q}#mes`, '2026-12-22'); await p.waitForTimeout(700); const m = (await main()).match(/Até hoje você gastou R\$ [\d.]+|Já conta R\$ [\d.]+ do banco[^.]+\.|Ainda restam R\$ [\d.]+/g);
       ok(!!m && m.length === 3, `T2 Mês (${n}): ${m && m.join(' | ')}`); if (await p.locator('#mes-banco').count()) await p.locator('#mes-banco').scrollIntoViewIfNeeded(); await foto(`t2-mes-${n}`);
     }
     await p.context().close();

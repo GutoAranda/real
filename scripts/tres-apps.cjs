@@ -44,8 +44,8 @@ const TAMANHOS = { cel: [390, 844], pc: [1280, 800] };
 const APPS = {
   real: { nome: 'Real', pasta: '/real/', dir: RAIZ, prefixo: 'real-', guardado: ['real:v1'],
     dentro: 'body:not(.out) #main h1', fora: '#lg-e',
-    // onde ficam os atalhos: no cartão Conta de "Mês e ajustes" (e na barra lateral, no PC)
-    atalho: async (p, alvo) => { await p.goto(p.url().replace(/#.*$/, '') + '#mes'); return p.locator(`#c-apps a[data-app="${alvo}"]`); },
+    // onde ficam os atalhos: no cartão Conta de Ajustes (e na barra lateral, no PC)
+    atalho: async (p, alvo) => { await p.goto(p.url().replace(/#.*$/, '') + '#ajustes'); return p.locator(`#c-apps a[data-app="${alvo}"]`); },
     casa: (p) => p.evaluate(() => ({ hash: location.hash, marcada: document.querySelector('#nav [aria-current="page"]')?.dataset.v ?? null, texto: document.getElementById('main').innerText })), casaEsperada: { hash: '#semana', marcada: 'semana' },
     outraTela: '#fixas' },
   aranda: { nome: 'Aranda', pasta: '/treinos/', dir: process.env.ARANDA_DIR || path.join(RAIZ, '..', 'gutoaranda', 'treinos'), prefixo: 'aranda-', guardado: [],
@@ -309,7 +309,7 @@ const noAparelho = (p) => p.evaluate(async () => {
 conferencia('copia', 'sessão encerrada por fora com alteração por enviar: no aparelho fica só o que falta enviar, com o dono', async (ok, falha) => {
   // Quem encerra a sessão é sempre OUTRO app, em outra aba do mesmo navegador: o dono da cópia só fica sabendo depois.
   const SAIR = {
-    real: async (v, aba) => { assert.strictEqual(await v.abrir('real', '#mes', aba), 'dentro'); await aba.click('[data-a=logout]'); if (await aba.locator('[data-a=logoutgo]').count()) await aba.click('[data-a=logoutgo]'); await aba.waitForSelector('#lg-e'); },
+    real: async (v, aba) => { assert.strictEqual(await v.abrir('real', '#ajustes', aba), 'dentro'); await aba.click('[data-a=logout]'); if (await aba.locator('[data-a=logoutgo]').count()) await aba.click('[data-a=logoutgo]'); await aba.waitForSelector('#lg-e'); },
     manga: async (v, aba) => { assert.strictEqual(await v.abrir('manga', '#voce', aba), 'dentro'); await aba.click('[data-a=logout]'); await aba.waitForSelector('#lg-e'); },
   };
   const CASOS = {
@@ -384,7 +384,7 @@ conferencia('abas', 'Real, com os três apps no mesmo endereço: aba fechada sem
     // S2: a aba C tem o 98 por enviar; a aba A volta ao foco e a pessoa toca em Sair: o aviso aparece; "Ficar" e o 98 chega.
     const C = await v.ctx.newPage(); assert.strictEqual(await v.abrir('real', '', C), 'dentro'); await C.waitForTimeout(600);
     v.banco.semEnvio = true; await lancar(C, 98); await foco(A); await A.waitForTimeout(1500);
-    await A.click('#side [data-a=go][data-v=mes]'); await A.click('[data-a=logout]'); await A.waitForSelector('#sheet .modal');
+    await A.click('#side [data-a=go][data-v=mes]'); await A.click('#main [data-v=ajustes]'); await A.click('[data-a=logout]'); await A.waitForSelector('#sheet .modal');
     assert.match(await A.textContent('#sheet [role=alert]'), /ainda não (foi|foram) para a conta/, 'S2: o aviso "Sair sem enviar?" aparece');
     await A.click('#sheet .btn.primary[data-a=close]'); v.banco.semEnvio = false; await A.waitForTimeout(7000);
     assert.ok(naConta().includes(98), `S2: com "Ficar", o 98 não chegou à conta (na conta: ${JSON.stringify(naConta())})`);

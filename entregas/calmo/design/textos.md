@@ -98,10 +98,21 @@ Pode ser pouco."
 **Mês:** "Depois das contas e das metas, ficam R$ {v} para as semanas." "Entra no mês", "Contas", "Metas", "Fica para as semanas",
 "Dá uns R$ {v} por semana." "Como o mês está indo": "Até hoje você gastou R$ {v}. São R$ {v} a menos do que o previsto para o dia {d}.
 Ainda restam R$ {v}." (acima do previsto: "São R$ {v} a mais do que o previsto para o dia {d}."). "O que entra", "Mudar o que entra".
+Os outros estados (F3): "Passou R$ {v} do que ficou para as semanas." "O dinheiro das semanas acabou, sem passar." "Até hoje você não gastou nada."
+"Já conta R$ {v} do banco que esperam a sua resposta." "Já desconta R$ {v} de entrada extra." Contas acima do que entra: "As contas passam do que entra em
+R$ {v} neste mês. Se faltou alguma renda, acrescente em “Mudar o que entra”." e "Falta" no lugar do total. Sem renda: "Diga quanto entra por mês, e o Real
+mostra quanto fica para as semanas." e "Dizer quanto entra".
 
 **Ajustes:** "{Banco}" ("ligado · contado até {dia}, {dd/mm}"), "Grupos de gasto", "A semana começa na", "Aparência" (Automática, Clara,
 Escura), "Conferir com um arquivo do banco", "O que o Real aprendeu", "Cópia de segurança", "Conta" ("É a mesma conta do Aranda e do
 Manga. Está tudo salvo."), "Abrir o Aranda", "Abrir o Manga", "Sair".
+"Está tudo salvo." só quando é verdade: com algo por enviar, "O que você mudou agora ainda não foi para a conta. Está salvo neste aparelho."; sem conexão,
+"Sem conexão com a conta agora. O que você fez está salvo neste aparelho e vai para a conta depois." Banco com problema: "precisa de atenção". Sem banco:
+"Ligar o banco" ("para os gastos entrarem sozinhos").
+
+**Bancos** (tela de dentro): situação de cada banco, "Última busca", "Buscando desde", "Banco contado até", "Esperam você", "Buscar agora", "O que o Real fez",
+"O que o Real sabe do banco" e "Quem vê o quê". Nenhum nome técnico: o que falta aparece como "item {N} da tabela do guia", e o guia é o `OPEN-FINANCE.md`, seção 10.
+"Pluggy", "Meu Pluggy" e "Pluggy Passport" ficam, com a explicação do que são: dizem quem guarda os dados e onde renovar.
 
 ## Do banco
 

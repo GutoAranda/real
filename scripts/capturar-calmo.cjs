@@ -67,7 +67,7 @@ const TELAS = [
   ['30-pouco', 'demo#semana', cru(docs(3100, [E(21, 699.6)])), 'Sobra menos de R$ 1'],
   ['31-zero', 'demo#semana', cru(docs(3100, [E(21, 700)])), 'Não sobra nada, nada passou'],
   ['32-mudar-dia', 'demo#semana', seq(cru(docs(3100, [E(21, 200)], {}, [PLANO])), toca('[data-a="pday"]')), 'Mudar o dia do plano', { folha: 1 }],
-  ['35-mes', 'demo#mes', null, 'Mês (só o nome Contas e os centavos)'],
+  ['35-mes', 'demo#mes', null, 'Mês'],
   ['36-banco-tela', 'demo=1&banco=ligado#banco', null, 'Do banco'],
   // ---- ordem C4: Contas, Planos, Metas e primeiro uso ----
   ['40-contas', 'demo#fixas', null, 'Contas do mês', { antes: 1 }],
@@ -99,8 +99,24 @@ const TELAS = [
   ['65-primeiro-erro', 'demo=vazio#semana', toca('.first [type="submit"]'), 'Primeiro uso: erro'],
   ['66-primeiro-depois', 'demo=vazio#semana', seq((p) => p.fill('#pr-v', '3100'), toca('.first [type="submit"]')), 'Depois de Continuar'],
   ['67-vencem', 'demo#vencem', null, 'Contas que vencem (sem + Tarefa)', { antes: 1 }],
-  ['68-mes', 'demo#mes', null, 'Mês: nome Contas e sem centavos', { antes: 1 }],
+  ['68-mes', 'demo#mes', null, 'Mês', { antes: 1 }],
   ['69-renda', 'demo#mes', toca('[data-a="income"]'), 'Renda do mês', { folha: 1 }],
+  // ---- ordem F3: Mês, Ajustes e Bancos ----
+  ['71-mes-banco', 'demo&banco=ligado#mes', null, 'Mês com o banco ligado'],
+  ['72-mes-passou', 'demo#mes', cru(docs(3100, [E(21, 3150.4)])), 'Mês: passou do que ficou'],
+  ['73-mes-negativo', 'demo#mes', cru({ ...docs(3100, [E(21, 10)]), fixed: { items: [F('a', 'Aluguel', 123456.78, 5)] } }), 'Mês: contas acima do que entra'],
+  ['74-mes-vazio', 'demo=vazio#mes', null, 'Mês sem renda'],
+  ['75-ajustes', 'demo&banco=ligado#ajustes', null, 'Ajustes'],
+  ['76-ajustes-abertos', 'demo#ajustes', toca('[data-a="grupos"]', '[data-a="diasem"]', '[data-a="arquivo"]', '[data-a="copia"]'), 'Ajustes com tudo aberto, sem banco'],
+  ['77-aprendeu', 'demo#ajustes', toca('[data-a="rules"]'), 'O que o Real aprendeu', { folha: 1 }],
+  ['78-bancos', 'demo&banco=ligado#bancos', null, 'Bancos'],
+  ['79-bancos-desligado', 'demo#bancos', null, 'Bancos: ainda não ligado'],
+  ['80-bancos-falta', 'demo&banco=falta#bancos', null, 'Bancos: falta completar'],
+  ['81-bancos-vencido', 'demo&banco=vencido#bancos', null, 'Bancos: ligação vencida'],
+  ['82-bancos-chave', 'demo&banco=chave#bancos', null, 'Bancos: chave a vencer'],
+  ['83-bancos-erro', 'demo&banco=erro#bancos', null, 'Bancos: erro'],
+  ['84-bancos-comecar', 'demo&banco=ligado#bancos', seq(toca('[data-a="ofsabe"]', '#sheet [data-a="askdel"]', '#sheet [data-a="ofapaga"]'), (p) => p.waitForTimeout(9000)), 'Bancos: desde quando buscar'],
+  ['85-banco-sabe', 'demo&banco=ligado#bancos', toca('[data-a="ofsabe"]'), 'O que o Real sabe do banco', { folha: 1 }],
 ].filter(([n]) => (SO ? SO.includes(n.slice(0, 2)) : C4 === n >= '40'));
 
 // ---- conferência dentro da página ----
@@ -153,7 +169,7 @@ function conferir(calmo) {
       await p.goto(`http://localhost:${porta}/?${q}`); await p.waitForSelector('#main h1', { state: 'attached' }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(q.includes('banco') ? 900 : 350);
       if (faz) await faz(p, size); if (await p.locator('#toast:not([hidden])').count()) { await p.clock.fastForward(15000); await p.waitForSelector('#toast[hidden]', { state: 'attached', timeout: 9000 }); }
       await p.waitForTimeout(200);
-      if (confere) { const r = await p.evaluate(conferir, !/^(3[56]|68)/.test(nome)); r.P.forEach((x) => falhas.push(`${onde}: ${x}`)); medidas[onde] = { ...r.med, pior: r.pior, piorEm: r.piorEm }; for (const m of r.marc) { const k = `${th} | ${m.q}`; if (!marcados[k] || m.texto < marcados[k].texto) marcados[k] = m; } }
+      if (confere) { const r = await p.evaluate(conferir, true); r.P.forEach((x) => falhas.push(`${onde}: ${x}`)); medidas[onde] = { ...r.med, pior: r.pior, piorEm: r.piorEm }; for (const m of r.marc) { const k = `${th} | ${m.q}`; if (!marcados[k] || m.texto < marcados[k].texto) marcados[k] = m; } }
       const alt = o.folha ? h : Math.max(h, await p.evaluate(() => document.documentElement.scrollHeight)); if (alt !== h) { await p.setViewportSize({ width: w, height: alt }); await p.waitForTimeout(80); }
       await p.screenshot({ path: path.join(SHOTS, `${pref}${size}-${th}-${nome}.png`) }); capturas++;
     } catch (e) { falhas.push(`${onde}${confere ? '' : ' (antes)'}: não chegou à tela: ${e.message.split('\n')[0]}`); }

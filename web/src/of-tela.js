@@ -92,14 +92,14 @@ export function avisoRecusados(lista, fmt) {
   const n = lista.length; if (!n) return '';
   const com = lista.filter((x) => x.d && x.v), um = (x) => `${fmt.dia(x.d)}, ${x.dir === 'in' ? 'entrada de ' : ''}${x.aprox ? 'cerca de ' : ''}${fmt.brl(x.v)}`;
   const quais = com.length ? `: ${com.slice(0, 3).map(um).join('; ')}${com.length > 3 ? ` e mais ${com.length - 3}` : ''}${n > com.length ? ` (${n - com.length} sem data ou valor legível)` : ''}` : '';
-  return `${n === 1 ? '1 lançamento do banco veio' : `${n} lançamentos do banco vieram`} fora do formato e não ${n === 1 ? 'entrou' : 'entraram'}${quais}. Confira no app do banco e lance à mão.`;
+  return `${n === 1 ? '1 lançamento do banco veio' : `${n} lançamentos do banco vieram`} com defeito e não ${n === 1 ? 'entrou' : 'entraram'}${quais}. Confira no app do banco e lance à mão.`;
 }
 
 const NAO_LIDO = {
   venceu: 'a ligação venceu. Renove no Meu Pluggy e confirme no app do banco',
   revogado: 'a ligação foi cancelada no banco. Refaça no Meu Pluggy',
   reconectar: 'ele pede que você entre de novo. Refaça a ligação no Meu Pluggy',
-  sumiu: 'a conexão não existe mais na Pluggy. Confira o segredo PLUGGY_ITEM_IDS no Supabase',
+  sumiu: 'a ligação não existe mais na Pluggy. Confira o item 3 da tabela do guia de ligar o banco',
 };
 /**
  * O aviso de "Buscar agora" (achado A1): nunca diz "nada novo" quando o banco não foi lido.
@@ -110,7 +110,7 @@ export function avisoBusca(r) {
   const n = (k, um, mais) => `${r[k]} ${r[k] === 1 ? um : mais}`, prob = (r.problemas || [])[0], naoLidas = Math.max(0, (r.contas || 0) - (r.lidas || 0));
   if (!r.lidas) {
     const porque = prob && NAO_LIDO[prob.tipo];
-    return porque ? `O banco não foi lido: ${porque}. Até lá, lance os gastos à mão.` : 'O banco não foi lido: a Pluggy não entregou nenhuma conta agora. Veja a situação em Bancos.';
+    return porque ? `O banco não foi lido: ${porque}. Até lá, lance os gastos à mão.` : 'O banco não foi lido: não veio nenhuma conta agora. Veja a situação em Bancos.';
   }
   const resto = naoLidas ? ` ${naoLidas === 1 ? '1 conta não foi lida' : `${naoLidas} contas não foram lidas`}: veja em Bancos.` : '';
   if (!r.recebidos) return `${naoLidas ? 'Nada novo nas contas lidas.' : 'Nada novo no banco.'}${resto}`;
@@ -134,27 +134,28 @@ export function chaveVence(geradaEm, today, opts = {}) {
 
 /* ---------- erros da função: só código nosso e nome de segredo conhecido chegam à tela ---------- */
 
+// A ordem é a do guia (OPEN-FINANCE.md, seção 10, "Itens do guia"): a tela diz só o número, sem o nome técnico (F3).
 export const SEGREDOS = ['API_KEY_PLUGGY', 'PLUGGY_CLIENT_ID', 'PLUGGY_ITEM_IDS', 'REAL_DONO_ID', 'REAL_ORIGEM', 'PLUGGY_CHAVE_DESDE'];
-const DOC = 'O passo a passo está no arquivo OPEN-FINANCE.md do projeto, seção 10.';
+export const GUIA = 'O passo a passo está no guia de ligar o banco, que vem com o projeto do Real.';
 /** A frase de cada erro do contrato (OPEN-FINANCE.md, seção 3), mais três que são do caminho até a função. Fato, sem adjetivo. */
 export const ERROS = {
-  sem_sessao: 'A sessão venceu. Saia e entre de novo para o Real buscar o banco.',
-  nao_e_o_dono: 'Esta conta não tem banco ligado: o servidor só atende a conta do dono.',
-  pedido_invalido: 'O servidor recusou o pedido do Real. É um defeito do app, não seu: avise a equipe. Nada foi alterado.',
-  metodo: 'O servidor recusou o pedido do Real. É um defeito do app, não seu: avise a equipe. Nada foi alterado.',
-  rota: 'O servidor recusou o pedido do Real. É um defeito do app, não seu: avise a equipe. Nada foi alterado.',
-  sessao_fora: 'Não foi possível confirmar a sua sessão agora. O Real tenta de novo depois.',
-  chave_do_projeto: `O servidor não conseguiu conferir a sua sessão: o Supabase recusou a chave pública do projeto. Sair e entrar de novo não resolve. ${DOC}`,
-  nao_configurado: `Falta configurar o servidor. ${DOC}`,
-  chave_recusada: 'A Pluggy recusou a chave. Confira no Supabase se API_KEY_PLUGGY tem o Client Secret e PLUGGY_CLIENT_ID o Client ID, os dois do mesmo acesso.',
-  chave_vencida: 'A chave da Pluggy venceu. Gere outra no Pluggy Passport e troque o segredo API_KEY_PLUGGY no Supabase.',
-  acesso_desligado: 'O acesso via API está desligado no Pluggy Passport. O Real segue com o lançamento à mão e o arquivo do banco.',
-  ip_recusado: 'A Pluggy recusou o endereço do servidor. Tire a restrição de IP no Pluggy Passport.',
-  pluggy_fora: 'Não foi possível falar com o banco agora. O Real tenta de novo depois; lançar à mão e importar o arquivo seguem funcionando.',
+  sem_sessao: 'A sua entrada venceu. Saia e entre de novo para o Real buscar o banco.',
+  nao_e_o_dono: 'Esta conta não tem banco ligado: a ligação é de outra conta.',
+  pedido_invalido: 'Algo falhou no Real, e não foi você. Nada foi alterado. Avise a equipe.',
+  metodo: 'Algo falhou no Real, e não foi você. Nada foi alterado. Avise a equipe.',
+  rota: 'Algo falhou no Real, e não foi você. Nada foi alterado. Avise a equipe.',
+  sessao_fora: 'Não deu para confirmar a sua entrada agora. O Real tenta de novo depois.',
+  chave_do_projeto: `O Real não conseguiu confirmar a sua entrada para buscar o banco. Sair e entrar de novo não resolve: falta um acerto na ligação. ${GUIA}`,
+  nao_configurado: `Falta completar a ligação do banco. ${GUIA}`,
+  chave_recusada: `A Pluggy não aceitou as chaves de acesso. Confira os itens 1 e 2 da tabela do guia de ligar o banco. ${GUIA}`,
+  chave_vencida: 'A chave de acesso ao banco venceu. Gere outra no Pluggy Passport, o site das chaves, e troque no item 1 da tabela do guia de ligar o banco.',
+  acesso_desligado: 'O acesso do Real ao banco está desligado no Pluggy Passport, o site das chaves. Lançar à mão e usar o arquivo do banco seguem funcionando.',
+  ip_recusado: 'A Pluggy não aceitou o pedido do Real. No Pluggy Passport, o site das chaves, tire a restrição de endereço.',
+  pluggy_fora: 'Não foi possível falar com o banco agora. O Real tenta de novo depois; lançar à mão e usar o arquivo do banco seguem funcionando.',
   devagar: 'Muitas buscas em pouco tempo. O Real tenta de novo depois.',
-  sem_funcao: `A função do banco ainda não foi publicada nesta conta. ${DOC}`,
+  sem_funcao: `A ligação com o banco ainda não está pronta nesta conta. ${GUIA}`,
   sem_rede: 'Sem conexão agora. O Real busca o banco quando a internet voltar.',
-  formato: 'A resposta do servidor veio fora do formato e foi ignorada. Nada foi alterado.',
+  formato: 'O que veio do banco chegou com defeito e foi ignorado. Nada foi alterado.',
 };
 /** Erros que são "ainda não está ligado", e não defeito: a tela explica o que falta, sem cara de erro. */
 export const FALTA_LIGAR = ['nao_configurado', 'sem_funcao'];
@@ -168,11 +169,13 @@ export function lerErro(status, corpo) {
   const nomes = (l) => (erro === 'nao_configurado' && Array.isArray(l) ? SEGREDOS.filter((s) => l.includes(s)) : []);
   return { erro, falta: nomes(corpo?.falta), formato: nomes(corpo?.formato) };
 }
+/** "item 2", "itens 1 e 3": o número de cada segredo no guia. O nome técnico não vai para a tela. */
+const itens = (l) => { const n = l.map((s) => SEGREDOS.indexOf(s) + 1); return `${n.length === 1 ? 'item' : 'itens'} ${n.length === 1 ? n[0] : `${n.slice(0, -1).join(', ')} e ${n.at(-1)}`}`; };
 /** A frase do erro para a tela (texto puro, escrito por nós). */
 export function fraseErro(e) {
   if (!e || !Object.hasOwn(ERROS, e.erro)) return '';
   if (e.erro !== 'nao_configurado' || !((e.falta || []).length + (e.formato || []).length)) return ERROS[e.erro];
-  return [e.falta?.length ? `Falta criar no Supabase: ${e.falta.join(', ')}.` : '', e.formato?.length ? `Confira o valor de: ${e.formato.join(', ')}.` : '', DOC].filter(Boolean).join(' ');
+  return [e.falta?.length ? `Falta completar a ligação do banco: ${itens(e.falta)} da tabela do guia.` : '', e.formato?.length ? `Confira ${e.formato.length === 1 ? 'o' : 'os'} ${itens(e.formato)} da tabela do guia: o valor não serve.` : '', GUIA].filter(Boolean).join(' ');
 }
 
 /* ---------- sincronização do documento `of` ---------- */

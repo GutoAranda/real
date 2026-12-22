@@ -963,7 +963,14 @@ Do banco. O pedido Do banco continua contando na fila, porque ele inclui também
 - Do banco mostra 3 linhas por lista e "Ver os outros N". A confirmação com "Desfazer" fica dentro do cartão, no lugar da
   linha respondida: nada flutua por cima de valor ou botão.
 
-### 15.7 Medidas que o protótipo não deixa óbvias
+### 15.7 Mês, Ajustes e Bancos (ordem F3)
+
+- Uma coluna, como as outras telas; vale no lugar do que as seções 13 e 14 dizem do cartão "Bancos" e das duas colunas de "Mês e ajustes".
+- O botão de cima volta para quem abriu a tela (Semana, Mês, Ajustes ou Do banco). Na barra lateral, "Mês e ajustes" fica marcado em Mês, Ajustes e Bancos.
+- Linha de Ajustes: 60 px, nome e apoio de 14 px; a que tem o que escolher abre ali mesmo, a que tem tela própria leva até ela.
+- A barra do mês não fica vermelha quando passa. Os textos estão em `entregas/calmo/design/textos.md`.
+
+### 15.8 Medidas que o protótipo não deixa óbvias
 
 - Número grande: 76 px no celular e 96 px a partir de 760 px. Com 4 ou 5 dígitos, 64 e 80. Com 6 ou mais, 46 e 64.
 - "R$" nunca se separa do número: espaço que não quebra (`\u00a0`).

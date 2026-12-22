@@ -72,7 +72,6 @@ h1 { font-size: clamp(32px, 27.2px + 1.2vw, 40px); line-height: 1.06; letter-spa
 h1:focus { outline: none; }
 h2 { font-size: 20px; line-height: 1.2; letter-spacing: -.005em; }
 .section-title { font: 500 19px/1.2 var(--display); }
-.eyebrow { font-size: 14px; line-height: 1.45; color: var(--muted); margin-bottom: 2px; }
 .muted { color: var(--muted); }
 .small { font-size: 14px; line-height: 1.45; }
 .val, .stat, .num { font-family: var(--display); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -93,8 +92,6 @@ h2 { font-size: 20px; line-height: 1.2; letter-spacing: -.005em; }
 .wrap { flex-wrap: wrap; }
 .grow { flex: 1; }
 .end { justify-content: flex-end; }
-.cols { display: flex; flex-direction: column; gap: 16px; }
-.cols > .stack { display: contents; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; align-items: start; }
 /* cartões da mesma linha com a mesma altura e os botões alinhados embaixo (Metas) */
 .grid.even { align-items: stretch; }
@@ -102,23 +99,7 @@ h2 { font-size: 20px; line-height: 1.2; letter-spacing: -.005em; }
 .only-d { display: none !important; }
 .only-w { display: none; }
 
-.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.page-head .ph-t { display: flex; align-items: flex-end; gap: 10px; }
-.page-head .ph-a { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-.page-head .ph-a .btn { margin: 0 4px; }
 .lead { font-size: 14px; line-height: 1.45; color: var(--muted); }
-/* Cabeçalho de uma linha só até 899 px (Fixas e Semana): título curto, setas e botão principal na linha dele. */
-@media (max-width: 899px) {
-  .page-head.one { flex-wrap: nowrap; gap: 8px; }
-  .page-head.one .ph-t { flex: 1; }
-  .page-head.one h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .page-head.one .ph-a { gap: 0; }
-  .page-head.one .ph-a .btn { min-height: 36px; padding: 6px 12px; font-size: 14px; margin: 0; }
-  .page-head.one .ph-a .btn::after { content: ""; position: absolute; inset: -4px 0; }
-}
-/* Abaixo de 390 px o mês de nome comprido não cabe em 32 px ao lado dos botões: o título desce para 26; abaixo de 360, a linha pode quebrar. */
-@media (max-width: 389px) { .page-head.one h1 { font-size: 26px; } }
-@media (max-width: 359px) { .page-head.one { flex-wrap: wrap; } .page-head.one .ph-t { flex: 1 0 auto; } }
 .ico[aria-current] { color: var(--text); }
 
 /* barra de baixo (até 899 px) */
@@ -156,9 +137,6 @@ a.btn, a.dest { text-decoration: none; }
   #nav, .only-m { display: none !important; }
   .only-d { display: inline-flex !important; }
   .only-w { display: inline; }
-  .cols { display: grid; grid-template-columns: 1.25fr 1fr; align-items: start; }
-  .cols.half { grid-template-columns: 1fr 1fr; }
-  .cols > .stack { display: flex; }
 }
 
 /* ---------- cartões ---------- */
@@ -342,7 +320,6 @@ body.out #main { max-width: 720px; }
 .tag.bk { display: inline-flex; align-items: center; gap: 4px; vertical-align: -3px; }
 .tag.bk svg { width: 12px; height: 12px; flex: none; }
 .tag.wn { background: var(--warn-soft); color: var(--text); }
-.of-con .li-t { padding: 4px 0; gap: 4px; }
 #sheet .m-foot .btn.block { white-space: normal; line-height: 1.25; text-align: center; }
 
 /* ================= visual calmo: Semana, as telas de dentro dela e Lançar (DESIGN.md, seção 15) ================= */
@@ -590,3 +567,34 @@ span.when { display: flex; align-items: center; }
 .banner.aviso { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
 .banner.aviso .link { flex: none; min-height: 44px; padding: 0 6px; }
 .card.pede.quieto { background: transparent; box-shadow: none; border: 1.5px dashed var(--field-bd); }
+
+/* ---------- Mês, Ajustes e Bancos (ordem F3) ---------- */
+.card.set { padding-top: 8px; padding-bottom: 8px; }
+.set .rows .ln { min-height: 60px; }
+.set .pn > .small { margin: 0 0 12px; }
+.set .pn .acts .btn { width: auto; min-height: 44px; padding: 8px 16px; }
+.set .pn .chip { width: auto; justify-content: center; }
+.calmo #c-tema .chip, .set .pn .chip { min-height: 44px; padding: 6px 16px; font-size: 15px; color: var(--text); }
+.calmo #c-tema .chip.on, .set .pn .chip.on { background: var(--accent); color: var(--accent-ink); }
+.calmo #c-tema .chip::after, .set .pn .chip::after { content: none; }
+#c-tema { gap: 10px; padding: 20px 22px; }
+#c-tema .lbl { font: 500 15px/1.3 var(--body); color: var(--muted); }
+#mes-conta, .ritmo { gap: 0; padding: 20px 22px; }
+#mes-conta .small { margin-top: 12px; padding: 0; }
+.ritmo .t { font: 500 19px/1.25 var(--display); }
+.ritmo .d { font-size: 15px; line-height: 1.45; color: var(--muted); }
+.ritmo h2 + .d, #c-bancos h2 + .d, #c-conta h2 + .d { margin-top: 6px; }
+.ritmo .bar { margin: 14px 0 12px; }
+.set .pn .chips .chip { gap: 0; }
+.set .rows .pn .acts { margin-bottom: 0; }
+.ritmo .d b { color: var(--text); white-space: nowrap; }
+.ritmo .small { margin-top: 6px; }
+#mes-renda + .addline { margin-top: -12px; }
+.pad0 { padding: 0 6px; }
+.acts0 { display: contents; }
+#c-bancos { display: flex; flex-direction: column; gap: 20px; }
+#c-bancos .card { padding: 20px 22px; }
+#c-bancos .btn { white-space: normal; }
+#c-bancos .pede .d + .d { margin-top: 8px; }
+.of-con { display: flex; flex-direction: column; gap: 4px; }
+.of-con .nm { overflow-wrap: anywhere; }

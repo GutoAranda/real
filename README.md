@@ -26,7 +26,7 @@ com o **Supabase** (mesmo projeto e mesma conta do Aranda e do Manga), na tabela
   parcela sai da semana; as outras entram em Contas. Se o gasto parece ser uma conta do mês, o Real pergunta antes,
   para não contar o mesmo dinheiro duas vezes.
 - **Desfazer**: apagar lançamento, conta, meta ou grupo pede confirmação na própria folha e pode ser desfeito.
-- **Cópia de segurança** (em Mês e ajustes): exportar tudo num arquivo, restaurar de um arquivo (com confirmação)
+- **Cópia de segurança** (em Mês e ajustes → Ajustes): exportar tudo num arquivo, restaurar de um arquivo (com confirmação)
   e baixar os lançamentos em CSV.
 - **Extrato**: importa CSV ou OFX do banco para conferir o que faltou. O arquivo é lido no aparelho; só o que você
   confirma vira lançamento, e o que parece já lançado vem desmarcado. O grupo escolhido é lembrado.

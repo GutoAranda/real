@@ -14,7 +14,7 @@ const T = (s) => s.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').replace(/R\$ ?/g
    sobra: 875 + 40 - 294,70 - 60 - 92,40 = 467,90; faltam 5 dias (qua a dom): 93,58
    estourada: mais 620,30 -> -152,40 (sobe para 153). Semana que vem: 875 - 100 (plano) = 775; se tirar dela, 622,60
    contas: faltam 186 + 124 = 310; pagas 1.643. metas: (3.100 - 1.240) / 310 = 6 meses, junho; (620 - 310) / 62 = 5, maio; guardado 1.550
-   mês até hoje: 254,70 (294,70 - 40) no antes; no depois, com o banco sem resposta, 347,10 -> 348 */
+   mês até hoje: 254,70 (294,70 - 40) no antes; no depois, com o banco sem resposta, 347,10 -> 348; previsto 13 x 125 = 1.625; 1.625 - 347,10 = 1.277,90; 3.875 - 347,10 = 3.527,90 */
 const toca = (...s) => async (p) => { for (const x of s) { await p.waitForTimeout(560); await p.locator(`${x}:visible`).first().click(); } await p.waitForTimeout(300); };
 // tela: [nome, título, depois {v, faz, tem}, antes {v, faz, tem}, opções]
 const TELAS = [
@@ -27,7 +27,9 @@ const TELAS = [
   ['planos', 'Planos', { v: 'planos', tem: ['Você separou R$ 60 para 1 coisa desta semana', 'Semana que vem R$ 100'] }, { v: 'planos', tem: ['Esta semana R$ 60,00', 'Semana de 18 jan R$ 100,00'] }],
   ['metas', 'Metas', { v: 'metas', tem: ['Você já guardou R$ 1.550', 'R$ 310 por mês · previsto para junho', 'R$ 62 por mês · previsto para maio'] }, { v: 'metas', tem: ['chega em jun/27', 'chega em mai/27'] }],
   ['banco', 'Do banco', { v: 'banco', tem: ['contado até terça, 12/01', 'FARMACIA EXEMPLO', 'R$ 64,90', 'segunda, 11 confira o dia R$ 27,50', 'LANCHONETE EXEMPLO', 'R$ 18,00'] }, { v: 'semana', faz: toca('[data-a="offila"]'), folha: 1, tem: [] }],
-  ['mes', 'Mês', { v: 'mes', tem: ['Livre no mês R$ 3.875', 'Em média, por semana R$ 875', 'até hoje R$ 348', 'Restam R$ 3.527'] }, { v: 'mes', tem: ['Livre no mês R$ 3.875,00', 'até hoje R$ 254,70'] }],
+  ['mes', 'Mês', { v: 'mes', tem: ['Entra no mês R$ 6.200', 'Contas − R$ 1.953', 'Metas − R$ 372', 'Fica para as semanas R$ 3.875', 'Dá uns R$ 875 por semana', 'Até hoje você gastou R$ 348. São R$ 1.277 a menos do que o previsto para o dia 13. Ainda restam R$ 3.527', 'Já conta R$ 93 do banco', 'Já desconta R$ 40 de entrada extra'] }, { v: 'mes', tem: ['Livre no mês R$ 3.875,00', 'até hoje R$ 254,70'] }],
+  ['ajustes', 'Ajustes (antes, embaixo do Mês)', { v: 'ajustes', tem: ['ligado · contado até terça, 12/01', 'A semana começa na segunda', 'Cópia de segurança'] }, { v: 'mes', tem: ['Grupos de gasto', 'Aparência', 'Cópia de segurança'] }],
+  ['bancos', 'Bancos (antes, embaixo do Mês)', { v: 'bancos', tem: ['Banco contado até terça, 12/01', 'Esperam você 2', 'Buscar agora', 'O que o Real sabe do banco'] }, { v: 'mes', tem: ['Bancos', 'Buscar agora'] }],
 ];
 (async () => {
   const b = await chromium.launch(), falhas = [], linhas = [], feitas = []; let contas = 0;

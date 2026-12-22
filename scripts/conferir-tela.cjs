@@ -40,7 +40,7 @@ const A = { porta: null, passos: null, fumaca: false, paralelo: 3, saida: path.j
   if (A.fumaca && A.passos) uso('--fumaca e --passo não andam juntos: a fumaça tem os passos dela.'); }
 const PORT = A.porta || 4517;
 const SIZES = { cel: [390, 844], tab: [820, 1180], pc: [1280, 800] };
-const VIEWS = ['semana', 'planos', 'fixas', 'metas', 'mes'];
+const VIEWS = ['semana', 'planos', 'fixas', 'metas', 'mes', 'ajustes'];
 // O relógio do navegador começa sempre na mesma segunda-feira (e segue andando): a demonstração monta os dados a partir de
 // "hoje", e vários passos conferem textos que dependem do dia e do mês ("Pago R$ 1.722,00 · falta R$ 670,00",
 // "até jun/27", a sobra da semana passada). Sem isto o roteiro só passava no dia em que foi escrito.
@@ -60,7 +60,9 @@ let b = null, errs = [], feitas = []; // navegador, erros de console e conferên
 const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
 {
   const ctx = async (n, th = 'light') => { const c = await b.newContext({ viewport: { width: SIZES[n][0], height: SIZES[n][1] }, deviceScaleFactor: 2, colorScheme: th, locale: 'pt-BR', acceptDownloads: true }); const p = await c.newPage(); await p.clock.install({ time: HOJE }); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); }); p.on('pageerror', (e) => errs.push(e.message)); return p; };
-  const open = async (p, v, q = 'demo') => { await p.waitForTimeout(60); await p.goto(`http://localhost:${PORT}/?${q}#${v}`); await p.waitForTimeout(120); await p.reload(); await p.waitForSelector('#main h1'); await p.waitForTimeout(450); };
+  const open = async (p, v, q = 'demo') => { await p.waitForTimeout(60); await p.goto(`http://localhost:${PORT}/?${q}#${v}`); await p.waitForTimeout(120); await p.reload(); await p.waitForSelector('#main h1'); await p.waitForTimeout(450); if (v === 'ajustes') await tudo(p); };
+  /** Ajustes com as quatro linhas abertas (grupos, dia da semana, arquivo do banco, cópia de segurança). */
+  const tudo = async (p) => { for (const k of ['grupos', 'diasem', 'arquivo', 'copia']) { const b = p.locator(`#main [data-a="${k}"]`); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click(); } };
   const vis = (p, sel) => p.locator(`${sel}:visible`).first();
   // O "Lançar" da barra de baixo fica onde aparece o "Salvar" da folha: a guarda de toque duplo (500 ms) vale ali, então o roteiro espera antes de tocar.
   const lancar = async (p) => { await p.waitForTimeout(550); await vis(p, '[data-a="add"]').click(); };
@@ -68,11 +70,13 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
   const DENTRO = ['gastos', 'separado', 'vencem', 'semanas', 'ajeitar', 'banco'], onde = (p) => p.evaluate(() => location.hash.slice(1));
   const vai = async (p, v) => {
     const h = await onde(p); if (h === v) return;
+    if (v === 'ajustes') { await vai(p, 'mes'); await vis(p, '#main [data-v="ajustes"]').click(); await p.waitForFunction(() => location.hash === '#ajustes'); await tudo(p); return; }
+    if (v === 'mes' && h === 'ajustes') { await vis(p, '[data-a="volta"]').click(); await p.waitForFunction(() => location.hash === '#mes'); return; }
     if (v === 'mes' && !(await vis(p, '[data-a="go"][data-v="mes"]').count())) await vai(p, 'semana'); // no celular, os ajustes ficam no alto da Semana
     if (VIEWS.includes(v) && v !== 'semana') { await vis(p, v === 'mes' ? '[data-a="go"][data-v="mes"]' : `#nav [data-v="${v}"], #side [data-v="${v}"]`).click(); return; }
     if (DENTRO.includes(h)) await vis(p, '[data-a="volta"]').click(); else if (h !== 'semana') await vis(p, '#nav [data-v="semana"], #side [data-v="semana"]').click();
     await p.waitForFunction(() => location.hash === '#semana' && document.querySelector('#resposta, .first')); if (v === 'semana') return;
-    await abreConta(p); await p.locator(`#conta [data-v="${v}"]`).click(); await p.waitForFunction((x) => location.hash === `#${x}`, v);
+    if (v === 'banco') { await vai(p, 'ajustes'); await p.locator('#main [data-v="banco"]').click(); } else { await abreConta(p); await p.locator(`#conta [data-v="${v}"]`).click(); } await p.waitForFunction((x) => location.hash === `#${x}`, v);
   };
   const abreConta = async (p) => { if (!(await p.locator('#conta').count())) await vis(p, '[data-a="conta"]').click(); await p.waitForSelector('#conta'); };
   /** O livre exato da semana que está na tela. O número grande tem de ser ele mesmo, sem centavos: sobra para baixo, o que passou para cima. */
@@ -115,7 +119,7 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
     }
     return { minFont, minEl, small, over: document.documentElement.scrollWidth - innerWidth };
   });
-  const SHEETS = [['semana', '[data-a="add"]'], ['semana', '[data-a="closewk"]'], ['gastos', '[data-a="editentry"]'], ['separado', '[data-a="editplan"]'], ['planos', '[data-a="newplan"]'], ['fixas', '[data-a="newfixed"]'], ['fixas', '[data-a="editfixed"]'], ['fixas', '[data-a="allfixed"]'], ['metas', '[data-a="newgoal"]'], ['metas', '[data-a="editgoal"]'], ['metas', '[data-a="deposit"]'], ['mes', '[data-a="income"]'], ['mes', '[data-a="editgroup"]']];
+  const SHEETS = [['semana', '[data-a="add"]'], ['semana', '[data-a="closewk"]'], ['gastos', '[data-a="editentry"]'], ['separado', '[data-a="editplan"]'], ['planos', '[data-a="newplan"]'], ['fixas', '[data-a="newfixed"]'], ['fixas', '[data-a="editfixed"]'], ['fixas', '[data-a="allfixed"]'], ['metas', '[data-a="newgoal"]'], ['metas', '[data-a="editgoal"]'], ['metas', '[data-a="deposit"]'], ['mes', '[data-a="income"]'], ['ajustes', '[data-a="editgroup"]']];
   const csvOf = (linhas) => Buffer.from(`Data;Descrição;Valor\n${linhas.join('\n')}\n`);
   const hojeBR = (p) => p.evaluate(() => { const t = new Date(); return `${String(t.getDate()).padStart(2, '0')}/${String(t.getMonth() + 1).padStart(2, '0')}/${t.getFullYear()}`; });
   const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -167,7 +171,7 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
       ['lançamento', 'gastos', '[data-a="editentry"]', 'delentry', '#c-ent', 'Apagar este lançamento?'],
       ['conta', 'fixas', '[data-a="editfixed"]', 'delfixed', '#main', 'Apagar esta conta?'],
       ['meta', 'metas', '[data-a="editgoal"]', 'delgoal', '#main', 'Apagar esta meta?'],
-      ['grupo', 'mes', '[data-a="editgroup"]', 'delgroup', '#main .chips >> nth=0', 'Apagar este grupo?'],
+      ['grupo', 'ajustes', '[data-a="editgroup"]', 'delgroup', '#main .chips >> nth=0', 'Apagar este grupo?'],
     ];
     for (const [nome, v, sel, del, area, q] of cases) {
       await open(p, v); const f0 = v === 'gastos' ? await free(p) : null; if (f0 != null) await vai(p, v); if (['fixas', 'metas'].includes(v)) await vis(p, v === 'fixas' ? '[data-a="abreconta"]' : '[data-a="abremeta"]').click(); const antes = await snap(area);
@@ -202,7 +206,7 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
   passo(5, 'extrato x conta, vence nesta semana, parcelar, exportar e restaurar', async () => {
   for (const n of ['cel', 'pc']) { const p = await ctx(n);
     // (a) extrato x fixa
-    await open(p, 'semana'); const fl = await free(p); await open(p, 'mes'); const d = await p.evaluate(() => { const t = new Date(), f = (x) => `${String(x.getDate()).padStart(2, '0')}/${String(x.getMonth() + 1).padStart(2, '0')}/${x.getFullYear()}`; return [f(t), f(new Date(t.getFullYear(), t.getMonth(), 10))]; });
+    await open(p, 'semana'); const fl = await free(p); await open(p, 'ajustes'); const d = await p.evaluate(() => { const t = new Date(), f = (x) => `${String(x.getDate()).padStart(2, '0')}/${String(x.getMonth() + 1).padStart(2, '0')}/${x.getFullYear()}`; return [f(t), f(new Date(t.getFullYear(), t.getMonth(), 10))]; });
     const csv = Buffer.from(`Data;Descrição;Valor\n${d[0]};PADARIA EXEMPLO;-18,50\n${d[1]};ACADEMIA EXEMPLO FIT;-120,00\n`);
     await p.setInputFiles('#stmt', { name: 'extrato-ficticio.csv', mimeType: 'text/csv', buffer: csv }); await p.waitForSelector('#sheet .modal');
     const imp = p.locator('.imp', { hasText: 'ACADEMIA' }); assert((await imp.innerText()).includes('Marcar Academia como paga')); assert.strictEqual(await imp.locator('select').count(), 0); assert(await imp.locator('[data-a="impnofix"]').count());
@@ -211,7 +215,7 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
     await vis(p, '[data-a="go"][data-v="semana"]').click(); const f1 = await free(p); assert.strictEqual(f1, r2(fl - 18.5), 'o livre caiu só os 18,50 do lançamento (a fixa não virou gasto)');
     await vis(p, '[data-a="go"][data-v="fixas"]').click(); await abrePagas(p); assert.strictEqual(await linha(p, 'Academia', '#c-pagas').locator('.check').getAttribute('aria-checked'), 'true');
     // opção de lançar mesmo assim
-    await open(p, 'mes'); await p.setInputFiles('#stmt', { name: 'extrato-ficticio.csv', mimeType: 'text/csv', buffer: csv }); await p.waitForSelector('#sheet .modal'); await p.locator('.imp', { hasText: 'ACADEMIA' }).locator('[data-a="impnofix"]').click();
+    await open(p, 'ajustes'); await p.setInputFiles('#stmt', { name: 'extrato-ficticio.csv', mimeType: 'text/csv', buffer: csv }); await p.waitForSelector('#sheet .modal'); await p.locator('.imp', { hasText: 'ACADEMIA' }).locator('[data-a="impnofix"]').click();
     assert.strictEqual(await p.locator('.imp', { hasText: 'ACADEMIA' }).locator('select').count(), 1); assert.strictEqual(T(await p.locator('[data-a="impgo"]').innerText()), 'Lançar 2 itens · R$ 138,50'); await p.keyboard.press('Escape');
     ok(`F9a (${n}): linha casada mostra "Marcar Academia como paga" no lugar do grupo, com "Lançar mesmo assim"; livre ${fl} → ${f1}`);
     // (b) vence nesta semana
@@ -233,14 +237,14 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
     await vis(p, '[data-a="go"][data-v="fixas"]').click(); await vis(p, '[data-a="fm"][data-n="1"]').click(); { const pr = await conta(p, 'Fone de ouvido'), t = T(await pr.innerText()); assert(t.includes('2 de 3') && t.includes('R$ 34'), t); await pr.locator('[data-a="editfixed"]').click(); assert.strictEqual(await p.inputValue('#f-v'), '33,33', 'o valor exato está na folha'); await p.keyboard.press('Escape'); }
     ok(`F9c (${n}): R$ 100 em 3 vezes: 33,34 sai da semana (livre ${fc} → ${r2(fc - 33.34)}) e a parcela 2 de 3, de 33,33, aparece em Contas no mês seguinte`);
     // (d) exportar e restaurar
-    await open(p, 'mes'); const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-a="export"]')]); const file = path.join(shots, `copia-ficticia-${n}.json`); await dl.saveAs(file);
+    await open(p, 'ajustes'); const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-a="export"]')]); const file = path.join(shots, `copia-ficticia-${n}.json`); await dl.saveAs(file);
     const copia = JSON.parse(fs.readFileSync(file, 'utf8')); assert.strictEqual(copia.app, 'real'); assert(copia.docs.cfg && copia.docs.fixed);
-    await vis(p, '[data-a="go"][data-v="semana"]').click(); const fa = await free(p); await lancar(p); await p.fill('#e-v', '20'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' }); assert.strictEqual(await free(p), Math.round((fa - 20) * 100) / 100);
-    await vis(p, n === 'pc' ? '#side [data-v="mes"]' : '[data-a="go"][data-v="mes"]').click(); await p.setInputFiles('#bkp', file); await p.waitForSelector('#sheet .modal'); assert.strictEqual(await p.locator('#sh-t').innerText(), 'Restaurar esta cópia?'); await shot(p, `f9d-restaurar-${n}`);
-    await p.click('#sheet .btn[data-a="close"]'); await vis(p, '[data-a="go"][data-v="semana"]').click(); assert.strictEqual(await free(p), Math.round((fa - 20) * 100) / 100, 'cancelar não restaura');
-    await vis(p, n === 'pc' ? '#side [data-v="mes"]' : '[data-a="go"][data-v="mes"]').click(); await p.setInputFiles('#bkp', file); await p.click('[data-a="restorego"]'); assert.strictEqual(await toastTxt(p), 'Cópia restaurada.');
-    await vis(p, '[data-a="go"][data-v="semana"]').click(); assert.strictEqual(await free(p), fa, 'restaurar voltou ao livre da cópia');
-    await vis(p, n === 'pc' ? '#side [data-v="mes"]' : '[data-a="go"][data-v="mes"]').click(); await p.setInputFiles('#bkp', { name: 'outro.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"outro"}') }); assert.strictEqual(await p.locator('#sh-t').innerText(), 'Não foi possível restaurar'); await p.keyboard.press('Escape');
+    await vai(p, 'semana'); const fa = await free(p); await lancar(p); await p.fill('#e-v', '20'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' }); assert.strictEqual(await free(p), Math.round((fa - 20) * 100) / 100);
+    await vai(p, 'ajustes'); await p.setInputFiles('#bkp', file); await p.waitForSelector('#sheet .modal'); assert.strictEqual(await p.locator('#sh-t').innerText(), 'Restaurar esta cópia?'); await shot(p, `f9d-restaurar-${n}`);
+    await p.click('#sheet .btn[data-a="close"]'); await vai(p, 'semana'); assert.strictEqual(await free(p), Math.round((fa - 20) * 100) / 100, 'cancelar não restaura');
+    await vai(p, 'ajustes'); await p.setInputFiles('#bkp', file); await p.click('[data-a="restorego"]'); assert.strictEqual(await toastTxt(p), 'Cópia restaurada.');
+    await vai(p, 'semana'); assert.strictEqual(await free(p), fa, 'restaurar voltou ao livre da cópia');
+    await vai(p, 'ajustes'); await p.setInputFiles('#bkp', { name: 'outro.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"outro"}') }); assert.strictEqual(await p.locator('#sh-t').innerText(), 'Não foi possível restaurar'); await p.keyboard.press('Escape');
     const [csvDl] = await Promise.all([p.waitForEvent('download'), p.click('[data-a="exportcsv"]')]); assert(/\.csv$/.test(csvDl.suggestedFilename()));
     fs.unlinkSync(file);
     ok(`F9d (${n}): exportar baixa a cópia; restaurar pede confirmação, cancelar não muda nada, confirmar volta o livre para ${fa}; arquivo estranho é recusado`);
@@ -262,7 +266,7 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
   ok('semana estourada: cartão calmo, com quanto passou e para onde vai, sem vermelho; a conta que vence continua à vista');
   { const p = await ctx('cel'); await open(p, 'semana', 'demo=vazio'); { const t = T(await p.locator('.first').innerText()); for (const x of ['Vamos começar pelo começo.', 'Quanto entra por mês? Pode ser um valor aproximado. Dá para mudar depois.', 'Continuar', 'Com isso o Real já diz quanto sobra na sua semana.']) assert(t.includes(x), `primeiro uso: falta "${x}"`); } assert(await p.locator('#nav').isHidden(), 'sem barra: uma pergunta só'); await shot(p, 'conferir-primeiro-uso-cel');
     await p.click('.first [type=submit]'); assert.deepStrictEqual(await p.locator('.first [role=alert]').allInnerTexts(), ['Informe o valor.']); await p.fill('#pr-v', '3100'); await p.click('.first [type=submit]'); await p.waitForSelector('#resposta'); assert.strictEqual(await free(p), 700, '3.100 em 31 dias: 7 dias dão 700'); assert(await p.locator('#nav').isVisible());
-    for (const [v, txt] of [['planos', 'O que você quer fazer e custa dinheiro.'], ['fixas', 'o que vence todo mês.'], ['metas', 'Nenhuma meta ainda.'], ['mes', 'Informe quanto entra por mês']]) { await open(p, v, 'demo=vazio'); assert((await p.locator('#main').innerText()).includes(txt), `${v}: ${txt}`); await p.screenshot({ path: path.join(shots, `conferir-vazio-${v}-cel.png`), fullPage: false }); }
+    for (const [v, txt] of [['planos', 'O que você quer fazer e custa dinheiro.'], ['fixas', 'o que vence todo mês.'], ['metas', 'Nenhuma meta ainda.'], ['mes', 'Diga quanto entra por mês, e o Real mostra quanto fica para as semanas.']]) { await open(p, v, 'demo=vazio'); assert((await p.locator('#main').innerText()).includes(txt), `${v}: ${txt}`); await p.screenshot({ path: path.join(shots, `conferir-vazio-${v}-cel.png`), fullPage: false }); }
     await open(p, 'planos', 'demo=vazio'); assert.strictEqual(await p.locator('[data-a="todos"]').count(), 0, 'sem tarefa sem valor, sem a linha');
     // seis dígitos e nome de 40 caracteres
     await open(p, 'mes', 'demo=vazio'); await vis(p, '[data-a="income"]').click(); await p.fill('input[data-k="v"]', '600000'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
@@ -279,7 +283,7 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
 
   /* 7. microtextos da tabela "Passa a ser" (seção 9) presentes no ?demo */
   passo(7, 'microtextos das telas', async () => {
-  { const p = await ctx('cel'); const has = async (v, txts, q = 'demo') => { await open(p, v, q); const t = T(await IT(p.locator('body'))); for (const x of txts) assert(t.includes(x), `${v}: falta "${x}"`); };
+  { const p = await ctx('cel'); const has = async (v, txts, q = 'demo') => { await open(p, v, q); const t = T(await IT(p.locator('body'))), u = t.replace(/\s+/g, ' '); for (const x of txts) assert(t.includes(x) || u.includes(x), `${v}: falta "${x}"`); };
     assert(/Lançar/.test(await (await open(p, 'semana'), p.locator('#nav button.add').innerText())), 'botão + Lançar');
     await has('semana', ['Sobram', 'até domingo', 'por dia.', 'Para depois: Luz e internet vence', 'Ver a conta da semana', 'Demonstração com dados fictícios. Nada é salvo.']);
     assert(!/,\d\d\b/.test(await p.locator('#main').innerText()), 'fechada, a Semana não mostra centavos'); await abreConta(p); { const t = T(await p.locator('#conta').innerText()); for (const x of ['Dinheiro da semana', 'Você já gastou', 'Separado para 3 planos', 'Sobram', 'Gasto por dia', 'O que você gastou', 'Planos desta semana', 'Contas que vencem', 'Outras semanas']) assert(t.includes(x), `conta da semana: falta "${x}"`); }
@@ -290,9 +294,10 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
     await has('fixas', ['Contas do mês', '2 de 5 já estão pagas.', 'R$ 670', 'Já pagas (2) · R$ 1.722', 'Nova conta', 'Ver todas as contas']); assert(!/,\d\d\b/.test(await p.locator('#main').innerText()), 'Contas sem centavos'); await abrePagas(p); assert(T(await p.locator('#main').innerText()).includes('As 5 contas do mês somam R$ 2.392.'));
     await has('metas', ['Você já guardou R$ 4.000.', 'de R$ 3.000 · R$ 300 por mês · previsto para julho de 2027', 'Nova meta']);
     for (const v of VIEWS.slice(1)) { await open(p, v); const t = await p.locator('body').innerText(); assert(!/\bfixas?\b/i.test(t), `${v}: ainda diz "fixa"`); if (v !== 'mes') assert(!/\d,\d\d\b/.test(t), `${v}: centavos fora do lugar`); } await open(p, 'mes');
-    await has('mes', ['Mês', 'Conta do mês', 'Contas', '− R$ 2.392', 'Ritmo de ', 'a menos do que o previsto até hoje.', 'Confira o que faltou lançar com o arquivo do banco (CSV ou OFX). Ele é lido neste aparelho; só o que você confirmar vira lançamento.', 'O Real organiza o seu dinheiro; não é consultoria financeira nem de investimentos.']);
+    await has('mes', ['Dezembro', 'Depois das contas e das metas, ficam R$ 3.008 para as semanas.', 'Contas − R$ 2.392', 'Fica para as semanas R$ 3.008', 'Dá uns R$ 679 por semana.', 'Como o mês está indo', 'a menos do que o previsto para o dia ', 'Ainda restam R$ ', 'Mudar o que entra']);
+    await has('ajustes', ['8 grupos', 'A semana começa na segunda', 'Baixe o extrato no site ou no app do banco (CSV ou OFX) e escolha o arquivo aqui. Ele é lido neste aparelho, e só entra o que você confirmar.', '4 nomes que ele já sabe em que grupo pôr', 'Baixar os lançamentos em planilha', 'O Real organiza o seu dinheiro. Não é consultoria financeira nem de investimentos.']); await open(p, 'mes');
     assert(!(await p.locator('#main').innerText()).includes('prazo'), 'prazo igual à chegada não aparece');
-    await open(p, 'mes'); await p.setInputFiles('#stmt', { name: 'vazio.csv', mimeType: 'text/csv', buffer: Buffer.from('nada aqui\n') }); await p.waitForSelector('#toast:not([hidden])'); assert.strictEqual(await toastTxt(p), 'Nenhum lançamento encontrado nesse arquivo. Tente o CSV ou o OFX do banco.'); await shot(p, 'conferir-mensagem-longa-cel');
+    await open(p, 'ajustes'); await p.setInputFiles('#stmt', { name: 'vazio.csv', mimeType: 'text/csv', buffer: Buffer.from('nada aqui\n') }); await p.waitForSelector('#toast:not([hidden])'); assert.strictEqual(await toastTxt(p), 'Nenhum lançamento encontrado nesse arquivo. Tente o CSV ou o OFX do banco.'); await shot(p, 'conferir-mensagem-longa-cel');
     await open(p, 'semana'); await semanaDe(p, 1); assert(await vis(p, '[data-a="wk"][data-n="0"]').innerText() === 'Esta semana'); assert((await p.locator('#resposta').innerText()).includes('Ela ainda não começou.')); await vis(p, '[data-a="wk"][data-n="7"]').click(); assert.strictEqual(await p.locator('#main h1').textContent(), 'Semana de 4 a 10 jan 2027');
     await open(p, 'planos'); await vis(p, '[data-a="newplan"]').click(); assert.strictEqual(await p.locator('#sh-t').innerText(), 'Novo plano');
     ok('microtextos da seção 9 encontrados nas telas'); await p.context().close(); }
@@ -300,7 +305,7 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
 
   /* 8. F1: cópia maliciosa. A cópia é recusada na entrada; e, se o dado ruim chegasse à tela mesmo assim, ela escapa tudo. */
   passo(8, 'cópia maliciosa e política de conteúdo', async () => {
-  { const p = await ctx('cel'); await open(p, 'mes');
+  { const p = await ctx('cel'); await open(p, 'ajustes');
     const P = '"><img class="pwn" src="data:," onerror="window.__pwn=1"><b class="pwn">x</b>', hoje = await p.evaluate(() => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; }), ym = hoje.slice(0, 7);
     const docs = {
       cfg: { income: [{ id: P, name: P, v: 5000, day: P }], groups: [{ id: P, name: P, c: P }, { id: 'g2', name: 'Grupo certo', c: '--g2' }], ws: 1, market: P, rules: { [P]: P, 'padaria exemplo': P }, fixAlias: { [P]: P }, closes: {} },
@@ -316,12 +321,12 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
     await p.evaluate((d) => window.__realDemo.cru(d), docs);
     const limpo = async (onde) => { const r = await p.evaluate(() => ({ pwn: window.__pwn ?? null, n: document.querySelectorAll('.pwn, img[onerror], [onerror]').length })); assert.deepStrictEqual(r, { pwn: null, n: 0 }, `${onde}: nada executou e nenhum elemento foi injetado`); };
     for (const v of [...VIEWS, 'gastos', 'vencem', 'semanas', 'separado']) { if (v === 'vencem') await p.evaluate(() => { location.hash = '#vencem'; }); else await vai(p, v); if (v === 'semana') { await abreConta(p); if (await p.locator('[data-a="mais"]').count()) await p.click('[data-a="mais"]'); } await p.waitForTimeout(120); await limpo(v); if (!['planos', 'vencem', 'semanas'].includes(v)) assert((await p.locator('#main').innerText()).includes('<img class="pwn"'), `${v}: o texto ruim aparece como texto`); }
-    const folhas = [['gastos', '[data-a="editentry"]'], ['separado', '[data-a="editplan"]'], ['semana', '[data-a="closewk"]'], ['semana', '[data-a="add"]'], ['fixas', '[data-a="editfixed"]'], ['fixas', '[data-a="allfixed"]'], ['metas', '[data-a="editgoal"]'], ['metas', '[data-a="deposit"]'], ['mes', '[data-a="income"]'], ['mes', '[data-a="editgroup"]'], ['mes', '[data-a="rules"]']];
+    const folhas = [['gastos', '[data-a="editentry"]'], ['separado', '[data-a="editplan"]'], ['semana', '[data-a="closewk"]'], ['semana', '[data-a="add"]'], ['fixas', '[data-a="editfixed"]'], ['fixas', '[data-a="allfixed"]'], ['metas', '[data-a="editgoal"]'], ['metas', '[data-a="deposit"]'], ['mes', '[data-a="income"]'], ['ajustes', '[data-a="editgroup"]'], ['ajustes', '[data-a="rules"]']];
     await vai(p, 'fixas'); for (const el of await p.locator('#main [data-a="abreconta"]').all()) { await el.click(); await limpo('conta aberta'); }
     let abertas = 0;
     for (const [v, sel] of folhas) { await vai(p, v); const el = vis(p, sel); if (!(await el.count()) && !/editfixed|editgoal/.test(sel)) continue; await tocar(p, sel); await p.waitForSelector('#sheet .modal'); abertas++; await limpo(`folha ${sel}`); await p.keyboard.press('Escape'); await p.waitForSelector('#sheet', { state: 'hidden' }); }
     assert(abertas >= 8, `folhas abertas com o dado ruim: ${abertas}`);
-    await vai(p, 'mes'); await p.setInputFiles('#stmt', { name: 'extrato-ficticio.csv', mimeType: 'text/csv', buffer: csvOf([`${await hojeBR(p)};LOJA <img class=pwn src=x onerror=window.__pwn=1>;-10,00`]) }); await p.waitForSelector('#sheet .modal'); await limpo('conferência do extrato');
+    await vai(p, 'ajustes'); await p.setInputFiles('#stmt', { name: 'extrato-ficticio.csv', mimeType: 'text/csv', buffer: csvOf([`${await hojeBR(p)};LOJA <img class=pwn src=x onerror=window.__pwn=1>;-10,00`]) }); await p.waitForSelector('#sheet .modal'); await limpo('conferência do extrato');
     assert((await p.locator('#sheet .imp .nm').first().innerText()).includes('<img'), 'a descrição aparece como texto'); await p.keyboard.press('Escape');
     assert.strictEqual(await p.locator('#main [data-a="editgroup"]').first().getAttribute('data-id'), P, 'o id vai inteiro para o atributo, escapado');
     await shot(p, 'r2-f1-copia-maliciosa-cel');
@@ -367,11 +372,11 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
     await vai(p, 'semana'); await abreConta(p); const ordem = await p.evaluate(() => { const els = ['resposta', 'wk-close', 'pd-conta', 'conta'].map((i) => document.getElementById(i)); const tops = els.map((e) => e.getBoundingClientRect().top), todos = [...document.querySelectorAll('#main > *')]; return { ok: tops.every((y, i) => i === 0 || y > tops[i - 1]), cod: els.every((e, i) => !i || todos.indexOf(e) > todos.indexOf(els[i - 1])), sem: todos.every((e) => getComputedStyle(e).order === '0') }; });
     assert.deepStrictEqual(ordem, { ok: true, cod: true, sem: true }, 'resposta, pedido, conta que vence e conta da semana: a ordem na tela é a do código');
     t = await txt('metas'); assert(!t.includes('Último depósito')); t = T(await (await meta(p, 'Reserva de emergência')).innerText()); assert(/Último depósito: R\$ 500 em \d+ [a-z]{3}/.test(t), t);
-    t = await txt('mes'); assert(/Cai dia 5/.test(t)); assert.deepStrictEqual(await p.locator('[data-a="ws"]').allInnerTexts(), ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']);
+    t = await txt('mes'); assert(/cai no dia 5/.test(t)); await open(p, 'ajustes'); assert.deepStrictEqual(await p.locator('[data-a="ws"]').allInnerTexts(), ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']);
     await open(p, 'semana'); await lancar(p); { const r = await p.evaluate(() => ({ data: document.querySelector('#e-dl').textContent, extra: document.querySelector('#e-in').textContent, parc: document.querySelector('[data-a="eparc"]').textContent, aberto: document.querySelector('[data-a="eparc"]').getAttribute('aria-expanded'), q: !!document.getElementById('e-q') })); assert.deepStrictEqual(r, { data: 'Hoje, segunda', extra: 'É entrada extra', parc: 'Parcelar', aberto: 'false', q: false }, 'valor, data e entrada extra à vista; parcelar recolhido'); } await p.keyboard.press('Escape');
     for (const [v, acao] of [['planos', 'newplan'], ['fixas', 'newfixed'], ['metas', 'newgoal']]) { await open(p, v, 'demo=vazio'); assert.strictEqual(await p.locator(`#main [data-a="${acao}"]`).count(), 1, `${v} vazio: a ação aparece uma vez só`); assert.strictEqual(await p.locator('#main .empty .btn').count(), 0); }
     // extrato: o botão diz só o que vira lançamento; a linha das fixas fica acima dele, fora da rolagem
-    await open(p, 'mes'); const d0 = await hojeBR(p), d10 = `10${d0.slice(2)}`; await p.setInputFiles('#stmt', { name: 'extrato-ficticio.csv', mimeType: 'text/csv', buffer: csvOf([`${d0};PADARIA EXEMPLO;-18,50`, `${d0};POSTO EXEMPLO;-90,00`, `${d10};ACADEMIA EXEMPLO FIT;-120,00`]) }); await p.waitForSelector('#sheet .modal');
+    await open(p, 'ajustes'); const d0 = await hojeBR(p), d10 = `10${d0.slice(2)}`; await p.setInputFiles('#stmt', { name: 'extrato-ficticio.csv', mimeType: 'text/csv', buffer: csvOf([`${d0};PADARIA EXEMPLO;-18,50`, `${d0};POSTO EXEMPLO;-90,00`, `${d10};ACADEMIA EXEMPLO FIT;-120,00`]) }); await p.waitForSelector('#sheet .modal');
     assert.strictEqual(T(await p.locator('[data-a="impgo"]').innerText()), 'Lançar 2 itens · R$ 108,50'); assert.strictEqual(await p.locator('#imp-fx').innerText(), '1 conta será marcada como paga.');
     assert(await p.evaluate(() => { const l = document.getElementById('imp-fx'), bt = document.querySelector('[data-a="impgo"]'); return !l.closest('.m-body') && !!l.closest('.m-foot') && l.getBoundingClientRect().bottom <= bt.getBoundingClientRect().top; }), 'linha das fixas acima do botão e fora da área que rola'); await shot(p, 'r2-f3-extrato-botao-cel');
     ok('F3: "Contas do mês" por vencimento, dia abreviado e "3 itens" sem repetir o grupo, "Último depósito" nas opções da meta, "venceu dia", "Cai dia", chips "Dom"…, "Parcelar" recolhido, vazio sem botão repetido, ordem do código = ordem da tela, botão do extrato "Lançar 2 itens · R$ 108,50"'); await p.context().close(); }
@@ -418,7 +423,7 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
     await vai(p, 'gastos'); assert.strictEqual(await p.locator('[data-a="editentry"]', { hasText: 'Geladeira' }).count(), 0, 'o lançamento saiu junto');
     ok('F4g: compra parcelada com campos travados e explicação nos dois lados; a confirmação de apagar diz o que sai em cada sentido');
     // (h) extrato com data inválida
-    await open(p, 'mes'); const d0 = await hojeBR(p); await p.setInputFiles('#stmt', { name: 'extrato-ficticio.csv', mimeType: 'text/csv', buffer: csvOf([`${d0};PADARIA EXEMPLO;-18,50`, '31/02/2026;LOJA EXEMPLO;-40,00', '15/21/2026;MERCADO EXEMPLO;-55,00']) }); await p.waitForSelector('#sheet .modal');
+    await open(p, 'ajustes'); const d0 = await hojeBR(p); await p.setInputFiles('#stmt', { name: 'extrato-ficticio.csv', mimeType: 'text/csv', buffer: csvOf([`${d0};PADARIA EXEMPLO;-18,50`, '31/02/2026;LOJA EXEMPLO;-40,00', '15/21/2026;MERCADO EXEMPLO;-55,00']) }); await p.waitForSelector('#sheet .modal');
     const ruins = await p.evaluate(() => [...document.querySelectorAll('#sheet .imp.bad')].map((r) => ({ nome: r.querySelector('.nm').textContent, marcado: r.querySelector('.check').getAttribute('aria-checked'), travado: r.querySelector('.check').disabled, motivo: r.querySelector('small').textContent.length > 20 })));
     assert.deepStrictEqual(ruins.map((r) => r.nome).sort(), ['LOJA EXEMPLO', 'MERCADO EXEMPLO']); assert(ruins.every((r) => r.marcado === 'false' && r.travado && r.motivo)); assert((await p.locator('#sheet .m-body > p').innerText()).includes('2 com problema, que não entram')); assert.strictEqual(T(await p.locator('[data-a="impgo"]').innerText()), 'Lançar 1 item · R$ 18,50'); await shot(p, 'r2-f4-extrato-data-invalida-cel');
     await p.click('[data-a="impgo"]'); assert.strictEqual(await toastTxt(p), '1 lançamento importado'); const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-a="export"]')]); const arq = path.join(shots, 'copia-ficticia-data.json'); await dl.saveAs(arq); assert(!Object.keys(JSON.parse(fs.readFileSync(arq, 'utf8')).docs).some((k) => /m-\d{4}-(1[3-9]|[2-9]\d)/.test(k)), 'nenhum mês impossível'); fs.unlinkSync(arq);
@@ -440,7 +445,7 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
     await p.route(/supabase\.co/, (r) => r.abort()); await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('#lg-e'); await p.click('#main button[type=submit]');
     assert.deepStrictEqual(await p.locator('#main [role="alert"]').allInnerTexts(), ['Informe o e-mail.', 'Informe a senha.']); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'lg-e'); await shot(p, 'r2-f4-entrada-validacao-cel');
     await p.fill('#lg-e', 'pessoa'); await p.fill('#lg-p', 'x'); await p.click('#main button[type=submit]'); assert.deepStrictEqual(await p.locator('#main [role="alert"]').allInnerTexts(), ['Confira o e-mail: falta o @ ou o final.']);
-    await p.fill('#lg-e', 'pessoa@exemplo.test'); await p.click('#main button[type=submit]'); await p.waitForSelector('#lg-err'); assert.strictEqual(await p.locator('#lg-err').innerText(), 'Sem conexão com o servidor. Verifique a internet.'); assert.strictEqual(await p.inputValue('#lg-e'), 'pessoa@exemplo.test', 'o e-mail digitado continua no campo');
+    await p.fill('#lg-e', 'pessoa@exemplo.test'); await p.click('#main button[type=submit]'); await p.waitForSelector('#lg-err'); assert.strictEqual(await p.locator('#lg-err').innerText(), 'Sem conexão agora. Verifique a internet.'); assert.strictEqual(await p.inputValue('#lg-e'), 'pessoa@exemplo.test', 'o e-mail digitado continua no campo');
     assert.deepStrictEqual(e2, []); ok('F4c (Entrada): campo vazio e e-mail incompleto avisam embaixo do campo, com role="alert"; sem rede, a mensagem aparece e o e-mail fica'); await c.close(); }
   });
 
@@ -475,18 +480,18 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
     await p.click('[data-a="ajok"]'); await p.waitForFunction(() => location.hash === '#semana'); assert(T(await aviso.innerText()).includes('Você escolheu tirar desta semana. O número de cima já conta com isso.')); assert.strictEqual(await free(p), r2(f0 + est), 'a escolha já desconta desta semana'); assert.strictEqual(await veio(), est);
     await aviso.locator('[data-a="fechawk"]').click(); assert(T(await toastTxt(p)).startsWith(`Semana fechada. R$ ${X} tirados desta semana.`)); assert.strictEqual(await free(p), r2(f0 + est), 'fechar não desconta de novo'); assert.strictEqual(await aviso.count(), 0);
     ok(`F5a: fechamento da semana: sobra de ${sobra} levada (livre ${f0} → ${r2(f0 + sobra)}), guardada numa meta, deixada no mês; reabrir e desfazer voltam tudo; o que passou sai desta semana uma vez só`); await p.context().close(); }
-  for (const n of ['cel', 'pc']) { const p = await ctx(n); await open(p, 'mes'); const card = p.locator('#c-rules'); assert(T(await card.innerText()).includes('Há 4 descrições lembradas.'));
-    await card.locator('[data-a="rules"]').click(); await p.waitForSelector('#sheet .modal'); assert.strictEqual(await p.locator('#sh-t').innerText(), 'Grupos lembrados');
+  for (const n of ['cel', 'pc']) { const p = await ctx(n); await open(p, 'ajustes'); const card = p.locator('#c-rules'); assert(T(await card.innerText()).includes('4 nomes que ele já sabe em que grupo pôr'));
+    await card.locator('[data-a="rules"]').click(); await p.waitForSelector('#sheet .modal'); assert.strictEqual(await p.locator('#sh-t').innerText(), 'O que o Real aprendeu');
     assert.deepStrictEqual(await p.locator('#rl-g .nm').allInnerTexts(), ['farmacia exemplo', 'padaria exemplo', 'posto exemplo']); assert.deepStrictEqual(await p.locator('#rl-g small').allInnerTexts(), ['Saúde', 'Comer fora', 'Transporte']); assert.deepStrictEqual(await p.locator('#rl-f small').allInnerTexts(), ['Paga a conta Academia']);
     await p.locator('#rl-g .li', { hasText: 'padaria exemplo' }).locator('[data-a="delrule"]').click(); assert.deepStrictEqual(await p.locator('#rl-g .nm').allInnerTexts(), ['farmacia exemplo', 'posto exemplo']); assert(await p.locator('#sheet .modal').isVisible(), 'a folha continua aberta'); assert((await toastTxt(p)).startsWith('Grupo esquecido.'));
     assert.deepStrictEqual((await p.evaluate(() => window.__realDemo.regras())).map((r) => r.key), ['farmacia exemplo', 'posto exemplo']);
     await p.locator('#toast button').click(); assert.deepStrictEqual(await p.locator('#rl-g .nm').allInnerTexts(), ['farmacia exemplo', 'padaria exemplo', 'posto exemplo'], 'desfazer devolve');
     await p.locator('#rl-f [data-a="delrule"]').click(); assert.strictEqual(await p.locator('#rl-f').count(), 0); await p.locator('#toast button').click();
-    await p.click('#sheet [data-a="askdel"]'); assert(T(await p.locator('#sheet .confirm').innerText()).includes('Esquecer todos os grupos lembrados?')); await p.click('[data-a="clearrules"]'); await p.waitForSelector('#sheet', { state: 'hidden' });
-    assert(T(await card.innerText()).includes('Nenhuma descrição lembrada ainda.')); assert.strictEqual(await card.locator('.btn').count(), 0); assert.deepStrictEqual(await p.evaluate(() => window.__realDemo.regras()), []);
-    await p.locator('#toast button').click(); assert(T(await card.innerText()).includes('Há 4 descrições lembradas.'), 'desfazer devolve todos');
+    await p.click('#sheet [data-a="askdel"]'); assert(T(await p.locator('#sheet .confirm').innerText()).includes('Esquecer tudo o que o Real aprendeu?')); await p.click('[data-a="clearrules"]'); await p.waitForSelector('#sheet', { state: 'hidden' });
+    assert(T(await card.innerText()).includes('nada ainda')); assert.deepStrictEqual(await p.evaluate(() => window.__realDemo.regras()), []);
+    await p.locator('#toast button').click(); assert(T(await card.innerText()).includes('4 nomes que ele já sabe em que grupo pôr'), 'desfazer devolve todos');
     // texto da exportação
-    assert(T(await p.locator('#main .card', { hasText: 'Cópia de segurança' }).innerText()).includes('não envie por mensagem')); const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-a="export"]')]); await dl.cancel().catch(() => {}); assert((await toastTxt(p)).includes('não envie por mensagem'));
+    assert(T(await p.locator('#aj-copia').innerText()).includes('não envie por mensagem')); const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-a="export"]')]); await dl.cancel().catch(() => {}); assert((await toastTxt(p)).includes('não envie por mensagem'));
     ok(`F5b (${n}): grupos lembrados: lista, esquecer um (a folha continua), esquecer todos com confirmação, desfazer nos dois; aviso de exportação com "não envie por mensagem"`); await p.context().close(); }
   });
 
@@ -499,7 +504,7 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
     assert.deepStrictEqual(await p.evaluate(() => ({ h: location.hash, folha: document.getElementById('sheet').hidden, atual: document.querySelector('#nav [aria-current]').dataset.v })), { h: '#gastos', folha: true, atual: 'semana' }, 'toque duplo em Salvar: continua na mesma tela, sem folha nova'); assert.strictEqual(await p.locator('[data-a="editentry"]').count(), n0 + 1, 'um lançamento só');
     await p.waitForTimeout(450); await vis(p, '#nav [data-v="planos"]').click(); assert.strictEqual(await p.locator('#main h1').innerText(), 'Planos', 'depois de meio segundo a barra responde normalmente');
     // grupo com nome repetido
-    await open(p, 'mes'); await p.locator('[data-a="editgroup"][data-id=""]').click(); await p.fill('#gr-n', '  mercado '); await p.click('#sheet button[type=submit]'); assert.deepStrictEqual(await p.locator('#sheet [role="alert"]').allInnerTexts(), ['Já existe um grupo com esse nome.']); await p.fill('#gr-n', 'Pets'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
+    await open(p, 'ajustes'); await p.locator('[data-a="editgroup"][data-id=""]').click(); await p.fill('#gr-n', '  mercado '); await p.click('#sheet button[type=submit]'); assert.deepStrictEqual(await p.locator('#sheet [role="alert"]').allInnerTexts(), ['Já existe um grupo com esse nome.']); await p.fill('#gr-n', 'Pets'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
     await p.locator('[data-a="editgroup"]', { hasText: 'Pets' }).click(); await p.fill('#gr-n', 'LAZER'); await p.click('#sheet button[type=submit]'); assert.deepStrictEqual(await p.locator('#sheet [role="alert"]').allInnerTexts(), ['Já existe um grupo com esse nome.']); await p.fill('#gr-n', 'Pets'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' }); // o próprio nome pode
     // data com mínimo e máximo; título com o ano
     await open(p, 'semana'); await lancar(p); const ano = new Date().getFullYear(); assert.deepStrictEqual(await p.evaluate(() => { const d = document.getElementById('e-d'); return [d.min, d.max]; }), [`${ano - 5}-01-01`, `${ano + 5}-12-31`]);
@@ -509,14 +514,14 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
   { // sinal de negativo em um formato só, medido em todas as telas com valores negativos na tela
     const p = await ctx('pc'); await open(p, 'semana'); await lancar(p); await p.fill('#e-v', '4000'); await nota(p, 'Gasto fictício grande'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
     await vis(p, '#side [data-v="metas"]').click(); await tocar(p, '[data-a="withdraw"]'); await p.fill('#d-v', '50'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
-    let neg = 0; for (const v of VIEWS) { await vis(p, `#side [data-v="${v}"]`).click(); const t = (await p.locator('#main').innerText()).replace(/\u00a0/g, ' '); const ruim = t.match(/-\s?R\$|R\$\s?[-−]|[-−]\d|[-−]R\$|−\s{2,}R\$/g); assert.strictEqual(ruim, null, `${v}: sinal fora do formato (${ruim})`); neg += (t.match(/− R\$/g) || []).length; if (v === 'semana') assert(/Passou R\$ [\d.]+\./.test(t), 'na Semana o que passou vem em palavras, sem sinal'); }
+    let neg = 0; for (const v of VIEWS) { await vai(p, v); const t = (await p.locator('#main').innerText()).replace(/\u00a0/g, ' '); const ruim = t.match(/-\s?R\$|R\$\s?[-−]|[-−]\d|[-−]R\$|−\s{2,}R\$/g); assert.strictEqual(ruim, null, `${v}: sinal fora do formato (${ruim})`); neg += (t.match(/− R\$/g) || []).length; if (v === 'semana') assert(/Passou R\$ [\d.]+\./.test(t), 'na Semana o que passou vem em palavras, sem sinal'); }
     assert(neg >= 2, `valores negativos conferidos: ${neg}`);
     ok(`F6: sinal de negativo em um formato só ("− R$"): ${neg} valores negativos nas 5 telas, nenhum em outro formato`); await p.context().close(); }
   { // contraste do destino ativo e theme-color
     const res = {};
     for (const th of ['light', 'dark']) { const p = await ctx('pc', th); await open(p, 'semana'); const c = await p.evaluate(() => { const a = document.querySelector('#side .dest[aria-current]'), cs = getComputedStyle(a); return { fg: cs.color, bg: cs.backgroundColor, meta: [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content), fundo: getComputedStyle(document.body).backgroundColor }; });
       res[th] = Math.round(ratio(c.fg, c.bg) * 100) / 100; assert(res[th] >= 4.5, `${th}: contraste do destino ativo ${res[th]}`); assert(c.meta.length && c.meta.every((m) => ratio(m.startsWith('#') ? `rgb(${parseInt(m.slice(1, 3), 16)},${parseInt(m.slice(3, 5), 16)},${parseInt(m.slice(5, 7), 16)})` : m, c.fundo) < 1.01), `${th}: theme-color igual ao fundo (${c.meta})`); await p.context().close(); }
-    const p = await ctx('cel', 'light'); await open(p, 'mes'); await p.locator('[data-a="theme"][data-t="dark"]').click(); assert.deepStrictEqual(await p.evaluate(() => [...new Set([...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content.toUpperCase()))]), ['#191C1A'], 'escolher o tema escuro muda o theme-color');
+    const p = await ctx('cel', 'light'); await open(p, 'ajustes'); await p.locator('[data-a="theme"][data-t="dark"]').click(); assert.deepStrictEqual(await p.evaluate(() => [...new Set([...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content.toUpperCase()))]), ['#191C1A'], 'escolher o tema escuro muda o theme-color');
     await p.locator('[data-a="theme"][data-t="light"]').click(); assert.deepStrictEqual(await p.evaluate(() => [...new Set([...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content.toUpperCase()))]), ['#F6F4EF']); await p.locator('[data-a="theme"][data-t="auto"]').click(); await p.context().close();
     ok(`F6: contraste do destino ativo da barra lateral: ${res.light}:1 no claro e ${res.dark}:1 no escuro; theme-color acompanha o tema`); }
   });
@@ -544,21 +549,42 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
       await p.context().close(); }
     ok(`R3 F1.1: ${n} trechos de segunda linha conferidos (5 telas, 3 tamanhos, 2 temas, e em 320 px): nenhum quebra no meio; o "·" é do CSS (classe sep)`); }
   { // caixa de marcar desativada: tracejada, 45% e cursor de "não pode"
-    const p = await ctx('cel'); await open(p, 'mes'); const d0 = await hojeBR(p);
+    const p = await ctx('cel'); await open(p, 'ajustes'); const d0 = await hojeBR(p);
     await p.setInputFiles('#stmt', { name: 'extrato-ficticio.csv', mimeType: 'text/csv', buffer: csvOf([`${d0};PADARIA EXEMPLO;-18,50`, '31/02/2026;LOJA EXEMPLO;-40,00']) }); await p.waitForSelector('#sheet .modal');
     assert.deepStrictEqual(await p.evaluate(() => { const s = getComputedStyle(document.querySelector('#sheet .check:disabled')); return [s.opacity, s.cursor, s.borderTopStyle]; }), ['0.45', 'not-allowed', 'dashed']);
     for (const th of ['light', 'dark']) { await p.emulateMedia({ colorScheme: th }); await p.waitForTimeout(120); await shot(p, `r3-f1-caixa-desativada-cel-${th}`); }
     ok('R3 F1.2: caixa de marcar desativada com 45% de opacidade, contorno tracejado e cursor "não permitido"'); await p.context().close(); }
-  { // "Mês e ajustes": mesma sequência no código (celular) e, no PC, esquerda e direita como o design pediu
-    const ESQ = ['Conta do mês', 'Ritmo de', 'Renda', 'Bancos', 'Extrato do banco', 'Grupos lembrados'], DIR = ['Grupos de gasto', 'Semana', 'Aparência', 'Cópia de segurança', 'Conta'];
+  { // F3: Mês e Ajustes, uma coluna, na ordem do protótipo; ida e volta entre Semana, Mês, Ajustes, Bancos e Do banco pelo botão de cima
     for (const size of Object.keys(SIZES)) { const p = await ctx(size); await open(p, 'mes');
-      const cols = await p.evaluate(() => [...document.querySelectorAll('#main .cols > .stack')].map((s) => [...s.querySelectorAll(':scope > .card h2')].map((h) => ({ t: h.textContent, x: Math.round(h.getBoundingClientRect().left), y: Math.round(h.getBoundingClientRect().top) }))));
-      assert.strictEqual(cols.length, 2); cols[0].forEach((c, i) => assert(c.t.startsWith(ESQ[i]), `${size}: esquerda ${i} é "${c.t}"`)); assert.deepStrictEqual(cols[1].map((c) => c.t), DIR); assert.strictEqual(cols[0].length, ESQ.length);
-      const todos = [...cols[0], ...cols[1]];
-      if (size === 'pc') { assert(cols[0].every((c) => c.x === cols[0][0].x) && cols[1].every((c) => c.x === cols[1][0].x) && cols[1][0].x > cols[0][0].x + 300, 'PC: duas colunas'); for (const col of cols) assert(col.every((c, i) => !i || c.y > col[i - 1].y)); }
-      else assert(todos.every((c, i) => !i || c.y > todos[i - 1].y), `${size}: uma coluna, na ordem do código`);
+      assert.deepStrictEqual(await p.locator('#main h1, #main h2').allInnerTexts(), ['Dezembro', 'Como o mês está indo', 'O que entra']); assert.strictEqual(await p.locator('#main .ln .nm').last().evaluate((e) => e.firstChild.textContent), 'Ajustes');
+      await open(p, 'ajustes'); assert.deepStrictEqual(await p.locator('#main .ln .nm').evaluateAll((l) => l.map((e) => e.firstChild.textContent)), ['Ligar o banco', 'Grupos de gasto', 'A semana começa na', 'Conferir com um arquivo do banco', 'O que o Real aprendeu', 'Cópia de segurança']); assert.deepStrictEqual(await p.locator('#main h2').allInnerTexts(), ['Aparência', 'Conta']);
+      const cima = () => p.locator('.top .back').innerText(), toca = async (sel, h) => { await vis(p, sel).click(); await p.waitForFunction((x) => location.hash === `#${x}`, h); await p.waitForTimeout(80); };
+      await open(p, 'semana', 'demo&banco=ligado'); const n0 = await p.evaluate(() => history.length); await toca('[data-a="go"][data-v="mes"]', 'mes'); await toca('#main [data-v="ajustes"]', 'ajustes'); assert.strictEqual(await cima(), 'Mês');
+      await toca('#main [data-v="banco"]', 'banco'); assert.strictEqual(await cima(), 'Ajustes'); await toca('[data-a="ofajustes"]', 'bancos'); assert.strictEqual(await cima(), 'Do banco');
+      if (size === 'pc') assert.strictEqual(await p.locator('#side [aria-current]').getAttribute('data-v'), 'mes', 'aberto por Ajustes, "Mês e ajustes" segue marcado');
+      await toca('[data-a="offila"]', 'banco'); await toca('[data-a="volta"]', 'ajustes'); await toca('[data-a="volta"]', 'mes'); assert.strictEqual(await cima(), 'Semana'); await toca('[data-a="volta"]', 'semana'); assert.strictEqual(await p.evaluate(() => history.length), n0 + 4, 'voltar pelo botão não cria entrada no histórico');
+      if (await p.locator('[data-a="mais"]').count()) await p.click('[data-a="mais"]'); await toca('#main [data-v="banco"]', 'banco'); assert.strictEqual(await cima(), 'Semana', 'aberto pela Semana, volta para ela'); await p.context().close(); }
+    { const p = await ctx('cel'); await open(p, 'planos'); assert.strictEqual(await p.locator('.top [data-v="mes"]').count(), 0); await p.context().close(); }
+    // o ritmo do mês em cada estado: sobra, passou, sem gasto, zero, contas acima do que entra, mais entrada que saída
+    { const p = await ctx('cel'); await p.clock.install({ time: new Date('2026-12-22T12:00:00') }); await open(p, 'mes'); const D = (renda, entries, fixa = 0) => ({ cfg: { income: [{ id: 'i', name: 'Salário', v: renda, day: 0 }], ws: 1, rules: {}, closes: {} }, fixed: { items: fixa ? [{ id: 'f', kind: 'conta', name: 'Aluguel', v: fixa, day: 5, first: '', paid: {} }] : [] }, goals: { items: [] }, plan: { items: [] }, of: null, 'm-2026-12': { entries } }), E = (v, t = 'out') => ({ id: `e${v}${t}`, d: '2026-12-21', v, g: t === 'in' ? '' : 'comida', n: '', t });
+      const casos = [
+        // 3.100 no mês, 100 por dia: até o dia 22, 2.200
+        [D(3100, [E(1000)]), ['ficam R$ 3.100 para as semanas', 'Até hoje você gastou R$ 1.000. São R$ 1.200 a menos do que o previsto para o dia 22. Ainda restam R$ 2.100.', 'Dá uns R$ 700 por semana.']],
+        [D(3100, [E(2200)]), ['É o previsto para o dia 22. Ainda restam R$ 900.']],
+        [D(3100, [E(3150.4)]), ['Até hoje você gastou R$ 3.151. São R$ 951 a mais do que o previsto para o dia 22. Passou R$ 51 do que ficou para as semanas.']],
+        [D(3100, [E(3100)]), ['O dinheiro das semanas acabou, sem passar.']],
+        [D(3100, [E(3099)]), ['Ainda resta R$ 1.']],
+        [D(3100, []), ['Até hoje você não gastou nada.']],
+        [D(3100, [E(50, 'in')]), ['Até hoje entraram R$ 50 a mais do que saíram.', 'Ainda restam R$ 3.150.']],
+        [D(3100, [E(300), E(50, 'in')]), ['Até hoje você gastou R$ 250.', 'Já desconta R$ 50 de entrada extra.']],
+        [D(3100, [], 3100), ['não sobra nada para as semanas', 'Fica para as semanas R$ 0', 'Até hoje você não gastou nada. O que entra']],
+        [D(3100, [E(10)], 3300.5), ['As contas passam do que entra em R$ 201 neste mês.', 'Falta R$ 201', 'Até hoje você gastou R$ 10.']],
+      ];
+      for (const [d, txts] of casos) { await p.evaluate((x) => window.__realDemo.cru(x), d); const t = T(await p.locator('#main').innerText()).replace(/\s+/g, ' '); assert(!/undefined|NaN/.test(t)); for (const x of txts) assert(t.includes(x), `Mês: falta "${x}" em "${t.slice(0, 700)}"`); } assert(!T(await p.locator('#main').innerText()).includes('por semana'), 'sem dinheiro no mês, não há média por semana'); await p.context().close(); }
+    { // nenhum termo técnico em Mês, Ajustes, Bancos e na folha do banco, em nenhum estado da ligação
+      const p = await ctx('cel'), TEC = /supabase|segredo|OPEN-FINANCE|PLUGGY_|\bAPI\b|servidor|função|sincroniz|real_docs|identificador/i; for (const q of ['demo', 'demo=vazio', 'demo&banco=ligado', 'demo&banco=falta', 'demo&banco=erro', 'demo&banco=vencido', 'demo&banco=chave', 'demo&banco=espera']) for (const v of ['mes', 'ajustes', 'bancos', 'banco']) { await open(p, v, q); if (v === 'bancos' && (await p.locator('[data-a="ofsabe"]').count())) await p.click('[data-a="ofsabe"]'); const t = await p.locator('body').innerText(); assert(!TEC.test(t), `${q} ${v}: "${t.match(TEC)}"`); }
       await p.context().close(); }
-    ok('R3 F1.3: "Mês e ajustes" com Conta do mês, Ritmo, Renda, Extrato e Grupos lembrados à esquerda; Grupos de gasto, Semana, Aparência, Cópia e Conta à direita; mesma sequência no celular e no tablet'); }
+    ok('F3: Mês e Ajustes numa coluna, na ordem do protótipo; o botão de cima volta para quem abriu; 10 estados do ritmo do mês com conta à mão; nenhum termo técnico em 8 estados do banco'); }
   { // Contas nos 12 meses: neste mês, "Contas do mês"; nos outros, o mês (e o ano, se for outro) no título e "Este mês" para voltar. Setas de 44 px, nada cortado
     for (const size of Object.keys(SIZES)) { const p = await ctx(size); await open(p, 'fixas'); assert.strictEqual(await p.locator('#main h1').innerText(), 'Contas do mês'); assert.strictEqual(await p.locator('.top .when').innerText(), 'Dezembro de 2026');
       for (let i = 1; i <= 12; i++) { await p.click('[data-a="fm"][data-n="1"]'); const m = await p.evaluate(() => { const t = document.querySelector('#main h1'); return { cortado: t.scrollWidth > t.clientWidth, nome: t.textContent, over: document.documentElement.scrollWidth - innerWidth }; }); assert(!m.cortado && m.over <= 0 && /^Contas de [a-zç]+ de 2027$/.test(m.nome), JSON.stringify(m)); }
@@ -567,10 +593,10 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
   { // menores: sem barra com total zero; Metas com cartões da mesma altura e botões alinhados embaixo; controles marcados na tela Mês
     let p = await ctx('cel'); await open(p, 'fixas', 'demo=vazio'); assert.strictEqual(await p.locator('#main .bar').count(), 0, 'sem contas: sem barra de progresso');
     await open(p, 'fixas'); assert.strictEqual(await p.locator('#main .headline .bar').count(), 1, 'com contas: a barra aparece');
-    await open(p, 'mes'); assert.deepStrictEqual(await p.evaluate(() => { const b = document.querySelector('.page-head [data-v="mes"]'), s = getComputedStyle(b), t = getComputedStyle(document.documentElement).getPropertyValue('--text').trim(); const d = document.createElement('i'); d.style.color = t; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return [b.getAttribute('aria-current'), s.color === c]; }), ['page', true]);
+    await open(p, 'mes'); assert.deepStrictEqual(await p.evaluate(() => { const b = document.querySelector('#side [data-v="mes"]'); return [b.getAttribute('aria-current'), document.querySelectorAll('#nav [aria-current]').length]; }), ['page', 0]);
     await open(p, 'semana'); assert.strictEqual(await p.evaluate(() => document.querySelector('.top [data-v="mes"]').getAttribute('aria-current')), null); await p.context().close();
     for (const size of Object.keys(SIZES)) { p = await ctx(size); await open(p, 'metas'); const g = await p.evaluate(() => [...document.querySelectorAll('#main .goal')].map((c) => { const r = c.getBoundingClientRect(); return { x: Math.round(r.left), w: Math.round(r.width) }; })); assert(g.length >= 2 && g.every((c) => c.x === g[0].x && c.w === g[0].w), `${size}: metas numa coluna só`); await p.context().close(); }
-    ok('R3 F1 (menores): sem barra de progresso com total zero; metas numa coluna só; botão de controles marcado (aria-current, cor do texto) na tela Mês'); }
+    ok('R3 F1 (menores): sem barra de progresso com total zero; metas numa coluna só; "Mês e ajustes" marcado na barra lateral, e nada na de baixo, na tela Mês'); }
   });
 
   /* 16. F2: valor típico da ida ao mercado */
@@ -626,7 +652,7 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
 
   /* 18. F4: atalhos para o Aranda e o Manga (na demonstração aparecem, mas não saem do Real) */
   passo(18, 'atalhos para o Aranda e o Manga', async () => {
-  { for (const size of Object.keys(SIZES)) for (const th of ['light', 'dark']) { const p = await ctx(size, th); await open(p, 'mes');
+  { for (const size of Object.keys(SIZES)) for (const th of ['light', 'dark']) { const p = await ctx(size, th); await open(p, 'ajustes');
       assert.deepStrictEqual(await p.locator('#c-apps > *').allInnerTexts(), ['Abrir o Aranda', 'Abrir o Manga'], `${size}: atalhos no cartão Conta`);
       assert.strictEqual(await p.locator('#c-apps a[href], #side .apps a[href]').count(), 0, 'na demonstração não há link para fora');
       if (size === 'pc') assert.deepStrictEqual(await p.locator('#side .apps > *:visible').allInnerTexts(), ['Abrir o Aranda', 'Abrir o Manga'], 'PC: atalhos na barra lateral'); else assert.strictEqual(await p.locator('#side .apps > *:visible').count(), 0);
@@ -658,13 +684,13 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
     assert.deepStrictEqual((await p.locator('#sheet [data-errbox] [role=alert]').allInnerTexts()).map(T), ['Com esse valor o guardado passaria de R$ 9.999.999,99, o maior valor aceito. Cabem mais R$ 9,99.']); assert.strictEqual(await p.getAttribute('#d-v', 'aria-invalid'), 'true'); assert(await p.locator('#sheet .modal').isVisible()); await shot(p, 'r3-f5-deposito-acima-do-teto-cel');
     await p.fill('#d-v', '9,99'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' }); assert(T(await p.locator('.card', { hasText: 'Meta no teto' }).innerText()).replace(/R\$\s*/g, 'R$ ').replace(/\s+/g, ' ').includes('R$ 9.999.999 '), 'o que cabe entra');
     // grupo "Outros": não dá para apagar, e a folha diz por quê
-    await open(p, 'mes'); await p.locator('[data-a="editgroup"]', { hasText: 'Outros' }).click(); assert.strictEqual(await p.locator('#sheet [data-a="askdel"]').count(), 0); assert((await p.locator('#gr-keep').innerText()).startsWith('O grupo Outros não pode ser apagado: é nele que aparecem os lançamentos de grupos apagados.')); await shot(p, 'r3-f5-grupo-outros-cel'); await p.keyboard.press('Escape');
+    await open(p, 'ajustes'); await p.locator('[data-a="editgroup"]', { hasText: 'Outros' }).click(); assert.strictEqual(await p.locator('#sheet [data-a="askdel"]').count(), 0); assert((await p.locator('#gr-keep').innerText()).startsWith('O grupo Outros não pode ser apagado: é nele que aparecem os lançamentos de grupos apagados.')); await shot(p, 'r3-f5-grupo-outros-cel'); await p.keyboard.press('Escape');
     await p.locator('[data-a="editgroup"]', { hasText: 'Lazer' }).click(); assert.strictEqual(await p.locator('#sheet [data-a="askdel"]').count(), 1); assert.strictEqual(await p.locator('#gr-keep').count(), 0); await p.keyboard.press('Escape');
     // um grupo só: também não dá, com a explicação
     await p.evaluate(() => window.__realDemo.cru({ cfg: { income: [{ id: 'i', name: 'Salário', v: 6200, day: 5 }], ws: 1, groups: [{ id: 'lazer', name: 'Lazer', c: '--g6' }], rules: {}, market: 0 } })); await p.locator('[data-a="editgroup"]', { hasText: 'Lazer' }).click();
     assert.strictEqual(await p.locator('#sheet [data-a="askdel"]').count(), 0); assert.strictEqual(await p.locator('#gr-keep').innerText(), 'Este é o único grupo e o Real precisa de pelo menos um. Para apagar este, crie outro antes.'); await shot(p, 'r3-f5-grupo-unico-cel'); await p.keyboard.press('Escape');
     ok('R3 F5 (a): parcelar em 2 diz "2 parcelas de R$ 50,00" e "a outra vai para Contas"; meta sem previsão mostra a frase inteira; depósito acima do teto é recusado embaixo do campo; "Outros" e o único grupo não têm "Apagar" e explicam por quê'); await p.context().close(); }
-  { const p = await ctx('cel'); await open(p, 'mes');
+  { const p = await ctx('cel'); await open(p, 'ajustes');
     // "Nada foi alterado" uma vez só
     const recusa = async (conteudo) => { await p.setInputFiles('#bkp', { name: 'copia-ficticia.json', mimeType: 'application/json', buffer: Buffer.from(typeof conteudo === 'string' ? conteudo : JSON.stringify(conteudo)) }); await p.waitForSelector('#sheet .modal'); assert.strictEqual(await p.locator('#sh-t').innerText(), 'Não foi possível restaurar'); const t = await p.locator('#sheet .modal').innerText(); assert.strictEqual((t.match(/Nada foi alterado/g) || []).length, 1, `"Nada foi alterado" uma vez: ${t}`); await p.keyboard.press('Escape'); await p.waitForSelector('#sheet', { state: 'hidden' }); return t; };
     await recusa({ app: 'real', formato: 999, docs: {} }); await recusa({ app: 'real', formato: 1, docs: {} }); await recusa({ app: 'outro' }); await recusa('isto não é uma cópia');
@@ -681,7 +707,7 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
     const dup = JSON.parse(JSON.stringify(copia)); dup.docs.cfg.groups.push({ id: 'repetido', name: ' mercado ', c: '--g2' }); const t = await recusa(dup); assert(t.includes('A cópia tem dois grupos de gasto com o mesmo nome.'), t);
     ok('R3 F5 (b): "Nada foi alterado" aparece uma vez só nas recusas; cópia sem configuração diz que renda, grupos e ajustes ficam (e ficam); cópia com dois grupos de mesmo nome é recusada'); await p.context().close(); }
   { // extrato: linha descartada aparece na contagem (aspas sem fechar, valor zero, vazio e em texto)
-    const p = await ctx('cel'); await open(p, 'mes'); const d0 = await hojeBR(p);
+    const p = await ctx('cel'); await open(p, 'ajustes'); const d0 = await hojeBR(p);
     await p.setInputFiles('#stmt', { name: 'extrato-ficticio.csv', mimeType: 'text/csv', buffer: csvOf([`${d0};PADARIA EXEMPLO;-18,50`, `${d0};"LOJA DE ASPAS;-10,00`, `${d0};ESTORNO EXEMPLO;0,00`, `${d0};TARIFA EXEMPLO;`, `${d0};AJUSTE EXEMPLO;dez reais`, 'Total;;-28,50', `${d0};SALDO DO DIA;500,00`]) }); await p.waitForSelector('#sheet .modal');
     const topo = await p.locator('#sheet .m-body > p').innerText(); assert(topo.startsWith('5 linhas lidas') && topo.includes('4 com problema, que não entram'), topo);
     const motivos = await p.evaluate(() => [...document.querySelectorAll('#sheet .imp.bad small')].map((s) => s.textContent.replace('não entra', '').replace('. Lance à mão, se for o caso.', '')));
@@ -771,7 +797,7 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
       await p.screenshot({ path: path.join(shots, `r4-d4-nome-sem-espaco-${size}-metas.png`), fullPage: true });
       await nav('fixas'); await vis(p, '[data-a="newfixed"]').click(); await p.fill('#f-n', N60); await p.fill('#f-v', '50'); await p.fill('#f-d', '5'); await salvar(); await conta(p, N60); assert.deepStrictEqual(await fora(p), { out: [], over: 0, body: 0 }, `${size} fixas`);
       await nav('planos'); await vis(p, '[data-a="newplan"]').click(); await p.fill('#p-n', N60); await p.fill('#p-v', '20'); await salvar(); await nav('planos'); assert.deepStrictEqual(await fora(p), { out: [], over: 0, body: 0 }, `${size} planos`);
-      await nav('mes'); await p.locator('[data-a="editgroup"][data-id=""]').click(); await p.fill('#gr-n', G24); await salvar(); assert.deepStrictEqual(await fora(p), { out: [], over: 0, body: 0 }, `${size} mês`);
+      await nav('ajustes'); await p.locator('[data-a="editgroup"][data-id=""]').click(); await p.fill('#gr-n', G24); await salvar(); assert.deepStrictEqual(await fora(p), { out: [], over: 0, body: 0 }, `${size} mês`);
       await nav('semana'); await lancar(p); await p.fill('#e-v', '12'); await nota(p, N60); assert.deepStrictEqual(await fora(p), { out: [], over: 0, body: 0 }, `${size} folha Lançar com o grupo de 24 letras`); await p.locator('#sheet .chip', { hasText: G24 }).click(); await salvar();
       assert.deepStrictEqual(await fora(p), { out: [], over: 0, body: 0 }, `${size} semana`); await vai(p, 'gastos'); assert(await p.locator('#c-ent', { hasText: N60 }).count()); assert.deepStrictEqual(await fora(p), { out: [], over: 0, body: 0 }, `${size} gastos`); await vai(p, 'separado'); assert.deepStrictEqual(await fora(p), { out: [], over: 0, body: 0 }, `${size} planos da semana`); await vai(p, 'semana'); await p.screenshot({ path: path.join(shots, `r4-d4-nome-sem-espaco-${size}-semana.png`), fullPage: true });
       // o mesmo nome dentro de uma folha: título de "Guardar em…" e a opção de meta no fechamento da semana

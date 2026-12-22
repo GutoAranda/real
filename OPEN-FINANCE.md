@@ -561,25 +561,44 @@ issue ou arquivo do repositório.**
 5. **Guardar no Supabase.** No painel do projeto, em Edge Functions → Secrets (nome do menu **não verificado**), crie
    ou confira:
 
-   | Nome | Valor |
-   |---|---|
-   | `API_KEY_PLUGGY` | o Client Secret (já existe: confira se é ele mesmo) |
-   | `PLUGGY_CLIENT_ID` | o Client ID |
-   | `PLUGGY_ITEM_IDS` | os `itemId`, separados por vírgula, sem espaço |
-   | `REAL_DONO_ID` | o seu id de usuário (Authentication → Users → copiar o UID) |
-   | `REAL_ORIGEM` | o endereço do site, só até o domínio |
-   | `PLUGGY_CHAVE_DESDE` | o dia em que o Client Secret foi gerado no Passport, `AAAA-MM-DD` (opcional; liga o aviso de vencimento). Se o segredo já existia antes de hoje, é a data de criação dele, não a de hoje: com data anterior a 24/11/2026 o aviso usa o vencimento de 24/11/2027 **[doc]** |
+   **Itens do guia.** A tela do Real não mostra nome técnico (ordem F3): ela diz só o número do item desta tabela.
+
+   | Item | Nome | Valor |
+   |---|---|---|
+   | 1 | `API_KEY_PLUGGY` | o Client Secret (já existe: confira se é ele mesmo) |
+   | 2 | `PLUGGY_CLIENT_ID` | o Client ID |
+   | 3 | `PLUGGY_ITEM_IDS` | os `itemId`, separados por vírgula, sem espaço |
+   | 4 | `REAL_DONO_ID` | o seu id de usuário (Authentication → Users → copiar o UID) |
+   | 5 | `REAL_ORIGEM` | o endereço do site, só até o domínio |
+   | 6 | `PLUGGY_CHAVE_DESDE` | o dia em que o Client Secret foi gerado no Passport, `AAAA-MM-DD` (opcional; liga o aviso de vencimento). Se o segredo já existia antes de hoje, é a data de criação dele, não a de hoje: com data anterior a 24/11/2026 o aviso usa o vencimento de 24/11/2027 **[doc]** |
 
    Pelo painel, o valor não passa pelo histórico do terminal. Se preferir a linha de comando, use
    `supabase secrets set --env-file <arquivo fora do repositório>` e apague o arquivo depois.
 6. **Publicar a função.** Na pasta do Real: `supabase functions deploy pluggy`. (A função existe no branch
    `open-finance`. Comando **não verificado** aqui: ninguém da equipe tem a ferramenta nem o acesso.)
-7. **Conferir.** Abra o Real → Mês e ajustes → Bancos → "Conferir a ligação". Cada conexão deve aparecer "em dia", com
+7. **Conferir.** Abra o Real → Mês e ajustes → Ajustes → Ligar o banco → "Conferir a ligação". Cada conexão deve aparecer "em dia", com
    a hora da última atualização. Escolha a data de início e toque em "Começar": o que o Real reconhece entra
    sozinho e o resto espera em Do banco. Confira o dia de alguns lançamentos contra o app do banco (dúvida 1). (A tela existe e foi
    conferida só na demonstração, com banco fictício; contra a função publicada **nunca foi testada**.)
 8. **Daqui a seis meses** (o app avisa): gerar novo secret no Passport e trocar `API_KEY_PLUGGY` e
    `PLUGGY_CHAVE_DESDE`.
+
+**O que a tela diz e o que é** (o app não mostra o termo técnico; a causa está aqui):
+
+| A tela diz | Causa (seção 3) | O que fazer |
+|---|---|---|
+| "Falta completar a ligação do banco: item N da tabela do guia." | `nao_configurado`, falta o segredo do item N | criar o segredo, passo 5 |
+| "Confira o item N da tabela do guia: o valor não serve." | `nao_configurado`, segredo do item N com formato errado | refazer o valor, passo 5 |
+| "A ligação com o banco ainda não está pronta nesta conta." | `sem_funcao` (404) | publicar a função, passo 6 |
+| "A Pluggy não aceitou as chaves de acesso." | `chave_recusada` | item 1 é o Client Secret e item 2 o Client ID, os dois do mesmo acesso |
+| "A chave de acesso ao banco venceu." | `chave_vencida` | passo 8 |
+| "O acesso do Real ao banco está desligado no Pluggy Passport…" | `acesso_desligado` | religar em "Acesso via API" |
+| "A Pluggy não aceitou o pedido do Real…" | `ip_recusado` | tirar a restrição de IP no Passport |
+| "Esta ligação não existe mais na Pluggy." | conexão `sumiu` | item 3: tirar ou trocar o `itemId` |
+| "O Real não conseguiu confirmar a sua entrada para buscar o banco…" | `chave_do_projeto`: o Supabase recusou a chave pública | conferir as chaves públicas do projeto (dúvida 14) |
+| "Esta conta não tem banco ligado: a ligação é de outra conta." | `nao_e_o_dono` | item 4, `REAL_DONO_ID` |
+| "Algo falhou no Real, e não foi você." | `pedido_invalido`, `metodo`, `rota` | defeito do app: ver o registro da função |
+| "O que veio do banco chegou com defeito e foi ignorado." | resposta fora do contrato (`formato`) | ver o registro da função |
 
 **Para desligar tudo:** Passport → Acesso via API → revogar. **[doc]** A partir daí a função recebe
 `acesso_desligado` e o Real volta a ser só manual e extrato. Os lançamentos já gravados ficam.
@@ -609,7 +628,7 @@ issue ou arquivo do repositório.**
 - **Construído depois, pelo front-end (conferido só na demonstração):** a tela (Bancos e "Do banco": Esperam você, Entrou
   sozinho, desfazer; refeita na ordem C5), a busca ao abrir e ao voltar ao app, a simulação em `?demo&banco` e o uso de
   `filaNaSemana` no Livre. Roteiro: `node scripts/conferir-of.cjs <porta>`. Quem nunca ligou o banco só vê a seção
-  "Bancos" em Mês e ajustes; o app não chama a função antes de a pessoa tocar em "Conferir a ligação".
+  "Ligar o banco" em Ajustes; o app não chama a função antes de a pessoa tocar em "Conferir a ligação".
 - **Correções da revisão (segurança, QA e design), ordens OF-C01 a OF-C18:** os casos estão em
   `web/src/of-casos.test.js` e no fim de `supabase/functions/pluggy/pluggy.test.js`. Na tela, conferidas só na
   demonstração: `node entregas/open-finance/qa/reproduzir.cjs <porta>` (os 8 casos do QA) e

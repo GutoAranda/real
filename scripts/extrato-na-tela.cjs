@@ -15,7 +15,7 @@ const CSV = [`${dd}/${mm}/${ano};Padaria Exemplo;-18,50`, `10/01/${ano - 1};Loja
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, serviceWorkers: 'block' });
     await ctx.addInitScript((t) => { try { localStorage.setItem('real.theme', t); } catch (e) { /* sem armazenamento */ } }, tema);
     const page = await ctx.newPage(); const errs = []; page.on('pageerror', (e) => errs.push(String(e)));
-    await page.goto(`http://localhost:${PORT}/?demo#mes`); await page.waitForSelector('#stmt', { state: 'attached' });
+    await page.goto(`http://localhost:${PORT}/?demo#ajustes`); await page.waitForSelector('#stmt', { state: 'attached' });
     // 1) Arquivo acima de 10 MB: recusado com mensagem clara, sem abrir a conferência.
     await page.setInputFiles('#stmt', { name: 'grande.csv', mimeType: 'text/csv', buffer: Buffer.alloc(10 * 1024 * 1024 + 1, 'a') });
     await page.waitForSelector('#toast:not([hidden])');

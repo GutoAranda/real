@@ -314,9 +314,9 @@ test('OF-C13 (cosmético 4): lançamento recusado pelo validador é dito com dat
   assert.deepEqual(rec.map(({ motivo, ...r }) => r), [{ onde: 'itens', d: '2026-12-10', v: 57.3, dir: 'out' }, { onde: 'itens', d: '2026-12-12', v: 12.35, aprox: true, dir: 'out' }, { onde: 'itens', dir: 'out' }]);
   assert.ok(!JSON.stringify(conf.fora).includes('onerror'), 'o texto recusado não é copiado');
   const fmt = { dia: (d) => d.slice(8) + '/' + d.slice(5, 7), brl: (v) => `R$ ${v.toFixed(2).replace('.', ',')}` };
-  assert.equal(avisoRecusados(rec, fmt), '3 lançamentos do banco vieram fora do formato e não entraram: 10/12, R$ 57,30; 12/12, cerca de R$ 12,35 (1 sem data ou valor legível). Confira no app do banco e lance à mão.');
-  assert.equal(avisoRecusados([{ d: '2026-12-10', v: 9, dir: 'in' }], fmt), '1 lançamento do banco veio fora do formato e não entrou: 10/12, entrada de R$ 9,00. Confira no app do banco e lance à mão.');
-  assert.equal(avisoRecusados([{}], fmt), '1 lançamento do banco veio fora do formato e não entrou. Confira no app do banco e lance à mão.');
+  assert.equal(avisoRecusados(rec, fmt), '3 lançamentos do banco vieram com defeito e não entraram: 10/12, R$ 57,30; 12/12, cerca de R$ 12,35 (1 sem data ou valor legível). Confira no app do banco e lance à mão.');
+  assert.equal(avisoRecusados([{ d: '2026-12-10', v: 9, dir: 'in' }], fmt), '1 lançamento do banco veio com defeito e não entrou: 10/12, entrada de R$ 9,00. Confira no app do banco e lance à mão.');
+  assert.equal(avisoRecusados([{}], fmt), '1 lançamento do banco veio com defeito e não entrou. Confira no app do banco e lance à mão.');
   assert.equal(avisoRecusados([], fmt), '');
 });
 

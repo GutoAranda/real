@@ -22,7 +22,7 @@ const docs = ({ fila = [], ent = [], ini = '2027-01-01', ate = '2027-01-13', clo
     // 1. demonstração, 22/12/2026. Semana: 7/31 de (6200 - 2392 contas - 500 - 300 metas) = 679,23; Academia +4,90 em 11 dias: 7/11 = 3,12; 676,11 + 80 - 293,80 - 8,90 - 385 = 68,41
     await abre('demo&banco=ligado#semana', '2026-12-22'); ok(/Sobram R\$ ?68 /.test(await cartao()), '1 semana com o banco ligado: sobram R$ 68 (68,41)', await cartao());
     // depois da busca: 68,41 - 14,30 (padaria) - 89,90 (livraria) - 56,40 (luz acima do normal) = -92,19, "Passou R$ 93"
-    await vai('mes'); await p.locator('[data-a="ofbusca"]').click(); await passa(); await vai('semana'); ok(/Passou R\$ ?93\b/.test(await cartao()), '1 depois da busca: passou R$ 93 (92,19)', await cartao()); await foto('1-estourada');
+    await vai('bancos'); await p.locator('[data-a="ofbusca"]').click(); await passa(); await vai('semana'); ok(/Passou R\$ ?93\b/.test(await cartao()), '1 depois da busca: passou R$ 93 (92,19)', await cartao()); await foto('1-estourada');
     await p.locator('[data-a="ajeita"]').first().click(); await passa(); await foto('1-ajeitar');
     // 2. dia trocado para antes do início da busca: o gasto não pode sumir quando o dono responde outra linha
     await abre('demo#semana'); await cru(docs({ ini: '2027-01-11', fila: [F(1, '2027-01-11', 50, 'LOJA A EXEMPLO'), F(2, '2027-01-12', 30, 'LOJA B EXEMPLO')] })); await vai('banco');

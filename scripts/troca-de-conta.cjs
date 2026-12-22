@@ -79,7 +79,7 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   // C4: o primeiro uso é uma pergunta na própria tela, sem barra. Fora dele, a renda continua em Mês e ajustes.
   const renda = async (v) => { await page.waitForSelector('#pr-v'); await page.fill('#pr-v', String(v)); await page.click('form[data-f=first] button[type=submit]'); await page.waitForSelector('#resposta'); };
   const lancar = async (v) => { await page.click('#side [data-a=add]'); await page.fill('#e-v', String(v)); await page.click('form[data-f=entry] button[type=submit]'); };
-  const sair = async (p) => { await p.click('#side [data-a=go][data-v=mes]'); await p.click('[data-a=logout]'); await p.waitForSelector('#lg-e'); };
+  const sair = async (p) => { await p.click('#side [data-a=go][data-v=mes]'); await p.click('#main [data-v=ajustes]'); await p.click('[data-a=logout]'); await p.waitForSelector('#lg-e'); };
   const copia = () => page.evaluate(() => localStorage.getItem('real:v1'));
 
   // 1) Conta A usa o app. A cópia do aparelho leva o id de A; do Manga, só data, comprado e valor pago.
@@ -183,9 +183,9 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   assert.ok(c.uid === 'u-b' && !/orfao|5555/.test(JSON.stringify(c)), '(c) a cópia sem dono foi descartada, não adotada');
   assert.ok(!/orfao|5555|"v":77/.test(JSON.stringify([...docs['u-b'].values()])), '(c) nada da cópia sem dono foi para a conta'); assert.deepEqual(valores('u-b'), [7]);
   // 10) Botão Sair com alteração que não foi enviada: o app pergunta antes. "Ficar" não apaga nada e a alteração sobe depois.
-  const noMes = async () => { await page.click('#side [data-a=go][data-v=mes]'); };
+  const noMes = async () => { await page.click('#side [data-a=go][data-v=mes]'); await page.click('#main [data-v=ajustes]'); };
   semRede = true; await lancar(55); await sleep(1200); assert.deepEqual(valores('u-b'), [7], 'o 55 não subiu (rede caída)');
-  await noMes(); assert.match(await page.textContent('#c-conta'), /Há alterações ainda não enviadas/, 'o cartão Conta avisa');
+  await noMes(); assert.match(await page.textContent('#c-conta'), /ainda não foi para a conta/, 'o cartão Conta avisa');
   await page.click('[data-a=logout]'); await page.waitForSelector('#sheet .modal');
   assert.equal(await page.textContent('#sh-t'), 'Sair sem enviar?');
   assert.match(await page.textContent('#sheet [role=alert]'), /^Há uma alteração que ainda não foi para a conta\. Sair apaga a cópia deste aparelho: o que não foi enviado se perde\.$/);
@@ -197,7 +197,7 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   assert.ok(c.uid === 'u-b' && c.pend.some((id) => id.startsWith('m-')) && JSON.stringify(c).includes('"v":55'), '"Ficar": a cópia e a pendência seguem no aparelho');
   semRede = false; await sleep(6500); // a nova tentativa de envio acontece sozinha, 5 s depois da falha
   assert.deepEqual(valores('u-b'), [7, 55], 'com a rede de volta, a alteração foi enviada');
-  await noMes(); assert.match(await page.textContent('#c-conta'), /Dados sincronizados/);
+  await noMes(); assert.match(await page.textContent('#c-conta'), /Está tudo salvo/);
   await page.click('[data-a=logout]'); await page.waitForSelector('#lg-e'); assert.equal(await page.isVisible('#sheet .modal'), false, 'sem pendência, Sair não pergunta'); assert.equal(await copia(), null);
   // 11) "Sair mesmo assim": sai, apaga a cópia e o que não foi enviado se perde, como o aviso diz. Nada vai para a conta depois.
   await entrar(page, 'b@exemplo.test'); semRede = true; await lancar(66); await sleep(1200);
@@ -325,7 +325,7 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   await aba3.click('#side [data-a=add]'); await aba3.fill('#e-v', '96'); await aba3.click('form[data-f=entry] button[type=submit]'); await sleep(1200);
   assert.deepEqual(valores('u-b'), antes18, '18b: o 96 não subiu (rede caída)');
   await page.evaluate(() => { const o = JSON.parse(localStorage.getItem('real:v1')); o.pend = []; localStorage.setItem('real:v1', JSON.stringify(o)); });
-  await noMes(); assert.match(await page.textContent('#c-conta'), /Dados sincronizados/, '18b: a aba do botão não tem nada por enviar');
+  await noMes(); assert.match(await page.textContent('#c-conta'), /Está tudo salvo/, '18b: a aba do botão não tem nada por enviar');
   await page.click('[data-a=logout]'); await page.waitForSelector('#sheet .modal');
   assert.equal(await page.textContent('#sh-t'), 'Sair sem enviar?', '18b: a aba do botão pergunta antes de sair');
   assert.match(await page.textContent('#sheet [role=alert]'), /^Há uma alteração em outra aba do Real que ainda não foi para a conta\. Sair apaga a cópia deste aparelho: o que não foi enviado se perde\.$/);
