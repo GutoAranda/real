@@ -12,7 +12,7 @@
 // - saldo, número de conta, nome e documento de quem quer que seja, itemId e id de conta ficam aqui;
 // - texto de erro da Pluggy nunca é repassado: a frase é sempre nossa;
 // - o registro tem rota, código e contagens. Nunca token, chave, corpo, descrição ou valor.
-import { maskDocs } from './mascara.js';
+import { maskDocs, semInvisivel } from './mascara.js';
 
 /** Tipos de operação que passam para o navegador. O que vier fora desta lista vira ''. A mesma lista está em web/src/of.js (um teste compara). */
 export const OPS = [
@@ -54,7 +54,8 @@ const soChaves = (o, permitidas) => Object.keys(o).every((k) => permitidas.inclu
 const diaReal = (s) => typeof s === 'string' && DIA.test(s) && new Date(`${s}T12:00:00Z`).toISOString().slice(0, 10) === s;
 const instante = (s) => (typeof s === 'string' && ISO.test(s) && Number.isFinite(Date.parse(s)) ? new Date(Date.parse(s)).toISOString() : null);
 const digitos = (s) => String(s ?? '').replace(/\D/g, '');
-const limpo = (s, max) => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+// Invisíveis saem primeiro (sem deixar espaço); controle vira espaço. Vale para a descrição e para o nome do banco.
+const limpo = (s, max) => semInvisivel(s).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
 class Falha extends Error { constructor(http, erro, extra = {}) { super(erro); this.http = http; this.erro = erro; this.extra = extra; } }
 

@@ -72,3 +72,16 @@ export function maskDocs(s) {
     .replace(CNPJ_ALFA_JUNTO, (m) => (nDig(m) >= 6 && /[A-Za-z]/.test(m) ? estrelas(m) : m))
     .replace(DOC_NUM, (m) => (/\d{3}/.test(m.replace(/\D/g, '')) ? m.replace(/[\d•]/g, '*') : m));
 }
+
+// Caracteres que não se veem e mudam o que se lê (achado da segurança e suspeita 2 do QA): largura zero e marcas de
+// direção (U+200B a U+200F), viradas de direção do texto (U+202A a U+202E, U+2066 a U+2069: "LOJA<U+202E>OLEP" aparece
+// na tela como "LOJAPELO"), juntador invisível e afins (U+2060 a U+2064), U+FEFF e o hífen invisível (U+00AD).
+// Escritos com \u de propósito: o arquivo não deve conter o caractere que ele procura.
+export const INVISIVEL = /[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/;
+const INVISIVEIS = new RegExp(INVISIVEL.source, 'g');
+/** Texto de fora sem os caracteres invisíveis: saem sem deixar espaço, porque não ocupam lugar ("MER<U+200B>CADO" é "MERCADO"). */
+export const semInvisivel = (s) => String(s ?? '').replace(INVISIVEIS, '');
+// Só as viradas de direção: é o que a tela tira de QUALQUER texto antes de mostrar (esc, em app.js). O juntador de
+// largura zero (U+200D) fica: é ele que monta emoji composto numa anotação escrita pelo dono.
+const VIRADAS = /[\u202a-\u202e\u2066-\u2069]/g;
+export const semVirada = (s) => String(s ?? '').replace(VIRADAS, '');

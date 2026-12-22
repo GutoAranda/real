@@ -304,3 +304,16 @@ test('OF-C07 o Client Secret não precisa ter formato conhecido: antigo com cara
   const w = mundo({ auth: (json) => json(401, { code: 401, codeDescription: 'CLIENT_KEYS_UNAUTHORIZED', message: 'texto da Pluggy que não pode vazar' }) }), r = await pedir(w, 'estado', {}), t = await r.text();
   assert.equal(r.status, 502); assert.equal(JSON.parse(t).erro, 'chave_recusada'); assert.ok(!t.includes('vazar'));
 });
+
+test('OF-C15 caracteres invisíveis: a função tira largura zero e viradas de direção da descrição e do nome do banco', async () => {
+  const { cortar } = await import('./nucleo.js');
+  const conta = { tipo: 'conta', doc: '12345678909' }, c = (description) => cortar(tx(1, { description }), conta).desc;
+  assert.equal(c('LOJA\u202EOLEP'), 'LOJAOLEP', 'sem a virada, o texto é lido na ordem em que foi escrito');
+  assert.equal(c('MER\u200BCADO EXEMPLO'), 'MERCADO EXEMPLO', 'largura zero sai sem deixar espaço: a regra de "mercado" continua valendo');
+  assert.equal(c('\uFEFFA\u200C\u200D\u200E\u200F\u202A\u202B\u202C\u202D\u2060\u2066\u2067\u2068\u2069\u00ADB'), 'AB');
+  assert.equal(c('PIX\u200B 123.456.789\u200B-00 FULANO'), 'PIX ***.***.***-** FULANO', 'invisível no meio do CPF não esconde o CPF da máscara');
+  // O nome do banco passa pela mesma limpeza.
+  const w = mundo({ dados: (u, json) => (u.pathname === `/items/${ITEM}` ? json(200, { id: ITEM, connector: { name: 'Banco\u202E olpmexE\u200B' }, status: 'UPDATED', executionStatus: 'SUCCESS', lastUpdatedAt: '2026-12-21T09:14:00.000Z' }) : null) });
+  const j = await (await pedir(w, 'estado', {})).json();
+  assert.equal(j.conexoes[0].banco, 'Banco olpmexE');
+});

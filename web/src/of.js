@@ -13,7 +13,7 @@
 // enquanto ele espera na fila e somem quando ele é resolvido.
 import { r2, mkey, isDate, addDays, addMonths, dayDiff, weekStart, dateRange, MAX_MONEY, DEFAULT_GROUPS, dueDate, installmentNo, installmentValue, payFixed, unpayFixed, holds, paidHint, reservedKey, isTomb } from './logic.js';
 import { classify, ruleKey, aliasKey, matchFixed, personTransfer, words, FIX_TOL, setRule } from './extrato.js';
-import { maskDocs, norm } from './mascara.js';
+import { maskDocs, norm, INVISIVEL } from './mascara.js';
 
 /** Tipos de operação aceitos. A mesma lista está na função (supabase/functions/pluggy/nucleo.js); um teste compara. */
 export const OPS = [
@@ -33,7 +33,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const REF = /^[0-9a-f]{12}$/;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const CURSOR = /^[A-Za-z0-9+/=_-]{1,400}$/;
-const CONTROLE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+// Controle e invisíveis (largura zero, viradas de direção: ver mascara.js). A função já os tira; se chegarem aqui, a
+// resposta não veio da função como ela é, e o registro é recusado.
+const CONTROLE = new RegExp(`[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]|${INVISIVEL.source}`);
 const isObj = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
 const so = (o, chaves) => Object.keys(o).every((k) => chaves.includes(k));
 const todas = (o, chaves) => chaves.every((k) => Object.hasOwn(o, k));

@@ -1,7 +1,7 @@
 // Leitura de extrato (CSV ou OFX) feita no próprio aparelho: o arquivo não é enviado a lugar nenhum.
 // Do extrato só saem data, valor, sentido (saída ou entrada) e descrição.
 import { parseMoney, r2, mkey, dkey, addMonths, dayDiff, fixedIn, dueDate, isDate, dateRange, mapTomb, isTomb, reservedKey, sweepTextMap } from './logic.js';
-import { norm, fullKey, EMPRESA, MOVE, SO_PESSOA, CPF, maskDocs } from './mascara.js';
+import { norm, fullKey, EMPRESA, MOVE, SO_PESSOA, CPF, maskDocs, semInvisivel } from './mascara.js';
 
 export { maskDocs };
 
@@ -85,7 +85,7 @@ export function parseCsv(text) {
   const raw = [];
   for (const [r, aberta] of parsed.slice(hi + 1)) {
     const fora = split ? [cd, cdeb, ccre] : [cd, cv];
-    const desc = (cx >= 0 ? r[cx] ?? '' : r.filter((_, i) => !fora.includes(i)).join(' ')).replace(/\s+/g, ' ').trim();
+    const desc = semInvisivel(cx >= 0 ? r[cx] ?? '' : r.filter((_, i) => !fora.includes(i)).join(' ')).replace(/\s+/g, ' ').trim(); // arquivo também é texto de fora
     if (!/\d/.test(r[cd] ?? '') || /^saldo\b/i.test(desc)) continue; // sem data (título, total, rodapé) ou linha de saldo
     const dt = readDate(r[cd]);
     let v = null, dir = null, why = '';
@@ -113,7 +113,7 @@ export function parseOfx(text) {
   for (const block of String(text).split(/<STMTTRN>/i).slice(1)) {
     const tag = (t) => (block.match(new RegExp(`<${t}>([^<\\r\\n]*)`, 'i'))?.[1] ?? '').trim();
     const dt = readDate(tag('DTPOSTED')), amt = tag('TRNAMT'), v = /^[+-]?\d+([.,]\d+)?$/.test(amt) ? parseFloat(amt.replace(',', '.')) : NaN;
-    const desc = (tag('MEMO') || tag('NAME')).replace(/\s+/g, ' ');
+    const desc = semInvisivel(tag('MEMO') || tag('NAME')).replace(/\s+/g, ' ');
     if (/^saldo\b/i.test(desc) || (!tag('DTPOSTED') && !amt)) continue; // saldo, ou bloco sem data nem valor: não é movimento
     // Valor zero ou ilegível não some: volta como linha com problema, para a conferência contar.
     const invalida = dt.erro || (!amt ? 'Linha sem valor' : !Number.isFinite(v) ? 'Valor que não deu para ler' : v === 0 ? 'Valor zero' : '');

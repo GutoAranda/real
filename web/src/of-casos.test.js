@@ -388,3 +388,26 @@ test('OF-C13 (cosmético 4): lançamento recusado pelo validador é dito com dat
   assert.equal(avisoRecusados([{}], fmt), '1 lançamento do banco veio fora do formato e não entrou. Confira no app do banco e lance à mão.');
   assert.equal(avisoRecusados([], fmt), '');
 });
+
+/* ---------- OF-C15 (segurança, baixa; suspeita 2 do QA): caracteres invisíveis ---------- */
+
+test('OF-C15: o validador do app recusa descrição e nome de banco com caractere invisível; o arquivo importado sai limpo; a tela tira a virada de direção', async () => {
+  const { respostaDemo } = await import('./of-tela.js');
+  const { semInvisivel, semVirada, INVISIVEL } = await import('./mascara.js');
+  const { parseStatement } = await import('./extrato.js');
+  for (const ruim of ['LOJA\u202EOLEP', 'MER\u200BCADO', 'A\u2066B', 'A\uFEFFB', 'A\u00ADB', 'A\u200FB']) {
+    const resp = respostaDemo('2026-12-22', {}, {}); resp.contas[0].itens[0].desc = ruim;
+    const conf = conferirResposta(resp, { today: '2026-12-22' });
+    assert.equal(conf.fora.filter((f) => f.onde === 'itens').length, 1, JSON.stringify(ruim));
+    const b = respostaDemo('2026-12-22', {}, {}); b.conexoes[0].banco = ruim;
+    assert.equal(conferirResposta(b, { today: '2026-12-22' }).fora.filter((f) => f.onde === 'conexoes').length, 1, `banco ${JSON.stringify(ruim)}`);
+  }
+  assert.equal(conferirResposta(respostaDemo('2026-12-22', {}, {}), { today: '2026-12-22' }).fora.length, 0, 'acento e cedilha não são invisíveis: a resposta de exemplo passa inteira');
+  assert.ok(!INVISIVEL.test('Pão de açúcar ção ÀÉÎÕÜ 1ª 2º R$ €'));
+  assert.equal(semInvisivel('MER\u200BCADO'), 'MERCADO');
+  // A tela (esc, em app.js) tira só as viradas: o juntador de emoji que o dono escreveu numa anotação fica.
+  assert.equal(semVirada('LOJA\u202EOLEP'), 'LOJAOLEP'); assert.equal(semVirada('família \u{1F468}\u200D\u{1F469}'), 'família \u{1F468}\u200D\u{1F469}');
+  // Mesma causa no arquivo de extrato (texto de fora que vai para a tela e para a regra lembrada).
+  const linhas = parseStatement('Data;Descrição;Valor\n10/12/2026;LOJA\u202EOLEP MER\u200BCADO;-12,00\n');
+  assert.deepEqual(linhas.map((r) => r.desc), ['LOJAOLEP MERCADO']);
+});
