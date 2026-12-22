@@ -411,9 +411,9 @@ function closeBlock(w, t, cur) {
 function vSemana() {
   const t = today(), ws = C().ws, w = weekInfo(ctx(), S.week, t), cur = t >= w.start && t <= w.end;
   const eyebrow = cur ? 'Esta semana' : w.start === addDays(weekStart(t, ws), -7) ? 'Semana passada' : w.start === addDays(weekStart(t, ws), 7) ? 'Próxima semana' : `Semana de ${range(w.start, w.end)}`;
-  const hd = head({ sym: true, eyebrow, title: range(w.start, w.end), actions: `${cur ? '' : '<button class="btn sm" data-a="wk" data-n="0">Esta semana</button>'}<button class="ico" data-a="wk" data-n="-7" aria-label="Semana anterior">${IC.prev}</button><button class="ico" data-a="wk" data-n="7" aria-label="Próxima semana">${IC.next}</button>` });
+  const hd = head({ cls: cur ? 'one' : '', sym: true, eyebrow, title: range(w.start, w.end), actions: `${cur ? '' : '<button class="btn sm" data-a="wk" data-n="0">Esta semana</button>'}<button class="ico" data-a="wk" data-n="-7" aria-label="Semana anterior">${IC.prev}</button><button class="ico" data-a="wk" data-n="7" aria-label="Próxima semana">${IC.next}</button>` });
   if (!ready()) {
-    return `${head({ sym: true, eyebrow: 'Esta semana', title: range(w.start, w.end) })}<section class="card hero"><div class="lbl">Comece por aqui</div><div class="ask">Quanto entra por mês?</div>
+    return `${head({ cls: 'one', sym: true, eyebrow: 'Esta semana', title: range(w.start, w.end) })}<section class="card hero"><div class="lbl">Comece por aqui</div><div class="ask">Quanto entra por mês?</div>
       <p class="sub">Com a renda, as contas fixas e as metas, o Real calcula quanto você tem livre em cada semana.</p><button class="btn primary" data-a="income">Informar a renda</button></section>
       <section class="card"><h2>Como funciona</h2><ol class="steps"><li>A renda do mês paga primeiro o que é fixo: contas, assinaturas e parcelas.</li><li>Depois, o que vai para as metas.</li><li>O que sobra é repartido por semana. É esse número que você acompanha no dia a dia.</li><li>Tarefas do Aranda com custo e idas ao mercado do Manga já entram como reservado na semana em que caem.</li></ol></section>`;
   }

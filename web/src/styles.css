@@ -103,7 +103,7 @@ h2 { font-size: 20px; line-height: 1.2; letter-spacing: -.005em; }
 .page-head .ph-a { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .page-head .ph-a .btn { margin: 0 4px; }
 .lead { font-size: 14px; line-height: 1.45; color: var(--muted); }
-/* Cabeçalho de uma linha só até 899 px (Fixas): título só com o mês, setas e botão principal na linha dele. */
+/* Cabeçalho de uma linha só até 899 px (Fixas e Semana): título curto, setas e botão principal na linha dele. */
 @media (max-width: 899px) {
   .page-head.one { flex-wrap: nowrap; gap: 8px; }
   .page-head.one .ph-t { flex: 1; }
