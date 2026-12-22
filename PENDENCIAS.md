@@ -329,3 +329,11 @@ Continua aberto:
    decide se a opção deve ocupar os 44.
 5. Campo de data nas capturas aparece como mês/dia/ano: é o navegador sem tela usado nos roteiros, que ignora o idioma
    pedido nesse campo. No aparelho do dono ele segue o idioma do aparelho. Não conferido em aparelho de verdade.
+## Diretrizes do dono para as próximas etapas (22/12/2026)
+
+1. **Open Finance é prioridade e serve à automação.** Palavras do dono: "a ideia é dar o máximo de automação no processo de lançamento, com o user agindo mais como um copiloto do que um preenchedor de dados o tempo todo". O detalhe está no roteiro `.claude/workflows/open-finance.js`.
+2. **O Real também é conselheiro.** Palavras do dono: "o app também precisa considerar feedbacks importantes para o user no processo de educação financeira, como um conselheiro, ele pode eventualmente considerar dados do aranda e do manga para isso, como variações de humor alimentação etc". Etapa posterior ao Open Finance (depende de lançamentos chegando sozinhos). A definir pela Claudia com a equipe, com estes limites desde já:
+   - observação com base no que o próprio dono registrou, dita com clareza e sem culpar; é educação financeira, não recomendação de investimento nem diagnóstico de saúde;
+   - humor e alimentação são dados sensíveis de saúde: o cruzamento é opcional, ligado pelo dono, calculado no aparelho, e o Real não guarda cópia desses dados (lê do Aranda e do Manga pelo contrato do INTEGRACAO.md);
+   - correlação não é causa: só afirmar padrão com volume de dados suficiente, e dizer quando não há;
+   - poucas observações e úteis (uma por semana no fechamento vale mais que aviso todo dia).

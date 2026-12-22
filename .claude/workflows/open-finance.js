@@ -21,7 +21,14 @@ Regras que não se discutem:
 - A função de servidor só atende usuário autenticado do Supabase (confere o JWT) e só devolve dados para o dono da sessão. Nada de endpoint aberto.
 - Ninguém aqui tem conta na Pluggy nem acesso ao Supabase do dono: nada disso pode ser testado de verdade. Use dados fictícios e simulação no \`?demo\`. Diga no relato, sem enfeite, o que foi verificado e o que não foi. Não afirme como fato o que veio só da documentação.
 - Proibido procurar ou usar dados financeiros reais do dono (existe uma conversa antiga com extratos: não toque).
-- Lançamento vindo do banco passa pela mesma conferência do extrato (grupo sugerido, duplicado, conta fixa reconhecida) e só vira gasto depois de o dono confirmar. Tudo que chega de fora passa pelo validador estrito já existente e por esc() antes de ir para a tela.
+- DIRETRIZ DO DONO (22/12/2026), é o objetivo desta etapa: "o openfinance é extremamente importante aqui, a ideia é dar o máximo de automação no processo de lançamento, com o user agindo mais como um copiloto do que um preenchedor de dados o tempo todo". Projete para isso:
+  - O app busca os lançamentos do banco sozinho (ao abrir e ao voltar para a tela, com limite de frequência), sem o dono pedir.
+  - O que o app reconhece com segurança entra sozinho, já no grupo certo e marcado como "do banco": descrição com grupo lembrado, conta fixa reconhecida (marca a fixa como paga), parcela conhecida, plano da semana ou ida ao mercado que casa em valor e data. Tudo isso com desfazer e com edição a um toque.
+  - Só o que é dúvida vai para uma fila curta de conferência ("3 para conferir"): sem grupo conhecido, possível duplicado de lançamento feito à mão, valor que não casa. Cada resposta do dono ensina o app, para a mesma dúvida não voltar.
+  - Lançamento feito à mão que depois chega pelo banco é casado, não duplicado.
+  - Nunca entra em silêncio: a Semana mostra o que entrou sozinho desde a última visita. Transferência entre contas do próprio dono e estorno não viram gasto.
+  - Tudo que chega de fora passa pelo validador estrito já existente e por esc() antes de ir para a tela.
+  - A lógica de "entra sozinho x vai para a fila" é função pura com testes; na dúvida, fila. Meça no ?demo quantos lançamentos de um mês fictício exigem ação do dono e informe o número no relato.
 - Guarde o mínimo: do banco só data, valor, descrição e um id da transação para não duplicar. Nada de saldo, número de conta, CPF ou dados de terceiros além do que a descrição já traz.
 - Mudança visual vale para 390, 820 e 1280 px, claro e escuro, seguindo o DESIGN.md.
 `
@@ -66,7 +73,7 @@ ${back}
 
 Construa a tela, seguindo o DESIGN.md:
 1. Em "Mês e ajustes", uma seção "Bancos": estado (não configurado, conectado, consentimento vencido, erro), botão para buscar lançamentos e texto curto e honesto dizendo que os dados passam pela Pluggy e pelo servidor do dono. Se a função não estiver configurada, a seção explica o que falta e aponta para OPEN-FINANCE.md, sem erro na tela.
-2. "Buscar do banco" abre a MESMA folha de conferência do extrato, com os lançamentos do banco. Nada vira gasto sem confirmação.
+2. A busca do banco é automática; o que é certo entra sozinho (com desfazer) e só as dúvidas abrem a fila de conferência, que reaproveita a folha do extrato. Há também um "Buscar agora" manual.
 3. No \`?demo\`, simule o banco com dados fictícios para a tela poder ser vista inteira.
 4. Acessibilidade das folhas igual ao resto do app.
 Rode o app no \`?demo\` e capture em shots/open-finance/ os três tamanhos e os dois temas, antes e depois. Sem erro no console. Commit e relato do que foi verificado.`, { label: 'Front-end: tela Bancos', phase: 'Construção', agentType: 'frontend' })

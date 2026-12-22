@@ -7,7 +7,7 @@
          deles, rode "node scripts/csp-hash.cjs --gravar"); a rede só fala com o próprio site e com o projeto Supabase. -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VHndbODNGCwxyHx1iU8raYbI1V8+UOtl7b3pRNtqlk0=' 'sha256-whh3MVyut4LStJ17r+wCEHpueiiGuI4EYpuUSRSAW/c='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' %VITE_SUPABASE_URL%; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F3F2EE" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#3C4047" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1B1F1D" />
     <meta name="description" content="Seu dinheiro, uma semana de cada vez." />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
@@ -36,8 +36,8 @@
         @keyframes sp-breathe { 50% { transform: scale(1.035); } }
         @keyframes sp-show { to { opacity: 1; } }
         @keyframes sp-run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-        @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #splash { background: #3C4047; } }
-        :root[data-theme="dark"] #splash { background: #3C4047; }
+        @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #splash { background: #1B1F1D; } }
+        :root[data-theme="dark"] #splash { background: #1B1F1D; }
         @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #splash .sp-bar { background: rgba(255, 255, 255, 0.12); } }
         :root[data-theme="dark"] #splash .sp-bar { background: rgba(255, 255, 255, 0.12); }
         @media (prefers-reduced-motion: reduce) { #splash .sp-tile img, #splash .sp-bar i { animation: none; } #splash .sp-bar { opacity: 1; animation: none; } }
@@ -59,7 +59,6 @@
       <aside id="side" hidden></aside>
       <main id="main"></main>
       <nav id="nav" aria-label="Áreas do app" hidden></nav>
-      <button id="fab" class="fab" data-a="add" hidden></button>
     </div>
     <div id="sheet" hidden></div>
     <div id="toast" role="status" aria-live="polite" hidden></div>

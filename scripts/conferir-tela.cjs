@@ -105,8 +105,8 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
   /* 4. F8: foco nas folhas */
   for (const n of ['cel', 'pc']) { const p = await ctx(n); await open(p, 'fixas');
     const opener = vis(p, '[data-a="newfixed"]'); await opener.focus(); await p.keyboard.press('Enter'); await p.waitForSelector('#sheet .modal');
-    const d = await p.evaluate(() => { const m = document.querySelector('#sheet .modal'); return { role: m.getAttribute('role'), modal: m.getAttribute('aria-modal'), title: document.getElementById(m.getAttribute('aria-labelledby'))?.textContent, first: document.activeElement.id, inert: document.getElementById('app').inert, toast: document.getElementById('toast').getAttribute('role'), fab: document.getElementById('fab').hidden }; });
-    assert.deepStrictEqual(d, { role: 'dialog', modal: 'true', title: 'Nova fixa', first: 'f-n', inert: true, toast: 'status', fab: true });
+    const d = await p.evaluate(() => { const m = document.querySelector('#sheet .modal'); return { role: m.getAttribute('role'), modal: m.getAttribute('aria-modal'), title: document.getElementById(m.getAttribute('aria-labelledby'))?.textContent, first: document.activeElement.id, inert: document.getElementById('app').inert, toast: document.getElementById('toast').getAttribute('role')}; });
+    assert.deepStrictEqual(d, { role: 'dialog', modal: 'true', title: 'Nova fixa', first: 'f-n', inert: true, toast: 'status' });
     const total = await p.evaluate(() => [...document.querySelectorAll('#sheet button, #sheet input, #sheet select')].filter((e) => e.offsetParent).length); const seen = new Set();
     for (let i = 0; i < total * 2 + 2; i++) { await p.keyboard.press('Tab'); const w = await p.evaluate(() => ({ in: !!document.activeElement.closest('#sheet'), k: document.activeElement.id || document.activeElement.dataset.a + (document.activeElement.dataset.k || '') + document.activeElement.type })); assert(w.in, `Tab saiu da folha (${w.k})`); seen.add(w.k); }
     assert.strictEqual(seen.size, total, 'Tab passou por todos os controles da folha');
@@ -186,7 +186,7 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
 
   /* 7. microtextos da tabela "Passa a ser" (seção 9) presentes no ?demo */
   { const p = await ctx('cel'); const has = async (v, txts, q = 'demo') => { await open(p, v, q); const t = T(await IT(p.locator('body'))); for (const x of txts) assert(t.includes(x), `${v}: falta "${x}"`); };
-    assert(/\+\s*Lançar/.test(await (await open(p, 'semana'), p.locator('#fab').innerText())), 'botão + Lançar');
+    assert(/Lançar/.test(await (await open(p, 'semana'), p.locator('#nav button.add').innerText())), 'botão + Lançar');
     await has('semana', ['Por grupo', 'Livre nesta semana', 'Gasto por dia', 'Demonstração com dados fictícios. Nada é salvo.']);
     await open(p, 'semana'); for (let i = 0; i < 3; i++) await vis(p, '[data-a="wk"][data-n="7"]').click(); { const t = await p.locator('#main').innerText(); assert(t.includes('Nada lançado nesta semana.') && t.includes('Nada reservado nesta semana.')); }
     await has('planos', ['Planejar atividade', 'Definir custo', 'Mercado', '2 idas previstas na lista de compras do Manga. O valor de cada uma é uma estimativa.']);
@@ -243,10 +243,10 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
   /* 9. F2: respiro do "+ Lançar", símbolo no escuro, pílula escura, sinal no prefixo */
   for (const n of ['cel', 'tab']) { const p = await ctx(n);
     for (const v of ['semana', 'planos', 'fixas', 'metas']) { await open(p, v); await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await p.waitForTimeout(150);
-      const r = await p.evaluate(() => { const f = document.getElementById('fab').getBoundingClientRect(); const hit = [...document.querySelectorAll('#main .card, #main .empty, #main .li, #main .gb, #main .btn, #main .inp, #main .banner, #main > p')].filter((el) => { const q = el.getBoundingClientRect(); return q.height > 0 && q.bottom > f.top && q.top < f.bottom && q.right > f.left && q.left < f.right; }).map((el) => el.className + ':' + el.textContent.trim().slice(0, 24));
+      const r = await p.evaluate(() => { const f = document.getElementById('nav').getBoundingClientRect(); const hit = [...document.querySelectorAll('#main .card, #main .empty, #main .li, #main .gb, #main .btn, #main .inp, #main .banner, #main > p')].filter((el) => { const q = el.getBoundingClientRect(); return q.height > 0 && q.bottom > f.top && q.top < f.bottom && q.right > f.left && q.left < f.right; }).map((el) => el.className + ':' + el.textContent.trim().slice(0, 24));
         const last = [...document.querySelectorAll('#main .card, #main .empty, #main > p')].at(-1).getBoundingClientRect(); return { hit, folga: Math.round(f.top - last.bottom), fim: Math.abs(scrollY + innerHeight - document.documentElement.scrollHeight) < 2 }; });
       assert(r.fim, 'rolou até o fim'); assert.deepStrictEqual(r.hit, [], `${n} ${v}: nada fica embaixo do "+ Lançar" no fim da rolagem`); assert(r.folga >= 8, `${n} ${v}: folga de ${r.folga}px`); }
-    await open(p, 'planos'); await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); const sv = await p.evaluate(() => { const s = document.querySelector('[data-f="market"] button').getBoundingClientRect(), f = document.getElementById('fab').getBoundingClientRect(), i = document.getElementById('mk').getBoundingClientRect(); return { acima: s.bottom <= f.top, alt: [Math.round(s.height), Math.round(i.height)], base: Math.abs(s.bottom - i.bottom) < 1 }; });
+    await open(p, 'planos'); await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); const sv = await p.evaluate(() => { const s = document.querySelector('[data-f="market"] button').getBoundingClientRect(), f = document.getElementById('nav').getBoundingClientRect(), i = document.getElementById('mk').getBoundingClientRect(); return { acima: s.bottom <= f.top, alt: [Math.round(s.height), Math.round(i.height)], base: Math.abs(s.bottom - i.bottom) < 1 }; });
     assert.deepStrictEqual(sv, { acima: true, alt: [48, 48], base: true }, `${n}: "Salvar" do Mercado inteiro acima do botão e alinhado ao campo`);
     ok(`F2 (${n}): no fim da rolagem de Semana, Planos, Fixas e Metas nada fica embaixo do "+ Lançar"; o "Salvar" do Mercado fica inteiro acima`); await p.context().close(); }
   { for (const th of ['light', 'dark']) { const p = await ctx('pc', th); await open(p, 'semana');

@@ -508,16 +508,20 @@ const VIEWS = { semana: vSemana, planos: vPlanos, fixas: vFixas, metas: vMetas, 
 // por herança. Só vale o que é do próprio mapa. A mesma regra serve para ACT e FORMS (o nome vem do HTML).
 const isView = (v) => typeof v === 'string' && Object.hasOwn(VIEWS, v);
 const viewOf = (v) => (isView(v) ? v : 'semana');
+let NAV_HTML = '';
 function render() {
   keep(() => {
     const cur = (v) => (S.view === v ? 'aria-current="page"' : '');
     $('#main').innerHTML = (DEMO ? '<div class="banner">Demonstração com dados fictícios. Nada é salvo.</div>' : '') + VIEWS[viewOf(S.view)]();
-    $('#nav').innerHTML = `<div class="in">${DEST.map(([v, l]) => `<button data-a="go" data-v="${v}" ${cur(v)}><span class="pill">${IC[v]}</span>${l}</button>`).join('')}</div>`;
+    const navBtn = ([v, l]) => `<button data-a="go" data-v="${v}" ${cur(v)}><span class="pill">${IC[v]}</span>${l}</button>`;
+    // "Lançar" fica no meio da barra de baixo (não flutua): nenhum valor da lista fica coberto.
+    // A barra só é refeita quando muda: refazer a cada desenho trocava o botão debaixo do dedo e o toque se perdia.
+    const navHtml = `<div class="in">${DEST.slice(0, 2).map(navBtn).join('')}<button class="add" data-a="add"><span class="pill" aria-hidden="true">+</span>Lançar</button>${DEST.slice(2).map(navBtn).join('')}</div>`;
+    if (navHtml !== NAV_HTML) { $('#nav').innerHTML = navHtml; NAV_HTML = navHtml; }
     $('#side').innerHTML = `<div class="brand">${mark(32)}Real</div><button class="btn block" data-a="add"><span aria-hidden="true">+</span> Lançar</button>
       <nav aria-label="Áreas do app">${DEST.map(([v, l]) => `<button class="dest" data-a="go" data-v="${v}" ${cur(v)}>${IC[v]}${l}</button>`).join('')}</nav>
       <div class="foot">${sibs().length ? `<nav class="apps" aria-label="Outros apps">${sibs().map((a) => sibLink(a, 'dest')).join('')}</nav>` : ''}<button class="dest" data-a="go" data-v="mes" ${cur('mes')}>${IC.mes}Mês e ajustes</button><p class="sync" id="sync">${syncText()}</p></div>`;
   });
-  $('#fab').hidden = S.view === 'mes' || !$('#sheet').hidden;
 }
 /**
  * O endereço acompanha a tela (#semana, #planos…) e a tela acompanha o endereço.
@@ -583,7 +587,7 @@ function sheet({ title, body, foot = '', form = '', full = false, focus = '' }) 
   if (!was) { SHDIRTY = false; OPENER = fkey(document.activeElement); if (!HSKIP) pushSheet(); } // com um "voltar" do app ainda a caminho, a entrada é criada quando ele chegar (popstate)
   const tag = form ? 'form' : 'div';
   s.innerHTML = `<div class="modal ${full ? 'full' : ''}" role="dialog" aria-modal="true" aria-labelledby="sh-t"><div class="m-head"><h2 id="sh-t">${title}</h2><button type="button" class="ico" data-a="close" aria-label="Fechar">${IC.x}</button></div><${tag} class="m-form" ${form ? `data-f="${form}" novalidate` : ''}><div class="m-body">${body}</div>${foot ? `<div class="m-foot">${foot}</div>` : ''}</${tag}></div>`;
-  s.hidden = false; $('#app').inert = true; document.body.classList.add('locked'); $('#fab').hidden = true;
+  s.hidden = false; $('#app').inert = true; document.body.classList.add('locked');
   if (k && refocus(k)) return;
   const el = (focus && $(focus)) || $('#sheet .m-body input:not([readonly]), #sheet .m-body select') || $('#sheet .m-foot .btn') || $('#sheet [data-a="close"]');
   el?.focus(); if (focus && el?.select) el.select();
@@ -1067,7 +1071,7 @@ function buildDemo() {
 }
 
 /* ---------- entrada ---------- */
-const shell = (inside) => { document.body.classList.toggle('out', !inside); $('#nav').hidden = !inside; $('#side').hidden = !inside; if (!inside) $('#fab').hidden = true; };
+const shell = (inside) => { document.body.classList.toggle('out', !inside); $('#nav').hidden = !inside; $('#side').hidden = !inside; };
 function showLogin(msg, email = '') {
   shell(false); themeColor();
   $('#main').innerHTML = `<div class="login-wrap"><form class="card login" data-f="login" novalidate><div class="brand">${mark(64)}<h1>Real</h1><p class="small muted">Seu dinheiro, uma semana de cada vez.</p></div>
@@ -1169,7 +1173,7 @@ async function signOut() {
 }
 function start(user) {
   if (started && !DEMO && user !== USER) reset(); // entrou outra conta sem passar pela saída: nada da anterior fica na memória
-  if (started) return; reset(); started = true; USER = user; BYE_AT = 0; shell(true); themeColor(); $('#fab').innerHTML = '<span aria-hidden="true">+</span> Lançar';
+  if (started) return; reset(); started = true; USER = user; BYE_AT = 0; shell(true); themeColor();
   if (DEMO) buildDemo(); else { loadLocal(); tidyCfg(); applyExt(!!S.ext.todos, !!S.ext.shop); warnRejected(); }
   S.view = viewOf(location.hash.slice(1)); if (location.hash.length > 1) syncHash(); render(); window.__hideSplash?.(); // endereço que não é tela (#xyz, #constructor): já abre na Semana, com o endereço acertado
   if (!DEMO) initRemote(user).catch(() => {});
