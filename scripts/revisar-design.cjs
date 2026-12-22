@@ -2,7 +2,9 @@
 // sobreposição em cada captura e monta as folhas de contato. Não muda nada no app e não confere regra de conta.
 //
 // Uso: npm run build && npx vite preview web --port 4877 &   e depois:
-//   node scripts/revisar-design.cjs 4877 [--saida pasta] [--commit hash]
+//   node scripts/revisar-design.cjs 4877 [--saida pasta] [--commit hash] [--so parte-do-nome,outra] [--tam cel,pc]
+// Sai com 1 se alguma cena não montar ou se houver erro no console: sem isso o 0 não provava nada (item 10 do fecho da rodada calmo).
+// O contraste abaixo do limite é listado para o design ler e não muda a saída. Com --so ou --tam a revisão é parcial, e a saída diz.
 // Grava em <saida> (padrão entregas/rodada-5/design/):
 //   revisar-design-<commit>.json   todas as medições, com o hash do commit do build
 //   revisar-design-<commit>.txt    o resumo que se lê: o que ficou abaixo do limite, por cena, tamanho e tema
@@ -19,11 +21,15 @@ const av = process.argv.slice(2); const arg = (k) => { const i = av.indexOf(k); 
 const PORT = av.find((a) => /^\d+$/.test(a)) || 4877;
 const SAIDA = path.resolve(arg('--saida') || path.join(RAIZ, 'entregas', 'rodada-5', 'design'));
 const COMMIT = arg('--commit') || execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: RAIZ }).toString().trim();
+const SO = (arg('--so') || '').split(',').filter(Boolean), TAM = (arg('--tam') || '').split(',').filter(Boolean), PARCIAL = SO.length + TAM.length > 0, entra = (nome) => !SO.length || SO.some((x) => nome.includes(x));
 const SHOTS = path.join(RAIZ, 'shots', 'revisar-design'); fs.mkdirSync(SHOTS, { recursive: true }); fs.mkdirSync(path.join(SAIDA, 'folhas'), { recursive: true });
 const SIZES = { cel: [390, 844], tab: [820, 1180], pc: [1280, 800], c360: [360, 740] };
 const TEMA = { light: 'claro', dark: 'escuro' };
 const HOJE = new Date('2026-12-21T12:00:00'); // o mesmo relógio fixo do conferir-tela.cjs
-const VIEWS = ['semana', 'gastos', 'separado', 'vencem', 'semanas', 'planos', 'fixas', 'metas', 'mes', 'ajustes', 'bancos'];
+// "É o que já entrou?": o gasto do banco entrou sozinho e o plano do mesmo valor chegou depois. Dados inventados.
+const JA = { cfg: { income: [{ id: 'i', name: 'Salário', v: 4340, day: 5 }], ws: 1, market: 0, rules: {}, closes: { '2026-12-14': { to: 'zero', at: '2026-12-21' } } }, fixed: { items: [] }, goals: { items: [] }, plan: { items: [{ id: 'ar-7', src: 'aranda', ref: 7, name: 'Pão da festa', d: '2026-12-24', v: 23.7 }] },
+  of: { ini: '2026-12-01', avi: 1, ate: '2026-12-21T12:00:00.000Z', bus: Date.parse('2026-12-21T12:00:00Z'), cur: {}, fila: [], visto: {}, esp: {}, rend: {}, nao: {}, plc: {} }, 'm-2026-12': { entries: [{ id: 'e1', d: '2026-12-21', v: 23.7, g: 'comida', n: 'PADARIA EXEMPLO', t: 'out', of: '00000000-0000-4000-8000-000000000001', ofa: 1, ofc: 'aaaaaaaaaaa1' }] } };
+const VIEWS = ['semana', 'banco', 'gastos', 'separado', 'vencem', 'semanas', 'planos', 'fixas', 'metas', 'mes', 'ajustes', 'bancos'];
 
 /* ---------- medição dentro da página ---------- */
 const medir = () => {
@@ -99,20 +105,22 @@ const medir = () => {
     const u = [...new Set(ys)]; for (let i = 0; i < u.length; i++) { await p.evaluate((y) => scrollTo(0, y), u[i]); await cap(p, cena, u.length === 1 ? '' : i === 0 ? '1topo' : i === u.length - 1 ? `${i + 1}fim` : `${i + 1}meio`); } };
   const folha = async (p, cena) => { await cap(p, cena); const rola = await p.evaluate(() => { const m = document.querySelector('#sheet .m-body'); if (!m || m.scrollHeight - m.clientHeight < 8) return false; m.scrollTop = m.scrollHeight; return true; }); if (rola) await cap(p, cena, 'fim'); };
 
+  const clica = async (p, ...l) => { for (const x of l) { const el = vis(p, x); if (!(await el.count())) throw new Error(`não achei ${x}`); await el.click(); await p.waitForTimeout(560); } };
+  // [cena, tela, botão que abre a folha, o que abrir antes na tela (no visual calmo, parte dos botões mora numa linha recolhida)]
   const SHEETS = [['lancar', 'semana', '[data-a="add"]'], ['lancamento-editar', 'gastos', '[data-a="editentry"]'], ['custou', 'separado', '[data-a="pdone"]'], ['fechamento', 'semana', '[data-a="closewk"]'],
-    ['planejado-novo', 'planos', '[data-a="newplan"]'], ['planejado-editar', 'planos', '[data-a="editplan"]'], ['custo-tarefa', 'planos', '[data-a="cost"]'],
-    ['fixa-nova', 'fixas', '[data-a="newfixed"]'], ['fixa-editar', 'fixas', '[data-a="editfixed"]'],
-    ['meta-nova', 'metas', '[data-a="newgoal"]'], ['meta-editar', 'metas', '[data-a="editgoal"]'], ['guardar', 'metas', '[data-a="deposit"]'], ['retirar', 'metas', '[data-a="withdraw"]'],
+    ['planejado-novo', 'planos', '[data-a="newplan"]'], ['planejado-editar', 'planos', '[data-a="editplan"]'], ['custo-tarefa', 'planos', '[data-a="cost"]', ['[data-a="todos"]']],
+    ['fixa-nova', 'fixas', '[data-a="newfixed"]'], ['fixa-editar', 'fixas', '[data-a="editfixed"]', ['[data-a="abreconta"]']],
+    ['meta-nova', 'metas', '[data-a="newgoal"]'], ['meta-editar', 'metas', '[data-a="editgoal"]', ['[data-a="abremeta"]']], ['guardar', 'metas', '[data-a="deposit"]'], ['retirar', 'metas', '[data-a="withdraw"]', ['[data-a="abremeta"]']],
     ['renda', 'mes', '[data-a="income"]'], ['grupo-editar', 'ajustes', '[data-a="editgroup"]'], ['lembrados', 'ajustes', '[data-a="rules"]']];
   const CENAS = [
     ...VIEWS.map((v) => [`tela-${v}`, async (p) => { await open(p, v); await fatias(p, `tela-${v}`); }]),
     ['estouro', async (p) => { await open(p, 'semana'); await lancar(p); await p.fill('#e-v', '300'); await p.click('[data-a="enota"]'); await p.fill('#e-n', 'Conserto do carro'); await salvar(p); await fechou(p); await semToast(p); await p.evaluate(() => scrollTo(0, 0)); await cap(p, 'estouro'); }],
     ...VIEWS.map((v) => [`vazio-${v}`, async (p) => { await open(p, v, 'demo=vazio'); await cap(p, `vazio-${v}`); }]),
-    ...SHEETS.map(([n, v, s]) => [`folha-${n}`, async (p) => { await open(p, v); const el = vis(p, s); if (!(await el.count())) throw new Error(`não achei ${s} em ${v}`); if (s === '[data-a="add"]') await p.waitForTimeout(560); await el.click(); await p.waitForSelector('#sheet .modal'); await p.waitForTimeout(250); await folha(p, `folha-${n}`); }]),
+    ...SHEETS.map(([n, v, s, antes = []]) => [`folha-${n}`, async (p) => { await open(p, v); await clica(p, ...antes); const el = vis(p, s); if (!(await el.count())) throw new Error(`não achei ${s} em ${v}`); if (s === '[data-a="add"]') await p.waitForTimeout(560); await el.click(); await p.waitForSelector('#sheet .modal'); await p.waitForTimeout(250); await folha(p, `folha-${n}`); }]),
     ['folha-extrato', async (p) => { await open(p, 'ajustes'); const d = await p.evaluate(() => { const t = new Date(), f = (x) => `${String(x.getDate()).padStart(2, '0')}/${String(x.getMonth() + 1).padStart(2, '0')}/${x.getFullYear()}`; return [f(t), f(new Date(t.getFullYear(), t.getMonth(), 10))]; });
       await p.setInputFiles('#stmt', { name: 'extrato-ficticio.csv', mimeType: 'text/csv', buffer: Buffer.from(`Data;Descrição;Valor\n${d[0]};PADARIA EXEMPLO;-18,50\n${d[0]};POSTO EXEMPLO;-90,00\n${d[1]};ACADEMIA EXEMPLO FIT;-120,00\n31/02/2026;LOJA EXEMPLO;-40,00\n`) }); await p.waitForSelector('#sheet .modal'); await p.waitForTimeout(250); await folha(p, 'folha-extrato'); }],
     ['folha-lancar-erro', async (p) => { await open(p, 'semana'); await lancar(p); await salvar(p); await cap(p, 'folha-lancar-erro'); }],
-    ['folha-lancar-parece-fixa', async (p) => { await open(p, 'fixas'); const nome = await p.evaluate(() => { const li = [...document.querySelectorAll('#main .li')].find((x) => x.querySelector('.check:not(.on)')); return li ? [li.querySelector('.nm').innerText, li.querySelector('.val').innerText.replace(/[^\d,]/g, '')] : null; }); if (!nome) throw new Error('sem fixa em aberto');
+    ['folha-lancar-parece-fixa', async (p) => { await open(p, 'fixas'); const nome = await p.evaluate(() => { const li = [...document.querySelectorAll('#c-falta li')].find((x) => /Luz/.test(x.innerText)); return li ? [li.querySelector('.n').innerText, li.querySelector('.num').innerText.replace(/[^\d,]/g, '')] : null; }); if (!nome) throw new Error('sem fixa em aberto');
       await open(p, 'semana'); await lancar(p); await p.fill('#e-v', nome[1]); await p.click('[data-a="enota"]'); await p.fill('#e-n', nome[0]); await salvar(p); if (!(await p.locator('#sheet .banner.warn').count())) throw new Error('o aviso "Parece ser a fixa" não apareceu'); await folha(p, 'folha-lancar-parece-fixa'); }],
     ['folha-apagar-pergunta', async (p) => { await open(p, 'gastos'); await vis(p, '[data-a="editentry"]').click(); await p.waitForSelector('#sheet .modal'); await p.click('[data-a="askdel"]'); await p.waitForTimeout(200); await p.evaluate(() => { const m = document.querySelector('#sheet .m-body'); if (m) m.scrollTop = m.scrollHeight; }); await cap(p, 'folha-apagar-pergunta'); }],
     ['folha-restaurar-erro', async (p) => { await open(p, 'ajustes'); await p.setInputFiles('#bkp', { name: 'copia.json', mimeType: 'application/json', buffer: Buffer.from('{"isto":"não é uma cópia"}') }); await p.waitForSelector('#sheet .modal'); await p.waitForTimeout(200); await cap(p, 'folha-restaurar-erro'); }],
@@ -120,18 +128,25 @@ const medir = () => {
     ['mensagem-sucesso', async (p) => { await open(p, 'semana'); await lancar(p); await p.fill('#e-v', '12'); await salvar(p); await fechou(p); await p.evaluate(() => scrollTo(0, 0)); await cap(p, 'mensagem-sucesso'); }],
     ['mensagem-desfazer', async (p) => { await open(p, 'gastos'); await vis(p, '[data-a="editentry"]').click(); await p.waitForSelector('#sheet .modal'); await p.click('[data-a="askdel"]'); await p.click('[data-a="delentry"]'); await fechou(p); await p.evaluate(() => scrollTo(0, 0)); await cap(p, 'mensagem-desfazer', 'topo'); await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await cap(p, 'mensagem-desfazer', 'fim'); }],
     ['mensagem-longa', async (p) => { await open(p, 'ajustes'); const [dl] = await Promise.all([p.waitForEvent('download'), vis(p, '[data-a="export"]').click()]); await dl.path(); await p.evaluate(() => scrollTo(0, 0)); await cap(p, 'mensagem-longa'); }],
-    ['planos-erro-no-campo', async (p) => { await open(p, 'planos'); await p.fill('#mk', 'abc'); await p.click('[data-f="market"] button[type=submit]'); await p.waitForTimeout(150); await p.evaluate(() => document.getElementById('mk').scrollIntoView({ block: 'center' })); await cap(p, 'planos-erro-no-campo'); }],
+    ['planos-erro-no-campo', async (p) => { await open(p, 'planos'); await clica(p, '[data-a="mercado"]'); await p.fill('#mk', 'abc'); await p.click('[data-f="market"] button[type=submit]'); await p.waitForTimeout(150); await p.evaluate(() => document.getElementById('mk').scrollIntoView({ block: 'center' })); await cap(p, 'planos-erro-no-campo'); }],
     ['fixas-outro-mes', async (p) => { await open(p, 'fixas'); for (let i = 0; i < 8; i++) await vis(p, '[data-a="fm"][data-n="1"]').click(); await p.waitForTimeout(200); await cap(p, 'fixas-outro-mes'); const l = vis(p, '[data-a="allfixed"]'); if (await l.count()) { await l.click(); await p.waitForSelector('#sheet .modal'); await p.waitForTimeout(200); await folha(p, 'folha-fixas-todas'); } }],
     // Fora da demonstração não existe a faixa "Demonstração com dados fictícios": o topo da tela sobe 56 px e a mensagem rápida cai sobre o
     // cabeçalho. Aqui a faixa é tirada da página (só da página aberta no roteiro) para medir o que a mensagem cobre na conta de verdade.
-    ...[['semana', 'curta'], ['fixas', 'curta'], ['mes', 'longa']].map(([v, tipo]) => [`mensagem-sem-faixa-${v}`, async (p) => { await open(p, v); await p.evaluate(() => document.querySelector('#main > .banner')?.remove());
+    ...[['semana', 'curta'], ['fixas', 'curta'], ['ajustes', 'longa']].map(([v, tipo]) => [`mensagem-sem-faixa-${v}`, async (p) => { await open(p, v); await p.evaluate(() => document.querySelector('#main > .banner')?.remove());
       if (tipo === 'longa') { const [dl] = await Promise.all([p.waitForEvent('download'), vis(p, '[data-a="export"]').click()]); await dl.path(); await p.evaluate(() => document.querySelector('#main > .banner')?.remove()); }
       else { await p.evaluate(() => { const t = document.getElementById('toast'); t.hidden = false; t.className = ''; t.innerHTML = '<span>Lançamento apagado.</span><button type="button">Desfazer</button>'; }); }
       await p.evaluate(() => scrollTo(0, 0)); await cap(p, `mensagem-sem-faixa-${v}`); await semToast(p); }]),
     ['foco-no-cartao-verde', async (p) => { await open(p, 'semana', 'demo=vazio'); for (let i = 0; i < 30; i++) { await p.keyboard.press('Tab'); if (await p.evaluate(() => !!document.activeElement?.closest('.hero'))) break; } await cap(p, 'foco-no-cartao-verde'); }],
-    ['metas-alcancada-e-pausada', async (p) => { await open(p, 'metas'); await vis(p, '[data-a="editgoal"]').click(); await p.waitForSelector('#sheet .modal'); const t = await p.inputValue('#g-t'); await p.fill('#g-s', t); await salvar(p); await fechou(p);
-      const eds = p.locator('[data-a="editgoal"]:visible'); if ((await eds.count()) > 1) { await eds.nth(1).click(); await p.waitForSelector('#sheet .modal'); await p.click('[data-a="goaloff"]'); await fechou(p); } await semToast(p); await fatias(p, 'metas-alcancada-e-pausada'); }],
+    ['metas-alcancada-e-pausada', async (p) => { await open(p, 'metas'); await clica(p, '[data-a="abremeta"]', '[data-a="editgoal"]'); await p.waitForSelector('#sheet .modal'); const t = await p.inputValue('#g-t'); await p.fill('#g-s', t); await salvar(p); await fechou(p);
+      await p.waitForTimeout(560); const eds = p.locator('[data-a="abremeta"]:visible'); if ((await eds.count()) < 2) throw new Error('a demonstração precisa de duas metas'); await eds.nth(1).click(); await clica(p, '[data-a="editgoal"]', '[data-a="goaloff"]'); if (await p.locator('#sheet .modal').count()) { await salvar(p); await fechou(p); } await semToast(p); await fatias(p, 'metas-alcancada-e-pausada'); }],
     ['fixas-com-paga', async (p) => { await open(p, 'fixas'); await p.locator('#main .check:not(.on):visible').first().click(); await p.waitForTimeout(200); await semToast(p); await p.evaluate(() => scrollTo(0, 0)); await cap(p, 'fixas-com-paga'); }],
+    // ---- telas do visual calmo e do banco ----
+    ['ajeitar', async (p) => { await open(p, 'semana'); await lancar(p); await p.fill('#e-v', '300'); await salvar(p); await fechou(p); await semToast(p); await clica(p, '[data-a="ajeita"]'); await fatias(p, 'ajeitar'); }],
+    ['banco-ligado-semana', async (p) => { await open(p, 'semana', 'demo&banco=ligado'); await fatias(p, 'banco-ligado-semana'); }],
+    ['banco-ligado-lista', async (p) => { await open(p, 'banco', 'demo&banco=ligado'); await clica(p, '#l-falta [data-a="ofabre"]'); await fatias(p, 'banco-ligado-lista'); }],
+    ['banco-ligado-ligacoes', async (p) => { await open(p, 'bancos', 'demo&banco=ligado'); await fatias(p, 'banco-ligado-ligacoes'); }],
+    ['folha-banco-sabe', async (p) => { await open(p, 'bancos', 'demo&banco=ligado'); await clica(p, '[data-a="ofsabe"]'); await folha(p, 'folha-banco-sabe'); }],
+    ...['semana', 'planos', 'separado', 'banco'].map((v) => [`ja-entrou-${v}`, async (p) => { await open(p, v === 'banco' ? 'semana' : v); await p.evaluate((d) => window.__realDemo.cru(d), JA); await p.waitForTimeout(200); if (v === 'banco') await clica(p, '#pd-banco'); if (!(await p.locator('[data-a="ofja"], .pn [data-a="ofr"]').count())) throw new Error('a pergunta "É o que já entrou?" não apareceu'); await fatias(p, `ja-entrou-${v}`); }]),
     ['mes-tema-forcado', async (p) => { await open(p, 'ajustes'); const outro = th === 'light' ? 'dark' : 'light'; await p.locator(`[data-a="theme"][data-t="${outro}"]`).scrollIntoViewIfNeeded(); await p.click(`[data-a="theme"][data-t="${outro}"]`); await p.waitForTimeout(200); await cap(p, 'mes-tema-forcado'); await p.click('[data-a="theme"][data-t="auto"]'); }],
   ];
   const ENTRADA = [
@@ -146,13 +161,13 @@ const medir = () => {
     const st = getComputedStyle(document.documentElement), v = (n) => rgba(st.getPropertyValue(n).trim()); const ac = v('--accent-strong'), out = [];
     for (const n of ['--bg', '--surface', '--surface-2', '--hero', '--danger-soft', '--info-soft', '--warn-soft', '--text']) out.push({ sobre: n, ct: Math.round(ratio(ac, v(n)) * 100) / 100 }); return out; });
 
-  for (size of Object.keys(SIZES)) for (th of ['light', 'dark']) {
+  for (size of Object.keys(SIZES).filter((x) => !TAM.length || TAM.includes(x))) for (th of ['light', 'dark']) {
     const lista = size === 'c360' ? CENAS.filter(([n]) => n.startsWith('tela-') || n === 'estouro' || n === 'folha-lancar') : CENAS;
     const p = await novo(size, th);
-    for (const [nome, fn] of lista) { try { await fn(p); } catch (e) { falhas.push(`${size} ${TEMA[th]} ${nome}: ${e.message.split('\n')[0]}`); } await p.keyboard.press('Escape').catch(() => {}); }
+    for (const [nome, fn] of lista.filter(([n]) => entra(n))) { try { await fn(p); } catch (e) { falhas.push(`${size} ${TEMA[th]} ${nome}: ${e.message.split('\n')[0]}`); } await p.keyboard.press('Escape').catch(() => {}); }
     if (size === 'cel') { await open(p, 'semana'); med.push({ size, tema: TEMA[th], cena: 'foco (contorno --accent-strong sobre cada fundo)', foco: await foco(p), textos: [], contornos: [], fixos: [], fim: {} }); }
     await p.context().close();
-    if (size !== 'c360') for (const [nome, fn] of ENTRADA) { const q = await novo(size, th, false); try { await q.goto(`http://localhost:${PORT}/`); await q.waitForSelector('#lg-e', { timeout: 8000 }); await q.waitForTimeout(300); await fn(q); } catch (e) { falhas.push(`${size} ${TEMA[th]} ${nome}: ${e.message.split('\n')[0]}`); } await q.context().close(); }
+    if (size !== 'c360') for (const [nome, fn] of ENTRADA.filter(([n]) => entra(n))) { const q = await novo(size, th, false); try { await q.goto(`http://localhost:${PORT}/`); await q.waitForSelector('#lg-e', { timeout: 8000 }); await q.waitForTimeout(300); await fn(q); } catch (e) { falhas.push(`${size} ${TEMA[th]} ${nome}: ${e.message.split('\n')[0]}`); } await q.context().close(); }
     console.log(`${size} ${TEMA[th]}: ${caps.filter((c) => c.size === size && c.tema === TEMA[th]).length} capturas`);
   }
 
@@ -195,4 +210,5 @@ const medir = () => {
   fs.writeFileSync(path.join(SAIDA, `revisar-design-${COMMIT}.txt`), L.join('\n') + '\n');
   fs.writeFileSync(path.join(SAIDA, `revisar-design-${COMMIT}.json`), JSON.stringify({ roteiro: 'scripts/revisar-design.cjs', commit: COMMIT, quando: new Date().toISOString(), relogio_do_navegador: HOJE.toISOString(), tamanhos: SIZES, capturas: caps.length, folhas, falhas, erros_no_console: [...new Set(errs)], medicoes: med }));
   console.log(L.join('\n')); console.log(`\n${caps.length} capturas, ${folhas.length} folhas de contato em ${path.relative(RAIZ, SAIDA)}/folhas/`);
+  const ruim = falhas.length + new Set(errs).size + (caps.length ? 0 : 1); console.log(ruim ? `FALHOU: ${falhas.length} cena(s) sem montar, ${new Set(errs).size} erro(s) no console, ${caps.length} capturas` : `PASSOU: todas as cenas ${PARCIAL ? 'PEDIDAS (revisão parcial) ' : ''}montaram, sem erro no console`); process.exit(ruim ? 1 : 0);
 })().catch((e) => { console.error('FALHOU:', e); process.exit(1); });
