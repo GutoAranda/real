@@ -18,7 +18,7 @@
 // pura, o cenário da demonstração com os mesmos números que a tela mostra). Este roteiro confere a TELA: que o valor
 // mostrado muda do tanto que a pessoa lançou, que o texto e o foco estão certos, que nada vaza nem quebra.
 const { chromium } = require('playwright');
-const assert = require('assert'); const fs = require('fs'); const path = require('path'); const { spawn, execSync } = require('child_process');
+const assert = require('assert'); const fs = require('fs'); const path = require('path'); const { spawn, execFileSync } = require('child_process');
 const RAIZ = path.join(__dirname, '..'), shots = path.join(RAIZ, 'shots');
 
 /* ---------- linha de comando ---------- */
@@ -821,7 +821,7 @@ function rodaFilho(pp) {
 }
 const curta = (m) => { const t = m.replace(/\s+/g, ' ').trim(); return t.length > 320 ? `${t.slice(0, 320)}…` : t; }; // a mensagem inteira vai para o arquivo de resultado
 const mostra = (r, linhas) => { for (const l of linhas || []) console.log(l); console.log(r.ok ? `PASSOU  passo ${r.n} (${r.nome}): ${r.conferencias} conferência(s) em ${r.s} s` : `FALHOU  passo ${r.n} (${r.nome}) em ${r.s} s: ${curta(r.erro)}${r.onde ? ` [${r.onde}]` : ''}`); };
-const git = (c) => { try { return execSync(`git ${c}`, { cwd: RAIZ, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch (e) { return ''; } };
+const git = (c) => { try { return execFileSync('git', c.split(' '), { cwd: RAIZ, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch (e) { return ''; } };
 
 (async () => {
   if (A.lista) { for (const p of PASSOS) console.log(`${String(p.n).padStart(2)}  ${p.nome}${p.n === 0 ? '  (só com --fumaca)' : ''}`); return; }

@@ -59,7 +59,7 @@ vizinho, só o que está nas tabelas abaixo. Mudou o código de um lado, muda es
 [INTEGRACAO.md](INTEGRACAO.md) no mesmo commit. O INTEGRACAO.md traz o detalhe: a função de cada linha, o que fica no
 aparelho e o que ainda não foi conferido na conta de verdade.
 
-**O que roda hoje** (código do Real, branch `manga-valor-pago`):
+**O que roda hoje** (código do Real, branch `inicio`):
 
 | Quem | Tabela do vizinho | Lê | Escreve |
 |---|---|---|---|
@@ -90,7 +90,7 @@ para `false` e não escreve em `user_id`, `id` nem `created_at`. São três os m
 - Do Manga, o Real guarda só `when`, `done` e `spent`. Nome do item, quantidade e categoria não ficam na memória
   nem no aparelho.
 
-**O combinado para os vizinhos** (ainda não existe no código deles; é a proposta do lado do Real):
+**O combinado com os vizinhos** (já existe no branch `integracao-real` do Aranda e do Manga; ainda não no `main` deles):
 
 | Quem | O quê | Onde |
 |---|---|---|
@@ -174,6 +174,8 @@ node scripts/sync-dois-aparelhos.cjs 4517      # dois aparelhos contra um servid
 node scripts/troca-de-conta.cjs 4517           # duas contas no mesmo navegador: nada de uma vai para a outra
 node scripts/conferir-compra-parcelada.cjs 4517 # compra parcelada: os dois lados andam juntos
 node scripts/abre-sem-rede.cjs 4517            # abre uma vez, corta a rede e recarrega
+node scripts/tres-apps.cjs                     # os TRÊS apps juntos em /real/, /treinos/ e /manga/ (monta e serve sozinho; ver INTEGRACAO.md, seção 6)
+                                               # roda em todo fecho de rodada e é condição para publicar
 node scripts/capturar.cjs 4517 depois          # capturas das 5 telas, das folhas e da entrada, 3 tamanhos e 2 temas, em shots/
 node scripts/csp-hash.cjs --gravar             # regrava os hashes da política de conteúdo (depois de mexer num script em linha do index.html)
 ```

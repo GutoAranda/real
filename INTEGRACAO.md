@@ -9,8 +9,9 @@ mudam juntos.
 Regra geral: cada app é dono dos próprios dados. Tocar no dado do vizinho só pelo que está escrito aqui. Mudou o
 código de um lado? Muda este arquivo no mesmo commit.
 
-Escrito em 21/12/2026, sobre o branch `inicio` do Real, o `main` do Aranda (`9d3ca8d`) e o `claude/manga-inicial`
-do Manga (`e4b5c66`). Nos caminhos abaixo, `web/src/...` sem outro nome é do Real.
+Escrito em 21/12/2026 e acertado em 22/12/2026 (rodada 5, ordem R5-02), sobre o branch `inicio` do Real e o branch
+`integracao-real` do Aranda (`39dd5e5`) e do Manga (`832caa2`). O que está escrito sobre os vizinhos vale para esses
+commits; nada disso está no `main` deles ainda. Nos caminhos abaixo, `web/src/...` sem outro nome é do Real.
 
 ## Decisão do dono: os três apps ficam no mesmo endereço
 
@@ -20,15 +21,36 @@ Confirmado pelo dono em 21/12/2026: Real, Aranda e Manga serão publicados no me
   `/manga/` (Manga) e `/real/` (Real). Continuam sendo três apps separados. Nenhum pode ficar na raiz do endereço: o
   guardião de arquivos (service worker) de um app vale para a pasta dele e tudo o que está abaixo; na raiz, ele
   atenderia também as páginas dos outros dois.
-- **Pré-requisitos para publicar os três juntos** (achados A1 e A2 da segurança; são mudanças no Aranda e no Manga, não
-  no Real). Enquanto não forem feitas, os três não devem ir para o mesmo endereço:
-  - **A1.** O guardião de arquivos do Aranda e o do Manga (`web/public/sw.js` de cada um), ao ativar, apagam todo cache
-    que não é o deles. Cache Storage é um só por endereço: abrir o Aranda apagaria o que o Real e o Manga guardam para
-    funcionar sem rede, e vice-versa. Cada um precisa apagar só os caches com o próprio prefixo, como o Real faz com `real-`.
-  - **A2.** A cópia do Manga no aparelho (`manga:v1`, com peso e alimentação) não guarda de que conta é e não é limpa
-    quando a sessão acaba por outro caminho que não o botão Sair do Manga. Com a sessão dividida entre os três, quem
-    entrar depois no mesmo navegador veria dados de saúde de outra conta. O Manga precisa gravar o id da conta na
-    cópia, descartar cópia de outra conta e limpar em saída vinda de fora, como o Real faz (seção 3).
+- **Condições para publicar os três juntos.** As quatro precisam valer ao mesmo tempo; a 1 e a 2 são da segurança (Léo):
+  1. **Nenhum outro site no mesmo endereço.** No navegador, "o mesmo endereço" é o domínio inteiro, não a pasta: qualquer
+     página servida ali lê a sessão e as cópias dos três apps (`localStorage`, IndexedDB, Cache Storage) e pode registrar
+     um guardião de arquivos por cima das pastas deles. No GitHub Pages, **todos os repositórios da mesma conta com Pages
+     ligado saem no mesmo domínio** (`conta.github.io/repositório/`): cada um deles conta como "outro site". Enquanto
+     os três estiverem nesse domínio, nenhum outro repositório da conta pode ter Pages ligado, e nada pode ficar na
+     raiz. Se o dono quiser publicar outra coisa, o caminho é um domínio só para os três. **Quem confere: o dono**, na
+     lista de repositórios com Pages; nenhum roteiro enxerga isso (o roteiro só prova que o conjunto montado não tem
+     nada na raiz).
+  2. **Nenhum código de terceiros nos três apps.** Nenhum script, folha de estilo ou fonte vem de outro endereço na
+     hora do uso: sem CDN, sem medição de audiência, sem botão ou moldura de outro serviço. Código que roda em um app
+     alcança os dados dos três. O que vem de pacotes (`package.json` de cada app) entra **dentro do build**, é servido
+     da pasta do próprio app e tem a versão travada no `package-lock.json`: Real e Manga, `@supabase/supabase-js` e as
+     fontes `@fontsource-variable`; Aranda, os mesmos mais `react` e `react-dom`; Manga, também `@zxing/library`
+     (leitor de código de barras). Pacote novo, ou qualquer coisa carregada de fora, passa pela segurança antes.
+     Rede para fora só existe uma, e é dado, não código: o Manga consulta `https://world.openfoodfacts.org` quando a
+     pessoa lê um código de barras, e a resposta é tratada como texto. **Quem confere:** a política de conteúdo de
+     cada app (`script-src 'self'` mais os hashes dos scripts da própria página) e o roteiro do conjunto, conferência
+     `politica`. Esta é a leitura do Rafa da condição; o texto original do Léo não está em arquivo e ele precisa
+     confirmar.
+  3. **O roteiro do conjunto passa** (`node scripts/tres-apps.cjs`, seção 6), rodado sobre os commits que vão ser
+     publicados, com os três repositórios sem alteração fora de commit.
+  4. **Cada app na pasta combinada**, com o build feito a partir do `web/.env` que tem as pastas dos outros dois.
+
+  Os dois pré-requisitos antigos da segurança já estão feitos no branch `integracao-real` dos vizinhos, e o roteiro
+  do conjunto confere os dois a cada rodada:
+  - **A1, feito** (Aranda `bd97b1a`, Manga `72db7d8`). O guardião de arquivos de cada app, ao ativar, apaga só os
+    caches com o próprio prefixo (`aranda-`, `manga-`, `real-`). Conferência `caches`.
+  - **A2, feito** (Manga `72db7d8` e `fab9523`). A cópia do Manga no aparelho leva o id da conta, cópia de outra conta
+    é descartada e, em saída vinda de fora, fica só o que falta enviar (seção 3). Conferência `copia`.
 
 - Os três compartilham o armazenamento do navegador e a sessão: sair de um encerra a sessão dos outros dois.
 - **Cada app limpa só o que é dele.** O Real mexe apenas em `localStorage["real:v1"]` e nos caches `real-*`. Ele
@@ -81,10 +103,11 @@ O Real **nunca** apaga tarefa, nunca muda texto ou data de tarefa existente e n�
 
 O Real **não escreve nada** no Manga.
 
-## 2. O que Aranda e Manga vão ler do Real (`real_docs`)
+## 2. O que Aranda e Manga leem do Real (`real_docs`)
 
-Ainda **não existe** no código dos vizinhos: é o combinado para as ordens deles. Eu não recebi o texto dessas ordens;
-o que está aqui é a proposta do lado do Real, para quem for mexer lá conferir antes.
+Existe no branch `integracao-real` dos dois vizinhos (Aranda `faacde6`, em `web/src/real.js` e `web/src/data/real.js`;
+Manga `72db7d8`, em `web/src/docs.js`, `realTrips` e `reservedFor`), ainda não no `main` deles. A tabela abaixo é o
+contrato do lado do Real: o que cada documento garante a quem lê.
 
 Tabela `real_docs` (`user_id`, `id`, `data` jsonb, `updated_at`), criada por `supabase/2026-12-21-real.sql`, com
 acesso por linha só para o dono. Como a conta é a mesma, Aranda e Manga já conseguem ler sem SQL novo.
@@ -119,9 +142,11 @@ Sem SQL novo nesta rodada: nada aqui precisa de tabela, coluna ou regra de acess
 | Real | Cache Storage `real-vN` | arquivos do site (página, JS, CSS, fontes, ícones); nenhum dado | fica | `web/public/sw.js` |
 | Real | `localStorage["sb-…-auth-token"]` | sessão do Supabase | removida pela biblioteca ao sair | `web/src/app.js`, `signOut` |
 | Real | modo `?demo` | nada: não lê nem grava dados no aparelho | não se aplica | `web/src/app.js`, `cacheLocal` (primeira linha) e `start` |
-| Aranda | IndexedDB `treinos` (chaves com o id da conta na frente) | réplica de todas as tabelas e a fila de envio | o botão Sair apaga (avisa se há algo não enviado). Saída por outro caminho não apaga, mas a réplica é separada por conta | Aranda `web/src/data/local-db.js`, `wipe`; `web/src/api.js`, `wipeLocal`; `web/src/App.jsx`, `logout` |
+| Aranda | IndexedDB `treinos` (chaves com o id da conta na frente), com sessão | réplica de todas as tabelas, a fila de envio e as marcas de controle | o botão Sair apaga (avisa se há algo não enviado). Sessão encerrada por fora **sem** fila: a réplica é apagada. **Com** fila: ver a linha seguinte | Aranda `web/src/data/local-db.js`, `wipe` e `dropIdleCopies`; `web/src/api.js`, `wipeLocal` e `dropOtherCopies`; `web/src/App.jsx`, `logout` |
+| Aranda | IndexedDB `treinos`, sem sessão (à espera) | **só a fila de envio**, sob o id da conta, e a data em que a espera começou. As tabelas (treinos, humor, sono, medicações, medidas, tarefas) saem do aparelho | fica por até **30 dias** (`COPY_WAIT_DAYS`, marcado no código como suposição à espera do dono); a tela de entrada avisa, sem mostrar dado, e deixa descartar. Fotos de progresso não são tocadas | Aranda `web/src/data/local-db.js`, `dropIdleCopies`; `web/src/pages/Login.jsx` (commit `d624aca`) |
 | Aranda | `treinos.theme`, `treinos.unit`, `treinos.rest`, `treinos.lembretes` | preferências, descanso em andamento, lembretes já tocados | ficam | Aranda `web/src/util.js`, `web/src/pages/Workout.jsx`, `web/src/components/PlanReminders.jsx` |
-| Manga | `localStorage["manga:v1"]` | perfil, dias, pesos, cozinha e lista de compras | o botão Sair apaga. **Saída por outro caminho não apaga, e a cópia não diz de que conta é** | Manga `web/src/app.js`, `cacheLocal`, `loadLocal`, ação `logout` |
+| Manga | `localStorage["manga:v1"]`, com sessão | perfil, dias, pesos, cozinha e lista de compras, o **id da conta** dona da cópia (`uid`) e a lista do que falta enviar (`pend`) | o botão Sair apaga. Outra conta entrando: a cópia é descartada sem ser lida. Sessão encerrada por fora **sem** nada por enviar: apagada. **Com** algo por enviar: ver a linha seguinte | Manga `web/src/app.js`, `cacheLocal`, `loadLocal`, `leave`, `dropIdleCopy`; `web/src/docs.js`, `readCopy` |
+| Manga | `localStorage["manga:v1"]`, sem sessão (à espera) | **só os documentos que faltam enviar**, com `uid`, `pend`, a marca `wait` e a data (`at`). Perfil, peso e alimentação que a conta já tem saem do aparelho | fica por até **30 dias** (`COPY_WAIT_DAYS`, também marcado como suposição à espera do dono); a tela de entrada avisa, sem mostrar dado, e deixa descartar | Manga `web/src/docs.js`, `waitingCopy`; `web/src/app.js`, `dropIdleCopy` e `waitNote` (commit `fab9523`) |
 | Manga | `localStorage["manga.theme"]` | tema | fica | Manga `web/index.html` |
 
 A cópia do Real (`real:v1`) leva dois campos de controle: `uid` (id da conta dona) e `pend` (ids dos documentos com
@@ -166,8 +191,12 @@ Nada disto foi alterado nesta rodada. São decisões para o CEO.
    ocorrência só.
 4. **Aranda trabalha com réplica no aparelho.** Tarefa criada pelo Real só aparece no Aranda quando ele sincroniza.
    E tarefa criada no Aranda sem rede só chega ao Real quando o Aranda enviar.
-5. **Manga não limpa a cópia em saída que não seja pelo botão**, e a cópia não guarda de que conta é: é a mesma
-   falha que o Real tinha (ordens M1 e M2 da segurança). Vale a mesma correção lá.
+5. **Cópia do Manga em saída que não seja pelo botão: resolvido** no branch `integracao-real` (`72db7d8` e `fab9523`):
+   a cópia diz de que conta é e, sem sessão, fica só o que falta enviar, por prazo limitado (seção 3). O Aranda ganhou
+   a mesma regra para a réplica (`d624aca`). Diferenças que ficaram, conhecidas: o enxugamento só acontece quando o
+   próprio app roda (quem sai pelo Real e nunca mais abre o Manga deixa a cópia inteira lá até abrir); o Manga não
+   avisa as outras abas dele quando uma sai pelo botão (o Real avisa); e o prazo de 30 dias dos dois vizinhos é
+   suposição à espera do dono.
 6. **Regras apagadas e mapas.** Na mescla entre aparelhos, mapas são unidos. Em `cfg.closes`, apagar é gravar `null`
    na chave. Em `cfg.rules` e `cfg.fixAlias` (rodada 3), esquecer **tira a chave** e grava uma marca sem texto (não é segredo: é um resumo de 32 bits, e quem tem acesso à conta
    consegue testar descrições prováveis contra ele):
@@ -177,6 +206,15 @@ Nada disto foi alterado nesta rodada. São decisões para o CEO.
    sincronizar pode devolver uma regra esquecida. Ensinar de novo a mesma descrição cancela a marca (`setRule`); se
    outro aparelho mexer nas regras por último sem ter visto isso, vale a marca dele. Quem lê `real_docs` deve ignorar
    as chaves que começam com `#`.
+7. **O Aranda lê as próprias tabelas sem pôr o id da conta na consulta** (`web/src/data/local-db.js`, `pull`:
+   `select('*')` em `todos` e nas demais, sem `user_id`). Quem separa as contas ali é só a regra de acesso do banco. O
+   Real e o Manga põem o id da conta em toda consulta, como segunda trava. Decisão da Claudia (rodada 4): não mexer
+   agora; depende de alguém conferir, na conta de verdade, que as regras de acesso das tabelas do Aranda estão ativas
+   (seção 5).
+8. **Endereço estranho e manifesto na barra de endereço: resolvidos nos três.** `#constructor`, `#__proto__`,
+   `#toString` ou um nome que não é tela caem na tela inicial (Real `inicio`, rodada 4; Manga `87af1b1`; o Aranda já
+   caía em Hoje nesses quatro, e o `39dd5e5` acertou o `%` solto na biblioteca de exercícios). Abrir `manifest.webmanifest` ou um ícone pela barra de endereço não troca mais a página guardada
+   para uso sem rede (Real, rodada 4; Manga `832caa2`; Aranda `8b4ecd2`).
 
 ## 5. O que não foi verificado na conta real
 
@@ -191,4 +229,41 @@ Não há acesso à conta nem ao banco. Tudo abaixo foi conferido só com dados f
 - O evento de saída do Supabase de verdade (sessão vencida, saída em outro aparelho) disparando a limpeza.
 - Abrir sem rede no endereço publicado (GitHub Pages, em subpasta) e depois de instalar no celular.
 - Nenhum extrato de banco de verdade foi usado: só arquivos fictícios.
-- R1 a R4 não existem no Aranda nem no Manga: são o combinado, não o que roda.
+- R1 a R4: no branch `integracao-real` o Aranda mostra o custo planejado (R1 e R2) e o Manga, a reserva da ida e o
+  valor pago (R3 e R4); conferidos pelos roteiros de cada vizinho, com banco de mentira. Na conta de verdade, não.
+- O conjunto dos três no endereço publicado: o roteiro da seção 6 usa um servidor local e um banco de mentira. A
+  sessão dividida de verdade, as regras de acesso das tabelas dos três e a lista de sites do domínio (condição 1 do
+  começo deste arquivo) ninguém da equipe viu.
+
+## 6. Roteiro do conjunto (`scripts/tres-apps.cjs`)
+
+Dono: Rafa (dono do contrato entre os apps), a menos que a Claudia nomeie outra pessoa na rodada. **Roda em todo fecho
+de rodada e é condição para publicar** (condição 3 do começo deste arquivo).
+
+```bash
+node scripts/tres-apps.cjs             # monta os três, serve e confere tudo (cerca de 1 min e meio)
+node scripts/tres-apps.cjs --lista     # as conferências
+node scripts/tres-apps.cjs --so copia  # uma só
+node scripts/tres-apps.cjs --servir 4900   # só monta e serve, para abrir no navegador
+```
+
+Ele monta cada app com o `vite build` do próprio repositório, numa pasta temporária (não escreve nada nos repositórios
+dos vizinhos; `ARANDA_DIR` e `MANGA_DIR` dizem onde eles estão), com um **projeto de banco fictício**, e serve os três
+num servidor próprio que só tem `/real/`, `/treinos/` e `/manga/`. O resultado fica em
+`entregas/rodada-5/tres-apps-<commit do Real>.json`, com o commit e o estado dos três repositórios: é por esse arquivo
+que QA e segurança sabem que olharam o mesmo build.
+
+| Conferência | O que prova | O que não prova |
+|---|---|---|
+| `atalhos` | uma entrada só, no Real, e ida e volta pelos atalhos nas seis direções, no celular (390 px) e no PC (1280 px), com a sessão de pé; o voltar do navegador também | tablet e tema escuro (a posição dos atalhos é a mesma do celular); sessão do Supabase de verdade |
+| `caches` | cada cache tem o prefixo do dono e só arquivos da pasta dele; três guardiões, cada um valendo para a própria pasta; ativar um não apaga cache de outro nem de quem não é dos três; nada na raiz | o que acontece com um quarto site no mesmo domínio (condição 1) |
+| `enderecos` | `#constructor`, `#__proto__`, `#toString` e `#nada` em cada app, abrindo direto e trocando com o app aberto: tela inicial, sem erro de página nem de console, sem código na tela | outros nomes; endereço estranho na tela de entrada (cada vizinho tem roteiro próprio) |
+| `manifesto` | depois de abrir `manifest.webmanifest` e `icon.svg` na barra de endereço, sem rede o app abre a tela dele | instalado no celular |
+| `copia` | sessão encerrada por outro app (Sair no Real, para o Manga e o Aranda; Sair no Manga, para o Real) com alteração por enviar: no aparelho fica a alteração pendente, com o id da conta, e some o que a conta já tem (renda, peso, remédio); a tela de entrada não mostra dado | a data e o prazo de 30 dias; o aviso da tela de entrada; cópia quando o app dono não é aberto depois da saída. Esses estão nos roteiros `troca-de-conta.cjs` de cada app |
+| `politica` | nenhuma violação da política de conteúdo em nenhuma página aberta pelo roteiro; nenhum pedido a endereço que não seja o site ou o banco; scripts e folhas de estilo só da pasta do app; a política barra de fato script em linha e pedido a outro endereço | o caminho do código de barras do Manga (Open Food Facts) e as telas que o roteiro não abre |
+
+O roteiro falha com a frase do defeito e a correção esperada. Exemplo, sobre os commits de antes da ordem R5-07
+(Manga `2807c74`, Aranda `7159e5e`): `enderecos` acusa "Manga #constructor: a tela mostra código ou valor quebrado
+("[object Object]")", `manifesto` acusa o guardião do Manga e o do Aranda, e `copia` acusa "o peso (dado de saúde) que
+a conta JÁ TEM continua guardado neste aparelho". A saída inteira está em
+`entregas/rodada-5/backend/R5-02-antes-da-R5-07.txt`.
