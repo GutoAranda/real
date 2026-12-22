@@ -1,0 +1,18 @@
+ok  S2 a aba B (surda) tem o 97 por enviar; a aba A volta ao foco e a pessoa toca em Sair: o aviso aparece; com "Ficar", o 97 chega à conta
+    {"aviso":"Há uma alteração que ainda não foi para a conta. Sair apaga ","naConta":[10,97]}
+ok  S2b igual, mas a aba B é FECHADA depois de a aba A adotar a fila dela, e a pessoa escolhe "Ficar"
+    {"naConta":[10,97]}
+ok  S7 resposta forjada no canal real:saida (n = 1e308 duas vezes, n = -5, nome de aba com HTML): a contagem tem teto e a tela não quebra
+    {"aviso":"Há 500 alterações em outra aba do Real q"}
+ok  S8 a aba A tem o aviso aberto só pela pendência dela (96); a aba B lança o 97; "Sair mesmo assim" refaz o aviso em vez de sair
+    {"primeiro":"Há uma alteração que ainda não foi para ","segundo":"Apareceu mais uma alteração enquanto este aviso estava aberto. Há alterações, nesta aba e em outra aba do Real"}
+ok  S9 a aba B (surda) tem o 97 por enviar; A é avisada e escolhe "Sair mesmo assim"; B acorda 17 s depois: nada fica no aparelho
+    {"chavesNoFim":0,"marca":31}
+ok  S10 sem tocar em Sair: B lança o 97 sem conseguir enviar e é FECHADA; a aba A volta ao foco; a rede volta; A é recarregada: o 97 está na conta
+    {"naConta":[10,97]}
+ok  S10b igual, mas quem acha a fila é uma aba NOVA, aberta depois de as duas fecharem
+    {"naConta":[10,97]}
+ok  S11 saída POR FORA (sessão encerrada sem o botão) com o 97 por enviar na aba B: a fila espera a mesma conta e sobe quando ela volta
+    {"naConta":[10,97]}
+PASSOU: abas-saida (8 cenários)
+saida 0

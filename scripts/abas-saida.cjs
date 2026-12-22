@@ -68,6 +68,14 @@ const foco = (p) => p.evaluate(() => document.dispatchEvent(new Event('visibilit
     assert.deepEqual(k.valores(), [10, 97], 'S2b: a aba A enviou o 97 que adotou'); assert.equal(await k.chaves(A), 1, 'S2b: sem fila sobrando no aparelho (fica só a cópia inteira)');
     return { naConta: k.valores() };
   });
+  await cenario('S7 resposta forjada no canal real:saida (n = 1e308 duas vezes, n = -5, nome de aba com HTML): a contagem tem teto e a tela não quebra', async (k) => {
+    const [A, B] = await base(k);
+    await B.evaluate(() => { const c = new BroadcastChannel('real:saida'); c.onmessage = (ev) => { if (ev.data?.by === 'pergunta') { c.postMessage({ by: 'resposta', q: ev.data.q, tab: 'x1', n: 1e308 }); c.postMessage({ by: 'resposta', q: ev.data.q, tab: 'x2', n: 1e308 }); c.postMessage({ by: 'resposta', q: ev.data.q, tab: '<img src=x onerror=alert(1)>', n: -5 }); } }; });
+    const r = await k.clicarSair(A);
+    assert.match(r.aviso || '', /^Há 500 alterações em outra aba/, 'S7: o número mostrado é o teto (500), nunca Infinity nem 0');
+    assert.equal(await A.locator('#sheet img').count(), 0, 'S7: nada do aviso forjado vira HTML');
+    return { aviso: r.aviso.slice(0, 40) };
+  });
   await cenario('S8 a aba A tem o aviso aberto só pela pendência dela (96); a aba B lança o 97; "Sair mesmo assim" refaz o aviso em vez de sair', async (k) => {
     const [A, B] = await base(k); k.st.semRede = true; await k.lancar(A, 96); const r = await k.clicarSair(A);
     assert.match(r.aviso || '', /^Há uma alteração que ainda não foi para a conta/, 'S8: primeiro aviso fala só desta aba');
@@ -110,5 +118,5 @@ const foco = (p) => p.evaluate(() => document.dispatchEvent(new Event('visibilit
     assert.deepEqual(k.valores(), [10, 97], 'S11: a mesma conta voltou e o 97 subiu');
     return { naConta: k.valores() };
   });
-  console.log(FALHAS.length ? `FALHOU: ${FALHAS.length} cenário(s)` : 'PASSOU: abas-saida (7 cenários)'); process.exit(FALHAS.length ? 1 : 0);
+  console.log(FALHAS.length ? `FALHOU: ${FALHAS.length} cenário(s)` : 'PASSOU: abas-saida (8 cenários)'); process.exit(FALHAS.length ? 1 : 0);
 })();

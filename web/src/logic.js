@@ -770,6 +770,8 @@ export function tabCopies(items, uid, now) {
 export function leftByButton(mark, uid, since, now) {
   return isObj(mark) && typeof uid === 'string' && !!uid && mark.uid === uid && Number.isFinite(mark.t) && Number.isFinite(since) && mark.t >= since && mark.t <= now;
 }
+/** Maior número de alterações "em outra aba" que o aviso de saída mostra. Uma conta de verdade tem poucas dezenas de documentos. */
+export const ASK_MAX = 500;
 /**
  * Antes de sair pelo botão: quantas alterações ainda não enviadas existem FORA desta aba (outra aba do Real aberta na
  * mesma conta, ou uma aba que já fechou e deixou a pendência na cópia do aparelho). Sair apaga a cópia do aparelho e a
@@ -785,9 +787,10 @@ export function pendingElsewhere(copy, uid, mine, replies) {
   const own_ = new Set(Array.isArray(mine) ? mine : []);
   const inCopy = isObj(copy) && typeof uid === 'string' && !!uid && copy.uid === uid && Array.isArray(copy.pend)
     ? new Set(copy.pend.filter((id) => isDocId(id) && !own_.has(id))).size : 0;
+  // Cada resposta e a soma têm teto (ASK_MAX): resposta forjada no canal (n = 1e308) não faz a tela dizer "Infinity".
   let said = 0;
-  for (const n of Array.isArray(replies) ? replies : []) if (Number.isInteger(n) && n > 0) said += n;
-  return Math.max(inCopy, said);
+  for (const n of Array.isArray(replies) ? replies : []) if (Number.isInteger(n) && n > 0) said = Math.min(ASK_MAX, said + Math.min(ASK_MAX, n));
+  return Math.min(ASK_MAX, Math.max(inCopy, said));
 }
 
 /** Texto canônico (chaves em ordem) para comparar dois valores sem depender da ordem das chaves. */

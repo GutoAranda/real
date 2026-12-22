@@ -320,6 +320,13 @@ test('R5-04, entrada hostil: cópia de outra conta, sem dono ou torta e resposta
   assert.equal(pendingElsewhere(null, 'u-b', [], ['2', 1]), 1, 'a resposta boa no meio das ruins conta');
   assert.equal(pendingElsewhere({ uid: 'u-b', pend: ['cfg'] }, '', [], []), 0, 'sem conta nesta aba');
   assert.equal(pendingElsewhere({ uid: 'u-b', pend: ['cfg'] }, 'u-b', 'cfg', 'x'), 1, 'mine e replies que não são lista não quebram');
+  // R5-04b (achado do Léo, S7): resposta forjada no canal. 1e308 é inteiro para o JavaScript; duas delas somavam Infinity.
+  assert.equal(pendingElsewhere(null, 'u-b', [], [1e308, 1e308]), 500, 'duas respostas de 1e308: teto, não Infinity');
+  assert.equal(pendingElsewhere(null, 'u-b', [], [1e308]), 500); assert.equal(pendingElsewhere(null, 'u-b', [], [501]), 500); assert.equal(pendingElsewhere(null, 'u-b', [], [500]), 500);
+  assert.equal(pendingElsewhere(null, 'u-b', [], Array(1000).fill(1)), 500, 'mil abas de mentira: a soma também tem teto');
+  assert.equal(pendingElsewhere(null, 'u-b', [], [Number.MAX_SAFE_INTEGER, 2 ** 53, -1e308, 3]), 500);
+  assert.equal(pendingElsewhere({ uid: 'u-b', pend: ['cfg'] }, 'u-b', [], [-1e308, -5]), 1, 'resposta falsa não esconde pendência de verdade');
+  for (const r of [[1e308, 1e308], [Infinity], [NaN, 1e308]]) assert.ok(Number.isSafeInteger(pendingElsewhere(null, 'u-b', [], r)));
 });
 
 // R5-04a (achados do Léo): cada aba guarda a própria fila numa chave só dela (real:pend:<aba>); a aba que abre ou volta
