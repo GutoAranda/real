@@ -60,3 +60,36 @@ test('OF-C02: só observando, o gasto que o Real lançaria (R$ 8,90) espera a ap
   const soma = (e) => { const f = filaNaSemana(e.of, ...SEM, e.plan, e.fixed); return Math.round((e.entries.reduce((a, x) => a + x.v, 0) + f.conferir + f.fora + f.aprovar) * 100); };
   assert.equal(soma(o), 59380); assert.equal(soma(lig), 59380);
 });
+
+/* ---------- OF-C03 (B2): o arquivo do mesmo período, com o banco ligado ---------- */
+
+test('OF-C03 (B2): o arquivo não marca para lançar o que o banco já anotou como não gasto nem o que está na fila; só o gasto novo entra', async () => {
+  const { prepare, importPlan } = await import('./extrato.js');
+  const { marcarDoBanco, JA_NO_BANCO } = await import('./of.js');
+  // O banco trouxe: transferência entre contas (R$ 800,00, as duas pontas), fatura (R$ 1.830,55, com o crédito no cartão) e uma loja sem grupo (R$ 320,00, fila).
+  const e = roda(base(), [
+    L('2027-01-16', 800, 'PIX ENVIADO MESMA TITULARIDADE', { op: 'PIX' }), L('2027-01-16', 800, 'PIX RECEBIDO MESMA TITULARIDADE', { dir: 'in', op: 'PIX', ref: POUPANCA }),
+    L('2027-01-13', 1830.55, 'PAGAMENTO FATURA CARTAO EXEMPLO'), L('2027-01-12', 1830.55, 'PAGAMENTO RECEBIDO', { dir: 'in', ref: CARTAO, op: 'PAGAMENTO_FATURA' }),
+    L('2027-01-08', 320, 'SHOW DE BOLA PNEUS', { ref: CARTAO }), L('2027-01-19', 8.9, 'PADARIA EXEMPLO', { ref: CARTAO }),
+  ]).estado;
+  assert.deepEqual([e.entries.length, e.of.fila.length, Object.keys(e.of.visto).length], [1, 1, 4]);
+  const arq = [['2027-01-20', 12, 'CAFE NOVO EXEMPLO'], ['2027-01-19', 8.9, 'PADARIA EXEMPLO'], ['2027-01-16', 800, 'PIX ENVIADO MESMA TITULARIDADE'], ['2027-01-13', 1830.55, 'PAGAMENTO FATURA CARTAO EXEMPLO'], ['2027-01-08', 320, 'SHOW DE BOLA PNEUS']].map(([d, v, desc]) => ({ d, v, dir: 'out', desc }));
+  const prep = prepare(arq, e.entries, e.cfg.rules, { fixed: e.fixed, today: HOJE });
+  assert.equal(prep.filter((r) => r.on).reduce((a, r) => a + Math.round(r.v * 100), 0), 296255, 'antes: R$ 2.962,55 marcados, R$ 2.950,55 que não são gasto novo');
+  const rows = marcarDoBanco(prep, e.of);
+  assert.deepEqual(rows.map((r) => [r.on, r.dup, r.banco || '']), [[true, false, ''], [false, true, ''], [false, false, 'tr'], [false, false, 'fa'], [false, false, 'fila']]);
+  const plano = importPlan(rows, { groups: ['mercado', 'outros'], newId: () => 'novo', today: HOJE });
+  assert.deepEqual(plano.entries.map((x) => [x.v, x.n]), [[12, 'CAFE NOVO EXEMPLO']], 'só o café de R$ 12,00 vira lançamento');
+  for (const r of rows) if (r.banco) assert.ok(JA_NO_BANCO[r.banco], 'toda marca tem a frase que explica');
+  assert.deepEqual(prep.map((r) => r.on), [true, false, true, true, true], 'a lista recebida não foi alterada');
+});
+
+test('OF-C03 (B2): bordas: cada registro do banco casa com uma linha só; 4 dias de diferença não casa; sem banco nada muda; entrada não casa com anotação só de saída', async () => {
+  const { marcarDoBanco } = await import('./of.js');
+  const of = { fila: [{ id: uuid(1), d: '2027-01-10', v: 50, t: 'out', n: 'LOJA', m: 'grupo' }, { id: uuid(4), d: '2027-01-10', v: 9, t: 'out', n: 'PADARIA', m: 'auto', a: 'entra' }], visto: { [uuid(2)]: { d: '2027-01-10', v: 70, k: 'ec', n: 'X' }, [uuid(3)]: { d: '2027-01-10', v: 33, k: 'lixo' } } };
+  const r = (d, v, dir = 'out') => ({ d, v, dir, desc: 'X', on: dir === 'out', dup: false, g: 'outros' });
+  const out = marcarDoBanco([r('2027-01-10', 50), r('2027-01-11', 50), r('2027-01-14', 50), r('2027-01-10', 70, 'in'), r('2027-01-10', 70), r('2027-01-10', 33), r('2027-01-10', 9), { ...r('2027-01-10', 50), invalida: 'x' }], of);
+  assert.deepEqual(out.map((x) => x.banco || ''), ['fila', '', '', '', 'ec', '', 'auto', '']);
+  assert.deepEqual(marcarDoBanco([r('2027-01-10', 50)], null).map((x) => [x.on, x.banco]), [[true, undefined]]);
+  assert.deepEqual(marcarDoBanco(null, of), []);
+});

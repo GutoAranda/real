@@ -612,6 +612,37 @@ export function filaNaSemana(of, start, end, plan = [], fixed = []) {
   return { conferir: conferir / 100, fora: fora / 100, aprovar: aprovar / 100, n };
 }
 
+/** O que o banco já disse de uma linha do arquivo: por que ela vem desmarcada (texto nosso, sem nada vindo de fora). */
+export const JA_NO_BANCO = {
+  tr: 'o banco já trouxe: transferência entre contas suas, não é gasto', fa: 'o banco já trouxe: pagamento de fatura, não é gasto', ig: 'o banco já trouxe e você disse que não conta',
+  ec: 'o banco já trouxe: compra estornada', fx: 'o banco já trouxe e marcou uma fixa como paga', rd: 'o banco já trouxe: rendimento', es: 'o banco já trouxe: estorno', sal: 'o banco já trouxe: renda do mês',
+  fila: 'o banco já trouxe e está na fila: responda lá', auto: 'o banco já trouxe e espera a sua aprovação',
+};
+const SO_ENTRADA = ['rd', 'es', 'sal'], SO_SAIDA = ['ec', 'fx'];
+/**
+ * Conferência do arquivo (CSV/OFX) com o banco ligado (achado B2): a linha do arquivo que o banco já trouxe e NÃO virou
+ * lançamento vem desmarcada, com o motivo em `banco` (chave de JA_NO_BANCO). São dois casos: o que o banco anotou sem
+ * virar lançamento (`of.visto`: transferência sua, fatura, estorno, fixa paga...) e o que espera na fila. O que virou
+ * lançamento o extrato já reconhece sozinho ("já lançado"). Casa por valor igual no centavo e até 3 dias de diferença (a
+ * janela do extrato); cada registro do banco casa com uma linha só. Linha inválida, já lançada ou ligada a uma fixa não
+ * é tocada. A pessoa pode marcar de volta: se lançar o que está na fila, a pergunta da fila vira "é o mesmo?" (casarFila).
+ * rows: resultado de prepare (extrato.js). Não altera o que recebe; devolve outra lista.
+ */
+export function marcarDoBanco(rows, of) {
+  const d = docOf(of), usados = new Set();
+  const perto = (a, b) => isDate(a) && isDate(b) && Math.abs(dayDiff(a, b)) <= 3;
+  const vistos = Object.entries(d.visto).filter(([, v]) => isObj(v) && VISTOS.includes(v.k));
+  return (rows || []).map((r) => {
+    if (!r || r.invalida || r.dup || r.fix || !isDate(r.d) || !(r.v > 0)) return r;
+    const c = Math.round(r.v * 100);
+    const v = vistos.find(([id, x]) => !usados.has(id) && Math.round(x.v * 100) === c && perto(x.d, r.d) && !(r.dir === 'out' ? SO_ENTRADA : SO_SAIDA).includes(x.k));
+    if (v) { usados.add(v[0]); return { ...r, on: false, banco: v[1].k }; }
+    const f = d.fila.find((x) => !usados.has(x.id) && x.t === r.dir && Math.round(x.v * 100) === c && perto(x.d, r.d));
+    if (f) { usados.add(f.id); return { ...r, on: false, banco: f.m === 'auto' ? 'auto' : 'fila' }; }
+    return r;
+  });
+}
+
 /** O que entrou sozinho desde `desde` (ms): [{ id, d, v, n, tipo: 'entra' | 'casa' | 'fixa' | 'renda' | 'nao' | 'estorno', pend }], do mais novo para o mais antigo. */
 export function entrouDesde(estado, desde = 0) {
   const out = [];
