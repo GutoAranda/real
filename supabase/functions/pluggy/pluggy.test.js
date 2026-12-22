@@ -63,7 +63,7 @@ test('OF-06 porta fechada: sem token, token inválido, outra conta, método erra
 test('OF-06 fecha por padrão: sem REAL_DONO_ID ninguém passa, nem o dono; a resposta lista só o nome do segredo', async () => {
   for (const id of ['', 'nao-e-uuid']) {
     const w = mundo({ env: { REAL_DONO_ID: id } }), r = await pedir(w, 'lancamentos', LANC), j = await r.json();
-    assert.equal(r.status, 503); assert.deepEqual(j.falta, ['REAL_DONO_ID']);
+    assert.equal(r.status, 503); assert.equal(j.erro, 'nao_configurado'); // o que vai na lista `falta` neste caso mudou na ordem OF-C17 e é conferido no caso dela
     assert.equal(w.chamadas.filter((c) => !c.includes('SB/')).length, 0);
   }
   // Sem as variáveis da plataforma não dá para conferir a sessão: 503 sem lista nenhuma (quem pergunta ainda é anônimo).
