@@ -1,0 +1,60 @@
+{
+ "commit": "b091db0",
+ "meses": {
+  "2027-01": {
+   "recebidos": 50,
+   "sozinho": 31,
+   "perguntas": 19,
+   "respostas": 21,
+   "resolvidosPorOutraResposta": 0,
+   "porDestino": {
+    "fixa": 5,
+    "nao": 4,
+    "entrou": 20,
+    "casou": 1,
+    "estorno": 1
+   },
+   "porMotivo": {
+    "grupo": 11,
+    "entrada": 2,
+    "pessoa": 2,
+    "fatura": 1,
+    "dup": 1,
+    "meu": 1,
+    "parcelar": 1
+   },
+   "centavos": {
+    "recebido": 1612725,
+    "sozinho": 680190,
+    "fila": 932535
+   }
+  },
+  "2027-02": {
+   "recebidos": 53,
+   "sozinho": 43,
+   "perguntas": 10,
+   "respostas": 10,
+   "resolvidosPorOutraResposta": 0,
+   "porDestino": {
+    "entrou": 29,
+    "casou": 1,
+    "renda": 1,
+    "fixa": 5,
+    "nao": 6,
+    "plano": 1
+   },
+   "porMotivo": {
+    "pessoa": 3,
+    "fechada": 1,
+    "fixa_valor": 1,
+    "grupo": 3,
+    "entrada": 2
+   },
+   "centavos": {
+    "recebido": 2208670,
+    "sozinho": 1552460,
+    "fila": 656210
+   }
+  }
+ }
+}

@@ -93,7 +93,10 @@ simplesmente não volte nessa consulta é **[não confirmado]**.
 
 ## 3. Contrato da função de servidor
 
-Uma função só, `pluggy`, em `supabase/functions/pluggy/` (a construir). Endereço:
+Uma função só, `pluggy`, em `supabase/functions/pluggy/`. **Construída e testada com Pluggy e Supabase de mentira;
+nunca publicada nem chamada de verdade** (seção 11). Três arquivos: `nucleo.js` (toda a lógica, só APIs da Web, é o que
+os testes rodam), `index.ts` (três linhas que ligam o núcleo ao Deno; **nunca executado aqui**) e `mascara.js` (cópia
+idêntica de `web/src/mascara.js`; um teste falha se as duas divergirem). Nenhuma dependência externa. Endereço:
 `<URL do projeto Supabase>/functions/v1/pluggy/<rota>`, a mesma origem que o site já fala; a política de conteúdo do
 `index.html` não muda (**não verifiquei** no projeto do dono).
 
@@ -102,13 +105,14 @@ Uma função só, `pluggy`, em `supabase/functions/pluggy/` (a construir). Ender
 | Regra | Detalhe |
 |---|---|
 | Método | Só `POST` (e `OPTIONS` para o navegador). O resto: 405. |
-| Sessão | Cabeçalho `Authorization: Bearer <sessão do Supabase>`. A função confere o token com o próprio Supabase (`auth.getUser`), não só na borda. Sem token ou token inválido: 401. |
+| Sessão | Cabeçalho `Authorization: Bearer <sessão do Supabase>`. A função confere o token com o próprio Supabase (`GET <SUPABASE_URL>/auth/v1/user`, com a chave pública `SUPABASE_ANON_KEY`; as duas variáveis a plataforma fornece sozinha **[não confirmado]**), não só na borda. Sem token ou token inválido: 401. Servidor de sessão fora do ar: 503 `sessao_fora` (nunca "deixa passar"). |
+| Rota | Só `estado` e `lancamentos`. Outra: 404 `rota`. A ordem das conferências é: método, sessão, dono, configuração, rota, corpo. Quem não é o dono não descobre nem quais rotas existem nem o que falta configurar. |
 | Dono | O id do usuário da sessão tem de ser igual ao segredo `REAL_DONO_ID`. Diferente: 403. Segredo ausente: 503, **fecha por padrão**. Motivo: as credenciais da Pluggy são de uma pessoa só; sem essa trava, qualquer conta criada no mesmo projeto Supabase (que serve três apps) leria o banco do dono. |
 | Origem | `Access-Control-Allow-Origin` só para `REAL_ORIGEM`. Não é segurança (quem tem token chama de qualquer lugar), é superfície menor. |
-| Corpo | JSON de até 20 kB. Campo desconhecido, tipo errado ou tamanho acima do limite: 400, sem eco do que veio. |
+| Corpo | JSON de até 20 kB. Campo desconhecido, tipo errado ou tamanho acima do limite: 400, sem eco do que veio. A rota `estado` só aceita `{}`. |
 | Banco de dados | A função **não lê nem grava** em tabela nenhuma e não usa a chave de serviço do Supabase. Se for invadida, não alcança `real_docs`. |
-| Registro (log) | Só rota, código de resposta e contagens. Nunca token, chave, corpo, descrição ou valor. |
-| Chave temporária | Guardada só na memória da função, por até 90 min, e refeita se a Pluggy responder 401. Nunca vai ao navegador **[doc: "nunca envie a API key ao navegador"]**. |
+| Registro (log) | Uma linha por chamada: `{fn, rota, http, erro, contas, itens, fora, ms}`. Nunca token, chave, corpo, descrição, valor, id de usuário ou texto vindo da Pluggy (teste confere). |
+| Chave temporária | Guardada só na memória da função, por até 90 min, e refeita uma vez se a Pluggy responder 401 ou 403. Nunca vai ao navegador **[doc: "nunca envie a API key ao navegador"]**. |
 | Identificadores | O `itemId` e o id de conta da Pluggy não vão ao navegador. Cada conta vira uma referência curta (`ref`): os 12 primeiros caracteres do SHA-256 do id da conta. |
 
 ### Rota `estado`
@@ -143,7 +147,7 @@ Saída 200:
 |---|---|---|
 | `con` | hash do `itemId` | 12 caracteres hexadecimais |
 | `banco` | `item.connector.name` | texto até 60 |
-| `situacao` | `item.status` + `executionStatus` **[doc]** | `ok` (`UPDATED`), `atualizando` (`UPDATING`), `reconectar` (`LOGIN_ERROR`), `atrasado` (`OUTDATED`), `sumiu` (404: o `itemId` não existe mais) |
+| `situacao` | `item.status` + `executionStatus` **[doc]** | `ok` (`UPDATED`), `atualizando` (`UPDATING`), `reconectar` (`LOGIN_ERROR`), `atrasado` (`OUTDATED`), `sumiu` (404: o `itemId` não existe mais), `semdado` (qualquer outra situação: a função não adivinha) |
 | `motivo` | `executionStatus` | `venceu` (`USER_AUTHORIZATION_EXPIRED`), `revogado` (`USER_AUTHORIZATION_REVOKED`), `parcial` (`PARTIAL_SUCCESS`: o banco limitou algum produto), `` |
 | `bancoAtualizouEm` | `item.lastUpdatedAt` | data e hora ou `null` |
 | `consentimentoVence` | `item.consentExpiresAt` | data e hora ou `null` (sem vencimento) |
@@ -158,15 +162,17 @@ Entrada:
 {
   "inicio": "2026-12-01",
   "desde": { "0f9e8d7c6b5a": "2026-12-21T09:14:00.000Z" },
-  "rever": ["6ec156fe-e8ac-4d9a-a4b3-7770529ab01c"]
+  "rever": ["6ec156fe-e8ac-4d9a-a4b3-7770529ab01c"],
+  "cont": { "0f9e8d7c6b5a": "<o `cont` devolvido na chamada anterior>" }
 }
 ```
 
 | Campo | Regra | Recusa (400) |
 |---|---|---|
-| `inicio` | Data a partir da qual o dono quer lançamentos. Usada na primeira busca de cada conta (quando a conta não está em `desde`). | não é `AAAA-MM-DD` real, mais de 12 meses atrás, no futuro |
-| `desde` | Por conta, o carimbo devolvido na busca anterior. | chave que não é `ref` de 12 hex, valor que não é data e hora ISO, mais de 50 chaves |
-| `rever` | Ids de lançamentos já recebidos que o app quer conferir de novo. | mais de 500, item que não é UUID |
+| `inicio` | Obrigatório. Data a partir da qual o dono quer lançamentos. Usada na primeira busca de cada conta (quando a conta não está em `desde`): vira `dateFrom`. | não é `AAAA-MM-DD` real, mais de 12 meses atrás, no futuro |
+| `desde` | Por conta, o carimbo devolvido na busca anterior: vira `createdAtFrom` ("o que a Pluggy **registrou** depois disso", e não "o que tem data depois disso": compra antiga que o banco entrega atrasada não se perde). A Pluggy não aceita os dois filtros juntos **[doc]**. | chave que não é `ref` de 12 hex, valor que não é data e hora ISO com milissegundos, mais de 50 chaves |
+| `rever` | Ids de lançamentos já recebidos que o app quer conferir de novo (pendentes e os dos últimos 10 dias). | mais de 500, item que não é UUID em minúsculas, repetido |
+| `cont` | Opcional. Por conta, o marcador de "continue de onde parou" que a chamada anterior devolveu. | chave que não é `ref`, valor com mais de 300 caracteres ou fora de letras, números, `-`, `_`, `=`, `.` |
 
 Saída 200:
 
@@ -174,38 +180,47 @@ Saída 200:
 {
   "contas": [
     {
-      "ref": "0f9e8d7c6b5a", "con": "a1b2c3d4e5f6", "tipo": "conta",
-      "desde": "2026-12-22T09:14:07.000Z", "mais": false,
+      "ref": "0f9e8d7c6b5a", "con": "a1b2c3d4e5f6", "tipo": "conta", "lida": true,
+      "desde": "2026-12-22T09:14:07.000Z", "mais": false, "cont": null, "fora": 0,
       "itens": [
         { "id": "6ec156fe-e8ac-4d9a-a4b3-7770529ab01c", "d": "2026-12-21", "v": 84.9, "t": "out",
-          "desc": "MERCADO EXEMPLO LTDA", "st": "ok", "op": "CARTAO", "parc": null, "meu": false }
+          "desc": "MERCADO EXEMPLO LTDA", "st": "ok", "op": "", "parc": null, "meu": false, "amb": false }
       ]
     }
   ],
-  "revistos": [ { "id": "…", "d": "2026-12-20", "v": 30, "t": "out", "desc": "…", "st": "ok", "op": "", "parc": null, "meu": false, "ref": "0f9e8d7c6b5a" } ],
+  "revistos": [ { "id": "…", "d": "2026-12-20", "v": 30, "t": "out", "desc": "…", "st": "ok", "op": "", "parc": null, "meu": false, "amb": false, "ref": "0f9e8d7c6b5a" } ],
   "sumiram": ["…"],
-  "conexoes": [ "… igual à rota estado …" ]
+  "reverCompleto": true,
+  "conexoes": [ "… igual à rota estado …" ],
+  "chaveGeradaEm": null
 }
 ```
 
-| Campo | De onde vem | Regra na função | O navegador recusa se |
+| Campo | De onde vem | Regra na função | O navegador recusa se (`conferirResposta`) |
 |---|---|---|---|
-| `id` | `transaction.id` (a Pluggy mantém o mesmo id entre atualizações **[doc]**) | repassado | não for UUID |
-| `d` | `transaction.date` | vira dia de Brasília (ver "Data", abaixo) | data que não existe, antes de `inicio`, mais de 5 anos fora (regra do extrato) |
-| `v` | `transaction.amount` | valor absoluto, arredondado no centavo | não for número, ≤ 0 ou acima do teto do app |
-| `t` | conta: `transaction.type` (`DEBIT` → `out`, `CREDIT` → `in`) **[doc]**. Cartão: sinal do valor (positivo = compra → `out`; negativo = pagamento ou estorno → `in`) **[doc]** | | não for `in` nem `out` |
-| `desc` | `transaction.description` | cortada em 200; CPF e CNPJ viram asteriscos (`maskDocs`) já na função | não for texto, mais de 200 |
-| `st` | `transaction.status`: `POSTED` → `ok`, `PENDING` → `pend` **[doc]** | | outro valor |
-| `op` | `transaction.operationType` **[doc]** | só passa se estiver na lista conhecida; senão `""` | fora da lista |
-| `parc` | `creditCardMetadata.installmentNumber` e `totalInstallments` **[doc]** | `{ "n": 2, "de": 6 }` ou `null` | não inteiros, `n` > `de`, `de` > 420 |
-| `meu` | `paymentData`: pagador e recebedor com o **mesmo documento** | a comparação é feita na função; ao navegador vai só `true`/`false`. Que `paymentData` venha preenchido no acesso pessoal é **[não confirmado]** (a tabela de cobertura do conector MeuPluggy marca "Payment Data" como disponível **[doc]**) | não for booleano |
-| `desde` | maior `createdAt` lido, ou a hora da busca | o app guarda e manda de volta | |
-| `mais` | paginação: 500 por página **[doc]**; a função lê até 4 páginas por conta por chamada | `true` = chame de novo com o `desde` novo | |
-| `sumiram` | ids de `rever` que a Pluggy não devolveu | | |
+| `id` | `transaction.id` (a Pluggy mantém o mesmo id entre atualizações **[doc]**) | repassado em minúsculas; sem UUID o item nem sai | não for UUID em minúsculas; repetido na mesma resposta |
+| `d` | `transaction.date` | vira dia de Brasília (ver "Data", abaixo) | não for `AAAA-MM-DD` de um dia que existe; mais de 1 ano de distância de hoje |
+| `v` | `transaction.amount` (ou `amountInAccountCurrency` quando a moeda não é BRL) | valor absoluto, arredondado no centavo | não for número; zero, negativo, infinito; acima do teto do app; mais de duas casas |
+| `t` | `transaction.type`: `DEBIT` → `out`, `CREDIT` → `in`. A Pluggy diz que normaliza (compra no cartão é sempre `DEBIT`, pagamento de fatura `CREDIT`) **[doc]** | sem `type`, vale o sinal | não for `in` nem `out` |
+| `amb` | comparação entre `type` e o sinal do valor (em conta, saída negativa **[doc, pelo exemplo]**; em cartão, compra positiva **[não confirmado]**) | `true` quando não combinam ou falta o `type` | não for booleano. Com `true`, o app **não adivinha**: fila (motivo `sinal`) |
+| `desc` | `transaction.description` | sem caracteres de controle; CPF, CNPJ, e-mail e telefone viram asteriscos (`maskDocs`) já na função; cortada em 200 | não for texto; mais de 200; quebra de linha ou caractere de controle. HTML **passa como texto** (quem põe na tela usa `esc`) |
+| `st` | `transaction.status`: `POSTED` → `ok`; qualquer outro → `pend` **[doc]** | | outro valor |
+| `op` | `transaction.operationType` | só passa se estiver na lista conhecida; senão `""`. Os valores de cartão vieram do OpenAPI **[doc]**; os de conta (`PIX`, `TED`, `FOLHA_PAGAMENTO`…) são da lista do Open Finance Brasil, **de memória, [não confirmado]** | fora da lista (a mesma nos dois lados; teste confere) |
+| `parc` | `creditCardMetadata.installmentNumber` e `totalInstallments` **[doc]** | `{ "n": 2, "de": 6 }` ou `null` | não inteiros, `n` < 1, `n` > `de`, `de` < 2, `de` > 420, campo a mais |
+| `meu` | `paymentData`: pagador e recebedor com o **mesmo documento**, ou a outra ponta com o documento do titular da conta (`account.taxNumber`) | a comparação é feita na função; ao navegador vai só `true`/`false`. Que `paymentData` venha preenchido no acesso pessoal é **[não confirmado]** | não for booleano |
+| `lida` | | `false` = a conexão desta conta está vencida, revogada ou sumida e **não foi lida**; `itens` vem vazio e `desde` não anda | não for booleano |
+| `desde` | maior `createdAt` entre os lançamentos lidos; sem nenhum, devolve o que recebeu. **Nunca é inventado** (hora da função não entra) | o app guarda e manda de volta só quando `mais` é `false` | não for data e hora ISO nem `null` |
+| `mais`, `cont` | a consulta `/v2/transactions` anda por cursor (`next`/`after`), não por número de página **[doc]**; a função lê até 5 páginas por conta por chamada | `mais: true` = chame de novo mandando o `cont` | `mais` sem `cont`, `cont` fora do formato |
+| `fora` | | quantos lançamentos a função descartou por não ter id, valor ou data utilizáveis. Só a contagem | não for inteiro ≥ 0 |
+| `sumiram`, `reverCompleto` | ids de `rever` que a Pluggy não devolveu (consulta por `ids`, até 500 **[doc]**) | `sumiram` só vem preenchido quando **todas** as contas foram lidas (`reverCompleto: true`). Conexão vencida não é "compra cancelada" | o app ignora `sumiram` se `reverCompleto` não for `true` |
+
+Campo a mais em qualquer nível (item, conta, conexão, resposta) faz **aquele pedaço** ser recusado, com o motivo em
+palavras nossas (o texto recusado nunca é copiado). O resto da resposta segue valendo.
 
 **O que a função lê da Pluggy e joga fora antes de responder:** saldo, número de agência e conta, nome e CPF do
 titular, limite do cartão, `paymentData` inteiro (nomes, CPF/CNPJ, banco e conta de quem pagou e de quem recebeu),
-`merchant`, `category`, `balance` do lançamento, `providerCode`, `providerId`, `cardNumber`, `billId`.
+`merchant`, `category`, `balance` do lançamento, `providerCode`, `providerId`, `cardNumber`, `billId`. Um teste põe
+todos esses campos na Pluggy de mentira e confere que nenhum aparece na resposta nem no log.
 
 ### Erros
 
@@ -218,10 +233,13 @@ Pluggy nunca é repassado.
 | 403 | `nao_e_o_dono` | sessão válida de outra conta | nada de banco para esta conta |
 | 400 | `pedido_invalido` | corpo fora do contrato | (defeito nosso; registra e não repete) |
 | 405 | `metodo` | não é POST | |
-| 503 | `nao_configurado` | falta segredo; `falta: ["PLUGGY_CLIENT_ID"]` traz só **nomes** | "falta configurar: …", com link para o passo a passo |
+| 404 | `rota` | rota que não existe (só o dono chega a ver) | |
+| 503 | `sessao_fora` | o servidor de sessão do Supabase não respondeu | "não consegui confirmar a sua sessão agora" |
+| 503 | `nao_configurado` | falta segredo ou o valor tem a forma errada. `falta: ["PLUGGY_CLIENT_ID"]` e `formato: ["API_KEY_PLUGGY"]` trazem só **nomes**. `formato` acusa: `API_KEY_PLUGGY` com cara de chave temporária ou de Client ID (o engano previsto na dúvida 9), `PLUGGY_CLIENT_ID` ou `PLUGGY_ITEM_IDS` que não são UUID, `REAL_ORIGEM` com caminho ou barra no fim, `PLUGGY_CHAVE_DESDE` que não é data | "falta configurar: …" ou "confira o valor de: …", com link para o passo a passo |
 | 502 | `chave_recusada` | Pluggy respondeu `CLIENT_KEYS_UNAUTHORIZED` **[doc]** | "confira se `API_KEY_PLUGGY` tem o Client Secret e `PLUGGY_CLIENT_ID` o Client ID" |
 | 502 | `chave_vencida` | `CLIENT_SECRET_EXPIRED` **[doc]** | "a chave da Pluggy venceu: gere outra no Passport e troque o segredo" |
 | 502 | `acesso_desligado` | `CLIENT_DISABLED` **[doc]** | "o acesso via API foi desligado no Passport" |
+| 502 | `ip_recusado` | `CLIENT_IP_NOT_ALLOWED` (403) **[doc]**: o acesso da Pluggy está restrito a certos endereços | "a Pluggy recusou o endereço do servidor: tire a restrição de IP no Passport" |
 | 502 | `pluggy_fora` | 5xx, tempo esgotado (10 s por chamada) ou resposta fora do formato | "não consegui falar com o banco agora; tento de novo depois". Lançamentos manuais e extrato seguem funcionando |
 | 429 | `devagar` | Pluggy respondeu 429 (limite de 360 por minuto por IP **[doc]**); `esperar` em segundos | silencioso, tenta na próxima |
 
@@ -247,7 +265,7 @@ pendente e como primeira conferência do dono no dia em que ligar (seção 9, d�
 
 | Segredo | O que deve conter | Quem cria | Sai do servidor? |
 |---|---|---|---|
-| `API_KEY_PLUGGY` | O **Client Secret** do acesso pessoal. Atenção ao nome: na Pluggy, "API key" é outra coisa (a chave temporária de 2 h que a função pede sozinha). Aqui vai o segredo que o Passport mostra **uma única vez** na criação do acesso. Segredos novos começam com `pluggy_sk_` e têm 56 caracteres **[doc]** | o dono (já criou) | nunca |
+| `API_KEY_PLUGGY` | O **Client Secret** do acesso pessoal. Atenção ao nome: na Pluggy, "API key" é outra coisa (a chave temporária de 2 h que a função pede sozinha). Aqui vai o segredo que o Passport mostra **uma única vez** na criação do acesso. A documentação descreve um prefixo e um tamanho fixos para os segredos novos **[doc]**; a função não confere isso, só acusa em `formato` quando o valor tem cara de outra coisa (UUID ou chave temporária) | o dono (já criou) | nunca |
 | `PLUGGY_CLIENT_ID` | O **Client ID** do mesmo acesso. Aparece no Passport junto com o segredo. Não é segredo sozinho, mas só serve junto com ele **[doc]** | o dono (**falta criar**) | nunca |
 | `PLUGGY_ITEM_IDS` | Os `itemId` das conexões liberadas, separados por vírgula. Copiados de Passport → Acesso via API → "Conexões na API", embaixo de cada banco com "Disponível na API" **[doc]**. Não servem os ids da Carteira nem os do MCP **[doc]** | o dono (**falta criar**) | nunca |
 | `REAL_DONO_ID` | O id (UUID) do usuário do dono no Supabase (Authentication → Users) | o dono (**falta criar**) | nunca |
@@ -260,22 +278,31 @@ Nenhum deles entra em código, commit, `.env` versionado, log ou navegador. Os v
 
 | Onde | O quê | Por quê |
 |---|---|---|
-| lançamento (`m-AAAA-MM`) | os campos de hoje (`d`, `v`, `t`, `g`, `n`) mais `of`: o id da transação na Pluggy | `of` é o que impede duplicar e o que marca "do banco" |
-| lançamento, campo `id` | derivado do id da Pluggy (`of-` + 32 hex), não sorteado | dois aparelhos que recebem a mesma transação geram o **mesmo** lançamento e a mescla junta, em vez de duplicar |
-| documento novo `of` | `cur` (carimbo `desde` por conta), `fila` (o que espera conferência: id, data, valor, descrição, motivo da dúvida), `visto` (ids descartados: transferência própria, estorno, "não é gasto", com a data, limpos em 400 dias), `ini` (data de início), `nomes` (apelido que o dono deu a cada conta) | a fila e o descarte têm de valer nos dois aparelhos |
+| lançamento (`m-AAAA-MM`) | os campos de hoje (`d`, `v`, `t`, `g`, `n`) mais `of` (id da transação na Pluggy) e `ofa` (quando entrou, para "o que entrou desde a última visita") | `of` é o que impede duplicar e o que marca "do banco" |
+| lançamento, marcas | `ofp: 1` (ainda pendente no banco), `ofm: 1` (era um lançamento feito à mão que o banco confirmou), `ofx: 1` (o dono mandou manter um valor diferente do banco: não perguntar de novo) | |
+| lançamento, campo `id` | derivado do id da Pluggy (`of-` + 32 hex), não sorteado | dois aparelhos que recebem a mesma transação geram o **mesmo** lançamento e a mescla junta, em vez de duplicar (teste) |
+| conta fixa (`fixed`) | `pv`: por mês, o valor realmente pago quando difere do cadastrado (decisão D4) | o livre do mês usa o que saiu de verdade |
+| documento novo `of` | `ini` (data de início), `obs` (modo "só observar"), `car` (há cartão ligado), `bus` (hora da última busca), `cur` e `cont` (carimbo e continuação por conta), `topo` (maior carimbo visto durante uma leitura em partes), `fila`, `visto` (o que não é gasto: id, data, valor, tipo, e a anotação mascarada de até 80; limpo em 400 dias), `esp` (agendamentos à espera), `rend` (descrição de empresa → renda cadastrada), `nao` (descrição de empresa → "é fatura", "é transferência minha", "ignorar"), `plc` (placar do mês: quantos entraram sozinhos e quantos perguntaram) | a fila, o descarte e o que foi ensinado têm de valer nos dois aparelhos |
+| item da `fila` | `id`, `d`, `v`, `t`, `n` (descrição mascarada, até 200), `m` (motivo), `ref` e `tp` (conta e tipo), e, **só enquanto a dúvida existe**, as pistas `st`, `op`, `pn`/`pd` (parcela) e `meu` | sem as pistas, a pergunta não pode ser refeita no outro aparelho. Respondida a dúvida, o item some e as pistas com ele |
 | `cfg.rules`, `cfg.fixAlias` | os grupos e as fixas lembrados, **os mesmos do extrato** | o que o dono já ensinou importando arquivo vale para o banco no primeiro dia |
 
-Do banco ficam guardados **só data, valor, descrição e id da transação**. `op`, `parc`, `meu` e `st` são pistas
-usadas na hora de decidir e descartadas; a exceção é a ligação com uma parcela, que usa o campo `inst` que o
-lançamento já tem. A descrição segue as regras do extrato: CPF e CNPJ mascarados, cortada em 80 na anotação, e
-pagamento a pessoa não ensina grupo nem guarda nome em regra.
+Do banco ficam guardados **só data, valor, descrição e id da transação**. A descrição segue as regras do extrato:
+documentos mascarados (de novo no navegador, mesmo já vindo mascarada), cortada em 80 na anotação, e pagamento a
+pessoa não ensina grupo nem guarda nome em regra (testes).
 
-Mudança de modelo: campo novo opcional (`of`) e documento novo (`of`). Dado antigo continua válido sem migração; o
-validador (`conferirDoc`) ganha as duas regras na construção. Nenhuma tabela nova, nenhum SQL.
+**Correção em relação à versão anterior deste documento:** (a) as pistas `op`, `parc`, `meu` e `st` não são
+"descartadas na hora": ficam no item da fila até a resposta; (b) a hora da última busca fica em `of.bus`, na conta, e
+não no aparelho (assim o limite de 30 minutos vale para os dois aparelhos juntos); (c) o apelido de cada conta
+(`nomes`) **não foi construído**.
+
+Mudança de modelo: campos novos opcionais e um documento novo. Dado antigo continua válido sem migração. O validador
+(`conferirDoc`) já conhece tudo isso (`web/src/backup.js`). **O app ainda não lê nem grava o documento `of`**: a lista
+de documentos do app (`isDocId`) não foi alterada, porque isso é ligar a tela (ordem OF-07, não feita). Nenhuma tabela
+nova, nenhum SQL.
 
 ### No aparelho
 
-Só a hora da última busca, para o limite de 30 minutos. Nada da Pluggy.
+Nada da Pluggy.
 
 ## 5. O que NÃO é guardado (nem no servidor, nem na conta, nem no aparelho)
 
@@ -294,34 +321,90 @@ para o Real. Apagar do lado de lá é no Passport (revogar o acesso ou excluir a
 
 ---
 
-## 6. Entra sozinho ou vai para a fila (rascunho da tabela de casos)
+## 6. Entra sozinho ou vai para a fila (tabela de casos, como construída)
 
-A regra é função pura, com teste por linha, a construir. **Na dúvida, fila.** Tabela ainda não validada.
+**Tabela não validada por Bia, Léo e Claudia.** Foi escrita pelo back-end a partir das decisões D1 a D7 do plano e é
+o que o código faz hoje (`decidir`, em `web/src/of.js`, função pura; um teste por linha em `web/src/of.test.js`).
+**Na dúvida, fila.** Os casos do Léo (`web/src/of-casos.js`, ordem OF-01) não existiam quando isto foi construído.
 
-| # | Caso | Decisão | Ensina o quê |
-|---|---|---|---|
-| 1 | `of` já existe em algum lançamento, na fila ou em `visto` | ignora | |
-| 2 | Data antes de `ini`, ou pendente com data no futuro (agendamento, parcela futura) | ignora por ora; volta quando confirmar | |
-| 3 | Débito numa conta e crédito em outra conta conectada, mesmo valor, até 1 dia de diferença | **não vira gasto**; os dois vão para `visto`; aparece em "entrou sozinho" como transferência sua | |
-| 4 | `meu: true` (mesmo documento dos dois lados) e a outra ponta não está conectada | fila, com "transferência entre contas suas?" já sugerido | resposta vale para a mesma descrição |
-| 5 | Cartão com valor negativo: `op` de estorno → procura a compra de mesmo valor nos 60 dias antes; achou, **apaga o efeito** (com desfazer); não achou, fila | não vira entrada | |
-| 6 | Cartão com valor negativo e `op` de pagamento de fatura; ou débito em conta que casa em valor com esse pagamento | **não vira gasto** (as compras já entraram uma a uma) | |
-| 7 | Débito em conta com cara de fatura de cartão **não conectado** | fila: "é a fatura de um cartão?" | vira fixa lembrada |
-| 8 | Lançamento feito à mão com mesmo valor e data até 3 dias, sem `of` | **casa**: o lançamento à mão ganha o `of`, nada é criado. Dois candidatos: fila | |
-| 9 | Casa com conta fixa (regra `matchFixed` do extrato: nome ou apelido, valor até 5% ou R$ 2, até 5 dias) | marca a fixa como paga; valor acima da tolerância: fila com a diferença em reais | apelido da fixa |
-| 10 | `parc` com `n` ≥ 2 e parcela conhecida de mesmo valor | marca a parcela do mês | |
-| 11 | `parc` com `n` = 1 e `de` ≥ 2, sem parcela conhecida | fila: "parcelar em N vezes?" (cria a compra parcelada como o Lançar já faz) | |
-| 12 | Plano da semana ou ida ao mercado: mesma semana, valor até 5% ou R$ 2 do planejado; ou descrição com grupo lembrado igual ao do plano | fecha o plano com o valor pago; valor fora da tolerância: fila | |
-| 13 | Gasto com grupo lembrado (`classify`) | entra no grupo, marcado "do banco" | |
-| 14 | Entrada (`in`) em conta: `op` de folha de pagamento ou descrição lembrada como renda | entra como entrada reconhecida; primeira vez: fila | lembra a descrição |
-| 15 | Rendimento ou resgate de aplicação (`op`) | não vira gasto nem entrada; `visto` | |
-| 16 | Pagamento a pessoa (PIX, TED para nome próprio) | fila sempre: não se aprende grupo por nome de pessoa (regra que já existe) | |
-| 17 | Qualquer outra coisa: sem grupo conhecido, sinal e tipo que não combinam, valor zero | fila | grupo escolhido vira regra |
+Ordem de avaliação: de cima para baixo, a primeira linha que casar decide.
 
-Ordem de avaliação: de cima para baixo, a primeira que casar decide. Invariantes com teste: cada transação termina em
-exatamente um destino (lançamento, casada, fila, visto); rodar duas vezes a mesma busca não muda nada; a soma do que
-entrou mais o que está na fila mais o descartado é igual à soma recebida, no centavo; transferência entre contas
-próprias nunca muda o livre da semana.
+| # | Caso | Decisão | Efeito em reais (exemplo dos testes) | Ensina o quê |
+|---|---|---|---|---|
+| 1 | Id já conhecido (lançamento, fila, `visto` ou `esp`), ou repetido no mesmo lote | ignora | nenhum | |
+| 2 | Data antes de `ini` | ignora (nem guarda o id) | nenhum | |
+| 2b | Pendente com data no futuro (agendamento) | espera em `esp`; é pedido de novo em `rever` e decidido quando confirmar; se sumir, sai sem pergunta | nenhum | |
+| 2c | `amb`: sinal e tipo não combinam | fila (`sinal`) | pesa como "pode não ser gasto" | |
+| 3 | Débito numa conta e crédito em **outra conta ligada**, mesmo valor, até 1 dia, um candidato só de cada lado, nenhum dos dois em cartão | **não vira gasto**: os dois vão para `visto` como transferência sua | R$ 800,00 de uma conta para a poupança: livre da semana igual antes e depois | |
+| 4 | **D3.** Lançamento feito à mão, sem `of`, mesmo sentido e mesmo valor | **casa** (o lançamento do dono fica como está e ganha o `of`) só com **um** candidato e (mesmo dia, **ou** até 3 dias com o grupo ensinado da descrição igual ao do lançamento). Um candidato em até 3 dias sem essa confirmação, ou dois candidatos: fila (`dup`) | almoço de R$ 50,00 no dia 14 (dinheiro) e posto de R$ 50,00 no dia 16: **não casa**, pergunta; respondendo "é outro", a semana mostra R$ 100,00 e não R$ 50,00 | |
+| 5 | Entrada com `op` de estorno ou a palavra "estorno/reembolso" | acha **uma** compra vinda do banco, de mesmo valor, na mesma conta, nos 60 dias antes, em semana aberta: **desfaz a compra** (os dois saem). Sem compra, duas candidatas, valor parcial ou semana fechada: fila (`estorno`). Nunca vira entrada | compra de R$ 239,90 estornada: o livre da semana volta exatamente ao que era | |
+| 6 | Crédito no cartão com `op` de pagamento; e o débito de mesmo valor na conta, até 3 dias | **não vira gasto** nenhum dos dois (as compras já entraram uma a uma) | fatura de R$ 1.830,55: nenhum lançamento | |
+| 7 | Débito com cara de fatura sem o crédito correspondente | fila (`fatura`): "é a fatura de um cartão?" | pesa como "pode não ser gasto" | a descrição passa a valer como fatura (`of.nao`) enquanto houver cartão ligado |
+| 8 | Rendimento ou resgate de aplicação (`op`) | não vira gasto nem entrada | nenhum | |
+| 9 | `meu: true` sem a outra ponta ligada | fila (`meu`): "transferência entre contas suas?" | R$ 500,00 **não** são descontados do Livre enquanto esperam (D6) | a resposta vale para todo `meu: true` seguinte; nenhum nome é guardado |
+| 10 | **D1.** Entrada de empresa que o dono já disse ser a renda X, valor até 5% ou R$ 2 da renda cadastrada, primeira do mês | **confirma a renda, não cria entrada** | salário de R$ 7.000,00 com renda cadastrada de R$ 7.000,00: livre da semana **igual**. Se virasse entrada, o livre subiria R$ 7.000,00 (contado duas vezes) | |
+| 10b | Mesma coisa com valor fora da tolerância | fila (`renda_valor`), com a diferença: confirmar, atualizar a renda ou lançar a diferença | veio R$ 7.180,00: "R$ 180,00 acima" | "atualizar" muda a renda cadastrada |
+| 10c | Qualquer outra entrada (primeira vez, pessoa, segunda do mês) | fila (`entrada`), já com a sugestão de renda quando o valor bate | entrada na fila **não soma** ao Livre | empresa: lembra a descrição; pessoa: nunca |
+| 11 | Parcela `n de N` igual a uma parcela cadastrada (mesmo N, mesmo valor, número da parcela daquele mês) | marca a parcela do mês como paga | nenhum (parcela já sai da renda) | |
+| 11b | Parcela `n de N` desconhecida | fila (`parcelar` se n = 1, `parcela` se n ≥ 2). **Criar a compra parcelada a partir da resposta não foi construído**: a resposta hoje é só o grupo | pesa como gasto | o grupo; as outras parcelas iguais na fila se resolvem junto |
+| 12 | **D4.** Conta fixa reconhecida (`matchFixed` do extrato: nome ou apelido, valor até 5% ou R$ 2, até 5 dias do vencimento) | marca como paga **e guarda o valor pago**; não cria lançamento | aluguel de R$ 1.200,00 pago a R$ 1.260,00: o livre do **mês** cai R$ 60,00 (1.620,00 → 1.560,00 no teste). **Ver a anomalia abaixo** | |
+| 12b | **D5.** Mesma fixa (por apelido ensinado), valor fora da tolerância | fila (`fixa_valor`) com a diferença | "Luz" de R$ 180,00 e débito de R$ 236,40: "veio R$ 56,40 acima" | |
+| 12c | Duas fixas que servem | fila (`fixa_qual`) | | o apelido da escolhida |
+| 13 | Planejado ou ida ao mercado: **grupo ensinado** igual ao do plano, mesma semana, valor até 5% ou R$ 2 | fecha o plano com o valor pago | ida de R$ 400,00 paga a R$ 412,30: reservado vira gasto, o livre cai só R$ 12,30 | |
+| 13b | Mesmo caso, valor fora da tolerância mas pelo menos metade do planejado | fila (`plano_valor`); dois planos que servem: `plano_qual` | na fila pesa só o que passa do reservado (R$ 470,00 contra R$ 400,00: R$ 70,00) | |
+| 14 | Pagamento a pessoa (regra `personTransfer` do extrato) ou descrição com documento mascarado | fila (`pessoa`) **sempre** | pesa como gasto | nada: nome de pessoa nunca vira regra |
+| 15 | **D2.** Gasto com grupo **ensinado** (regra exata em `cfg.rules`, de grupo que existe) | entra no grupo, marcado "do banco" | o valor vira gasto da semana da compra | |
+| 15b | **D7.** Mesmo caso, mas a semana da compra já foi fechada | fila (`fechada`), com o grupo já preenchido | nenhum até o dono responder | |
+| 16 | Qualquer outro gasto. Palpite por palavra ("SHOW DE BOLA PNEUS" → lazer) **não entra sozinho** | fila (`grupo`), com o palpite e o plano sugerido já preenchidos | pesa como gasto | o grupo escolhido vira regra; os iguais na fila se resolvem junto |
+
+**D6, quanto a fila pesa no Livre** (`filaNaSemana`): só o que é gasto na certa é descontado. Motivos que pesam como
+gasto: `grupo`, `pessoa`, `fixa_valor`, `fixa_qual`, `parcela`, `parcelar`, `plano_valor` (só o excedente),
+`desfeito`. Motivos mostrados à parte, sem descontar: `dup`, `meu`, `fatura`, `sinal`. O resto não pesa. Exemplo do
+plano, em teste: valor da semana R$ 700,00, gasto R$ 310,00, reservado R$ 120,00, na fila R$ 84,90 e R$ 30,00 sem
+grupo e uma possível transferência sua de R$ 500,00 → Livre **R$ 155,10**, com R$ 500,00 "a conferir". Sem descontar
+nada daria R$ 270,00 (otimista em R$ 114,90); descontando tudo, R$ 344,90 negativos (estouro falso). **A tela ainda
+não usa essa função.**
+
+**Pendente, mudança e sumiço.** Pendente de hoje ou do passado é decidido como qualquer outro e, se entrar, leva a
+marca `ofp`. Quando confirma com o mesmo valor e a mesma data, perde a marca sem pergunta. Se o valor ou a data
+mudam (gorjeta, ajuste), **nada muda sozinho**: fila (`mudou`), com "atualizar" ou "manter". Se some do banco com a
+leitura completa, fila (`sumiu`): "apagar" ou "manter".
+
+**Desfazer e observar.** Tudo o que entra sozinho pode ser desfeito (`desfazer`): o lançamento sai (ou perde a
+ligação, se era do dono), a fixa volta a não paga, o plano reabre, a compra estornada volta; o item vai para a fila
+como `desfeito` e nunca mais entra sozinho. No modo "só observar" (`of.obs`), nada entra: o que entraria fica na
+fila como `auto`, e `aprovar` aplica o lote e liga a automação.
+
+**Invariantes com teste:** cada transação termina em exatamente um destino; rodar duas vezes a mesma busca não muda
+nada; entrou + casou + fixas + renda + não-gasto + estornos + fila + ignorado + espera = recebido, no centavo;
+transferência entre contas próprias não muda o livre da semana; `decidir` e `aplicar` não alteram o estado recebido.
+
+### Anomalia de dinheiro que espera decisão (D4)
+
+O valor pago da fixa entra na conta do **mês**, e o valor de cada semana é o livre do mês repartido pelos dias. Logo,
+pagar uma fixa acima do normal no dia 20 baixa também o valor das semanas que **já passaram, inclusive fechadas**.
+Números (renda R$ 3.000,00; fixa de R$ 1.200,00 paga a R$ 1.260,00 em 20/01/2027): a semana de 04/01 valia R$ 406,45
+e passa a valer R$ 392,90, R$ 13,55 a menos em cada semana cheia. O mesmo já acontece hoje quando o dono edita o
+valor de uma fixa à mão; a novidade é acontecer **sozinho**, quando o banco chega. Recomendação do back-end: jogar a
+diferença só nas semanas ainda abertas do mês (ou mandar para a fila quando houver semana fechada no mês, como em
+D7). Há um teste pendente que descreve isso e falha de propósito (`web/src/of-fixa.test.js`, marcado `todo`).
+
+### Medição em dois meses fictícios
+
+`node scripts/medir-of.mjs` (dados inventados em `web/src/of-demo.js`: conta, poupança e cartão; o Real começa sem
+nenhuma regra ensinada; busca uma vez por dia; o dono responde a fila no mesmo dia; fevereiro usa o que janeiro
+ensinou). Resultado gravado em `entregas/open-finance/backend/`:
+
+| Mês | Recebidos | Entraram sozinhos | Pediram ação do dono | Respostas dadas |
+|---|---|---|---|---|
+| Janeiro/2027 (primeiro mês, nada ensinado) | 50 | 31 (62%) | 19 (38%) | 21 |
+| Fevereiro/2027 (com o que janeiro ensinou) | 53 | 43 (81%) | 10 (19%) | 10 |
+
+Janeiro, por motivo da pergunta: grupo 11, entrada 2, pessoa 2, fatura 1, duplicado 1, conta minha 1, parcela 1.
+Fevereiro: pessoa 3, grupo 3, entrada 2, semana fechada 1, fixa com valor diferente 1. Em janeiro há 21 respostas
+para 19 perguntas porque duas transações pediram uma segunda resposta (um pendente que mudou de valor e um desfazer).
+**Estes números medem o conjunto inventado, não o banco do dono.** O conjunto foi escrito por quem escreveu a
+regra; os casos do Léo (OF-01) ainda não passaram por ela.
 
 ---
 
@@ -377,14 +460,17 @@ investimento e conta, e é o item que mais amplia o que se guarda.
 |---|---|---|---|
 | 1 | Data: meia-noite UTC é "só o dia" ou é horário de verdade? | gasto cai um dia antes; perto da virada, na **semana errada** | no primeiro dia, o dono confere 5 lançamentos com o app do banco |
 | 2 | Compras de cartão chegam no dia, como pendentes, no modo pessoal? | se só chegarem com a fatura fechada, o cartão atrasa até 30 dias e a regra "na semana da compra" não se sustenta | observar uma semana |
-| 3 | Sinal e `type` em cartão; `type` e sinal em conta | gasto vira entrada, ou o contrário. Por isso: sinal e tipo que não combinam vão para a fila (caso 17) | primeiras transações |
+| 3 | Sinal e `type` em cartão; `type` e sinal em conta | gasto vira entrada, ou o contrário. Por isso: sinal e tipo que não combinam vão para a fila (`amb`, caso 2c). Se a suposição de sinal do cartão estiver errada, **toda** compra de cartão vai para a fila (muitos toques, nenhum erro de dinheiro) | primeiras transações |
 | 4 | `GET /items/{id}`, `/bills`, `/investments` respondem no acesso do Passport? | sem `/items/{id}` o app não sabe a situação nem o vencimento; a função cai para "lista vazia = suspeita" | primeira chamada |
 | 5 | Prazo da liberação pelo Passport (1 ano? sem prazo?) | só muda a data do aviso | campo `consentExpiresAt` |
 | 6 | O Client Secret do Passport vence em 180 dias? | aviso antecipado erra a data; o erro `chave_vencida` funciona do mesmo jeito | tela do Passport |
 | 7 | `paymentData` vem preenchido? | `meu` é sempre falso e a transferência para conta não conectada vai para a fila (mais toques, nenhum erro de dinheiro) | primeiras transferências |
 | 8 | Id apagado some da consulta por `ids`? | compra cancelada fica no app até o dono apagar | caso real |
 | 9 | O segredo `API_KEY_PLUGGY` que o dono já criou contém o Client Secret (e não o Client ID nem uma chave temporária)? | `chave_recusada` na primeira chamada, com a mensagem que diz o que conferir | primeira chamada |
-| 10 | Supabase: função no mesmo endereço do projeto, troca de segredo sem publicar de novo, `auth.getUser` dentro da função | detalhe de construção | o dono publica e roda o roteiro de verificação |
+| 10 | Supabase: função no mesmo endereço do projeto, troca de segredo sem publicar de novo, `SUPABASE_URL` e `SUPABASE_ANON_KEY` fornecidas sozinhas, o `index.ts` e os dois `.js` empacotam no `deploy` | a função responde 503 (fecha, não abre) | o dono publica e roda o roteiro de verificação |
+| 11 | `createdAtFrom` traz mesmo "o que foi registrado depois" (inclusive compra antiga entregue atrasada)? E o cursor `next`/`after` funciona como o OpenAPI descreve? | lançamento atrasado não chega; ou a leitura em partes para na primeira página | comparar uma semana com o app do banco |
+| 12 | A lista de `operationType` de conta (PIX, TED, folha…) é a que a Pluggy manda? | `op` vem vazio: estorno e rendimento passam a depender só da descrição; mais perguntas, nenhum erro de dinheiro | primeiras transações |
+| 13 | O `verify_jwt` padrão da plataforma aceita a sessão do app na borda? | 401 antes de a função rodar | primeira chamada |
 
 ---
 
@@ -418,9 +504,9 @@ issue ou arquivo do repositório.**
 
    Pelo painel, o valor não passa pelo histórico do terminal. Se preferir a linha de comando, use
    `supabase secrets set --env-file <arquivo fora do repositório>` e apague o arquivo depois.
-6. **Publicar a função.** Na pasta do Real: `supabase functions deploy pluggy`. (A função ainda não existe: vem na
-   fase de construção. Comando **não verificado** aqui.)
-7. **Conferir.** Abra o Real → Mês e ajustes → Bancos. Cada conexão deve aparecer como "ok", com a hora da última
+6. **Publicar a função.** Na pasta do Real: `supabase functions deploy pluggy`. (A função existe no branch
+   `open-finance`. Comando **não verificado** aqui: ninguém da equipe tem a ferramenta nem o acesso.)
+7. **Conferir.** (A tela de Bancos **ainda não existe**: o app não chama a função.) Quando existir: abra o Real → Mês e ajustes → Bancos. Cada conexão deve aparecer como "ok", com a hora da última
    atualização. Escolha a data de início. Confira 5 lançamentos contra o app do banco (dúvida 1).
 8. **Daqui a seis meses** (o app avisa): gerar novo secret no Passport e trocar `API_KEY_PLUGGY` e
    `PLUGGY_CHAVE_DESDE`.
@@ -437,9 +523,23 @@ issue ou arquivo do repositório.**
   tabela de cobertura), não lidas linha a linha.
 - **Não aberto:** a lista de arquivos do repositório `meu-pluggy` pela API do GitHub (acesso negado nesta sessão);
   só os README foram lidos, pelo endereço de arquivo bruto. As telas do Passport depois do login.
-- **Não testado:** tudo. Nenhuma chamada à API da Pluggy, nenhuma função publicada, nenhum segredo lido.
-- **Não medido:** quantos lançamentos de um mês fictício exigem ação do dono. Depende da função pura da seção 6,
-  que é da fase de construção.
+- **Relido em 22/12/2026, na construção:** o OpenAPI público (`openapi/pluggy-api.json`). Dele saíram três correções
+  ao contrato anterior: a consulta de lançamentos anda por cursor (não por página de 500); existe o erro
+  `CLIENT_IP_NOT_ALLOWED`; `dateFrom` e `createdAtFrom` não podem ir juntos.
+- **Verificado por teste automático (`npm test`, 181 testes: 180 passam, 1 pendente de propósito):** a função inteira
+  contra uma Pluggy e um Supabase **de mentira** (porta fechada sem sessão, outro usuário, falta de segredo, corpo
+  hostil, resposta mínima, log sem dado, erros da Pluggy, cache da chave, cursor, conexão vencida, CORS, regra de
+  data); o validador do navegador campo por campo; a tabela da seção 6 linha por linha; os invariantes de dinheiro; o
+  conjunto de dois meses. Em cada bloco foram feitas mutações (tirar a trava do dono, devolver saldo, pôr o token no
+  log, ler conexão vencida, casar com qualquer lançamento de mesmo valor, aceitar palpite como regra, ignorar semana
+  fechada, tratar pessoa como loja, ignorar o modo observar) e em todas algum teste falhou.
+- **Não testado de verdade, e não dá para testar aqui:** nenhuma chamada à API da Pluggy; nenhuma função publicada;
+  nenhum segredo lido; `index.ts` nunca rodou (não há Deno nesta máquina); o empacotamento do `deploy`; a sessão real
+  do Supabase. Tudo o que está marcado **[doc]** é leitura de documentação, não fato observado.
+- **Não construído:** a tela (Bancos, fila, "entrou sozinho", desfazer), a busca ao abrir o app, a simulação dentro
+  do `?demo`, o uso de `filaNaSemana` no Livre, criar compra parcelada pela fila, apelido de conta. O app, hoje, não
+  chama nada disto: quem abrir o site não vê diferença.
+- **Medido:** ver "Medição em dois meses fictícios", na seção 6.
 
 ### Fontes (docs.pluggy.ai, versão em inglês, 22/12/2026)
 
