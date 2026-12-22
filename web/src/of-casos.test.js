@@ -207,3 +207,55 @@ test('OF-C07: chave gerada antes de 24/11/2026 vence em 24/11/2027 [doc], não e
   assert.deepEqual(chaveVence('2026-11-24', '2026-12-22'), { em: '2027-05-23', dias: 152, avisar: false, antiga: false }, 'no dia do corte já vale a regra nova');
   assert.equal(chaveVence('2026-02-30', '2026-12-22'), null); assert.equal(chaveVence('2026-07-01', 'hoje'), null);
 });
+
+/* ---------- OF-C08 (B4): em "só observar" a resposta ensina e espera; nada entra antes de aprovar ---------- */
+
+test('OF-C08 (B4): só observando, responder "Transporte" a 4 lançamentos iguais não lança nenhum; os 4 esperam a aprovação e entram juntos', async () => {
+  const { aprovar, respostaOk } = await import('./of.js');
+  const { resumoAuto, ordemFila } = await import('./of-tela.js');
+  const obs = base(); obs.of.obs = true;
+  const dias = ['2027-01-02', '2027-01-04', '2027-01-11', '2027-01-19'], vals = [18.9, 23.4, 15.7, 31.2];
+  let e = roda(obs, [...dias.map((d, i) => L(d, vals[i], 'APP TRANSPORTE EXEMPLO', { id: uuid(10 + i), ref: CARTAO })), L('2027-01-19', 8.9, 'PADARIA EXEMPLO', { id: uuid(20), ref: CARTAO })]).estado;
+  assert.deepEqual([e.entries.length, ordemFila(e.of)[0].ids.length, resumoAuto(e.of).n], [0, 4, 1]);
+  const r = responder(e, uuid(10), { tipo: 'grupo', g: 'transporte' }, { today: HOJE, agora: 7 });
+  e = r.estado;
+  assert.equal(e.entries.length, 0, 'nenhum dos 4 entrou (antes: 1 entrava, com o cartão dizendo "nenhum")');
+  assert.equal(e.cfg.rules['app transporte exemplo'], 'transporte', 'a resposta ensinou na hora');
+  assert.deepEqual(e.of.fila.map((f) => [f.m, f.a]), Array(5).fill(['auto', 'entra']), 'os 4 e a padaria esperam a aprovação');
+  assert.deepEqual(e.of.fila.find((f) => f.id === uuid(10)).rs, { tipo: 'grupo', g: 'transporte' });
+  assert.equal(ordemFila(e.of).length, 0, 'a mesma dúvida não volta');
+  assert.deepEqual(resumoAuto(e.of), { n: 5, gasto: 98.1, por: { entra: 5, casa: 0, fixa: 0, plano: 0, renda: 0, visto: 0, estorno: 0 } });
+  assert.deepEqual(filaNaSemana(e.of, ...SEM), { conferir: 0, fora: 0, aprovar: 40.1, n: 2 }, 'o Livre não muda antes de aprovar');
+  assert.equal(conferirDoc('of', e.of).fora.length, 0, 'a resposta guardada passa pelo validador do documento');
+  const ap = aprovar(e, { today: HOJE, agora: 8 });
+  assert.deepEqual([ap.entraram, ap.estado.entries.length, ap.estado.of.fila.length, ap.estado.of.obs], [5, 5, 0, false]);
+  assert.equal(Math.round(ap.estado.entries.reduce((a, x) => a + x.v, 0) * 100), 9810, 'o que esperava é o que entrou, no centavo');
+  assert.deepEqual(ap.estado.entries.filter((x) => x.g === 'transporte').length, 4);
+  assert.deepEqual(ap.estado.of.plc['2027-01'], [4, 1], 'placar: 4 sozinhos (a regra ensinada e a padaria) e 1 pergunta respondida');
+  // Resposta guardada é dado que vem da conta e da cópia: forma estranha é recusada pelo validador.
+  for (const rs of [{ tipo: 'grupo', g: 7 }, { tipo: 'grupo', g: 'x', extra: 1 }, { tipo: 'apagar' }, { tipo: 'outro' }, { tipo: 'renda', modo: 'outra' }, { tipo: 'grupo', g: 'a'.repeat(65) }, { tipo: 'grupo', g: 'x\u0000' }, { tipo: 'grupo' , g: ['x'] }, 'grupo', null, []]) assert.equal(respostaOk(rs), false, JSON.stringify(rs));
+  for (const rs of [{ tipo: 'grupo', g: 'transporte' }, { tipo: 'fixa', id: 'f2', ym: '2027-01', atualizar: true }, { tipo: 'renda', inc: 'i1', modo: 'confirmar' }, { tipo: 'nao', k: 'tr' }]) assert.equal(respostaOk(rs), true, JSON.stringify(rs));
+  const ruim = { ...e.of, fila: [{ ...e.of.fila[0], rs: { tipo: 'grupo', g: 'transporte', extra: '<img>' } }] };
+  assert.equal(conferirDoc('of', ruim).fora.length, 1);
+});
+
+test('OF-C08 (B4): cada tipo de resposta espera; a que deixa de servir volta a ser dúvida; "o banco mudou" vale na hora', async () => {
+  const { aprovar } = await import('./of.js');
+  const obs = base({ entries: [{ id: 'mao', d: '2027-01-18', v: 130, g: 'compras', n: 'Tênis', t: 'out' }] }); obs.of.obs = true;
+  let e = roda(obs, [L('2027-01-19', 130, 'LOJA ESPORTE EXEMPLO', { id: uuid(1), ref: CARTAO }), L('2027-01-20', 500, 'TED CORRETORA MESMA TITULARIDADE', { id: uuid(2), meu: true, op: 'TED' }),
+    L('2027-01-05', 7180, 'PAGTO SALARIO EMPRESA EXEMPLO', { id: uuid(3), dir: 'in', op: 'FOLHA_PAGAMENTO' }), L('2027-01-20', 296.4, 'CONTA LUZ E INTERNET EXEMPLO', { id: uuid(4) })]).estado;
+  assert.deepEqual(e.of.fila.map((f) => f.m).sort(), ['dup', 'entrada', 'fixa_valor', 'meu']);
+  const antes = JSON.stringify([e.entries, e.fixed, e.cfg.income]);
+  for (const [id, resp] of [[uuid(1), { tipo: 'mesmo', entry: 'mao' }], [uuid(2), { tipo: 'nao', k: 'tr' }], [uuid(3), { tipo: 'renda', inc: 'i1', modo: 'atualizar' }], [uuid(4), { tipo: 'fixa', id: 'f2', ym: '2027-01', atualizar: true }]]) {
+    const r = responder(e, id, resp, { today: HOJE, agora: 3 }); assert.ok(r, resp.tipo); e = r.estado;
+  }
+  assert.equal(JSON.stringify([e.entries, e.fixed, e.cfg.income]), antes, 'lançamentos, fixas e renda intactos: nada aconteceu antes de aprovar');
+  assert.deepEqual(e.of.fila.map((f) => [f.m, f.a]).sort(), [['auto', 'casa'], ['auto', 'fixa'], ['auto', 'renda'], ['auto', 'visto']]);
+  assert.equal(e.of.nao['#meu'], 'tr'); assert.equal(e.cfg.fixAlias && Object.values(e.cfg.fixAlias)[0], 'f2');
+  assert.equal(responder(e, uuid(1), { tipo: 'grupo', g: 'nao-existe' }, { today: HOJE }), null, 'resposta que não serve continua recusada');
+  // O dono apaga o lançamento à mão antes de aprovar: "é o mesmo" já não serve, e o item volta a ser dúvida (não some, não duplica).
+  const semMao = aprovar({ ...e, entries: [] }, { today: HOJE, agora: 4 });
+  assert.deepEqual([semMao.entraram, semMao.estado.of.fila.map((f) => f.m)], [3, ['grupo']]);
+  const ap = aprovar(e, { today: HOJE, agora: 4 });
+  assert.deepEqual([ap.entraram, ap.estado.of.fila.length, ap.estado.entries[0].of, ap.estado.cfg.income[0].v, ap.estado.fixed[1].v, ap.estado.fixed[1].paid['2027-01'], ap.estado.of.visto[uuid(2)].k], [4, 0, uuid(1), 7180, 296.4, '2027-01-20', 'tr']);
+});

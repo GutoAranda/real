@@ -1,7 +1,7 @@
 // Cópia de segurança do Real, sem tela e sem rede (testada em backup.test.js).
 // A cópia é um JSON com a versão do formato e todos os documentos de real_docs, exatamente como estão guardados.
 import { mkey, canon, isDate, isYm, MAX_MONEY, MAX_FILE, reservedKey } from './logic.js';
-import { OPS, MOTIVOS, VISTOS, DESTINOS_AUTO, ehUuid } from './of.js';
+import { OPS, MOTIVOS, VISTOS, DESTINOS_AUTO, ehUuid, respostaOk } from './of.js';
 
 export const FORMATO = 1;
 
@@ -86,7 +86,8 @@ const ITEM = {
     !((falta(f.pn) && falta(f.pd)) || (Number.isInteger(f.pn) && Number.isInteger(f.pd) && f.pn >= 1 && f.pd >= 2 && f.pn <= f.pd && f.pd <= 420)) && 'item da fila com parcela fora do formato',
     ['meu', 'amb', 'fx', 'nd'].some((k) => !ou(f[k], um)) && 'item da fila com marca fora do formato',
     !ou(f.a, (a) => DESTINOS_AUTO.includes(a)) && 'item da fila com destino desconhecido', !ou(f.p, idValido) && 'item da fila ligado a um planejado fora do formato',
-    !ou(f.fi, idValido) && 'item da fila ligado a uma fixa fora do formato'),
+    !ou(f.fi, idValido) && 'item da fila ligado a uma fixa fora do formato',
+    !ou(f.rs, (r) => f.m === 'auto' && respostaOk(r)) && 'item da fila com resposta guardada fora do formato'),
 };
 const REF12 = /^[0-9a-f]{12}$/, ISO_MS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const um = (v) => v === 1 || v === true;

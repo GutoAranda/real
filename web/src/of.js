@@ -438,12 +438,23 @@ export function casarFila(estado, opts = {}) {
   return novo.size ? { ...estado, of: { ...of, fila: of.fila.map((f) => novo.get(f.id) || f) } } : estado;
 }
 
-/** Sai de "só observar": o primeiro lote aprovado entra de uma vez, e a automação fica ligada. */
+/**
+ * Sai de "só observar": o primeiro lote aprovado entra de uma vez, e a automação fica ligada. Primeiro valem as respostas
+ * que o dono já deu (guardadas em `rs`, achado B4), depois o que o Real faz sozinho. Resposta que deixou de servir (o
+ * lançamento apontado foi apagado, por exemplo) não é aplicada: o item volta a ser dúvida e é decidido de novo.
+ * Devolve { estado, resumo, entraram }: `entraram` = quantos itens saíram da espera e foram resolvidos.
+ */
 export function aprovar(estado, opts = {}) {
-  const of = { ...docOf(estado.of), obs: false };
-  const r = reexaminar({ ...estado, of }, { ...opts, forcar: true });
-  conta(r.estado.of, opts.today, r.resumo ? r.resumo.recebidos - r.resumo.fila : 0, r.resumo ? r.resumo.fila : 0);
-  return r;
+  let e = { ...estado, of: { ...docOf(estado.of), obs: false } }, respondidos = 0;
+  for (const f of e.of.fila.filter((x) => x.m === 'auto' && isObj(x.rs))) {
+    const { rs, a, ...resto } = f;
+    const pergunta0 = { ...e, of: { ...e.of, fila: e.of.fila.map((y) => (y.id === f.id ? { ...resto, m: 'grupo' } : y)) } };
+    const r = respostaOk(rs) ? responder(pergunta0, f.id, rs, { ...opts, semReexame: true }) : null;
+    e = r ? r.estado : pergunta0; if (r) respondidos++;
+  }
+  const r = reexaminar(e, { ...opts, forcar: true }), sozinho = r.resumo ? r.resumo.recebidos - r.resumo.fila : 0;
+  conta(r.estado.of, opts.today, sozinho, (r.resumo ? r.resumo.fila : 0) + respondidos);
+  return { ...r, entraram: sozinho + respondidos };
 }
 
 /**
@@ -525,6 +536,20 @@ export const podeBuscar = (of, agora) => !!docOf(of).ini && (!(docOf(of).bus > 0
 export function responder(estado, id, resp, opts = {}) {
   const of0 = docOf(estado.of), f = of0.fila.find((x) => x.id === id);
   if (!f || !isObj(resp)) return null;
+  // Em "só observar" nada entra antes de o dono aprovar (achado B4): a resposta ENSINA na hora (regra, apelido, "não é
+  // gasto", renda reconhecida) e fica guardada no item (`rs`), que passa a esperar a aprovação junto com o que o Real
+  // faria sozinho. O efeito (lançar, marcar a fixa, mudar a renda) só acontece em `aprovar`. As dúvidas iguais são
+  // reexaminadas com o que foi ensinado e também passam a esperar. "O banco mudou" e "o banco não mostra mais" mexem em
+  // lançamento que já existe e valem na hora; "não é o mesmo" só devolve o item à decisão.
+  if (of0.obs && !opts.forcar && f.m !== 'mudou' && f.m !== 'sumiu' && resp.tipo !== 'outro') {
+    const rs = respostaLimpa(resp), a = destinoDe(rs);
+    const ensaio = a && responder(estado, id, rs, { ...opts, forcar: true, semReexame: true });
+    if (!ensaio) return null;
+    const x = ensaio.estado, cfg = { ...(estado.cfg || {}) };
+    if (x.cfg.rules) cfg.rules = x.cfg.rules; if (x.cfg.fixAlias) cfg.fixAlias = x.cfg.fixAlias;
+    const { p: _p, fi: _fi, nd: _nd, ...item } = f;
+    return reexaminar({ ...estado, cfg, of: { ...of0, nao: x.of.nao, rend: x.of.rend, fila: of0.fila.map((y) => (y.id === id ? { ...item, m: 'auto', a, rs } : y)) } }, opts);
+  }
   const agora = opts.agora || 0, r = linhaDe(f), pessoa = personTransfer(r.desc), k = ruleKey(r.desc);
   let e = { ...estado, entries: [...(estado.entries || [])], fixed: [...(estado.fixed || [])], plan: [...(estado.plan || [])], cfg: { ...(estado.cfg || {}) }, of: { ...of0, fila: semId(of0.fila, id), visto: { ...of0.visto } } };
   const ensinaGrupo = (g) => { if (r.dir === 'out' && !pessoa && k && !reservedKey(k)) e.cfg.rules = setRule(e.cfg.rules || {}, k, g); };
@@ -583,7 +608,24 @@ export function responder(estado, id, resp, opts = {}) {
     if (alvo.of) e.of.visto[alvo.of] = { d: alvo.d, v: alvo.v, k: 'ec', n: alvo.n || '', a: agora, g: alvo.g || '', r: id };
     e.of.visto[id] = visto(r, 'es', agora, { r: alvo.of || '' });
   } else return null;
-  return reexaminar(e, opts);
+  return opts.semReexame ? { estado: e, resumo: null } : reexaminar(e, opts);
+}
+
+const CAMPOS_RESP = { grupo: ['g'], mesmo: ['entry'], fixa: ['id', 'ym', 'atualizar'], plano: ['plan', 'g'], nao: ['k'], renda: ['inc', 'modo', 'sempre'], estorno: ['entry'] };
+/** A resposta do dono reduzida aos campos do contrato (texto curto ou "sim"), para poder ser guardada no item da fila. null se o tipo não é de resposta que espera aprovação. */
+export function respostaLimpa(resp) {
+  if (!isObj(resp) || !Object.hasOwn(CAMPOS_RESP, resp.tipo)) return null;
+  const out = { tipo: resp.tipo };
+  for (const k of CAMPOS_RESP[resp.tipo]) { const v = resp[k]; if (typeof v === 'string' && v.length <= 64 && !CONTROLE.test(v)) out[k] = v; else if (v === true) out[k] = true; }
+  return out;
+}
+/** A resposta guardada serve? (o validador da cópia e da conta usa: backup.js) */
+export const respostaOk = (rs) => { const l = respostaLimpa(rs); return !!l && !!destinoDe(l) && Object.keys(rs).every((k) => k === 'tipo' || (CAMPOS_RESP[rs.tipo].includes(k) && Object.hasOwn(l, k))); };
+/** O destino (um de DESTINOS_AUTO) que uma resposta dá ao item, ou ''. */
+function destinoDe(rs) {
+  if (!rs) return '';
+  if (rs.tipo === 'renda') return rs.modo === 'extra' ? 'entra' : rs.modo === 'ignorar' ? 'visto' : rs.modo === 'confirmar' || rs.modo === 'atualizar' ? 'renda' : '';
+  return { grupo: 'entra', mesmo: 'casa', fixa: 'fixa', plano: 'plano', nao: 'visto', estorno: 'estorno' }[rs.tipo] || '';
 }
 
 /**
