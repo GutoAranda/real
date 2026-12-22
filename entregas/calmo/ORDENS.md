@@ -58,11 +58,10 @@ quatro ajustes. Frase que guia a rodada toda: **"hoje ele me dá ansiedade só d
   Terça 22/12, banco ainda no 19 → aparece "Fechar assim mesmo".
 - Sem banco ligado: nada de espera, fecha como hoje.
 
-**D4. Custo dos dois lados: quem vale.**
-- O Aranda grava o custo **no que é dele** e o Real lê (regra do contrato, `INTEGRACAO.md:126`). O Aranda continua
-  sem escrever em `real_docs`. **Suposição, Rafa confirma e o Léo lê antes de começar:** cabe em `user_settings`, ao
-  lado de `todo_plan`, sem SQL novo, guardando valor e data da mudança por tarefa.
-- Vale o custo mexido por último, de qualquer lado. Tarefa já lançada ou marcada "não gastei" no Real não muda mais.
+**D4. Custo dos dois lados: quem vale.** (reescrita em 22/12/2026 com o texto do Léo, parecer em `projetos/F-fecho-roteiros.txt`)
+- O Aranda grava o custo da tarefa no documento `plan` do Real, só no item daquela tarefa (R5), e o Real lê. Vale o custo mexido
+  por último, de qualquer lado, inclusive quando a última mexida foi tirar o custo. Uma tarefa tem no máximo um custo em aberto.
+  Tarefa já lançada ou "não gastei" não muda. Parecer do Léo: aprovado, com F6-L1 e F6-L2 corrigidas antes de publicar.
 - Exemplo: tarefa "Cortar o cabelo", sábado. No Aranda, custo R$ 60 → o Real reserva R$ 60 na semana, sozinho. Depois,
   no Real, o dono troca para R$ 70 → o Aranda mostra R$ 70. Depois, no Aranda, apaga o custo → a reserva sai do Real.
 - Tarefa que se repete: o custo vale para uma ocorrência só (limite já conhecido, `INTEGRACAO.md:200`); a tela do
