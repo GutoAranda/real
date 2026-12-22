@@ -358,15 +358,16 @@ test('OF D6, a fila desconta do Livre só o gasto certo: o exemplo do plano dá 
   // possível transferência sua de R$ 500,00.
   const e = roda(base(), [L('2027-01-19', 84.9, 'LOJA SEM REGRA UM'), L('2027-01-20', 30, 'LOJA SEM REGRA DOIS'), L('2027-01-20', 500, 'TED MESMA TITULARIDADE', { meu: true }), L('2027-01-20', 250, 'PIX RECEBIDO DE ALGUEM', { dir: 'in' })]).estado;
   const f = filaNaSemana(e.of, '2027-01-18', '2027-01-24');
-  assert.deepEqual(f, { conferir: 114.9, fora: 500, n: 4 });
+  const tres = ({ conferir, fora, n }) => ({ conferir, fora, n }); // só os três campos de D6 (a função ganhou `aprovar`, do modo "só observar")
+  assert.deepEqual(tres(f), { conferir: 114.9, fora: 500, n: 4 });
   assert.equal(r2(700 - 310 - 120 - f.conferir), 155.1);
   assert.equal(r2(700 - 310 - 120), 270, 'sem descontar nada: otimista em R$ 114,90');
   assert.equal(r2(700 - 310 - 120 - f.conferir - f.fora), -344.9, 'descontando tudo: estouro falso');
-  assert.deepEqual(filaNaSemana(e.of, '2027-01-11', '2027-01-17'), { conferir: 0, fora: 0, n: 0 }, 'outra semana não é afetada');
+  assert.deepEqual(tres(filaNaSemana(e.of, '2027-01-11', '2027-01-17')), { conferir: 0, fora: 0, n: 0 }, 'outra semana não é afetada');
   // Planejado que já reserva: "é a ida ao mercado, com outro valor?" pesa só o que passa do reservado.
   const ida = { id: 'p1', src: 'manga', ref: '2027-01-19', name: 'Ida ao mercado', d: '2027-01-19', v: 400, g: 'mercado' };
   const p = roda(base({ plan: [ida] }), [L('2027-01-19', 470, 'MERCADO EXEMPLO LTDA')]).estado;
-  assert.deepEqual(filaNaSemana(p.of, '2027-01-18', '2027-01-24', p.plan), { conferir: 70, fora: 0, n: 1 });
+  assert.deepEqual(tres(filaNaSemana(p.of, '2027-01-18', '2027-01-24', p.plan)), { conferir: 70, fora: 0, n: 1 });
 });
 
 test('OF D7, semana fechada: o que mexeria numa semana já fechada vai para a fila, não entra sozinho', () => {
