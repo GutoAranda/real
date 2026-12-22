@@ -11,7 +11,7 @@
 // Do banco ficam guardados só o id da transação, a data, o valor e a descrição (com documento, e-mail e telefone de
 // terceiros já escondidos). As pistas (situação, tipo de operação, parcela, "é conta minha") só acompanham o item
 // enquanto ele espera na fila e somem quando ele é resolvido.
-import { r2, mkey, isDate, addMonths, dayDiff, weekStart, dateRange, MAX_MONEY, DEFAULT_GROUPS, dueDate, installmentNo, installmentValue, payFixed, unpayFixed, holds, paidHint, reservedKey, isTomb } from './logic.js';
+import { r2, mkey, isDate, addDays, addMonths, dayDiff, weekStart, dateRange, MAX_MONEY, DEFAULT_GROUPS, dueDate, installmentNo, installmentValue, payFixed, unpayFixed, holds, paidHint, reservedKey, isTomb } from './logic.js';
 import { classify, ruleKey, aliasKey, matchFixed, personTransfer, words, FIX_TOL, setRule } from './extrato.js';
 import { maskDocs, norm } from './mascara.js';
 
@@ -187,11 +187,22 @@ export function decidir(estado, rows, opts = {}) {
   // Transferência entre contas ligadas: saída numa conta e entrada em outra, mesmo valor, até 1 dia, par único.
   const vivas = rows.filter((r) => !conhecidos.has(r.of) && !r.amb && r.tipo === 'conta' && (!of.ini || r.d >= of.ini));
   const outras = opts.daFila ? [] : of.fila.filter((f) => f.tp === 'conta' && !f.fx).map(linhaDe); // a outra ponta pode ter chegado antes e estar na fila
-  const par = new Map();
-  for (const s of vivas.filter((r) => r.dir === 'out' && (r.meu || TRANSF_OP.includes(r.op) || TRANSF.test(norm(r.desc))))) {
-    const cands = [...vivas, ...outras].filter((e) => e.dir === 'in' && e.ref !== s.ref && Math.abs(e.v - s.v) < 0.005 && Math.abs(dayDiff(s.d, e.d)) <= 1 && !par.has(e.of));
-    const rivais = [...vivas, ...outras].filter((x) => x.dir === 'out' && x.of !== s.of && Math.abs(x.v - s.v) < 0.005 && Math.abs(dayDiff(s.d, x.d)) <= 1 && x.ref === s.ref);
-    if (cands.length === 1 && !rivais.length) { par.set(s.of, cands[0].of); par.set(cands[0].of, s.of); }
+  // As pontas são indexadas por valor em centavos e dia (OF-C06): cada saída olha só as de mesmo valor na véspera, no dia
+  // e no dia seguinte, e para de procurar assim que deixa de ser "par único". Antes cada saída varria a lista inteira duas
+  // vezes, e 2.500 PIX de um ano travavam a tela por 8 segundos a cada resposta. O resultado é o mesmo de antes.
+  const par = new Map(), cent = (v) => Math.round(v * 100), idx = new Map(), dias = new Map();
+  const tres = (d) => { if (!dias.has(d)) dias.set(d, [addDays(d, -1), d, addDays(d, 1)]); return dias.get(d); };
+  for (const x of [...vivas, ...outras]) { const k = `${cent(x.v)}|${x.d}`; if (!idx.has(k)) idx.set(k, { in: [], out: [] }); if (x.dir === 'in' || x.dir === 'out') idx.get(k)[x.dir].push(x); }
+  for (const s of vivas) {
+    if (s.dir !== 'out' || !(s.meu || TRANSF_OP.includes(s.op) || TRANSF.test(norm(s.desc))) || !isDate(s.d)) continue;
+    const c = cent(s.v); let cand = null, n = 0, rival = false;
+    for (const d of tres(s.d)) {
+      const b = idx.get(`${c}|${d}`); if (!b) continue;
+      if (b.out.some((x) => x.of !== s.of && x.ref === s.ref)) { rival = true; break; }
+      for (const e of b.in) { if (e.ref !== s.ref && !par.has(e.of)) { cand = e; if (++n > 1) break; } }
+      if (n > 1) break;
+    }
+    if (!rival && n === 1) { par.set(s.of, cand.of); par.set(cand.of, s.of); }
   }
 
   for (const r of rows) {
@@ -342,10 +353,12 @@ export function aplicar(estado, decisoes, opts = {}) {
   const c = (v) => Math.round(v * 100);
   const n = { recebidos: 0, entrou: 0, casou: 0, fixas: 0, planos: 0, renda: 0, naoGasto: 0, estornos: 0, fila: 0, ignorados: 0, espera: 0 };
   const cv = { recebido: 0, entrou: 0, casou: 0, fixas: 0, renda: 0, naoGasto: 0, estornos: 0, fila: 0, ignorado: 0, espera: 0 };
-  const paraFila = (r, m, extra) => { e.of.fila = [...semId(e.of.fila, r.of), itemDe(r, m, extra)]; n.fila++; cv.fila += c(r.v); };
+  // A fila é mexida num Map (id -> item) e volta a ser lista no fim: tirar e pôr um a um numa lista custava n² (OF-C06).
+  const fila = new Map(e.of.fila.map((f) => [f.id, f]));
+  const paraFila = (r, m, extra) => { fila.delete(r.of); fila.set(r.of, itemDe(r, m, extra)); n.fila++; cv.fila += c(r.v); };
   for (const d of decisoes) {
     const r = d.linha; n.recebidos++; cv.recebido += c(r.v);
-    if (opts.daFila && d.destino !== 'fila') e.of.fila = semId(e.of.fila, r.of);
+    if (opts.daFila && d.destino !== 'fila') fila.delete(r.of);
     if (d.destino === 'ignora') { n.ignorados++; cv.ignorado += c(r.v); continue; }
     delete e.of.esp[r.of];
     if (d.destino === 'espera') { e.of.esp[r.of] = r.d; n.espera++; cv.espera += c(r.v); continue; }
@@ -368,7 +381,7 @@ export function aplicar(estado, decisoes, opts = {}) {
       e.of.visto[r.of] = visto(r, 'sal', agora, { r: `${d.inc}|${mkey(r.d)}` }); n.renda++; cv.renda += c(r.v);
     } else if (d.destino === 'visto') {
       e.of.visto[r.of] = visto(r, d.k, agora); n.naoGasto++; cv.naoGasto += c(r.v);
-      if (d.par && e.of.fila.some((f) => f.id === d.par)) { const f = e.of.fila.find((x) => x.id === d.par); e.of.fila = semId(e.of.fila, d.par); e.of.visto[d.par] = visto(linhaDe(f), 'tr', agora); }
+      if (d.par && fila.has(d.par)) { const f = fila.get(d.par); fila.delete(d.par); e.of.visto[d.par] = visto(linhaDe(f), 'tr', agora); }
     } else if (d.destino === 'estorno') {
       const alvo = e.entries.find((x) => x.id === d.alvo);
       if (!alvo) { paraFila(r, 'estorno'); continue; }
@@ -378,6 +391,7 @@ export function aplicar(estado, decisoes, opts = {}) {
       e.of.visto[r.of] = visto(r, 'es', agora, { r: alvo.of || '' }); n.estornos++; cv.estornos += c(r.v);
     }
   }
+  e.of.fila = [...fila.values()];
   if (!opts.daFila && !obs) conta(e.of, opts.today, n.entrou + n.casou + n.fixas + n.planos + n.renda + n.naoGasto + n.estornos, n.fila);
   return { estado: e, resumo: { ...n, centavos: cv } };
 }
@@ -414,9 +428,9 @@ export function pergunta(estado, id, opts = {}) {
 export function casarFila(estado, opts = {}) {
   const of = docOf(estado.of), soltos = of.fila.filter((f) => !f.fx && f.m !== 'auto' && !f.nd);
   if (!soltos.length) return estado;
-  const novo = new Map();
+  const novo = new Map(), porId = new Map(soltos.map((f) => [f.id, f]));
   for (const d of decidir({ ...estado, of }, soltos.map(linhaDe).sort(ordem), { today: opts.today, daFila: true })) {
-    const f = soltos.find((x) => x.id === d.linha.of), m = d.destino === 'casa' ? 'dup' : d.destino === 'fila' ? d.m : f.m === 'dup' ? 'grupo' : f.m;
+    const f = porId.get(d.linha.of), m = d.destino === 'casa' ? 'dup' : d.destino === 'fila' ? d.m : f.m === 'dup' ? 'grupo' : f.m;
     if (m === f.m || (m !== 'dup' && f.m !== 'dup')) continue; // só entra e sai de "possível duplicado"; as outras dúvidas ficam como estão
     const { p, fi, ...resto } = f;
     novo.set(f.id, { ...resto, m, ...(m === 'plano_valor' && d.sug?.plan ? { p: d.sug.plan } : {}), ...(m === 'fixa_valor' && d.sug?.id ? { fi: d.sug.id } : {}) });

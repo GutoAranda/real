@@ -127,3 +127,71 @@ test('OF-C04 (B3): item fixado e item que espera aprovação não mudam; valor d
   e.of.fila = fila;
   assert.equal(casarFila(e, { today: HOJE }), e);
 });
+
+/* ---------- OF-C06 (bloqueio 1 da segurança): o casamento de transferências não trava com milhares de PIX ---------- */
+
+const { receber, conferirResposta, linhas: emLinhas, casarFila: casar } = await import('./of.js');
+const { addDays, dayDiff } = await import('./logic.js');
+const { norm } = await import('./mascara.js');
+/** O casamento de transferências como era antes da OF-C06 (cada saída varre a lista inteira duas vezes): a referência do "mesmo resultado". */
+function paresDeAntes(vivas, outras = []) {
+  const par = new Map(), TRANSF_OP = ['PIX', 'TED', 'DOC', 'TRANSFERENCIA_MESMA_INSTITUICAO'], TRANSF = /\b(pix|ted|doc|tev|transf\w*)\b/;
+  for (const s of vivas.filter((r) => r.dir === 'out' && (r.meu || TRANSF_OP.includes(r.op) || TRANSF.test(norm(r.desc))))) {
+    const cands = [...vivas, ...outras].filter((e) => e.dir === 'in' && e.ref !== s.ref && Math.abs(e.v - s.v) < 0.005 && Math.abs(dayDiff(s.d, e.d)) <= 1 && !par.has(e.of));
+    const rivais = [...vivas, ...outras].filter((x) => x.dir === 'out' && x.of !== s.of && Math.abs(x.v - s.v) < 0.005 && Math.abs(dayDiff(s.d, x.d)) <= 1 && x.ref === s.ref);
+    if (cands.length === 1 && !rivais.length) { par.set(s.of, cands[0].of); par.set(cands[0].of, s.of); }
+  }
+  return par;
+}
+const item = (i, d, v, t, x = {}) => ({ id: uuid(i), d, v, t, desc: x.desc ?? (t === 'out' ? 'PIX ENVIADO' : 'PIX RECEBIDO'), st: 'ok', op: x.op ?? 'PIX', parc: null, meu: !!x.meu, amb: false });
+const conta = (ref, itens, tipo = 'conta') => ({ ref, con: 'cccccccccccc', tipo, itens, fora: 0, mais: false, cont: null, desde: null, lida: true });
+const resp = (contas) => { const c = conferirResposta({ contas, revistos: [], sumiram: [], reverCompleto: true, conexoes: [], chaveGeradaEm: null }, { today: HOJE }); assert.equal(c.erro, ''); assert.equal(c.fora.length, 0); return c; };
+const zerado = (obs = false) => ({ cfg: { income: [], rules: {}, fixAlias: {}, ws: 1, closes: {} }, fixed: [], plan: [], entries: [], of: { ini: '2026-01-25', obs, cur: {}, fila: [], visto: {}, esp: {}, rend: {}, nao: {}, plc: {} } });
+const paresDe = (ds) => new Map(ds.filter((d) => d.destino === 'visto' && d.k === 'tr' && d.par).map((d) => [d.linha.of, d.par]));
+const medir = (fn) => { const t = performance.now(), r = fn(); return [r, performance.now() - t]; };
+
+test('OF-C06 (a): 2.500 saídas PIX de R$ 50,00 numa conta e 2.500 entradas iguais em outra: receber e uma resposta em menos de 300 ms cada', () => {
+  // Um ano de PIX de R$ 50,00, uns 7 por dia de cada lado: nenhum par é único, então nada casa e os 5.000 vão para a fila (antes: 8,1 s e 8,2 s).
+  const dia = (i) => addDays(HOJE, -(i % 340) - 1);
+  const conf = resp([conta(CONTA, Array.from({ length: 2500 }, (_, i) => item(i, dia(i), 50, 'out'))), conta(POUPANCA, Array.from({ length: 2500 }, (_, i) => item(100000 + i, dia(i), 50, 'in')))]);
+  for (const obs of [true, false]) {
+    const [r, t1] = medir(() => receber(zerado(obs), conf, { today: HOJE, agora: 1 }));
+    assert.deepEqual([r.estado.of.fila.length, Object.keys(r.estado.of.visto).length, r.estado.entries.length], [5000, 0, 0], 'o mesmo de antes: tudo na fila, nenhum par');
+    assert.deepEqual(r.estado.of.fila.reduce((a, f) => ({ ...a, [f.m]: (a[f.m] || 0) + 1 }), {}), { pessoa: 2500, entrada: 2500 });
+    const f = r.estado.of.fila.find((x) => x.t === 'out');
+    const [x, t2] = medir(() => responder(r.estado, f.id, { tipo: 'grupo', g: 'outros' }, { today: HOJE, agora: 2 }));
+    assert.equal(x.estado.of.fila.filter((y) => y.id === f.id && y.m !== 'auto').length, 0, 'a resposta resolve a dúvida');
+    const [, t3] = medir(() => casar({ ...r.estado, entries: [{ id: 'mao', d: HOJE, v: 1, g: 'outros', n: '', t: 'out' }] }, { today: HOJE }));
+    assert.ok(t1 < 300 && t2 < 300 && t3 < 300, `receber ${t1.toFixed(0)} ms, resposta ${t2.toFixed(0)} ms, rever a fila ${t3.toFixed(0)} ms (limite: 300 ms cada; só observar: ${obs})`);
+  }
+});
+
+test('OF-C06 (b): 500 pares de transferência: os mesmos pares do casamento de antes, e os 1.000 ficam anotados como não gasto', () => {
+  const dia = (i) => addDays(HOJE, -(i % 340) - 1);
+  const conf = resp([conta(CONTA, Array.from({ length: 500 }, (_, i) => item(i, dia(i), 50 + i, 'out'))), conta(POUPANCA, Array.from({ length: 500 }, (_, i) => item(100000 + i, dia(i), 50 + i, 'in')))]);
+  const rows = emLinhas(conf.contas), antes = paresDeAntes(rows);
+  assert.equal(antes.size, 1000);
+  assert.deepEqual(paresDe(decidir(zerado(), rows, { today: HOJE })), antes);
+  const r = receber(zerado(), conf, { today: HOJE, agora: 1 });
+  assert.deepEqual([r.estado.of.fila.length, Object.keys(r.estado.of.visto).length, r.resumo.naoGasto], [0, 1000, 1000]);
+  assert.equal(r.resumo.centavos.recebido, r.resumo.centavos.naoGasto, 'cada centavo que chegou está anotado, nenhum virou gasto');
+});
+
+test('OF-C06: conjunto misturado (valores repetidos, véspera e dia seguinte, três contas, rivais, pontas já na fila): os pares são os de antes', () => {
+  let s = 20270120; const rnd = (n) => { s = (s * 1103515245 + 12345) % 2147483648; return Math.floor(s / 65536) % n; }; // sorteio com semente: o conjunto é sempre o mesmo
+  const refs = [CONTA, POUPANCA, 'aaaaaaaaaaa3'], vals = [50, 50, 50, 120.5, 999.99, 0.01, 33.33, ...Array.from({ length: 14 }, (_, i) => 10 + i * 7.25)];
+  const mk = (i) => item(i, addDays(HOJE, -1 - rnd(40)), vals[rnd(vals.length)], rnd(2) ? 'out' : 'in', rnd(5) ? {} : { desc: 'COMPRA LOJA', op: '' });
+  const porRef = refs.map(() => []); for (let i = 0; i < 400; i++) porRef[rnd(3)].push(mk(i));
+  const conf = resp(refs.map((r, i) => conta(r, porRef[i])));
+  // 40 pontas que chegaram antes e esperam na fila (a outra ponta pode chegar agora).
+  const naFila = Array.from({ length: 40 }, (_, i) => { const it = mk(5000 + i); return { id: it.id, d: it.d, v: it.v, t: it.t, n: it.desc, m: it.t === 'in' ? 'entrada' : 'pessoa', ref: refs[rnd(3)], tp: 'conta', st: 'ok', op: 'PIX' }; });
+  const e = zerado(); e.of.fila = naFila;
+  const rows = emLinhas(conf.contas), outras = naFila.map((f) => ({ of: f.id, d: f.d, v: f.v, dir: f.t, desc: f.n, ref: f.ref, tipo: 'conta', op: f.op, meu: false }));
+  const antes = paresDeAntes(rows, outras), agora = paresDe(decidir(e, rows, { today: HOJE }));
+  assert.ok(antes.size > 10, `o conjunto tem pares de verdade (${antes.size / 2})`);
+  // decidir só devolve as linhas novas: da referência, tiro as pontas que estão na fila (elas saem da fila em `aplicar`).
+  const novas = new Set(rows.map((r) => r.of));
+  assert.deepEqual(agora, new Map([...antes].filter(([k]) => novas.has(k))));
+  const r = receber(e, conf, { today: HOJE, agora: 1 });
+  for (const [k, v] of antes) { assert.equal(r.estado.of.visto[k]?.k, 'tr'); assert.equal(r.estado.of.visto[v]?.k, 'tr'); assert.ok(!r.estado.of.fila.some((f) => f.id === k)); }
+});
