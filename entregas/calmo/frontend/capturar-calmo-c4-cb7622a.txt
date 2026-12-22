@@ -1,11 +1,11 @@
-capturar-calmo.cjs · commit b80f237 · 2026-12-22T13:02:19.261Z
-240 capturas · 26 folhas de contato em entregas/calmo/frontend/folhas/
+capturar-calmo.cjs · commit cb7622a · 2026-12-22T13:33:25.199Z
+186 capturas · 20 folhas de contato em entregas/calmo/frontend/folhas/
 FALHAS: nenhuma
 
 Contraste do estado marcado (texto: mínimo 4,5 · marca contra o fundo em volta: mínimo 3):
   claro | aba : texto 14.47:1
   claro | aba Contas: texto 6.46:1
-  claro | aba Guardar: texto 14.47:1
+  claro | aba Guardar: texto 7.73:1
   claro | aba Metas: texto 6.46:1
   claro | aba Mês e ajustes: texto 6.46:1
   claro | aba Planos: texto 6.46:1
@@ -16,7 +16,7 @@ Contraste do estado marcado (texto: mínimo 4,5 · marca contra o fundo em volta
   claro | grupo escolhido: texto 7.73:1, marca 7.73:1
   escuro | aba : texto 15.16:1
   escuro | aba Contas: texto 10.82:1
-  escuro | aba Guardar: texto 15.16:1
+  escuro | aba Guardar: texto 8.4:1
   escuro | aba Metas: texto 10.82:1
   escuro | aba Mês e ajustes: texto 10.82:1
   escuro | aba Planos: texto 10.82:1
