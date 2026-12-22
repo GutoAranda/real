@@ -490,7 +490,7 @@ test('OF desfazer: cada coisa que entrou sozinha volta atrás e vai para a fila,
   let d = e;
   for (const r of rows) { d = desfazer(d, r.of); assert.ok(d, r.desc); }
   assert.deepEqual(d.entries, e0.entries, 'o lançamento do dono fica, sem a ligação; os outros saem');
-  assert.deepEqual(d.fixed, e0.fixed); assert.deepEqual(d.plan, e0.plan); assert.deepEqual(d.of.visto, {});
+  assert.deepEqual(d.fixed, e0.fixed); assert.deepEqual(d.plan.map(({ nb, ...p }) => p), e0.plan); assert.deepEqual(d.of.visto, {}); // `nb`: o desfazer anota que aquele gasto não é o plano
   assert.deepEqual(d.of.fila.map((f) => [f.m, f.fx]), rows.map(() => ['desfeito', 1]));
   assert.deepEqual(reexaminar(d, { today: HOJE }).estado.of.fila.length, 5, 'o desfeito não entra de novo sozinho');
   assert.equal(roda(d, rows).resumo.ignorados, 5);
