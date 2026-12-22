@@ -1,6 +1,7 @@
 // Cópia de segurança do Real, sem tela e sem rede (testada em backup.test.js).
 // A cópia é um JSON com a versão do formato e todos os documentos de real_docs, exatamente como estão guardados.
 import { mkey, canon, isDate, isYm, MAX_MONEY, MAX_FILE, reservedKey } from './logic.js';
+import { OPS, MOTIVOS, VISTOS, DESTINOS_AUTO, ehUuid } from './of.js';
 
 export const FORMATO = 1;
 
@@ -9,7 +10,7 @@ export const FORMATO = 1;
 // chega da conta e o que estava guardado no aparelho (app.js). Dado de fora vai parar na tela e nas contas; por isso
 // cada campo conhecido tem formato fechado. Campo que o Real não conhece é mantido como veio e nunca é mostrado.
 
-const DOC_ID = /^(cfg|fixed|goals|plan|m-\d{4}-(0[1-9]|1[0-2]))$/;
+const DOC_ID = /^(cfg|fixed|goals|plan|of|m-\d{4}-(0[1-9]|1[0-2]))$/;
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
 const KINDS = ['conta', 'assinatura', 'parcela'];
 const CORES = ['--g1', '--g2', '--g3', '--g4', '--g5', '--g6', '--g7', '--g8'];
@@ -71,9 +72,38 @@ const ITEM = {
     !valor(e.v) && 'lançamento com valor que não é número ou fora da faixa', !ou(e.t, (t) => t === 'in' || t === 'out') && 'lançamento que não é gasto nem entrada',
     !ou(e.g, (g) => g === '' || idValido(g)) && 'lançamento com grupo fora do formato', !ou(e.n, texto) && 'lançamento com anotação longa demais ou que não é texto',
     !ou(e.plan, (s) => ORIGENS.includes(s)) && 'lançamento de origem desconhecida', !ou(e.inst, idValido) && 'lançamento ligado a uma parcela fora do formato',
-    !ou(e.buy, idValido) && 'lançamento com id de compra fora do formato'),
+    !ou(e.buy, idValido) && 'lançamento com id de compra fora do formato',
+    // Open Finance: id da transação no banco, quando entrou, e as marcas pendente, casado com lançamento à mão e "não conferir mais".
+    !ou(e.of, ehUuid) && 'lançamento com id do banco fora do formato', !ou(e.ofa, carimbo) && 'lançamento com hora de entrada fora do formato',
+    ['ofp', 'ofm', 'ofx'].some((k) => !ou(e[k], um)) && 'lançamento com marca do banco fora do formato'),
+  // Item da fila de conferência do Open Finance (documento `of`): a transação e as pistas, enquanto espera a resposta.
+  fila: (f) => primeiro(
+    !ehUuid(f.id) && 'item da fila com id fora do formato', !isDate(f.d) && 'item da fila com data que não existe',
+    !(valor(f.v) && f.v > 0) && 'item da fila com valor que não é número ou fora da faixa', f.t !== 'in' && f.t !== 'out' && 'item da fila que não é gasto nem entrada',
+    !texto(f.n) && 'item da fila com descrição longa demais ou que não é texto', !Object.hasOwn(MOTIVOS, f.m) && 'item da fila com motivo desconhecido',
+    !ou(f.ref, (r) => r === '' || REF12.test(r)) && 'item da fila com conta fora do formato', !ou(f.tp, (t) => t === 'conta' || t === 'cartao') && 'item da fila com tipo de conta desconhecido',
+    !ou(f.st, (t) => t === 'ok' || t === 'pend') && 'item da fila com situação desconhecida', !ou(f.op, (o) => OPS.includes(o)) && 'item da fila com operação desconhecida',
+    !((falta(f.pn) && falta(f.pd)) || (Number.isInteger(f.pn) && Number.isInteger(f.pd) && f.pn >= 1 && f.pd >= 2 && f.pn <= f.pd && f.pd <= 420)) && 'item da fila com parcela fora do formato',
+    ['meu', 'amb', 'fx', 'nd'].some((k) => !ou(f[k], um)) && 'item da fila com marca fora do formato',
+    !ou(f.a, (a) => DESTINOS_AUTO.includes(a)) && 'item da fila com destino desconhecido', !ou(f.p, idValido) && 'item da fila ligado a um planejado fora do formato'),
 };
-const LISTAS = { cfg: { income: 'renda', groups: 'grupo' }, fixed: { items: 'fixa' }, goals: { items: 'meta' }, plan: { items: 'plano' } };
+const REF12 = /^[0-9a-f]{12}$/, ISO_MS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const um = (v) => v === 1 || v === true;
+const instante = (v) => typeof v === 'string' && ISO_MS.test(v) && Number.isFinite(Date.parse(v));
+const anotacao = (v) => isObj(v) && isDate(v.d) && valor(v.v) && VISTOS.includes(v.k) && ou(v.n, (n) => texto(n, 80)) && ou(v.a, carimbo) && ou(v.r, (r) => texto(r, 90)) && ou(v.g, (g) => g === '' || idValido(g)) && ou(v.c, um);
+/* Campos do documento `of` que não são lista: [campo, serve?, motivo] e os mapas [campo, chave serve?, valor serve?, nome]. */
+const CAMPOS_OF = [
+  ['ini', (v) => v === '' || isDate(v), 'a data de início do banco não é uma data'], ['obs', (v) => typeof v === 'boolean', 'a marca de "só observar" está fora do formato'],
+  ['car', um, 'a marca de cartão ligado está fora do formato'], ['bus', (v) => carimbo(v), 'a hora da última busca está fora do formato'],
+];
+const MAPAS_OF = [
+  ['cur', (k) => REF12.test(k), instante, 'a lista de carimbos do banco'], ['topo', (k) => REF12.test(k), instante, 'a lista de carimbos em andamento'],
+  ['cont', (k) => REF12.test(k), (v) => typeof v === 'string' && /^[A-Za-z0-9+/=_-]{1,400}$/.test(v), 'a lista de continuações da busca'],
+  ['visto', ehUuid, anotacao, 'a lista do que veio do banco e não é lançamento'], ['esp', ehUuid, isDate, 'a lista de agendamentos'],
+  ['rend', (k) => chaveRegra(k), idValido, 'a lista de rendas reconhecidas'], ['nao', (k) => chaveRegra(k), (v) => ['tr', 'fa', 'ig'].includes(v), 'a lista do que não é gasto'],
+  ['plc', isYm, (v) => Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n) && n >= 0 && n <= 1e6), 'o placar'],
+];
+const LISTAS = { cfg: { income: 'renda', groups: 'grupo' }, fixed: { items: 'fixa' }, goals: { items: 'meta' }, plan: { items: 'plano' }, of: { fila: 'fila' } };
 const OBRIGATORIA = { fixed: 'items', goals: 'items', plan: 'items' };
 const fechamento = (c) => c === null || (isObj(c) && DESTINOS.includes(c.to) && ou(c.v, (v) => num(v, -1e9, 1e9)) && ou(c.at, isDate) && ou(c.goal, idValido));
 const chaveRegra = (k) => typeof k === 'string' && k.length <= 200 && !reservedKey(k); // nunca um nome interno do JavaScript
@@ -112,7 +142,7 @@ export function conferirDoc(id, d) {
   for (const [campo, tipo] of Object.entries(listas)) {
     const l = d[campo];
     if (l === undefined) continue;
-    if (!Array.isArray(l)) { if (id !== 'cfg') return nao('a lista de itens está fora do formato'); tira(campo, `a lista de ${campo === 'groups' ? 'grupos' : 'rendas'} está fora do formato`); delete doc[campo]; continue; }
+    if (!Array.isArray(l)) { if (id !== 'cfg' && id !== 'of') return nao('a lista de itens está fora do formato'); tira(campo, `a lista de ${campo === 'groups' ? 'grupos' : campo === 'fila' ? 'conferência do banco' : 'rendas'} está fora do formato`); delete doc[campo]; continue; }
     const vistos = new Set();
     doc[campo] = l.filter((it) => {
       const motivo = !isObj(it) ? 'item que não é um objeto' : primeiro(ITEM[tipo](it, ym), !ou(it.u, carimbo) && 'item com carimbo de sincronização fora do formato', it.id != null && vistos.has(it.id) && 'dois itens com o mesmo id');
@@ -130,6 +160,18 @@ export function conferirDoc(id, d) {
       if (falta(m)) continue;
       if (!isObj(m)) { tira(campo, `${nome} está fora do formato`); delete doc[campo]; continue; }
       const ruins = Object.keys(m).filter((k) => !chaveOk(k) || !valorOk(m[k]));
+      if (!ruins.length) continue;
+      tira(campo, `${nome} tem ${ruins.length === 1 ? 'um registro' : `${ruins.length} registros`} fora do formato`);
+      doc[campo] = Object.fromEntries(Object.entries(m).filter(([k]) => !ruins.includes(k)));
+    }
+  }
+  if (id === 'of') {
+    for (const [campo, ok, motivo] of CAMPOS_OF) if (!ou(d[campo], ok)) { tira(campo, motivo); delete doc[campo]; }
+    for (const [campo, chaveOk, valorOk, nome] of MAPAS_OF) {
+      const m = d[campo];
+      if (falta(m)) continue;
+      if (!isObj(m)) { tira(campo, `${nome} está fora do formato`); delete doc[campo]; continue; }
+      const ruins = Object.keys(m).filter((k) => reservedKey(k) || !chaveOk(k) || !valorOk(m[k]));
       if (!ruins.length) continue;
       tira(campo, `${nome} tem ${ruins.length === 1 ? 'um registro' : `${ruins.length} registros`} fora do formato`);
       doc[campo] = Object.fromEntries(Object.entries(m).filter(([k]) => !ruins.includes(k)));
