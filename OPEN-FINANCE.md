@@ -506,8 +506,10 @@ issue ou arquivo do repositório.**
    `supabase secrets set --env-file <arquivo fora do repositório>` e apague o arquivo depois.
 6. **Publicar a função.** Na pasta do Real: `supabase functions deploy pluggy`. (A função existe no branch
    `open-finance`. Comando **não verificado** aqui: ninguém da equipe tem a ferramenta nem o acesso.)
-7. **Conferir.** (A tela de Bancos **ainda não existe**: o app não chama a função.) Quando existir: abra o Real → Mês e ajustes → Bancos. Cada conexão deve aparecer como "ok", com a hora da última
-   atualização. Escolha a data de início. Confira 5 lançamentos contra o app do banco (dúvida 1).
+7. **Conferir.** Abra o Real → Mês e ajustes → Bancos → "Conferir a ligação". Cada conexão deve aparecer "em dia", com
+   a hora da última atualização. Escolha a data de início e toque em "Começar": o Real fica só observando. Na Semana,
+   "Ensinar o Real" começa pedindo para conferir 5 lançamentos contra o app do banco (dúvida 1). (A tela existe e foi
+   conferida só na demonstração, com banco fictício; contra a função publicada **nunca foi testada**.)
 8. **Daqui a seis meses** (o app avisa): gerar novo secret no Passport e trocar `API_KEY_PLUGGY` e
    `PLUGGY_CHAVE_DESDE`.
 
@@ -536,9 +538,11 @@ issue ou arquivo do repositório.**
 - **Não testado de verdade, e não dá para testar aqui:** nenhuma chamada à API da Pluggy; nenhuma função publicada;
   nenhum segredo lido; `index.ts` nunca rodou (não há Deno nesta máquina); o empacotamento do `deploy`; a sessão real
   do Supabase. Tudo o que está marcado **[doc]** é leitura de documentação, não fato observado.
-- **Não construído:** a tela (Bancos, fila, "entrou sozinho", desfazer), a busca ao abrir o app, a simulação dentro
-  do `?demo`, o uso de `filaNaSemana` no Livre, criar compra parcelada pela fila, apelido de conta. O app, hoje, não
-  chama nada disto: quem abrir o site não vê diferença.
+- **Construído depois, pelo front-end (conferido só na demonstração):** a tela (Bancos, cartão "Do banco", fila,
+  "Ensine o Real", desfazer), a busca ao abrir e ao voltar ao app, a simulação em `?demo&banco` e o uso de
+  `filaNaSemana` no Livre. Roteiro: `node scripts/conferir-of.cjs <porta>`. Quem nunca ligou o banco só vê a seção
+  "Bancos" em Mês e ajustes; o app não chama a função antes de a pessoa tocar em "Conferir a ligação".
+- **Não construído:** criar compra parcelada pela fila, apelido de conta.
 - **Medido:** ver "Medição em dois meses fictícios", na seção 6.
 
 ### Fontes (docs.pluggy.ai, versão em inglês, 22/12/2026)
