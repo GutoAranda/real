@@ -1,16 +1,16 @@
 {
- "commit": "dde7547",
- "arvoreSuja": true,
- "quando": "2026-12-22T10:10:28.005Z",
- "telas": 43,
- "capturas": 258,
+ "commit": "f757ee6",
+ "arvoreSuja": false,
+ "quando": "2026-12-22T10:22:34.141Z",
+ "telas": 45,
+ "capturas": 270,
  "piorContraste": {
-  "cel claro": "5.3:1 (14-fechar-folha: span.d \"Esta semana fica com R$ 88 a mais.\")",
-  "cel escuro": "6.46:1 (14-fechar-folha: span.d \"Esta semana fica com R$ 88 a mais.\")",
-  "tab claro": "5.3:1 (14-fechar-folha: span.d \"Esta semana fica com R$ 88 a mais.\")",
-  "tab escuro": "6.46:1 (14-fechar-folha: span.d \"Esta semana fica com R$ 88 a mais.\")",
-  "pc claro": "5.3:1 (14-fechar-folha: span.d \"Esta semana fica com R$ 88 a mais.\")",
-  "pc escuro": "6.46:1 (14-fechar-folha: span.d \"Esta semana fica com R$ 88 a mais.\")"
+  "cel claro": "5.3:1 (16-fechar-folha: span.d \"Esta semana fica com R$ 88 a mais.\")",
+  "cel escuro": "6.46:1 (16-fechar-folha: span.d \"Esta semana fica com R$ 88 a mais.\")",
+  "tab claro": "5.3:1 (16-fechar-folha: span.d \"Esta semana fica com R$ 88 a mais.\")",
+  "tab escuro": "6.46:1 (16-fechar-folha: span.d \"Esta semana fica com R$ 88 a mais.\")",
+  "pc claro": "5.3:1 (16-fechar-folha: span.d \"Esta semana fica com R$ 88 a mais.\")",
+  "pc escuro": "6.46:1 (16-fechar-folha: span.d \"Esta semana fica com R$ 88 a mais.\")"
  },
  "papeis": {
   "claro": [

@@ -1,13 +1,13 @@
-capturar-prototipo.cjs · commit dde7547 (árvore com alterações não commitadas em prototipos/) · 2026-12-22T10:10:28.005Z
-258 capturas (43 telas × 3 tamanhos × 2 temas) em shots/calmo-proto/ · 26 folhas de contato em entregas/calmo/design/folhas/
+capturar-prototipo.cjs · commit f757ee6 · 2026-12-22T10:22:34.141Z
+270 capturas (45 telas × 3 tamanhos × 2 temas) em shots/calmo-proto/ · 26 folhas de contato em entregas/calmo/design/folhas/
 
 Pior contraste de texto medido na tela, por tamanho e tema (mínimo 4,5:1):
-  cel claro: 5.3:1 (14-fechar-folha: span.d "Esta semana fica com R$ 88 a mais.")
-  cel escuro: 6.46:1 (14-fechar-folha: span.d "Esta semana fica com R$ 88 a mais.")
-  tab claro: 5.3:1 (14-fechar-folha: span.d "Esta semana fica com R$ 88 a mais.")
-  tab escuro: 6.46:1 (14-fechar-folha: span.d "Esta semana fica com R$ 88 a mais.")
-  pc claro: 5.3:1 (14-fechar-folha: span.d "Esta semana fica com R$ 88 a mais.")
-  pc escuro: 6.46:1 (14-fechar-folha: span.d "Esta semana fica com R$ 88 a mais.")
+  cel claro: 5.3:1 (16-fechar-folha: span.d "Esta semana fica com R$ 88 a mais.")
+  cel escuro: 6.46:1 (16-fechar-folha: span.d "Esta semana fica com R$ 88 a mais.")
+  tab claro: 5.3:1 (16-fechar-folha: span.d "Esta semana fica com R$ 88 a mais.")
+  tab escuro: 6.46:1 (16-fechar-folha: span.d "Esta semana fica com R$ 88 a mais.")
+  pc claro: 5.3:1 (16-fechar-folha: span.d "Esta semana fica com R$ 88 a mais.")
+  pc escuro: 6.46:1 (16-fechar-folha: span.d "Esta semana fica com R$ 88 a mais.")
 
 Papéis de cor (texto: mínimo 4,5 · borda de controle e anel de foco: mínimo 3):
   claro | texto / fundo | #23221F sobre #F6F4EF | 14.47 | mínimo 4.5 | ok
