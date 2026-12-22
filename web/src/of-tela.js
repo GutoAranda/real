@@ -31,6 +31,31 @@ export function aindaVaiCair({ fixed = [], plan = [] }, today) {
   return { v: r2(v), n };
 }
 
+/**
+ * O aviso de antes de fechar a semana (decisão 7 da Claudia, ordem OF-R6): o que veio do banco com data dentro da
+ * semana e ainda espera o dono (pergunta, ou aprovação do primeiro lote em "só observar"). O fechamento usa a conta
+ * SEM esses itens. Devolve { n, nSai, sai, nEntra, entra }: quantos são e quanto somam as saídas e as entradas (em
+ * centavos inteiros na soma, para não sobrar meio centavo). Não altera nada.
+ */
+export function filaAoFechar(of, start, end) {
+  let nSai = 0, sai = 0, nEntra = 0, entra = 0;
+  for (const f of (isObj(of) && Array.isArray(of.fila) ? of.fila : [])) {
+    if (!isObj(f) || !isDate(f.d) || !(f.d >= start && f.d <= end) || !(typeof f.v === 'number' && Number.isFinite(f.v))) continue;
+    const c = Math.round(Math.abs(f.v) * 100);
+    if (f.t === 'in') { nEntra++; entra += c; } else { nSai++; sai += c; }
+  }
+  return { n: nSai + nEntra, nSai, sai: sai / 100, nEntra, entra: entra / 100 };
+}
+/**
+ * A frase do aviso: "Há N para conferir desta semana, somando R$ X." `brl` é o formatador de dinheiro da tela.
+ * Com entradas, diz as duas somas separadas (entrada não é gasto e não se soma com saída). Vazio se não há nada.
+ */
+export function fraseAoFechar(a, brl) {
+  if (!a?.n) return '';
+  const soma = a.nSai && a.nEntra ? `${brl(a.sai)} em saídas e ${brl(a.entra)} em entradas` : a.nEntra ? `${brl(a.entra)} em entradas` : brl(a.sai);
+  return a.n === 1 ? `Há 1 lançamento do banco desta semana para conferir, de ${soma}.` : `Há ${a.n} lançamentos do banco desta semana para conferir, somando ${soma}.`;
+}
+
 /** Quanto a fixa paga neste mês ficou acima (positivo) ou abaixo (negativo) do valor normal dela; 0 se igual ou sem valor pago. */
 export function difPago(f, ym) {
   const pv = isObj(f?.pv) && Object.hasOwn(f.pv, ym) ? f.pv[ym] : null;

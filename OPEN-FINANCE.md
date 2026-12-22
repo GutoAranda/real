@@ -300,13 +300,21 @@ não no aparelho (assim o limite de 30 minutos vale para os dois aparelhos junto
 (`nomes`) **não foi construído**.
 
 Mudança de modelo: campos novos opcionais e um documento novo. Dado antigo continua válido sem migração. O validador
-(`conferirDoc`) já conhece tudo isso (`web/src/backup.js`). **O app ainda não lê nem grava o documento `of`**: a lista
-de documentos do app (`isDocId`) não foi alterada, porque isso é ligar a tela (ordem OF-07, não feita). Nenhuma tabela
-nova, nenhum SQL.
+(`conferirDoc`) já conhece tudo isso (`web/src/backup.js`). O app lê e grava o documento `of` como os outros da conta
+(`of` está na lista de documentos do app, `DOC_IDS` em `web/src/logic.js`; a tela foi ligada na ordem OF-07). Nenhuma
+tabela nova, nenhum SQL.
 
 ### No aparelho
 
-Nada da Pluggy.
+Nenhuma chave, segredo ou resposta crua da Pluggy. Fica o que já ficava para os outros documentos, agora com o `of`:
+
+- a cópia do aparelho (`real:v1`) e a fila por aba (`real:pend:<aba>`) guardam o documento `of` da conta junto com os
+  demais (fila, anotações e cursores: data, valor, descrição já mascarada e id da transação), para o app abrir sem rede
+  e não perder alteração por enviar;
+- `real:of-visto`: só o id da conta e a hora (um número) até a qual o dono já viu o cartão "Do banco".
+
+As três chaves saem do aparelho ao sair da conta pelo botão e quando a sessão termina sem cópia à espera (ordem
+OF-C05b, conferido por `scripts/troca-de-conta.cjs`).
 
 ## 5. O que NÃO é guardado (nem no servidor, nem na conta, nem no aparelho)
 

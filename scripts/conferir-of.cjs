@@ -8,6 +8,8 @@
 //   - um botão das partes novas tiver alvo de toque menor que 44 px (36 px nos botões pequenos, que têm 4 px de folga em cima e embaixo);
 //   - a descrição com HTML vinda do banco virar elemento na página;
 //   - os números do exemplo D6 não forem os do plano (livre 155,10; a conferir 114,90; 500,00 fora da conta).
+//   - (OF-R6) a folha de fechar a semana não avisar, antes, o que veio do banco com data nela e ainda espera (decisão 7), ou avisar sem ter fila;
+//   - (OF-R4) o cartão da semana que mudou por causa de uma fixa não disser de quanto para quanto, com o mesmo número do trio.
 // Grava as capturas em shots/open-finance/depois-*.png, as folhas de contato e o registro (com o commit) em entregas/open-finance/frontend/.
 // NÃO confere: Pluggy de verdade, Supabase de verdade, sessão de verdade, celular de verdade. Aqui não há rede nenhuma.
 const { chromium } = require('playwright');
@@ -116,6 +118,8 @@ function medir([raiz, topo]) {
     // 3. automação ligada: cartão "Do banco", fila, Bancos, Fixas
     await abre('demo&banco=ligado', 'semana'); await confere('10-semana-ligado');
     await espera(`${onde0} 10`, '#c-of', /Conferir 5.*30 resolvidos sozinhos 5 para conferir banco atualizado ontem, 18:00.*Ainda vai cair neste mês: R\$ 775,00/);
+    // (OF-R4) a fixa que veio acima do normal: o cartão diz de quanto para quanto, e o "para" é o mesmo número do trio (R$ 756)
+    const movida = await espera(`${onde0} 10`, '#wk-moved', /^Academia veio R\$ 4,90 acima do normal\. Valor da semana: de R\$ 759,23 para R\$ 756,11\.$/); await espera(`${onde0} 10`, '.card.hero .trio', /Valor da semana R\$ 756 /);
     await p.click('[data-a="ofabre"]'); await confere('11-semana-do-banco-aberto', { alvo: '#c-of' });
     // (OF-C13/C14) 30 linhas, a mesma conta do placar: 29 com Desfazer e a compra que o estorno desfez (volta desfazendo o estorno).
     // Dentro do cartão "Do banco" a etiqueta "do banco" não se repete; fica só "pendente". Estorno e renda levam "+ ".
@@ -148,6 +152,27 @@ function medir([raiz, topo]) {
     await p.fill('#of-ini', '2027-03-01'); await p.click('#c-bancos [type="submit"]'); await espera(`${onde0} 22`, '#c-bancos .ferr', /Informe uma data dos últimos 12 meses, até hoje\./);
     await p.fill('#of-ini', '2026-12-01'); await p.click('#c-bancos [type="submit"]'); await p.clock.runFor(100); await espera(`${onde0} 22`, '#toast', /lançamentos chegaram do banco\. Nada entrou: o Real está só observando\./); await espera(`${onde0} 22`, '#of-modo', /só observando/); await semAviso(`${onde0} 22`);
     await abre('demo&banco=ligado', 'fixas'); await confere('16-fixas-acima-do-normal'); await espera(`${onde0} 16`, '#main', /Academia Vence dia 10 R\$ 4,90 acima do normal/);
+    // (OF-R6, decisão 7) fechar a semana com item dela na fila: o aviso vem ANTES, na folha, com quantos são e quanto somam.
+    // Relógio em 22/12: a semana passada é a de 14 a 20 dez. Com a automação ligada esperam nela a TED de R$ 500,00 (dia 18) e a loja de R$ 130,00 (dia 20).
+    const fechar = async () => { await p.click('#wk-close [data-a="closewk"]'); await p.clock.runFor(100); };
+    await abre('demo&banco=ligado', 'semana'); await fechar(); await confere('23-fechar-semana-com-fila', { folha: true });
+    await espera(`${onde0} 23`, '#sh-t', /^Fechamento da semana$/);
+    const av23 = await espera(`${onde0} 23`, '#cl-fila', /^Há 2 lançamentos do banco desta semana para conferir, somando R\$ 630,00\. Eles não estão na conta abaixo\. Se você fechar agora, a resposta que der depois ainda pode mudar o resultado desta semana\. Conferir antes$/);
+    if (await p.evaluate(() => { const a = document.querySelector('#cl-fila'), v = document.querySelector('#cl-v'); return !a || !v || !(a.compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING); })) falha(`${onde0} 23`, 'o aviso da fila não vem antes do valor do fechamento');
+    // "Conferir antes" sai do fechamento sem fechar nada e abre a fila; Esc devolve o foco ao botão "Fechar a semana"
+    await p.click('[data-a="closefila"]'); await p.clock.runFor(700); await espera(`${onde0} 23`, '#sh-t', /^Conferir o banco$/);
+    if (!(await p.evaluate(() => document.querySelector('#sheet').contains(document.activeElement)))) falha(`${onde0} 23`, 'o foco não entrou na fila aberta pelo aviso');
+    await p.keyboard.press('Escape'); await p.clock.runFor(300); if (!(await p.evaluate(() => document.activeElement?.dataset?.a === 'closewk'))) falha(`${onde0} 23`, 'ao sair da fila o foco não voltou para "Fechar a semana"');
+    await espera(`${onde0} 23`, '#wk-close', /A semana passada passou R\$ 159,37 do valor\./); // nada foi fechado
+    // o aviso não trava: quem quiser fecha assim mesmo, e o fechamento se desfaz
+    await fechar(); await p.click('#sheet [data-a="closeto"][data-t="zero"]'); await p.click('#sheet [type="submit"]'); await p.clock.runFor(100); await espera(`${onde0} 23`, '#toast', /Semana fechada\. Nada foi levado\..*Desfazer/);
+    if (await p.locator('#wk-close').count()) falha(`${onde0} 23`, 'a semana não fechou depois do aviso'); await semAviso(`${onde0} 23`);
+    // só observando: tudo o que chegou espera a aprovação; saídas e entradas somadas à parte (9 saídas, 3 entradas na semana de 14 a 20)
+    await abre('demo&banco', 'semana'); await fechar(); await confere('24-fechar-semana-observando', { folha: true });
+    const av24 = await espera(`${onde0} 24`, '#cl-fila', /^Há 12 lançamentos do banco desta semana para conferir, somando R\$ 2\.076,80 em saídas e R\$ 2\.633,76 em entradas\./);
+    await p.click('[data-a="closefila"]'); await p.clock.runFor(700); await espera(`${onde0} 24`, '#sh-t', /^Ensine o Real$/); await p.keyboard.press('Escape'); await p.clock.runFor(300);
+    // sem banco (e é como a folha era antes desta ordem): nenhum aviso
+    await abre('demo', 'semana'); await fechar(); await confere('25-fechar-semana-sem-fila', { folha: true }); if (await p.locator('#cl-fila').count()) falha(`${onde0} 25`, 'aviso da fila do banco sem banco ligado'); await p.keyboard.press('Escape'); await p.clock.runFor(300);
     // 4. consentimento vencido, erro de busca, chave perto de vencer
     await abre('demo&banco=vencido', 'semana'); await confere('17-semana-consentimento-vencido'); await espera(`${onde0} 17`, '#c-of .of-prob', /Banco Exemplo: A autorização venceu em 13 dez/);
     await abre('demo&banco=vencido', 'mes'); await confere('18-bancos-consentimento-vencido', { alvo: '#c-bancos' }); await espera(`${onde0} 18`, '#c-bancos', /! autorização vencida/);
@@ -156,7 +181,7 @@ function medir([raiz, topo]) {
     // 5. o exemplo da decisão D6
     await abre('demo=d6', 'semana'); await confere('21-d6-livre-com-fila');
     const hero = await espera(`${onde0} 21`, '.card.hero', /R\$\s*155,10.*Valor da semana R\$ 700 Gasto R\$ 310 Reservado R\$ 120 A conferir R\$ 114,90.*R\$ 500,00 esperando sua resposta, fora da conta\./);
-    if (size === 'cel' && th === 'light') { linhas.push('Perguntas do primeiro uso (demonstração, mês fictício de 35 lançamentos):', ...perguntas.map((q) => `  ${q}`), `Cartão principal no exemplo D6: ${hero}`); }
+    if (size === 'cel' && th === 'light') { linhas.push('Perguntas do primeiro uso (demonstração, mês fictício de 35 lançamentos):', ...perguntas.map((q) => `  ${q}`), `Cartão principal no exemplo D6: ${hero}`, `Aviso antes de fechar a semana (automação ligada): ${av23}`, `Aviso antes de fechar a semana (só observando): ${av24}`, `Cartão da semana com a fixa acima do normal: ${movida}`); }
     // sem banco ligado a demonstração de sempre não muda: o livre é o da conta da tela (21/12: 57,93; aqui o relógio é 22/12)
     await abre('demo', 'semana'); if (await p.locator('#c-of, #of-livre').count()) falha(onde0, 'a demonstração sem banco ganhou cartão ou linha do banco');
     await c.close();

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { weekInfo, addDays, addMonths, mkey, mergeDoc, stampDoc, DEFAULT_GROUPS, payFixed } from './logic.js';
 import { conferirResposta, receber, pedido, pergunta, responder, aprovar, desfazer, filaNaSemana, entrouDesde, placar } from './of.js';
 import { conferirDoc } from './backup.js';
-import { livreComFila, aindaVaiCair, difPago, ordemFila, resumoAuto, cincoDatas, emDiaAte, problemas, chaveVence, lerErro, fraseErro, ERROS, SEGREDOS, mesclaOf, apagarDoBanco, demoTransacoes, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
+import { livreComFila, aindaVaiCair, difPago, filaAoFechar, fraseAoFechar, ordemFila, resumoAuto, cincoDatas, emDiaAte, problemas, chaveVence, lerErro, fraseErro, ERROS, SEGREDOS, mesclaOf, apagarDoBanco, demoTransacoes, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
 
 const HOJE = '2026-12-22', YM = '2026-12', SEG = '2026-12-21';
 /** A demonstração de sempre (buildDemo, em app.js) no dia 22/12/2026, com o banco ainda sem nada. */
@@ -188,4 +188,29 @@ test('apagar o que veio do banco: sai o que o banco criou, fica o que é do dono
   assert.equal(JSON.stringify(a).includes('00000000-0000-4000-8000'), false, 'nenhum id de transação do banco sobra');
   // Depois de apagar, o pedido seguinte não leva nada do que foi apagado.
   assert.deepEqual(pedido(a, { today: HOJE }).rever, []);
+});
+
+// OF-R6 (decisão 7): antes de fechar a semana, o que veio do banco com data nela e ainda espera o dono.
+test('OF-R6: o aviso de antes de fechar conta só a fila da semana e soma saídas e entradas à parte', () => {
+  const brl = (n) => `R$ ${n.toFixed(2).replace('.', ',')}`;
+  const fila = [
+    { id: 'a', d: '2026-12-18', v: 500, t: 'out', m: 'meu' }, { id: 'b', d: '2026-12-20', v: 130, t: 'out', m: 'mesmo' },
+    { id: 'c', d: '2026-12-13', v: 64, t: 'out', m: 'grupo' }, { id: 'd', d: '2026-12-21', v: 9, t: 'out', m: 'grupo' }, // fora da semana de 14 a 20
+  ];
+  const a = filaAoFechar({ fila }, '2026-12-14', '2026-12-20');
+  assert.deepEqual(a, { n: 2, nSai: 2, sai: 630, nEntra: 0, entra: 0 });
+  assert.equal(fraseAoFechar(a, brl), 'Há 2 lançamentos do banco desta semana para conferir, somando R$ 630,00.');
+  // um só; centavos que em ponto flutuante dariam 0,30000000000000004
+  const um = filaAoFechar({ fila: [{ id: 'a', d: '2026-12-14', v: 0.1, t: 'out' }, { id: 'b', d: '2026-12-14', v: 0.2, t: 'out' }] }, '2026-12-14', '2026-12-20');
+  assert.equal(um.sai, 0.3);
+  assert.equal(fraseAoFechar(filaAoFechar({ fila: [fila[1]] }, '2026-12-14', '2026-12-20'), brl), 'Há 1 lançamento do banco desta semana para conferir, de R$ 130,00.');
+  // entrada não se soma com saída; o que espera aprovação em "só observar" (m: auto) também conta
+  const misto = filaAoFechar({ obs: true, fila: [{ id: 'a', d: '2026-12-15', v: 84.9, t: 'out', m: 'auto', a: 'entra' }, { id: 'b', d: '2026-12-16', v: 200, t: 'in', m: 'entrada' }] }, '2026-12-14', '2026-12-20');
+  assert.deepEqual(misto, { n: 2, nSai: 1, sai: 84.9, nEntra: 1, entra: 200 });
+  assert.equal(fraseAoFechar(misto, brl), 'Há 2 lançamentos do banco desta semana para conferir, somando R$ 84,90 em saídas e R$ 200,00 em entradas.');
+  assert.equal(fraseAoFechar(filaAoFechar({ fila: [{ id: 'b', d: '2026-12-16', v: 200, t: 'in' }] }, '2026-12-14', '2026-12-20'), brl), 'Há 1 lançamento do banco desta semana para conferir, de R$ 200,00 em entradas.');
+  // nada na semana, documento vazio ou estragado: sem aviso
+  for (const of of [null, {}, { fila: null }, { fila: [null, { d: 'x', v: 1 }, { d: '2026-12-15', v: NaN }, { d: '2026-12-15' }] }, { fila: [fila[2]] }]) {
+    const z = filaAoFechar(of, '2026-12-14', '2026-12-20'); assert.equal(z.n, 0); assert.equal(fraseAoFechar(z, brl), '');
+  }
 });

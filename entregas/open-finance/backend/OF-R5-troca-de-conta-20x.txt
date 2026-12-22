@@ -1,0 +1,34 @@
+node scripts/troca-de-conta.cjs 4963, 20 vezes seguidas; build do commit f1b7c80 servido de pasta própria na porta 4963; 2026-12-22T09:27Z
+execução 1: saída 1 | FALHOU AssertionError [ERR_ASSERTION]: nenhum pedido de dados saiu sem sessão: ["GET /rest/v1/real_docs"]
+execução 2: saída 0 | ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg","m-2026-12"],"pedidosTodos":["GET ?select=id%2Cdate%2Ctext%2Cdone&user_id=eq.u-a&date=gte.2026-11-07&order=d
+execução 3: saída 0 | ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg","m-2026-12"],"pedidosTodos":["GET ?select=id%2Cdate%2Ctext%2Cdone&user_id=eq.u-a&date=gte.2026-11-07&order=d
+execução 4: saída 1 | FALHOU AssertionError [ERR_ASSERTION]: nenhum pedido de dados saiu sem sessão: ["GET /rest/v1/real_docs"]
+execução 5: saída 1 | FALHOU AssertionError [ERR_ASSERTION]: nenhum pedido de dados saiu sem sessão: ["GET /rest/v1/real_docs"]
+execução 6: saída 0 | ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg","m-2026-12"],"pedidosTodos":["GET ?select=id%2Cdate%2Ctext%2Cdone&user_id=eq.u-a&date=gte.2026-11-07&order=d
+execução 7: saída 1 | FALHOU AssertionError [ERR_ASSERTION]: nenhum pedido de dados saiu sem sessão: ["GET /rest/v1/real_docs"]
+execução 8: saída 0 | ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg","m-2026-12"],"pedidosTodos":["GET ?select=id%2Cdate%2Ctext%2Cdone&user_id=eq.u-a&date=gte.2026-11-07&order=d
+execução 9: saída 0 | ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg","m-2026-12"],"pedidosTodos":["GET ?select=id%2Cdate%2Ctext%2Cdone&user_id=eq.u-a&date=gte.2026-11-07&order=d
+execução 10: saída 0 | ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg","m-2026-12"],"pedidosTodos":["GET ?select=id%2Cdate%2Ctext%2Cdone&user_id=eq.u-a&date=gte.2026-11-07&order=d
+execução 11: saída 0 | ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg","m-2026-12"],"pedidosTodos":["GET ?select=id%2Cdate%2Ctext%2Cdone&user_id=eq.u-a&date=gte.2026-11-07&order=d
+execução 12: saída 0 | ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg","m-2026-12"],"pedidosTodos":["GET ?select=id%2Cdate%2Ctext%2Cdone&user_id=eq.u-a&date=gte.2026-11-07&order=d
+execução 13: saída 0 | ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg","m-2026-12"],"pedidosTodos":["GET ?select=id%2Cdate%2Ctext%2Cdone&user_id=eq.u-a&date=gte.2026-11-07&order=d
+execução 14: saída 0 | ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg","m-2026-12"],"pedidosTodos":["GET ?select=id%2Cdate%2Ctext%2Cdone&user_id=eq.u-a&date=gte.2026-11-07&order=d
+(as execuções 15 a 20 da primeira leva não valem: o servidor de teste caiu no limite de tempo da sessão, ERR_CONNECTION_REFUSED; refeitas abaixo com o servidor de volta)
+execução 15: saída 1 | FALHOU AssertionError [ERR_ASSERTION]: nenhum pedido de dados saiu sem sessão: ["GET /rest/v1/real_docs"]
+execução 16: saída 0 | ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg","m-2026-12"],"pedidosTodos":["GET ?select=id%2Cdate%2Ctext%2Cdone&user_id=eq.u-a&date=gte.2026-11-07&order=d
+execução 17: saída 0 | ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg","m-2026-12"],"pedidosTodos":["GET ?select=id%2Cdate%2Ctext%2Cdone&user_id=eq.u-a&date=gte.2026-11-07&order=d
+execução 18: saída 1 | FALHOU AssertionError [ERR_ASSERTION]: nenhum pedido de dados saiu sem sessão: ["GET /rest/v1/real_docs"]
+execução 19: saída 0 | ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg","m-2026-12"],"pedidosTodos":["GET ?select=id%2Cdate%2Ctext%2Cdone&user_id=eq.u-a&date=gte.2026-11-07&order=d
+execução 20: saída 0 | ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg","m-2026-12"],"pedidosTodos":["GET ?select=id%2Cdate%2Ctext%2Cdone&user_id=eq.u-a&date=gte.2026-11-07&order=d
+total: 14 de 20 com saída 0
+
+CAUSA DA FALHA (6 de 20, sempre a mesma mensagem). Registro de uma falha com cópia instrumentada do roteiro (cópia temporária, não versionada; últimos pedidos antes do pedido sem sessão):
+   102298ms GET /rest/v1/real_docs?select=data%2Cupdated_at&user_id=eq.u-b&id=eq.m-2026-12 quem=u-b auth=Bearer (sessão de u-b)
+   102310ms PATCH /rest/v1/real_docs?user_id=eq.u-b&id=eq.m-2026-12&updated_at=eq.2026-12-22T09%3A38%3A59.510%2B00%3A00&select quem=u-b auth=Bearer (sessão de u-b)
+   103380ms GET /rest/v1/real_docs?select=data%2Cupdated_at&user_id=eq.u-b&id=eq.m-2026-12 quem=u-b auth=Bearer (sessão de u-b)
+   103393ms PATCH /rest/v1/real_docs?user_id=eq.u-b&id=eq.m-2026-12&updated_at=eq.2026-12-22T09%3A38%3A59.510%2B00%3A00&select quem=u-b auth=Bearer (sessão de u-b)
+   104633ms POST /auth/v1/logout?scope=local quem=u-b auth=Bearer (sessão de u-b)
+   106084ms GET /rest/v1/real_docs?select=data%2Cupdated_at&user_id=eq.u-b&id=eq.m-2026-12 quem=null auth=Bearer (chave pública, sem sessão) 
+   armazenamento: manga:v1,real:saiu | http://localhost:4963/#semana | visible
+Leitura: a fila de envio (flush, web/src/app.js) está repetindo a gravação de m-2026-12 (ler, gravar, conflito, ler de novo). signOut() espera supabase.auth.signOut() ANTES de parar a fila (reset() só roda depois, em leave()). Se uma volta da fila termina nesse intervalo, a leitura seguinte sai já sem sessão, com a chave pública. A ordem signOut-antes-de-reset já existia no commit 68df460 (rodada 4).
+Efeito: 1 leitura de real_docs com a chave pública e user_id da conta que saiu. Com a regra de acesso por linha, a resposta é vazia. Não reproduzi de forma determinística nem rodei em build anterior à rodada 5.

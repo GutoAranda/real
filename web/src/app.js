@@ -10,7 +10,7 @@ import {
 import { semVirada } from './mascara.js';
 import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames, classify } from './extrato.js';
 import { conferirResposta, semSemanaAberta, receber, responder, desfazer, aprovar, pergunta, pedido, podeBuscar, filaNaSemana, entrouDesde, placar, arrumar, marcarDoBanco, casarFila, placarPartes, camposDoBanco, grupoEnsinado, apagadoPeloDono, JA_NO_BANCO, BUSCA_MS } from './of.js';
-import { livreComFila, aindaVaiCair, difPago, semanaQueMuda, ordemFila, resumoAuto, cincoDatas, emDiaAte, problemas, chaveVence, lerErro, fraseErro, avisoBusca, avisoRecusados, toqueRepetido, FALTA_LIGAR, mesclaOf, apagarDoBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
+import { livreComFila, aindaVaiCair, difPago, filaAoFechar, fraseAoFechar, semanaQueMuda, ordemFila, resumoAuto, cincoDatas, emDiaAte, problemas, chaveVence, lerErro, fraseErro, avisoBusca, avisoRecusados, toqueRepetido, FALTA_LIGAR, mesclaOf, apagarDoBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
 import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv, conferirDoc, idTarefa } from './backup.js';
 import { IRMAOS } from './irmaos.js';
 import MARK from './assets/real-mark.svg?raw';
@@ -950,8 +950,11 @@ function drawClose(err = '', focus = '') {
   const w = weekInfo(ctx(), SH.k, today()), neg = w.free < 0, v = brl(Math.abs(w.free)), gs = S.goals.items, total = w.allow + w.extra + w.carry;
   if (SH.to === 'goal' && !gs.some((g) => g.id === SH.goal)) SH.goal = gs.length === 1 ? gs[0].id : '';
   const opt = (to, title, sub, dis = false) => `<button type="button" class="opt ${SH.to === to ? 'on' : ''}" data-a="closeto" data-t="${to}" role="radio" aria-checked="${SH.to === to}" ${dis ? 'disabled' : ''}><i class="check" aria-hidden="true">${SH.to === to ? '✓' : ''}</i><span class="li-t"><span class="nm">${title}</span><small>${sub}</small></span></button>`;
+  // Decisão 7 (OF-R6): o que veio do banco com data nesta semana e ainda espera o dono fica fora da conta do fechamento. Avisa antes.
+  const fq = ofOn() ? filaAoFechar(S.of, w.start, w.end) : null;
+  const aviso = fq?.n ? `<div class="banner warn" id="cl-fila" role="status"><span><b>${fraseAoFechar(fq, brl)}</b> ${fq.n === 1 ? 'Ele não está' : 'Eles não estão'} na conta abaixo. Se você fechar agora, a resposta que der depois ainda pode mudar o resultado desta semana.</span><span class="acts"><button type="button" class="btn sm" data-a="closefila">Conferir antes</button></span></div>` : '';
   sheet({ title: 'Fechamento da semana', form: 'close', focus, body: `
-    <p class="small muted">Semana de ${esc(range(w.start, w.end))}</p>
+    <p class="small muted">Semana de ${esc(range(w.start, w.end))}</p>${aviso}
     <div class="card flat result"><span class="small muted">${neg ? 'Passou do valor da semana' : 'Sobrou'}</span><b class="res-n ${neg ? 'neg' : ''}" id="cl-v">${brl(w.free)}</b><span class="small muted bits">${bits(`Valor da semana ${brl(total)}`, `gasto ${brl(w.spent)}`, w.reserved > 0 ? `reservado ${brl(w.reserved)}` : '')}</span></div>
     <div class="stack tight" role="radiogroup" aria-labelledby="cl-q"><p class="flabel" id="cl-q">${neg ? 'O que fazer com o que passou?' : 'O que fazer com a sobra?'}</p>
       ${opt('next', 'Levar para a próxima semana', neg ? `Os ${v} saem do valor da próxima semana.` : `Os ${v} somam ao valor da próxima semana.`)}
@@ -1313,6 +1316,7 @@ const ACT = {
   toastact: () => { const fn = TACT; TACT = null; clearTimeout(tt); $('#toast').hidden = true; fn?.(); },
   askdel: () => { $('#sheet .normal').hidden = true; $('#sheet .confirm').hidden = false; $('#sheet [data-a="canceldel"]').focus(); },
   closewk: (d) => openClose(d.k), closeto: (d) => { SH.to = d.t; drawClose(); }, closegoal: (d) => { SH.goal = d.id; drawClose(); },
+  closefila: () => { const ensino = !!S.of?.obs; closeSheet(); openOfq(ensino); }, // sai do fechamento (nada foi fechado) e abre a fila do banco
   reopenwk: (d) => { if (reopen(d.k)) { render(); toast('Semana reaberta.'); } },
   rules: () => openRules(),
   // banco (Open Finance)
