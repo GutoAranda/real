@@ -9,7 +9,7 @@ import {
 } from './logic.js';
 import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames, classify } from './extrato.js';
 import { conferirResposta, receber, responder, desfazer, aprovar, pergunta, pedido, podeBuscar, filaNaSemana, entrouDesde, placar, arrumar, marcarDoBanco, casarFila, camposDoBanco, grupoEnsinado, apagadoPeloDono, JA_NO_BANCO, BUSCA_MS } from './of.js';
-import { livreComFila, aindaVaiCair, difPago, ordemFila, resumoAuto, cincoDatas, emDiaAte, problemas, chaveVence, lerErro, fraseErro, avisoBusca, FALTA_LIGAR, mesclaOf, apagarDoBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
+import { livreComFila, aindaVaiCair, difPago, ordemFila, resumoAuto, cincoDatas, emDiaAte, problemas, chaveVence, lerErro, fraseErro, avisoBusca, toqueRepetido, FALTA_LIGAR, mesclaOf, apagarDoBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
 import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv, conferirDoc, idTarefa } from './backup.js';
 import { IRMAOS } from './irmaos.js';
 import MARK from './assets/real-mark.svg?raw';
@@ -643,6 +643,10 @@ function backSilently(rewrite = false) { HSKIP++; if (rewrite) HREPL = true; try
 // LASTP é o último clique de ponteiro (onde e quando); GUARD, onde e quando um clique fechou a folha (o "Salvar" envia o
 // formulário logo depois do clique, por isso a folga de 80 ms). Fechar pelo teclado ou pelo "voltar" não arma a guarda.
 let LASTP = null, GUARD = null;
+// TROCA: onde e quando um toque trocou o conteúdo da folha sem fechá-la (a pergunta seguinte do banco, a confirmação de
+// apagar). O segundo toque de um toque duplo, no mesmo lugar, não vale para o que apareceu ali.
+let TROCA = null;
+const trocou = () => { TROCA = LASTP && performance.now() - LASTP.t < 80 ? { t: performance.now(), x: LASTP.x, y: LASTP.y } : null; };
 addEventListener('click', (e) => { LASTP = e.detail ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; }, true);
 /** Abre (ou redesenha) a folha. O corpo rola; o rodapé, com o botão principal, fica sempre à vista. */
 function sheet({ title, body, foot = '', form = '', full = false, focus = '' }) {
@@ -1230,7 +1234,7 @@ function ofResponde(resp) {
   const espera = !!S.of.obs && !['outro', 'atualizar', 'manter', 'apagar'].includes(resp.tipo); // só observando: a resposta ensina e o item espera a aprovação; nada entra
   const r = responder(ofEstado(), o.id, resp, { today: today(), agora: Date.now() });
   if (!r) { toast('Essa resposta não serve para este lançamento. Escolha outra.'); return; }
-  ofAdota(r.estado);
+  ofAdota(r.estado); trocou();
   const n = Math.max(1, antes - ordemFila(S.of).reduce((a, x) => a + x.ids.length, 0)), nome = resp.tipo === 'grupo' ? grp(resp.g).name : '';
   const msg = espera ? `Anotado${nome ? `: ${nome}` : ''}. ${n === 1 ? '1 espera' : `${int(n)} esperam`} a sua aprovação; nada entrou ainda.` : resp.tipo === 'grupo' ? `${plural(n, 'lançado', 'lançados')} em ${nome}.` : resp.tipo === 'mesmo' ? 'Ligado ao que você lançou. Não conta duas vezes.' : resp.tipo === 'outro' ? 'Certo, é outro gasto.' : resp.tipo === 'fixa' ? 'Fixa marcada como paga.' : resp.tipo === 'plano' ? 'Planejado fechado.' : resp.tipo === 'nao' ? `${plural(n, 'anotado', 'anotados')} como não gasto.` : resp.tipo === 'renda' ? (resp.modo === 'extra' ? 'Lançado como entrada extra.' : resp.modo === 'ignorar' ? 'Não foi contado.' : 'Renda reconhecida.') : resp.tipo === 'estorno' ? 'Compra desfeita pelo estorno.' : resp.tipo === 'apagar' ? 'Lançamento apagado.' : resp.tipo === 'atualizar' ? 'Lançamento atualizado.' : 'Mantido como está.';
   if (resp.tipo !== 'outro') SH.feitas++;
@@ -1286,7 +1290,7 @@ const ACT = {
   go: (d) => go(d.v), close: () => closeSheet(),
   sibdemo: (d) => toast(`Na demonstração, o atalho não sai do Real. Na sua conta, ele abre o ${IRMAOS.find((a) => a.id === d.app)?.nome || 'outro app'}.`),
   toastact: () => { const fn = TACT; TACT = null; clearTimeout(tt); $('#toast').hidden = true; fn?.(); },
-  askdel: () => { $('#sheet .normal').hidden = true; $('#sheet .confirm').hidden = false; $('#sheet [data-a="canceldel"]').focus(); },
+  askdel: () => { trocou(); $('#sheet .normal').hidden = true; $('#sheet .confirm').hidden = false; $('#sheet [data-a="canceldel"]').focus(); },
   closewk: (d) => openClose(d.k), closeto: (d) => { SH.to = d.t; drawClose(); }, closegoal: (d) => { SH.goal = d.id; drawClose(); },
   reopenwk: (d) => { if (reopen(d.k)) { render(); toast('Semana reaberta.'); } },
   rules: () => openRules(),
@@ -1433,6 +1437,7 @@ const FORMS = {
 document.addEventListener('click', (ev) => {
   // Segundo toque no mesmo lugar logo depois de a folha fechar (toque duplo em "Salvar"): não vale para o que ficou embaixo.
   if (GUARD && ev.detail && !ev.target.closest?.('#sheet') && performance.now() - GUARD.t < 500 && Math.hypot(ev.clientX - GUARD.x, ev.clientY - GUARD.y) < 30) { ev.preventDefault(); return; }
+  if (ev.detail && ev.target.closest?.('#sheet') && toqueRepetido(TROCA, ev.clientX, ev.clientY, performance.now())) { ev.preventDefault(); return; }
   const el = ev.target.closest('[data-a]'); if (!el) { if (ev.target.id === 'sheet') closeSheet(); return; }
   if (el.disabled || el.getAttribute('aria-busy') === 'true') return;
   if (SH?.busy && el.closest('#sheet') && el.dataset.a !== 'close') return; // a folha espera a rede: só dá para fechar

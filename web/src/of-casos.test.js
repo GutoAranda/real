@@ -342,3 +342,16 @@ test('OF-C11 (suspeita 1): lançamento do banco apagado à mão não volta quand
   const fx = { ...e.of, visto: { [uuid(1)]: { d: x.d, v: x.v, k: 'fx', r: 'f1|2027-01' } } };
   assert.equal(apagadoPeloDono(fx, x, { desfaz: true }), fx, 'desfazer não apaga anotação que não é a dele');
 });
+
+/* ---------- OF-C12 (A3): o segundo toque de um toque duplo não responde a pergunta seguinte ---------- */
+
+test('OF-C12 (A3): toque no mesmo lugar, menos de meio segundo depois de a folha mudar, é ignorado; o resto vale', async () => {
+  const { toqueRepetido } = await import('./of-tela.js');
+  const g = { t: 1000, x: 195, y: 780 };
+  assert.equal(toqueRepetido(g, 196, 782, 1120), true, 'o segundo toque do toque duplo');
+  assert.equal(toqueRepetido(g, 195, 780, 1499), true);
+  assert.equal(toqueRepetido(g, 195, 780, 1500), false, 'meio segundo depois já é resposta de quem leu');
+  assert.equal(toqueRepetido(g, 195, 740, 1100), false, 'outro botão (a mais de 30 px) vale na hora');
+  assert.equal(toqueRepetido(null, 195, 780, 1100), false, 'resposta pelo teclado não arma a guarda');
+  assert.equal(toqueRepetido(g, 195, 780, 900), false);
+});
