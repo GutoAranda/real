@@ -502,7 +502,7 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
     for (const th of ['light', 'dark']) { await p.emulateMedia({ colorScheme: th }); await p.waitForTimeout(120); await shot(p, `r3-f1-caixa-desativada-cel-${th}`); }
     ok('R3 F1.2: caixa de marcar desativada com 45% de opacidade, contorno tracejado e cursor "não permitido"'); await p.context().close(); }
   { // "Mês e ajustes": mesma sequência no código (celular) e, no PC, esquerda e direita como o design pediu
-    const ESQ = ['Conta do mês', 'Ritmo de', 'Renda', 'Extrato do banco', 'Grupos lembrados'], DIR = ['Grupos de gasto', 'Semana', 'Aparência', 'Cópia de segurança', 'Conta'];
+    const ESQ = ['Conta do mês', 'Ritmo de', 'Renda', 'Bancos', 'Extrato do banco', 'Grupos lembrados'], DIR = ['Grupos de gasto', 'Semana', 'Aparência', 'Cópia de segurança', 'Conta'];
     for (const size of Object.keys(SIZES)) { const p = await ctx(size); await open(p, 'mes');
       const cols = await p.evaluate(() => [...document.querySelectorAll('#main .cols > .stack')].map((s) => [...s.querySelectorAll(':scope > .card h2')].map((h) => ({ t: h.textContent, x: Math.round(h.getBoundingClientRect().left), y: Math.round(h.getBoundingClientRect().top) }))));
       assert.strictEqual(cols.length, 2); cols[0].forEach((c, i) => assert(c.t.startsWith(ESQ[i]), `${size}: esquerda ${i} é "${c.t}"`)); assert.deepStrictEqual(cols[1].map((c) => c.t), DIR); assert.strictEqual(cols[0].length, ESQ.length);

@@ -372,3 +372,24 @@ body.out #main { max-width: 720px; }
 /* Valores de oito dígitos: em tela estreita os três não cabem lado a lado; viram três linhas, rótulo à esquerda e valor à direita. */
 @media (max-width: 479px) { .trio.rows { grid-template-columns: 1fr; gap: 6px; } .trio.rows div { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 12px; } }
 .days small { white-space: nowrap; }
+
+/* ---------- banco (Open Finance) ---------- */
+.tag.bk { display: inline-flex; align-items: center; gap: 4px; vertical-align: -3px; }
+.tag.bk svg { width: 12px; height: 12px; flex: none; }
+.tag.wn { background: var(--warn-soft); color: var(--text); }
+.of-sum { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; text-align: left; font-size: 14px; line-height: 1.45; color: var(--text); }
+.of-sum:disabled { cursor: default; }
+.of-seta { display: grid; flex: none; color: var(--muted); }
+.of-seta svg { width: 20px; height: 20px; }
+.of-sum[aria-expanded="true"] .of-seta { transform: rotate(90deg); }
+#of-lista { display: flex; flex-direction: column; gap: 12px; }
+.ofi { width: 26px; height: 26px; display: grid; place-items: center; flex: none; color: var(--muted); }
+.ofi svg { width: 18px; height: 18px; }
+.of-q { font: 500 19px/1.3 var(--display); overflow-wrap: anywhere; }
+.of-con .li-t { padding: 4px 0; gap: 4px; }
+.hbar .cf, .lg.cf { background: transparent; box-shadow: inset 0 0 0 2px var(--accent-ink); }
+.of-l { display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45; }
+.of-l span { display: flex; align-items: baseline; gap: 6px; }
+.of-l .lg { align-self: center; }
+#sheet .m-foot .btn.block { white-space: normal; line-height: 1.25; text-align: center; }
+.imp .of-dias { grid-column: 2 / 4; }

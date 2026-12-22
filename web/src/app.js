@@ -7,7 +7,9 @@ import {
   weekDues, dueDate, dueDay, installmentPurchase, installmentProblem, purchasePair, purchaseLocked, editPurchase, moneyField, parseIntIn, parseDay, parseTimes,
   dateRange, ymInRange, fileProblem, goalEta, goalDeposit, isDocId, waitingCopy, pendingElsewhere, TAB_COPY, tabCopy, tabCopies, leftByButton,
 } from './logic.js';
-import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames } from './extrato.js';
+import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames, classify } from './extrato.js';
+import { conferirResposta, receber, responder, desfazer, aprovar, pergunta, pedido, podeBuscar, filaNaSemana, entrouDesde, placar, arrumar, BUSCA_MS } from './of.js';
+import { livreComFila, aindaVaiCair, difPago, ordemFila, resumoAuto, cincoDatas, emDiaAte, problemas, chaveVence, lerErro, fraseErro, FALTA_LIGAR, mesclaOf, apagarDoBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
 import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv, conferirDoc, idTarefa } from './backup.js';
 import { IRMAOS } from './irmaos.js';
 import MARK from './assets/real-mark.svg?raw';
@@ -60,10 +62,15 @@ const dateMsg = (far) => `Informe uma data entre ${dMin().slice(0, 4)} e ${dMax(
 const DEMO = new URLSearchParams(location.search).has('demo');
 const DEMO_EMPTY = new URLSearchParams(location.search).get('demo') === 'vazio'; // ?demo=vazio: demonstração de primeiro uso, sem nada cadastrado
 const DEMO_PAID = DEMO && new URLSearchParams(location.search).has('pago'); // ?demo&pago: o Manga simulado traz uma ida já comprada, com o valor pago
+// ?demo&banco: o banco fictício já ligado. Sem valor: primeira busca, só observando. =ligado: automação ligada. =vencido: a
+// autorização do banco venceu. =chave: a chave da Pluggy perto de vencer. =erro: a busca falha. =falta: servidor sem configurar.
+// ?demo=d6: o exemplo da decisão D6 (livre com fila). Sem nada disso, a seção Bancos tem o botão "Ligar o banco de exemplo".
+const QS = new URLSearchParams(location.search);
+let DEMO_BANCO = !DEMO ? '' : QS.get('demo') === 'd6' ? 'd6' : QS.has('banco') ? (['ligado', 'vencido', 'chave', 'erro', 'falta'].includes(QS.get('banco')) ? QS.get('banco') : 'observar') : '';
 const DEMO_SLOW = DEMO && new URLSearchParams(location.search).has('lento'); // ?demo&lento: o Aranda simulado demora a responder (para conferir os botões travados)
 const LS = 'real:v1';
 const newCfg = () => ({ income: [], ws: 1, groups: clone(DEFAULT_GROUPS), rules: {}, market: 0 });
-const blank = () => ({ cfg: null, fixed: { items: [] }, goals: { items: [] }, plan: { items: [] }, months: {}, view: 'semana', week: today(), fmonth: mkey(today()), ext: { todos: null, shop: null }, online: false });
+const blank = () => ({ cfg: null, fixed: { items: [] }, goals: { items: [] }, plan: { items: [] }, of: null, months: {}, view: 'semana', week: today(), fmonth: mkey(today()), ext: { todos: null, shop: null }, online: false });
 const S = blank();
 // A conta que está usando o app. A cópia do aparelho (real:v1) leva o id dela: outra conta que entrar não a aproveita.
 // EPOCH muda a cada entrada e saída: resposta de rede que chega depois de trocar de conta é jogada fora.
@@ -83,10 +90,12 @@ const ready = () => (C().income || []).length > 0;
 // conta, mescla por item (mergeDoc, em logic.js) e só então grava; a exclusão viaja como marca. Ver logic.js.
 let col = null; const dirty = new Set(); let flushing = false, ftimer = null;
 const SNAP = {}; // cada documento como estava no último carimbo, para saber o que mudou desde então
-const DOCS = ['cfg', 'fixed', 'goals', 'plan'];
+const DOCS = ['cfg', 'fixed', 'goals', 'plan', 'of']; // `of`: o que veio do banco e ainda não é lançamento (fila, carimbos, anotações)
+// A mescla de dois aparelhos. O documento `of` tem um ajuste: chave apagada de um mapa não volta (mesclaOf, em of-tela.js).
+const merge = (id, a, b) => (id === 'of' ? mesclaOf(mergeDoc(a, b), a, b) : mergeDoc(a, b));
 // `pend` são os documentos com alteração que ainda não chegou à conta: é o que decide se a cópia pode ser apagada sem perda.
 const docId = isDocId;
-function cacheLocal() { if (DEMO || !USER) return false; try { localStorage.setItem(LS, JSON.stringify({ uid: USER, pend: [...dirty], cfg: S.cfg, fixed: S.fixed, goals: S.goals, plan: S.plan, months: S.months, ext: S.ext })); } catch (e) { /* sem espaço: segue só na conta */ } return tabCache(); }
+function cacheLocal() { if (DEMO || !USER) return false; try { localStorage.setItem(LS, JSON.stringify({ uid: USER, pend: [...dirty], cfg: S.cfg, fixed: S.fixed, goals: S.goals, plan: S.plan, of: S.of, months: S.months, ext: S.ext })); } catch (e) { /* sem espaço: segue só na conta */ } return tabCache(); }
 // A cópia inteira (real:v1) é uma só para todas as abas, e a última que grava vence. Por isso o que ESTA aba tem por enviar
 // (lista e documentos) vai também numa chave só dela, real:pend:<aba>: outra aba que regrave a cópia inteira não apaga a
 // pendência desta. A chave some quando a fila esvazia. As regras estão em tabCopy e tabCopies (logic.js).
@@ -109,7 +118,7 @@ function tabKeys(mine = false) {
 }
 const dropKeys = (ks) => ks.forEach((k) => { try { localStorage.removeItem(k); } catch (e) { /* sem armazenamento */ } });
 /** Apaga do aparelho tudo o que é do Real e guarda dado: a cópia inteira e a fila de cada aba. Só chaves do Real. */
-const wipeLocal = () => dropKeys([LS, ...tabKeys(true).map(([k]) => k)]);
+const wipeLocal = () => dropKeys([LS, 'real:of-visto', ...tabKeys(true).map(([k]) => k)]);
 /**
  * Adota as filas que outras abas deixaram no aparelho (aba fechada sem enviar, ou aba que ficou para trás): mescla cada
  * documento com o que está na memória (mergeDoc, a mesma mescla de dois aparelhos), põe na fila desta aba, grava a chave
@@ -121,7 +130,7 @@ function adoptTabs() {
   if (DEMO || !USER) return false;
   const { keep, drop } = tabCopies(tabKeys(), USER, Date.now()); let changed = false;
   for (const c of keep) {
-    for (const id of c.pend) { const d = vet(id, c.docs[id], 'aparelho'); if (!d) continue; const cur = body(id), m = mergeDoc(cur ? clone(cur) : null, d); if (m && adopt(id, m)) changed = true; if (body(id)) dirty.add(id); }
+    for (const id of c.pend) { const d = vet(id, c.docs[id], 'aparelho'); if (!d) continue; const cur = body(id), m = merge(id, cur ? clone(cur) : null, d); if (m && adopt(id, m)) changed = true; if (body(id)) dirty.add(id); }
     PEND_AT = Math.min(PEND_AT || c.at, c.at);
   }
   const safe = keep.length ? cacheLocal() : true; // primeiro a chave desta aba, depois apagar a da outra
@@ -184,14 +193,14 @@ function tidyCfg() {
 }
 /** O documento como está na memória. Mês sem lançamento e nunca gravado não conta (a tela cria meses vazios ao ler). */
 function body(id) {
-  if (id === 'cfg') return S.cfg; if (id === 'fixed') return S.fixed; if (id === 'goals') return S.goals; if (id === 'plan') return S.plan;
+  if (id === 'cfg') return S.cfg; if (id === 'fixed') return S.fixed; if (id === 'goals') return S.goals; if (id === 'plan') return S.plan; if (id === 'of') return S.of;
   const m = S.months[id.slice(2)]; return m && ((m.entries || []).length || m.u || SNAP[id]) ? m : null;
 }
 function put(id, b) {
   if (id.startsWith('m-') && !isYm(id.slice(2))) return; // mês que não existe nunca vira documento
   if (id === 'cfg') { S.cfg = b ? { ...newCfg(), ...b } : null; if (S.cfg && !S.cfg.groups?.length) S.cfg.groups = clone(DEFAULT_GROUPS); } // sempre há pelo menos um grupo
   else if (id === 'fixed') S.fixed = b || { items: [] }; else if (id === 'goals') S.goals = b || { items: [] };
-  else if (id === 'plan') S.plan = b || { items: [] }; else if (id.startsWith('m-')) { if (b) S.months[id.slice(2)] = { entries: [], ...b }; else delete S.months[id.slice(2)]; }
+  else if (id === 'plan') S.plan = b || { items: [] }; else if (id === 'of') S.of = b || null; else if (id.startsWith('m-')) { if (b) S.months[id.slice(2)] = { entries: [], ...b }; else delete S.months[id.slice(2)]; }
 }
 const localIds = () => [...DOCS, ...Object.keys(S.months).map((k) => `m-${k}`)].filter((id) => body(id));
 const snap = (id) => { const b = body(id); if (b) SNAP[id] = clone(b); else delete SNAP[id]; };
@@ -213,10 +222,10 @@ async function flush() {
       // Lê, mescla, grava só se ninguém gravou no meio (confere updated_at). Se gravaram, repete com o que está lá.
       for (let tries = 0; body(id); tries++) {
         const c = col, r = await c.read(id); if (ep !== EPOCH) return;
-        const there = r ? vet(id, r.data, 'conta') : null, merged = mergeDoc(clone(body(id)), there);
+        const there = r ? vet(id, r.data, 'conta') : null, merged = merge(id, clone(body(id)), there);
         if (!(there && sameDoc(merged, there))) { const ok = await c.write(id, merged, r ? r.updated_at : null, tries >= 3); if (ep !== EPOCH) return; if (!ok) continue; }
         // Enquanto a rede respondia, a pessoa pode ter mexido de novo: o que está na memória entra na conta seguinte.
-        const fin = mergeDoc(clone(body(id)), merged);
+        const fin = merge(id, clone(body(id)), merged);
         if (adopt(id, fin)) redraw = true;
         if (!sameDoc(fin, merged)) dirty.add(id);
         break;
@@ -258,7 +267,7 @@ async function pull(c) {
   // Documento ou item fora do formato não entra (vet). Só o conteúdo limpo é comparado: a conta não é reescrita por isso.
   const there = new Map(docs.map((d) => [d.id, vet(d.id, d.data, 'conta')]).filter(([, d]) => d));
   for (const id of new Set([...there.keys(), ...localIds()])) {
-    const l = body(id), r = there.get(id), m = mergeDoc(l ? clone(l) : null, r ?? null);
+    const l = body(id), r = there.get(id), m = merge(id, l ? clone(l) : null, r ?? null);
     if (!m) continue;
     if (adopt(id, m)) changed = true;
     if (!r || !sameDoc(m, r)) dirty.add(id);
@@ -274,6 +283,7 @@ async function initRemote(user) {
   if (ep !== EPOCH) return;
   S.online = true; col = c; tidyCfg(); cacheLocal(); flush(); if (!SH) render(); warnRejected();
   await loadExt(); if (ep === EPOCH && !SH) render();
+  if (ep === EPOCH) ofAuto(); // o banco: busca sozinho ao abrir (no máximo uma vez a cada 30 minutos)
 }
 addEventListener('online', () => { if (col && dirty.size) flush(); });
 
@@ -347,6 +357,7 @@ const IC = {
   metas: sv('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>', 1.6),
   mes: sv('<path d="M4 7h8.5M16.5 7H20M4 17h3.5M11.5 17H20"/><circle cx="14.5" cy="7" r="2"/><circle cx="9.5" cy="17" r="2"/>', 1.6),
   out: sv('<path d="M9.5 6H18v8.5M18 6L6.5 17.5"/>', 1.6),
+  banco: sv('<path d="M4 9.5l8-5 8 5M5.5 10.5v6.5M10 10.5v6.5M14 10.5v6.5M18.5 10.5v6.5M4 19.5h16"/>', 1.6),
   x: sv('<path d="M6 6l12 12M18 6L6 18"/>'), prev: sv('<path d="M14.5 6l-6 6 6 6"/>'), next: sv('<path d="M9.5 6l6 6-6 6"/>'),
 };
 /** O símbolo: abaixo de 48 px, a versão sem borda e de traço mais grosso. É decorativo, ao lado do nome. */
@@ -418,19 +429,24 @@ function vSemana() {
       <section class="card"><h2>Como funciona</h2><ol class="steps"><li>A renda do mês paga primeiro o que é fixo: contas, assinaturas e parcelas.</li><li>Depois, o que vai para as metas.</li><li>O que sobra é repartido por semana. É esse número que você acompanha no dia a dia.</li><li>Tarefas do Aranda com custo e idas ao mercado do Manga já entram como reservado na semana em que caem.</li></ol></section>`;
   }
   const pend = pending(S.plan.items, t), total = w.allow + w.extra + w.carry;
-  const base = Math.max(total, w.spent + w.reserved, 1);
+  // Com o banco ligado, o que está na fila pesa no livre como manda a decisão D6 (livreComFila, em of-tela.js): o gasto certo
+  // que só espera o grupo é descontado ("A conferir"); o que pode nem ser gasto aparece à parte e não mexe na conta.
+  const L = livreComFila(w, ofOn() ? filaNaSemana(S.of, w.start, w.end, S.plan.items) : null);
+  const base = Math.max(total, w.spent + w.reserved + L.conferir, 1);
   const label = cur ? 'Livre nesta semana' : w.end < t ? 'Sobrou na semana' : 'Livre na semana';
-  const sub = w.free < 0 ? `${brl(-w.free)} acima do valor da semana.` : cur && w.daysLeft > 1 ? `${brl(w.perDay)} por dia até ${WDF[pkey(w.end).getDay()]}.` : cur ? 'Último dia da semana.' : w.end < t ? 'Semana encerrada.' : 'Semana ainda não começou.';
-  const maxDay = Math.max(...Object.values(w.byDay), 1), s = num2(w.free);
+  const sub = L.free < 0 ? `${brl(-L.free)} acima do valor da semana.` : cur && w.daysLeft > 1 ? `${brl(L.perDay)} por dia até ${WDF[pkey(w.end).getDay()]}.` : cur ? 'Último dia da semana.' : w.end < t ? 'Semana encerrada.' : 'Semana ainda não começou.';
+  const maxDay = Math.max(...Object.values(w.byDay), 1), s = num2(L.free);
   const ent = ctx().entries.filter((e) => e.d >= w.start && e.d <= w.end).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0));
   const byG = Object.entries(w.byGroup).sort((a, b) => b[1] - a[1]);
   const dues = weekDues(S.fixed.items, S.week, ws);
   const trio = [brl0(total), brl0(w.spent), brl0(w.reserved)];
   // A ordem do código é a ordem do celular (e a do leitor de tela). No PC são duas faixas de duas colunas.
   return `${hd}<div class="cols"><div class="stack">
-  <section class="card hero ${w.free < 0 ? 'neg' : ''}"><div><div class="lbl">${label}</div><div class="big ${s.length + (w.free < 0 ? 2 : 0) > 9 ? 'long' : ''}"><small>${w.free < 0 ? '− ' : ''}R$</small>${s}</div></div><p class="sub">${sub}</p>
-    <div class="hbar" role="img" aria-label="Gasto ${brl(w.spent)}, reservado ${brl(w.reserved)}, de ${brl(total)}">${w.spent > 0 ? `<i class="sp" style="width:${pct((w.spent / base) * 100)}%"></i>` : ''}${w.reserved > 0 ? `<i class="rs" style="width:${pct((w.reserved / base) * 100)}%"></i>` : ''}</div>
-    <div class="trio ${trio.some((x) => x.length > 9) ? 'tight' : ''} ${trio.some((x) => x.length > 11) ? 'rows' : ''}"><div><span>Valor da semana</span><b>${trio[0]}</b></div><div><span><i class="lg sp"></i>Gasto</span><b>${trio[1]}</b></div><div><span><i class="lg rs"></i>Reservado</span><b>${trio[2]}</b></div></div></section>
+  <section class="card hero ${L.free < 0 ? 'neg' : ''}"><div><div class="lbl">${label}</div><div class="big ${s.length + (L.free < 0 ? 2 : 0) > 9 ? 'long' : ''}"><small>${L.free < 0 ? '− ' : ''}R$</small>${s}</div></div><p class="sub">${sub}</p>
+    <div class="hbar" role="img" aria-label="Gasto ${brl(w.spent)}, reservado ${brl(w.reserved)}${L.conferir > 0 ? `, a conferir ${brl(L.conferir)}` : ''}, de ${brl(total)}">${w.spent > 0 ? `<i class="sp" style="width:${pct((w.spent / base) * 100)}%"></i>` : ''}${w.reserved > 0 ? `<i class="rs" style="width:${pct((w.reserved / base) * 100)}%"></i>` : ''}${L.conferir > 0 ? `<i class="cf" style="width:${pct((L.conferir / base) * 100)}%"></i>` : ''}</div>
+    <div class="trio ${trio.some((x) => x.length > 9) ? 'tight' : ''} ${trio.some((x) => x.length > 11) ? 'rows' : ''}"><div><span>Valor da semana</span><b>${trio[0]}</b></div><div><span><i class="lg sp"></i>Gasto</span><b>${trio[1]}</b></div><div><span><i class="lg rs"></i>Reservado</span><b>${trio[2]}</b></div></div>
+    ${L.conferir > 0 || L.fora > 0 ? `<div class="of-l" id="of-livre">${L.conferir > 0 ? `<span><i class="lg cf"></i>A conferir ${brl(L.conferir)}: veio do banco e espera o grupo. Já saiu do livre.</span>` : ''}${L.fora > 0 ? `<span>${brl(L.fora)} esperando sua resposta, fora da conta.</span>` : ''}</div>` : ''}</section>
+  ${cur ? ofCard(t) : ''}
   ${closeBlock(w, t, cur)}
   ${pend.length ? `<div class="stack tight">${pend.map((p) => `<div class="banner warn"><span>${srcTag(p)} <b>${esc(p.name)}</b>${DOT}${brl(p.v)}<br>${p.gone ? 'Não está mais no Aranda.' : p.done ? `Feito${p.src === 'manga' ? ' no Manga' : p.src === 'aranda' ? ' no Aranda' : ''}.` : `Era para ${relDate(p.d)}.`} ${paidHint(p) ? `Lá consta ${brl(paidHint(p))}. Confira e lance.` : 'Quanto custou?'}</span><span class="acts"><button class="btn sm ghost" data-a="pskip" data-id="${esc(p.id)}">Não gastei</button><button class="btn sm" data-a="pdone" data-id="${esc(p.id)}">Lançar</button></span></div>`).join('')}</div>` : ''}
   ${dues.length ? `<section class="card"><div class="card-title"><h2>Vence nesta semana</h2><span class="val">${brl(dues.reduce((a, f) => a + f.v, 0))}</span></div><p class="lead">Marque o que já pagou. Para não esquecer, crie a tarefa de pagar na Rotina do Aranda.</p><div class="list">${dues.map(dueRow).join('')}</div></section>` : ''}
@@ -448,10 +464,12 @@ function vSemana() {
 // grupo (o nome já é "Ida ao mercado"); o lançamento sem anotação, que já leva o nome do grupo, também não repete.
 const planRow = (p) => { const n = int(p.n);
   return `<div class="li"><button class="li-t" data-a="editplan" data-id="${esc(p.id)}"><span class="nm">${esc(p.name)}</span><small>${srcTag(p)}${bits(cap(relShort(p.d)), p.src === 'manga' ? (n > 0 ? `${n} ${n > 1 ? 'itens' : 'item'}` : '') : esc(grp(p.g).name))}</small></button><span class="val">${p.v ? brl(p.v) : 'sem valor'}</span><button class="btn sm" data-a="pdone" data-id="${esc(p.id)}">Feito</button></div>`; };
-const entryRow = (e) => `<button class="li" data-a="editentry" data-id="${esc(e.id)}"><i class="dot" style="--c:var(${e.t === 'in' ? '--accent' : gc(grp(e.g).c)})"></i><span class="li-t"><span class="nm">${esc(e.n || (e.t === 'in' ? 'Entrada extra' : grp(e.g).name))}</span><small>${bits(cap(relShort(e.d)), e.t === 'in' || !e.n ? '' : esc(grp(e.g).name))}</small></span><span class="val ${e.t === 'in' ? 'in' : ''}">${e.t === 'in' ? '+ ' : ''}${brl(e.v)}</span></button>`;
+const entryRow = (e) => `<button class="li" data-a="editentry" data-id="${esc(e.id)}"><i class="dot" style="--c:var(${e.t === 'in' ? '--accent' : gc(grp(e.g).c)})"></i><span class="li-t"><span class="nm">${esc(e.n || (e.t === 'in' ? 'Entrada extra' : grp(e.g).name))}</span><small>${e.of ? tagBanco(e.ofp) : ''}${bits(cap(relShort(e.d)), e.t === 'in' || !e.n ? '' : esc(grp(e.g).name))}</small></span><span class="val ${e.t === 'in' ? 'in' : ''}">${e.t === 'in' ? '+ ' : ''}${brl(e.v)}</span></button>`;
 const fixedById = (id) => S.fixed.items.find((f) => f.id === id);
+/** Fixa paga com valor diferente do normal (o banco trouxe o valor de verdade): "R$ 4,90 acima do normal". Vazio se igual. */
+const foraDoNormal = (f, ym) => { const d = f ? difPago(f, ym) : 0; return d ? `${brl(Math.abs(d))} ${d > 0 ? 'acima' : 'abaixo'} do normal` : ''; };
 const dueRow = (f) => { const task = fixedById(f.id)?.task?.[f.ym], paid = !!f.paid, no = int(f.no);
-  return `<div class="li due ${paid ? 'done' : ''}${paid || task ? '' : ' act'}"><button class="check ${paid ? 'on' : ''}" data-a="pay" data-id="${esc(f.id)}" data-ym="${esc(f.ym)}" role="checkbox" aria-checked="${paid}" aria-label="Pago: ${esc(f.name)}">${paid ? '✓' : ''}</button><span class="li-t"><span class="nm">${esc(f.name)}</span><small>${paid ? '<span class="tag ok">✓ pago</span>' : ''}${task && !paid ? '<span class="tag ar">tarefa no Aranda</span>' : ''}${bits(cap(relShort(f.d)), no ? `${no} de ${int(f.n)}` : '')}</small></span><span class="val">${brl(f.v)}</span>${paid || task ? '' : `<button class="btn sm" data-a="duetask" data-id="${esc(f.id)}" data-ym="${esc(f.ym)}" ${busyAttr(`due:${f.id}:${f.ym}`)} aria-label="Criar a tarefa Pagar ${esc(f.name)} no Aranda">+ Tarefa</button>`}</div>`; };
+  return `<div class="li due ${paid ? 'done' : ''}${paid || task ? '' : ' act'}"><button class="check ${paid ? 'on' : ''}" data-a="pay" data-id="${esc(f.id)}" data-ym="${esc(f.ym)}" role="checkbox" aria-checked="${paid}" aria-label="Pago: ${esc(f.name)}">${paid ? '✓' : ''}</button><span class="li-t"><span class="nm">${esc(f.name)}</span><small>${paid ? '<span class="tag ok">✓ pago</span>' : ''}${task && !paid ? '<span class="tag ar">tarefa no Aranda</span>' : ''}${bits(cap(relShort(f.d)), no ? `${no} de ${int(f.n)}` : '', foraDoNormal(fixedById(f.id), f.ym))}</small></span><span class="val">${brl(f.v)}</span>${paid || task ? '' : `<button class="btn sm" data-a="duetask" data-id="${esc(f.id)}" data-ym="${esc(f.ym)}" ${busyAttr(`due:${f.id}:${f.ym}`)} aria-label="Criar a tarefa Pagar ${esc(f.name)} no Aranda">+ Tarefa</button>`}</div>`; };
 
 function vPlanos() {
   const t = today(), ws = C().ws;
@@ -477,7 +495,7 @@ function vFixas() {
   const ym = S.fmonth, its = S.fixed.items.filter((f) => fixedIn(f, ym) > 0).sort((a, b) => dueDay(a, ym) - dueDay(b, ym));
   const total = its.reduce((a, f) => a + fixedIn(f, ym), 0), paid = its.filter((f) => f.paid?.[ym]).reduce((a, f) => a + fixedIn(f, ym), 0);
   const sec = (kind, title, emp) => { const l = its.filter((f) => f.kind === kind);
-    return `<section class="card"><div class="card-title"><h2>${title}</h2><span class="val">${brl(l.reduce((a, f) => a + fixedIn(f, ym), 0))}</span></div>${l.length ? `<div class="list">${l.map((f) => { const ok = !!f.paid?.[ym]; let sm = bits(`Vence dia ${dueDay(f, ym)}`); // o dia de verdade neste mês: dia 31 em mês de 30 vence no dia 30, como na Semana
+    return `<section class="card"><div class="card-title"><h2>${title}</h2><span class="val">${brl(l.reduce((a, f) => a + fixedIn(f, ym), 0))}</span></div>${l.length ? `<div class="list">${l.map((f) => { const ok = !!f.paid?.[ym]; let sm = bits(`Vence dia ${dueDay(f, ym)}`, foraDoNormal(f, ym)); // o dia de verdade neste mês: dia 31 em mês de 30 vence no dia 30, como na Semana
       if (kind === 'parcela') { const x = installmentLeft(f, ym); sm = bits(`${int(installmentNo(f, ym))} de ${int(f.n)}`, `até ${ymTxt(x.end)}`, `faltam ${brl(x.left)}`); }
       return `<div class="li ${ok ? 'done' : ''}"><button class="check ${ok ? 'on' : ''}" data-a="pay" data-id="${esc(f.id)}" role="checkbox" aria-checked="${ok}" aria-label="Pago: ${esc(f.name)}">${ok ? '✓' : ''}</button><button class="li-t" data-a="editfixed" data-id="${esc(f.id)}"><span class="nm">${esc(f.name)}</span><small>${sm}</small></button><span class="val">${brl(fixedIn(f, ym))}</span></div>`; }).join('')}</div>` : `<p class="none">${emp}</p>`}</section>`; };
   const later = S.fixed.items.filter((f) => !fixedIn(f, ym)).length;
@@ -523,6 +541,7 @@ function vMes() {
   ${ready() ? `<section class="card"><h2>Ritmo de ${MONF[+ym.slice(5) - 1]}</h2><div class="row between"><span class="small muted">Gasto do livre até hoje</span><span class="val">${brl(p.spent)}</span></div><div class="bar"><i class="${p.ahead >= 0 ? '' : 'bad'}" style="width:${pct(p.free > 0 ? (Math.max(0, p.spent) / p.free) * 100 : 100)}%"></i></div>
     <p class="small">${p.ahead >= 0 ? `Você gastou ${brl(p.ahead)} a menos do que o previsto até hoje.` : `Você gastou ${brl(-p.ahead)} a mais do que o previsto até hoje.`} <span class="muted">Restam ${brl(p.left)} do livre do mês.</span></p></section>` : ''}
   <section class="card"><div class="card-title"><h2>Renda</h2><button class="btn sm ghost" data-a="income">Editar</button></div>${(c.income || []).length ? `<div class="list">${c.income.map((i) => `<div class="li"><span class="li-t"><span class="nm">${esc(i.name)}</span>${int(i.day) ? `<small>Cai dia ${int(i.day)}</small>` : ''}</span><span class="val">${brl(i.v)}</span></div>`).join('')}</div>` : `<p class="none">Informe quanto entra por mês para o Real calcular a semana.</p>`}</section>
+  ${ofBancos()}
   <section class="card"><h2>Extrato do banco</h2><p class="lead">Confira o que faltou lançar com o arquivo do banco (CSV ou OFX). Ele é lido neste aparelho; só o que você confirmar vira lançamento.</p><div class="row"><button class="btn" data-a="pick" data-t="stmt">Escolher arquivo</button><input type="file" id="stmt" accept=".csv,.ofx,.txt,text/csv" hidden tabindex="-1"></div></section>
   <section class="card" id="c-rules"><h2>Grupos lembrados</h2>${nr ? `<p class="lead">Ao conferir o extrato, o Real lembra em que grupo você pôs cada descrição. Há ${nr} ${nr === 1 ? 'descrição lembrada' : 'descrições lembradas'}.</p><div class="row"><button class="btn" data-a="rules">Ver e apagar</button></div>` : '<p class="lead">Nenhuma descrição lembrada ainda. Elas aparecem depois que você confere um extrato.</p>'}</section>
   </div><div class="stack">
@@ -946,6 +965,312 @@ function openRestore(text) {
     foot: '<button type="button" class="btn primary block" data-a="restorego">Restaurar</button><button type="button" class="btn block" data-a="close">Cancelar</button>', focus: '#sheet [data-a="close"].btn' });
 }
 
+/* ---------- banco (Open Finance pela Pluggy) ---------- */
+// As regras (o que entra sozinho, o que vai para a fila, o que cada resposta ensina) estão em of.js; a conta e a ordem do
+// que a tela mostra, em of-tela.js. Aqui fica só a ligação: buscar, guardar e desenhar. Tudo o que vem do banco passa por
+// conferirResposta (of.js) antes de entrar na memória e por esc() antes de ir para a tela.
+// OF é o que NÃO é guardado: a situação das conexões, o erro da última chamada e o que está aberto na tela.
+const novoOF = () => ({ con: null, chave: null, erro: null, est: '', busy: false, tentou: 0, aberto: false, visto: 0, n: 0 });
+let OF = novoOF();
+const OFK = 'real:of-visto';
+const ofOn = () => !!S.of?.ini;
+const ofEstado = () => ({ cfg: C(), fixed: S.fixed.items, plan: S.plan.items, entries: allEntries(), of: S.of || {} });
+/** Põe na memória o estado que of.js devolveu e guarda só os documentos que mudaram. */
+function ofAdota(e) {
+  const ids = [];
+  if (!sameDoc(e.cfg, C())) { S.cfg = { ...C(), ...e.cfg }; ids.push('cfg'); }
+  if (!sameDoc(e.fixed, S.fixed.items)) { S.fixed.items = e.fixed; ids.push('fixed'); }
+  if (!sameDoc(e.plan, S.plan.items)) { S.plan.items = e.plan; ids.push('plan'); }
+  const por = {}; for (const x of e.entries) (por[mkey(x.d)] ||= []).push(x);
+  for (const ym of new Set([...Object.keys(S.months), ...Object.keys(por)])) { if (!isYm(ym)) continue; const novo = por[ym] || []; if (!sameDoc(novo, S.months[ym]?.entries || [])) { month(ym).entries = novo; ids.push(`m-${ym}`); } }
+  if (!sameDoc(e.of, S.of)) { S.of = e.of; ids.push('of'); }
+  save(...ids); return ids;
+}
+/** Retrato do que uma ação do banco pode mudar, para o Desfazer devolver igual. */
+const ofFoto = () => clone({ cfg: S.cfg, fixed: S.fixed, plan: S.plan, months: S.months, of: S.of });
+function ofVolta(f) {
+  for (const k of Object.keys(S.months)) if (!f.months[k]) f.months[k] = { ...S.months[k], entries: [] }; // mês criado pela ação: fica vazio (a exclusão viaja como marca)
+  S.cfg = f.cfg; S.fixed = f.fixed; S.plan = f.plan; S.months = f.months; S.of = f.of;
+  save(...['cfg', 'fixed', 'plan', 'of', ...Object.keys(S.months).map((k) => `m-${k}`)].filter((id) => body(id) && !sameDoc(body(id), SNAP[id] ?? null)));
+}
+const hora = (x) => { const d = new Date(x); if (!x || Number.isNaN(+d)) return ''; const k = dkey(d); return `${k === today() ? 'hoje' : k === addDays(today(), -1) ? 'ontem' : dm(k)}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const plural = (n, um, mais) => `${int(n)} ${n === 1 ? um : mais}`;
+function ofMarcaVisto() { OF.visto = Date.now(); if (!DEMO && USER) { try { localStorage.setItem(OFK, JSON.stringify({ uid: USER, t: OF.visto })); } catch (e) { /* sem armazenamento: vale só nesta visita */ } } }
+function ofLeVisto() { if (DEMO || !USER) return; try { const o = JSON.parse(localStorage.getItem(OFK) || 'null'); OF.visto = o && o.uid === USER && Number.isFinite(o.t) ? o.t : 0; } catch (e) { OF.visto = 0; } }
+
+/**
+ * Chama a função de servidor `pluggy` (OPEN-FINANCE.md, seção 3) com a sessão de quem está usando o app. A chave da
+ * Pluggy nunca passa por aqui: ela vive só nos segredos da função. Devolve { j } ou { erro } (lerErro, em of-tela.js).
+ * Na demonstração não há rede: quem responde é o banco fictício (respostaDemo).
+ */
+async function ofChamar(rota, corpo) {
+  if (DEMO) {
+    await new Promise((r) => setTimeout(r, DEMO_SLOW ? 1500 : 0));
+    if (DEMO_BANCO === 'falta') return { erro: lerErro(503, { erro: 'nao_configurado', falta: ['API_KEY_PLUGGY', 'PLUGGY_ITEM_IDS'] }) };
+    const vez = rota === 'lancamentos' ? OF.n++ : 1;
+    if (DEMO_BANCO === 'erro' && vez > 0) return { erro: lerErro(502, { erro: 'pluggy_fora' }) };
+    const j = respostaDemo(today(), corpo, { ws: C().ws, parcela: fixedById('f5'), variante: DEMO_BANCO === 'vencido' && vez > 0 ? 'vencido' : DEMO_BANCO === 'chave' ? 'chave' : '' });
+    return { j: rota === 'estado' ? { conexoes: j.conexoes, chaveGeradaEm: j.chaveGeradaEm } : j };
+  }
+  if (!supabase) return { erro: lerErro(404, null) };
+  let token = ''; try { token = (await supabase.auth.getSession()).data?.session?.access_token || ''; } catch (e) { /* sem sessão */ }
+  if (!token) return { erro: lerErro(401, null) };
+  let r; try { r = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/pluggy/${rota}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }); } catch (e) { return { erro: lerErro(0, null) }; }
+  let j = null; try { j = await r.json(); } catch (e) { /* corpo que não é JSON */ }
+  return r.ok && j ? { j } : { erro: r.ok ? { erro: 'formato', falta: [], formato: [] } : lerErro(r.status, j) };
+}
+const ofRedraw = () => { if (!SH) render(); else if (SH.kind === 'ofs') drawOfSabe(); };
+/** "As conexões estão vivas?" (rota `estado`): só a situação, sem lançamentos. */
+async function ofConferir() {
+  if (OF.busy) return; OF.busy = true; ofRedraw(); const ep = EPOCH;
+  const r = await ofChamar('estado', {}); if (ep !== EPOCH) return;
+  const c = r.erro ? null : conferirResposta({ contas: [], revistos: [], sumiram: [], reverCompleto: false, ...r.j }, { today: today() });
+  OF.busy = false; OF.erro = r.erro || (c.erro ? { erro: 'formato', falta: [], formato: [] } : null); OF.est = OF.erro ? 'erro' : 'ok';
+  if (c && !c.erro) { OF.con = c.conexoes; OF.chave = c.chaveGeradaEm; }
+  ofRedraw();
+}
+/**
+ * Busca o que o banco tem de novo e aplica (receber, em of.js): o que é certo entra, a dúvida vai para a fila.
+ * `manual`: a pessoa tocou em "Buscar agora" (o resultado é dito numa mensagem). A busca automática não fala por
+ * mensagem: o cartão "Do banco", na Semana, mostra o que entrou.
+ */
+async function ofBuscar(manual = false) {
+  if (OF.busy || !ofOn()) return; OF.busy = true; OF.tentou = Date.now(); ofRedraw(); const ep = EPOCH;
+  const tot = { recebidos: 0, sozinho: 0, fila: 0 }; let erro = null;
+  const a = arrumar(S.of, today()); if (!sameDoc(a.visto, S.of.visto || {})) { S.of = { ...S.of, visto: a.visto }; save('of'); }
+  for (let i = 0; i < 8; i++) { // cada volta lê uma página por conta; o limite evita laço sem fim se o servidor insistir em "tem mais"
+    const r = await ofChamar('lancamentos', pedido(ofEstado(), { today: today() })); if (ep !== EPOCH) return;
+    if (r.erro) { erro = r.erro; break; }
+    const conf = conferirResposta(r.j, { today: today() });
+    if (conf.erro) { erro = { erro: 'formato', falta: [], formato: [] }; break; }
+    OF.con = conf.conexoes; OF.chave = conf.chaveGeradaEm; OF.est = 'ok';
+    conf.fora.forEach((f) => REJ.push({ doc: 'banco', de: 'banco', ...f }));
+    const x = receber(ofEstado(), conf, { today: today(), agora: Date.now() }); ofAdota(x.estado);
+    const s = x.resumo; if (s) { tot.recebidos += s.recebidos; tot.fila += s.fila; tot.sozinho += s.entrou + s.casou + s.fixas + s.planos + s.renda + s.naoGasto + s.estornos; }
+    if (!x.repetir) break;
+  }
+  OF.busy = false; OF.erro = erro; if (erro) OF.est = 'erro';
+  if (SH?.kind === 'ofq') drawOfq(); else ofRedraw();
+  warnRejected();
+  if (!manual) return;
+  if (erro) toast(fraseErro(erro));
+  else if (S.of.obs) toast(tot.recebidos ? `${plural(tot.recebidos, 'lançamento chegou', 'lançamentos chegaram')} do banco. Nada entrou: o Real está só observando.` : 'Nada novo no banco.');
+  else toast(tot.recebidos ? [tot.sozinho ? plural(tot.sozinho, 'entrou sozinho', 'entraram sozinhos') : '', tot.fila ? `${int(tot.fila)} para conferir` : ''].filter(Boolean).join('\u00a0· ') || 'Nada novo no banco.' : 'Nada novo no banco.');
+}
+/** Busca automática: ao abrir e ao voltar para o app, no máximo uma a cada 30 minutos (podeBuscar, em of.js), também depois de erro. */
+function ofAuto() { const t = Date.now(); if (ofOn() && !OF.busy && podeBuscar(S.of, t) && (t - OF.tentou >= BUSCA_MS || t < OF.tentou)) ofBuscar(false).catch(() => { OF.busy = false; }); }
+
+const TIPOS_OF = { entra: 'gasto', casa: 'era o que você lançou', fixa: 'fixa paga', renda: 'renda do mês', nao: 'não é gasto', estorno: 'estorno' };
+const tagBanco = (pend) => `<span class="tag bk">${IC.banco}do banco</span>${pend ? '<span class="tag">pendente</span>' : ''}`;
+const SIT = { ok: ['ok', '✓ em dia'], atualizando: ['', 'atualizando'], venceu: ['wn', '! autorização vencida'], revogado: ['wn', '! acesso revogado'], reconectar: ['wn', '! precisa reconectar'], atrasado: ['wn', '! atrasado'], sumiu: ['wn', '! não encontrada'], semdado: ['', 'sem informação'] };
+const sitDe = (c) => (c.situacao === 'reconectar' && (c.motivo === 'venceu' || c.motivo === 'revogado') ? c.motivo : Object.hasOwn(SIT, c.situacao) ? c.situacao : 'semdado');
+/** O que fazer com uma conexão que pede ação, em uma frase (texto nosso; o nome do banco vem de fora e passa por esc). */
+function fraseCon(c) {
+  const s = sitDe(c), desde = c.bancoAtualizouEm ? ` O último dado é de ${hora(c.bancoAtualizouEm)}.` : '';
+  const resto = ' Enquanto isso nada chega deste banco: lance à mão ou importe o arquivo.';
+  if (s === 'venceu') return `A autorização venceu${c.consentimentoVence ? ` em ${hora(c.consentimentoVence)}` : ''}. Renove a conexão no Meu Pluggy; o consentimento é refeito no app do banco.${resto}`;
+  if (s === 'revogado') return `O acesso foi revogado no banco. Para voltar, refaça a conexão no Meu Pluggy.${resto}`;
+  if (s === 'reconectar') return `O banco pede uma nova entrada. Refaça a conexão no Meu Pluggy.${resto}`;
+  if (s === 'atrasado') return `A Pluggy não conseguiu atualizar este banco.${desde} O que chegar pode estar incompleto.`;
+  if (s === 'sumiu') return `Esta conexão não existe mais na Pluggy. Confira o segredo PLUGGY_ITEM_IDS no Supabase.${resto}`;
+  if (s === 'semdado') return `A Pluggy não informou a situação deste banco.${desde}`;
+  return '';
+}
+/** Cartão "Do banco" da Semana: o que entrou sozinho desde a última visita, o que espera resposta e até quando o banco está em dia. */
+function ofCard(t) {
+  if (!ofOn()) return '';
+  const of = S.of, novos = entrouDesde(ofEstado(), OF.visto), ordem = ordemFila(of), k = ordem.reduce((a, o) => a + o.ids.length, 0), au = resumoAuto(of);
+  const ate = emDiaAte(OF.con), prob = problemas(OF.con), cai = aindaVaiCair({ fixed: S.fixed.items, plan: S.plan.items }, t);
+  const linhas = `${prob.map((p) => { const c = OF.con.find((x) => x.con === p.con); return `<div class="banner warn of-prob"><span><b>${esc(p.banco)}</b>: ${esc(fraseCon(c))}</span><span class="acts"><button class="btn sm" data-a="go" data-v="mes">Ver em Bancos</button></span></div>`; }).join('')}
+    ${OF.erro && !FALTA_LIGAR.includes(OF.erro.erro) ? `<p class="small" id="of-err"><span class="tag wn">! sem buscar</span> ${esc(fraseErro(OF.erro))}</p>` : ''}
+    ${cai.n ? `<p class="small muted" id="of-cai">Ainda vai cair neste mês: <b>${brl(cai.v)}</b> (${plural(cai.n, 'conta ou planejado', 'contas e planejados')}).</p>` : ''}`;
+  if (of.obs) {
+    const n = (of.fila || []).length;
+    return `<section class="card" id="c-of"><div class="card-title"><h2>Do banco</h2>${n ? '<button class="btn sm primary" data-a="ofensina">Ensinar o Real</button>' : ''}</div>
+      <p class="lead">${OF.busy && !n ? 'Buscando no banco…' : n ? `O Real está só observando: ${plural(n, 'lançamento chegou', 'lançamentos chegaram')} do banco e nenhum entrou. ${au.n ? `Ele lançaria ${int(au.n)} sozinho` : 'Ele não lançaria nenhum sozinho'}${k ? ` e tem ${plural(ordem.length, 'pergunta', 'perguntas')} para você.` : '.'}` : `O Real está só observando. Nada chegou do banco ainda${ate ? `; banco em dia até ${hora(ate)}` : ''}.`}</p>${linhas}</section>`;
+  }
+  const resumo = bits(novos.length ? plural(novos.length, 'entrou sozinho', 'entraram sozinhos') : 'nada novo entrou', k ? `${int(k)} para conferir` : 'nada para conferir', OF.busy ? 'buscando…' : ate ? `banco em dia até ${hora(ate)}` : prob.length ? '' : 'sem a hora do banco');
+  const item = (x) => { const e = x.tipo === 'entra' || x.tipo === 'casa' ? allEntries().find((y) => y.of === x.id) : null, nome = esc(x.n || 'Sem descrição'), sm = `<small>${tagBanco(x.pend)}${bits(cap(relShort(x.d)), e && e.t !== 'in' ? esc(grp(e.g).name) : TIPOS_OF[x.tipo] || '')}</small>`;
+    return `<div class="li">${e ? `<button class="li-t" data-a="editentry" data-id="${esc(e.id)}"><span class="nm">${nome}</span>${sm}</button>` : `<span class="li-t"><span class="nm">${nome}</span>${sm}</span>`}<span class="val ${x.tipo === 'renda' || x.tipo === 'estorno' ? 'in' : ''}">${brl(x.v)}</span><button class="btn sm ghost" data-a="ofundo" data-id="${esc(x.id)}" aria-label="Desfazer: ${nome}">Desfazer</button></div>`; };
+  return `<section class="card" id="c-of"><div class="card-title"><h2>Do banco</h2>${k ? `<button class="btn sm primary" data-a="offila">Conferir ${int(k)}</button>` : ''}</div>
+    <button class="of-sum" data-a="ofabre" aria-expanded="${OF.aberto}" aria-controls="of-lista" ${novos.length ? '' : 'disabled'}><span class="bits">${resumo}</span>${novos.length ? `<span class="of-seta" aria-hidden="true">${IC.next}</span>` : ''}</button>
+    ${OF.aberto && novos.length ? `<div id="of-lista"><div class="list">${novos.slice(0, 60).map(item).join('')}</div>${novos.length > 60 ? `<p class="none">E mais ${int(novos.length - 60)}, mais antigos.</p>` : ''}<div class="row"><button class="btn sm" data-a="ofvisto">Marcar como visto</button></div></div>` : ''}${linhas}</section>`;
+}
+
+/* fila de conferência: a folha do extrato, uma pergunta por vez */
+const filaRow = (f) => `<div class="imp"><span class="ofi" aria-hidden="true">${IC.banco}</span><span class="li-t"><span class="nm">${esc(f.n || 'Sem descrição')}</span><small>${bits(cap(dmy(f.d)), f.tp === 'cartao' ? 'cartão' : 'conta', f.pn ? `parcela ${int(f.pn)} de ${int(f.pd)}` : '', f.st === 'pend' ? 'pendente' : '')}</small></span><span class="val ${f.t === 'in' ? 'in' : ''}">${f.t === 'in' ? '+ ' : ''}${brl(f.v)}</span></div>`;
+// Três ou mais iguais: uma linha só, com o total, e embaixo cada dia com o valor (a pergunta e os grupos ficam à vista no celular).
+const filaJunta = (l) => `<div class="imp"><span class="ofi" aria-hidden="true">${IC.banco}</span><span class="li-t"><span class="nm">${esc(l[0].n || 'Sem descrição')}</span><small>${bits(`${int(l.length)} lançamentos`, l[0].tp === 'cartao' ? 'cartão' : 'conta')}</small></span><span class="val">${brl(l.reduce((a, f) => a + f.v, 0))}</span><p class="of-dias small muted bits">${bits(...l.map((f) => `${dmy(f.d)}, ${brl(f.v)}${f.st === 'pend' ? ' (pendente)' : ''}`))}</p></div>`;
+const lancRow = (e) => `<div class="imp"><i class="dot" style="--c:var(${gc(grp(e.g).c)})"></i><span class="li-t"><span class="nm">${esc(e.n || grp(e.g).name)}</span><small>${bits('no Real', cap(dmy(e.d)), esc(grp(e.g).name))}</small></span><span class="val">${brl(e.v)}</span></div>`;
+const acimaAbaixo = (dif) => `${brl(Math.abs(dif))} ${dif > 0 ? 'acima' : 'abaixo'}`;
+/**
+ * Monta a pergunta de um grupo da fila: { q, nota, extra, btns: [{ l, r, p }], chips }. `q` e `nota` já saem escapados;
+ * `btns[i].r` é a resposta que vai para responder (of.js); `chips` = oferece os grupos de gasto (a resposta é o grupo tocado).
+ */
+function ofPerguntaDe(o) {
+  const P = pergunta(ofEstado(), o.id, { today: today() }); if (!P) return null;
+  const f = P.item, m = P.m, sug = P.sug || {}, n = o.ids.length, desc = `“${esc(f.n || 'Sem descrição')}”`, sai = f.t === 'out';
+  const ents = (sug.entries || []).map((id) => allEntries().find((x) => x.id === id)).filter(Boolean), nao = { l: 'Não é gasto', r: { tipo: 'nao', k: 'ig' } };
+  const g = sug.g && sug.g !== 'outros' && groups().some((x) => x.id === sug.g) ? sug.g : '', G = g ? esc(grp(g).name) : '';
+  const out = { f, m, q: '', nota: '', extra: '', btns: [], chips: false };
+  const entrada = () => { out.btns.push({ l: 'Entrada extra: soma à semana', r: { tipo: 'renda', modo: 'extra' } }, { l: 'Não contar', r: { tipo: 'renda', modo: 'ignorar' } }); };
+  if (['grupo', 'parcela', 'parcelar', 'pessoa', 'fechada', 'desfeito'].includes(m) && sai) {
+    out.chips = true;
+    out.q = g ? (n > 1 ? `${n} lançamentos ${desc} são ${G}?` : `${desc} é ${G}?`) : n > 1 ? `Em que grupo entram os ${n} lançamentos ${desc}?` : 'Em que grupo entra?';
+    if (g) out.btns.push({ l: `É ${grp(g).name}`, r: { tipo: 'grupo', g }, p: 1 });
+    const pl = sug.plan && planOf(sug.plan); if (pl) out.btns.push({ l: `É o planejado “${pl.name}”`, r: { tipo: 'plano', plan: pl.id, g: g || pl.g } });
+    out.btns.push(nao);
+    out.nota = m === 'pessoa' ? 'Pagamento a uma pessoa: o Real não guarda regra com nome de gente e vai perguntar de novo na próxima.'
+      : m === 'fechada' ? 'A semana desse dia já foi fechada. Lançar muda a conta dela.'
+      : m === 'desfeito' ? 'Você desfez o que o Real tinha feito com este lançamento. Diga o que ele é.'
+      : m === 'parcela' || m === 'parcelar' ? 'Compra parcelada no cartão: cada parcela chega do banco no mês dela e entra como gasto daquele mês.'
+      : n > 1 ? 'A resposta vale para todos e para os próximos com essa descrição.' : g ? 'O Real lembra a resposta para os próximos com essa descrição.' : '';
+  } else if (m === 'dup') {
+    out.q = ents.length === 1 ? `É o mesmo que você lançou em ${dm(ents[0].d)}?` : 'É um dos que você já lançou?'; out.extra = ents.map(lancRow).join('');
+    ents.forEach((e, i) => out.btns.push({ l: ents.length === 1 ? 'É o mesmo' : `É “${e.n || grp(e.g).name}”, de ${dm(e.d)}`, r: { tipo: 'mesmo', entry: e.id }, p: !i }));
+    out.btns.push({ l: 'Não, é outro gasto', r: { tipo: 'outro' } }); out.nota = 'Se for o mesmo, o Real liga os dois e não conta duas vezes.';
+  } else if (m === 'meu') {
+    out.q = 'Transferência entre contas suas?'; out.btns.push({ l: 'É, não é gasto', r: { tipo: 'nao', k: 'tr' }, p: 1 }); out.chips = sai;
+    out.nota = 'O banco marcou como mesma titularidade. Se for, o Real passa a não contar transferências assim, sem perguntar.';
+  } else if (m === 'fatura') {
+    out.q = 'Pagamento da fatura do cartão?'; out.btns.push({ l: 'É a fatura, não é gasto', r: { tipo: 'nao', k: 'fa' }, p: 1 }); out.chips = sai;
+    out.nota = sug.cartaoLigado ? 'O cartão está ligado: as compras dele já chegam uma a uma. Contar a fatura seria contar duas vezes.' : 'Nenhum cartão está ligado: as compras desta fatura não chegam sozinhas. Se não contar a fatura, lance as compras à mão.';
+  } else if (m === 'sinal') {
+    out.q = 'O banco não disse se este valor entrou ou saiu.'; out.btns.push({ l: 'Não contar', r: { tipo: 'nao', k: 'ig' }, p: 1 }); out.chips = sai; out.nota = 'Confira no app do banco. Se foi um gasto, escolha o grupo.';
+  } else if (m === 'fixa_valor' && fixedById(sug.id)) {
+    const fx = fixedById(sug.id);
+    out.q = `É a fixa ${esc(fx.name)}? Veio ${acimaAbaixo(sug.dif)} do normal.`; out.chips = true;
+    out.btns.push({ l: 'É, só neste mês', r: { tipo: 'fixa', id: fx.id, ym: sug.ym }, p: 1 }, { l: `É, e ${fx.name} passa a ser ${brl(f.v)}`, r: { tipo: 'fixa', id: fx.id, ym: sug.ym, atualizar: true } });
+    out.nota = `${esc(fx.name)} é ${brl(fx.v)}; o banco mostra ${brl(f.v)}. A fixa fica paga com o valor que veio.`;
+  } else if (m === 'fixa_qual') {
+    out.q = 'Qual fixa este pagamento quita?'; out.chips = true;
+    (sug.fixas || []).forEach((x) => { const fx = fixedById(x.id); if (fx) out.btns.push({ l: `${fx.name}, de ${ymTxt(x.ym)}`, r: { tipo: 'fixa', id: fx.id, ym: x.ym } }); });
+  } else if (m === 'plano_valor' && planOf(sug.plan)) {
+    const pl = planOf(sug.plan);
+    out.q = `É o planejado “${esc(pl.name)}”? Veio ${acimaAbaixo(sug.dif)} do previsto.`; out.chips = true;
+    out.btns.push({ l: 'É, fechar o planejado', r: { tipo: 'plano', plan: pl.id, g: sug.g }, p: 1 });
+  } else if (m === 'plano_qual') {
+    out.q = 'Qual planejado este gasto fecha?'; out.chips = true;
+    (sug.planos || []).forEach((id) => { const pl = planOf(id); if (pl) out.btns.push({ l: `${pl.name}, ${relShort(pl.d)}`, r: { tipo: 'plano', plan: pl.id, g: sug.g } }); });
+  } else if (m === 'estorno') {
+    out.q = ents.length ? 'Este estorno desfaz qual compra?' : 'Estorno de uma compra que o Real não achou.'; out.extra = ents.map(lancRow).join('');
+    ents.forEach((e, i) => out.btns.push({ l: ents.length === 1 ? 'Desfaz esta compra' : `Desfaz “${e.n || grp(e.g).name}”, de ${dm(e.d)}`, r: { tipo: 'estorno', entry: e.id }, p: !i })); entrada();
+  } else if (m === 'renda_valor' || m === 'entrada' || (!sai && ['desfeito', 'fechada', 'grupo'].includes(m))) {
+    const inc = (C().income || []).find((i) => i.id === sug.inc);
+    if (inc && !sug.repetida) {
+      out.q = sug.dif ? `É ${esc(inc.name)}? Veio ${acimaAbaixo(sug.dif)} do cadastrado.` : `É ${esc(inc.name)}?`;
+      out.btns.push({ l: sug.dif ? 'É, só neste mês' : `É ${inc.name}`, r: { tipo: 'renda', inc: inc.id, modo: 'confirmar' }, p: 1 });
+      if (sug.dif) out.btns.push({ l: `É, e a renda passa a ser ${brl(f.v)}`, r: { tipo: 'renda', inc: inc.id, modo: 'atualizar' } });
+      out.nota = 'A renda do mês já está na conta: confirmar não soma de novo, só ensina o Real a reconhecer.';
+    } else {
+      out.q = sug.repetida && inc ? `Outra entrada parecida com ${esc(inc.name)} no mesmo mês. O que é?` : 'Entrou dinheiro. O que é?';
+      if (!sug.repetida) (C().income || []).forEach((i) => out.btns.push({ l: `É ${i.name}`, r: { tipo: 'renda', inc: i.id, modo: 'confirmar' } }));
+    }
+    entrada();
+  } else if (m === 'mudou' || m === 'sumiu') {
+    const e = allEntries().find((x) => x.of === f.id); if (e) out.extra = lancRow(e);
+    if (m === 'mudou') { out.q = `O banco agora mostra ${brl(f.v)} em ${dm(f.d)}. Atualizar o lançamento?`; out.btns.push({ l: 'Atualizar', r: { tipo: 'atualizar' }, p: 1 }, { l: 'Manter como está', r: { tipo: 'manter' } }); }
+    else { out.q = 'O banco não mostra mais este lançamento. Apagar do Real?'; out.btns.push({ l: 'Apagar do Real', r: { tipo: 'apagar' }, p: 1 }, { l: 'Manter', r: { tipo: 'manter' } }); out.nota = 'Acontece quando o banco troca uma compra pendente pela definitiva, ou cancela.'; }
+  } else { out.q = 'O que é este lançamento?'; out.chips = sai; if (sai) out.btns.push(nao); else entrada(); }
+  return out;
+}
+const ENSINO_MAX = 10; // no primeiro uso, até dez perguntas; o resto segue na fila
+function openOfq(ensino = false) {
+  if (!ofOn()) return;
+  // A conferência das datas é a primeira coisa do primeiro uso: enquanto nada do banco virou lançamento nem anotação.
+  const primeira = ensino && !allEntries().some((e) => e.of) && !Object.keys(S.of.visto || {}).length;
+  SH = { kind: 'ofq', ensino, passo: primeira ? 'datas' : 'perguntas', pul: [], feitas: 0, ult: null, cur: null }; drawOfq();
+}
+const ofRestam = () => ordemFila(S.of).filter((o) => !SH.pul.includes(o.id));
+function drawOfq(focus = '') {
+  const of = S.of, tit = SH.ensino ? 'Ensine o Real' : 'Conferir o banco';
+  const feito = SH.ult ? `<div class="banner of-feito" role="status"><span>${esc(SH.ult.msg)}</span><span class="acts"><button type="button" class="btn sm" data-a="ofdesf">Desfazer</button></span></div>` : '';
+  if (SH.passo === 'datas') {
+    const l = cincoDatas(of);
+    if (!l.length) { SH.passo = 'fim'; return drawOfq(); }
+    return sheet({ title: tit, full: true, focus: '#sheet [data-a="ofdatas"]', body: `<p class="of-q">${l.length === 1 ? 'Este caiu no dia certo?' : `Estes ${l.length} caíram no dia certo?`}</p><p class="small muted">Abra o app do seu banco e compare o dia de cada um. É a primeira conferência: se o dia vier trocado, a semana errada leva o gasto.</p><div class="list">${l.map((f) => `<div class="imp"><span class="ofi" aria-hidden="true">${IC.banco}</span><span class="li-t"><span class="nm">${esc(f.n || 'Sem descrição')}</span><small>${bits(cap(relDate(f.d)), f.tp === 'cartao' ? 'cartão' : 'conta')}</small></span><span class="val ${f.t === 'in' ? 'in' : ''}">${f.t === 'in' ? '+ ' : ''}${brl(f.v)}</span></div>`).join('')}</div>`,
+      foot: '<button type="button" class="btn primary block" data-a="ofdatas" data-ok="1">Sim, os dias batem</button><button type="button" class="btn block" data-a="ofdatas" data-ok="">Não, algum dia está diferente</button>' });
+  }
+  if (SH.passo === 'datano') {
+    return sheet({ title: tit, full: true, focus: '#sheet .m-foot .btn', body: `<p class="of-q">A automação não foi ligada.</p><p>Nada entrou no Real, e nada vai entrar enquanto o dia não estiver certo.</p><div class="banner warn"><span><b>O que dizer à equipe:</b> qual lançamento veio com o dia trocado, o dia que o app do banco mostra e o dia que apareceu aqui. É um ajuste de fuso horário na leitura do banco, e precisa ser feito antes de ligar.</span></div><p class="small muted">Enquanto isso, lançar à mão e importar o arquivo do banco seguem funcionando. O Real continua só observando.</p>`,
+      foot: '<button type="button" class="btn primary block" data-a="close">Fechar</button>' });
+  }
+  const resta = ofRestam();
+  if (SH.passo === 'perguntas' && (!resta.length || (SH.ensino && SH.feitas >= ENSINO_MAX))) { if (SH.ensino || of.obs) SH.passo = 'fim'; else { const u = SH.ult, pul = SH.pul.length; closeSheet(); return toast(u ? `${u.msg} ${pul ? 'O resto ficou para depois.' : 'Nada mais para conferir.'}` : pul ? 'Ficou para depois: segue na fila.' : 'Nada para conferir.', u ? undo(() => ofVolta(u.foto)) : undefined); } }
+  if (SH.passo === 'fim') {
+    const au = resumoAuto(of), autos = (of.fila || []).filter((f) => f.m === 'auto'), fica = ordemFila(of).reduce((a, o) => a + o.ids.length, 0), p = au.por;
+    const dest = (f) => (f.a === 'entra' ? `entra em ${esc(grp(classify(f.n || '', C().rules)).name)}` : f.a === 'casa' ? 'é o que você lançou à mão' : f.a === 'fixa' ? 'marca uma fixa como paga' : f.a === 'plano' ? 'fecha um planejado' : f.a === 'renda' ? 'é a renda do mês' : f.a === 'estorno' ? 'desfaz uma compra' : 'não é gasto');
+    const partes = [p.entra ? `${plural(p.entra, 'gasto', 'gastos')} em grupos que ele já conhece (${brl(au.gasto)})` : '', p.fixa ? plural(p.fixa, 'fixa marcada como paga', 'fixas marcadas como pagas') : '', p.casa ? `${plural(p.casa, 'lançamento seu reconhecido', 'lançamentos seus reconhecidos')}, sem duplicar` : '', p.plano ? plural(p.plano, 'planejado fechado', 'planejados fechados') : '', p.renda ? plural(p.renda, 'renda do mês reconhecida', 'rendas do mês reconhecidas') : '', p.estorno ? plural(p.estorno, 'estorno que desfaz a compra', 'estornos que desfazem a compra') : '', p.visto ? `${int(p.visto)} que não ${p.visto === 1 ? 'é' : 'são'} gasto (transferência sua, fatura, rendimento)` : ''].filter(Boolean);
+    return sheet({ title: tit, full: true, focus: focus || '#sheet .m-foot .btn', body: `${feito}<p class="of-q">${au.n ? `O Real teria lançado ${int(au.n)} assim:` : 'Desta vez o Real não lançaria nada sozinho.'}</p>${partes.length ? `<ul class="steps">${partes.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}
+      ${fica ? `<p class="small muted">${plural(fica, 'lançamento fica', 'lançamentos ficam')} na fila, esperando a sua resposta.</p>` : ''}
+      <p class="small">Daqui em diante o Real lança o que reconhece e pergunta o resto. O seu papel é o de copiloto: conferir, desfazer o que estiver errado e responder às dúvidas. Cada resposta vale para as próximas.</p>
+      ${autos.length ? `<h3 class="flabel">Um por um</h3><div class="list">${autos.map((f) => `<div class="imp"><span class="ofi" aria-hidden="true">${IC.banco}</span><span class="li-t"><span class="nm">${esc(f.n || 'Sem descrição')}</span><small>${bits(cap(dmy(f.d)), dest(f), f.st === 'pend' ? 'pendente' : '')}</small></span><span class="val ${f.t === 'in' ? 'in' : ''}">${f.t === 'in' ? '+ ' : ''}${brl(f.v)}</span></div>`).join('')}</div>` : ''}`,
+      foot: of.obs ? `<button type="button" class="btn primary block" data-a="ofaprova">${au.n ? `Aprovar os ${int(au.n)} e ligar a automação` : 'Ligar a automação'}</button><button type="button" class="btn block" data-a="close">Continuar só observando</button>` : '<button type="button" class="btn primary block" data-a="close">Fechar</button>' });
+  }
+  const o = resta[0], Q = ofPerguntaDe(o); SH.cur = o; SH.btns = Q.btns;
+  const total = SH.feitas + resta.length, iguais = o.ids.map((id) => of.fila.find((f) => f.id === id)).filter(Boolean);
+  const prim = Q.btns.findIndex((b) => b.p);
+  sheet({ title: tit, full: true, focus: focus || (prim >= 0 ? `#sheet [data-a="ofr"][data-i="${prim}"]` : '#sheet .m-body [data-a="ofg"], #sheet [data-a="ofr"]'), body: `${feito}<p class="small muted" id="of-n">Pergunta ${int(SH.feitas + 1)} de ${int(SH.ensino ? Math.min(total, ENSINO_MAX) : total)}</p>
+    <div class="list">${iguais.length > 2 ? filaJunta(iguais) : iguais.map(filaRow).join('')}</div>${Q.extra ? `<div class="list">${Q.extra}</div>` : ''}
+    <p class="of-q" id="of-q">${Q.q}</p>${Q.nota ? `<p class="small muted">${Q.nota}</p>` : ''}
+    ${Q.chips ? `<p class="flabel" id="of-gl">${Q.btns.some((b) => b.p) ? 'Outro grupo' : 'Grupo'}</p><div class="chips" role="group" aria-labelledby="of-gl">${groups().map((g) => `<button type="button" class="chip" data-a="ofg" data-id="${esc(g.id)}"><i class="dot" style="--c:var(${gc(g.c)})"></i>${esc(g.name)}</button>`).join('')}</div>` : ''}`,
+    foot: `${Q.btns.map((b, i) => `<button type="button" class="btn ${b.p ? 'primary' : ''} block" data-a="ofr" data-i="${i}">${esc(b.l)}</button>`).join('')}<div class="extra"><button type="button" class="btn sm ghost" data-a="ofpula">Deixar para depois</button></div>` });
+}
+/** Aplica a resposta à pergunta da vez (e às iguais), mostra o que foi feito com Desfazer e passa para a próxima. */
+function ofResponde(resp) {
+  const o = SH?.cur; if (!o || SH.kind !== 'ofq') return;
+  const foto = ofFoto(), antes = ordemFila(S.of).reduce((a, x) => a + x.ids.length, 0);
+  const r = responder(ofEstado(), o.id, resp, { today: today(), agora: Date.now() });
+  if (!r) { toast('Essa resposta não serve para este lançamento. Escolha outra.'); return; }
+  ofAdota(r.estado);
+  const n = Math.max(1, antes - ordemFila(S.of).reduce((a, x) => a + x.ids.length, 0)), nome = resp.tipo === 'grupo' ? grp(resp.g).name : '';
+  const msg = resp.tipo === 'grupo' ? `${plural(n, 'lançado', 'lançados')} em ${nome}.` : resp.tipo === 'mesmo' ? 'Ligado ao que você lançou. Não conta duas vezes.' : resp.tipo === 'outro' ? 'Certo, é outro gasto.' : resp.tipo === 'fixa' ? 'Fixa marcada como paga.' : resp.tipo === 'plano' ? 'Planejado fechado.' : resp.tipo === 'nao' ? `${plural(n, 'anotado', 'anotados')} como não gasto.` : resp.tipo === 'renda' ? (resp.modo === 'extra' ? 'Lançado como entrada extra.' : resp.modo === 'ignorar' ? 'Não foi contado.' : 'Renda reconhecida.') : resp.tipo === 'estorno' ? 'Compra desfeita pelo estorno.' : resp.tipo === 'apagar' ? 'Lançamento apagado.' : resp.tipo === 'atualizar' ? 'Lançamento atualizado.' : 'Mantido como está.';
+  if (resp.tipo !== 'outro') SH.feitas++;
+  SH.ult = { msg, foto }; drawOfq();
+}
+
+/* o que o Real sabe do banco, e apagar */
+function drawOfSabe() {
+  const of = S.of || {}, ents = allEntries().filter((e) => e.of), criados = ents.filter((e) => !e.ofm).length, fila = (of.fila || []).length, vistos = Object.keys(of.visto || {}).length;
+  SH = { kind: 'ofs' };
+  sheet({ title: 'O que o Real sabe do banco', focus: '#sheet [data-a="close"]', body: `<p>De cada lançamento do banco o Real guarda quatro coisas: <b>a data, o valor, a descrição e o identificador</b> da transação. CPF e CNPJ que apareçam na descrição são mascarados antes de guardar.</p>
+    <p>Não guarda saldo, limite, número de conta ou de agência, nem dados de quem recebeu ou pagou além do que o banco escreveu na descrição.</p>
+    <div class="list"><div class="eq"><span>Lançamentos criados pelo banco</span><span class="val">${int(criados)}</span></div><div class="eq"><span>Lançamentos seus ligados ao banco</span><span class="val">${int(ents.length - criados)}</span></div><div class="eq"><span>Na fila de conferência</span><span class="val">${int(fila)}</span></div><div class="eq"><span>Anotados sem virar lançamento</span><span class="val">${int(vistos)}</span></div><div class="eq"><span>Última busca</span><span class="val">${of.bus ? hora(of.bus) : 'nunca'}</span></div></div>
+    <p class="small muted">Onde fica: na sua conta (tabela real_docs do seu Supabase) e na cópia deste aparelho, junto com o resto do Real. As chaves da Pluggy ficam só no servidor; este app nunca as recebe.</p>
+    <p class="small muted">Para o banco parar de enviar, pela documentação da Pluggy: revogue o consentimento no app do seu banco (área de Open Finance) ou apague a conexão no Meu Pluggy. Para invalidar a chave, gere outra no Pluggy Passport. A equipe não testou esses caminhos.</p>`,
+    foot: `<div class="normal stack tight"><button type="button" class="btn primary block" data-a="close">Fechar</button><div class="extra"><button type="button" class="btn sm danger" data-a="askdel">Apagar o que veio do banco</button></div></div><div class="confirm" hidden><p><b>Apagar o que veio do banco?</b> Saem ${plural(criados, 'lançamento criado', 'lançamentos criados')} pelo banco, a fila e as anotações. O que você lançou à mão fica, sem a ligação. Fixas marcadas como pagas continuam pagas. A busca é desligada.</p><div class="acts"><button type="button" class="btn" data-a="canceldel">Cancelar</button><button type="button" class="btn danger" data-a="ofapaga">Apagar</button></div></div>` });
+}
+/** Seção "Bancos" de Mês e ajustes: cada conexão, o modo, o placar, a busca e o que fazer quando algo falta. */
+function ofBancos() {
+  const of = S.of, on = ofOn(), t = today(), e = OF.erro, falta = e && FALTA_LIGAR.includes(e.erro);
+  const texto = '<p class="lead">Os lançamentos vêm do seu banco pelo Open Finance, por meio da Pluggy (acesso pessoal, Meu Pluggy), e passam pelo seu servidor no Supabase antes de chegar aqui. Lançar à mão e importar o arquivo continuam valendo.</p>';
+  const passos = `<ol class="steps"><li>Criar a conta no Meu Pluggy e ligar o banco lá. O consentimento é dado no app do próprio banco.</li><li>Guardar as chaves da Pluggy como segredos da função no Supabase. Elas nunca entram neste app.</li><li>Publicar a função <b>pluggy</b> no Supabase.</li><li>Voltar aqui e conferir a ligação.</li></ol><p class="small muted">São alguns passos fora do Real, feitos uma vez. O roteiro completo está no arquivo OPEN-FINANCE.md do projeto, seção 10.</p>`;
+  const cons = (OF.con || []).map((c) => { const s = sitDe(c), nc = (c.contas || []).filter((x) => x.tipo === 'conta').length, nk = (c.contas || []).length - nc, fr = fraseCon(c);
+    return `<div class="li of-con"><span class="li-t"><span class="nm">${esc(c.banco || 'Banco')}</span><small><span class="tag ${SIT[s][0]}">${SIT[s][1]}</span>${bits(c.bancoAtualizouEm ? `atualizado ${hora(c.bancoAtualizouEm)}` : 'sem a hora da atualização', [nc ? plural(nc, 'conta', 'contas') : '', nk ? plural(nk, 'cartão', 'cartões') : ''].filter(Boolean).join(' e '))}</small>${fr ? `<small class="txt">${esc(fr)}</small>` : ''}</span></div>`; }).join('');
+  const btn = (a, l, cls = '') => `<button class="btn ${cls}" data-a="${a}" ${OF.busy ? 'disabled aria-busy="true"' : ''}>${OF.busy ? 'Conferindo…' : l}</button>`;
+  const erro = e && !falta ? `<div class="banner warn" id="of-berr"><span>${esc(fraseErro(e))}</span></div>` : '';
+  if (!on) {
+    const demoBtn = DEMO && !DEMO_BANCO ? '<p class="small muted">Na demonstração não há banco de verdade.</p><div class="row"><button class="btn primary" data-a="ofdemo">Ligar o banco de exemplo</button></div>' : '';
+    if (OF.est === 'ok' && (OF.con || []).length) {
+      return `<section class="card" id="c-bancos"><h2>Bancos</h2>${texto}<div class="list">${cons}</div>
+        <form class="stack tight" data-f="ofini" data-errbox novalidate><label class="field" for="of-ini">Buscar lançamentos desde</label><div class="row"><input class="inp grow" id="of-ini" type="date" min="${addDays(t, -360)}" max="${t}" value="${mkey(t)}-01" aria-describedby="of-ini-h"><button class="btn primary h48" type="submit">Começar</button></div></form>
+        <p class="small muted" id="of-ini-h">O Real começa só observando: mostra o que faria e não lança nada até você aprovar. Antes dessa data nada é buscado; o que você já lançou à mão depois dela é reconhecido, não duplicado.</p></section>`;
+    }
+    return `<section class="card" id="c-bancos"><h2>Bancos</h2>${texto}
+      <p class="small" id="of-falta">${OF.est === 'ok' ? 'O servidor respondeu, mas nenhum banco está ligado na Pluggy.' : falta ? esc(fraseErro(e)) : 'Nenhum banco ligado nesta conta ainda.'}</p>${erro}${passos}${demoBtn || `<div class="row">${btn('ofcheck', OF.est ? 'Conferir de novo' : 'Conferir a ligação')}</div>`}</section>`;
+  }
+  const pl = placar(of, mkey(t)), ch = chaveVence(OF.chave, t), k = ordemFila(of).reduce((a, o) => a + o.ids.length, 0);
+  return `<section class="card" id="c-bancos"><div class="card-title"><h2>Bancos</h2><button class="btn sm" data-a="ofbusca" ${OF.busy ? 'disabled aria-busy="true"' : ''}>${OF.busy ? 'Buscando…' : 'Buscar agora'}</button></div>${texto}
+    ${erro}${falta ? `<div class="banner warn" id="of-berr"><span>${esc(fraseErro(e))}</span></div>` : ''}
+    ${cons ? `<div class="list">${cons}</div>` : `<p class="none">${OF.busy ? 'Conferindo as conexões…' : 'A situação das conexões aparece depois da próxima busca.'}</p>`}
+    ${ch?.avisar ? `<div class="banner warn" id="of-chave"><span>${ch.dias < 0 ? `A chave da Pluggy pode ter vencido em ${dm(ch.em)}` : `A chave da Pluggy vence em ${dm(ch.em)} (${ch.dias === 0 ? 'hoje' : `faltam ${plural(ch.dias, 'dia', 'dias')}`})`}, pelo prazo de 180 dias da documentação. Gere outra no Pluggy Passport e troque o segredo API_KEY_PLUGGY no Supabase.</span></div>` : ''}
+    <div class="list"><div class="eq"><span>Última busca</span><span class="val">${of.bus ? hora(of.bus) : 'nenhuma ainda'}</span></div><div class="eq"><span>Buscando desde</span><span class="val">${dmy(of.ini)}</span></div><div class="eq"><span>Para conferir</span><span class="val">${int(k)}</span></div></div>
+    <p class="small" id="of-placar">Neste mês o Real lançou <b>${int(pl.sozinho)}</b> sozinho e perguntou <b>${int(pl.perguntou)}</b>.</p>
+    <p class="small" id="of-modo">${of.obs ? '<span class="tag">só observando</span> Nada entra sozinho: o Real mostra o que faria e espera você aprovar.' : '<span class="tag ok">✓ automação ligada</span> O que o Real reconhece entra sozinho, marcado “do banco”, com desfazer. A dúvida vai para a fila.'}</p>
+    <div class="row wrap">${of.obs ? ((of.fila || []).length ? '<button class="btn primary" data-a="ofensina">Ensinar o Real</button>' : '') : `${k ? `<button class="btn primary" data-a="offila">Conferir ${int(k)}</button>` : ''}<button class="btn" data-a="ofobs">Voltar para só observar</button>`}<button class="btn" data-a="ofsabe">O que o Real sabe do banco</button></div>
+    ${ch || !OF.con ? '' : '<p class="small muted">Sem a data em que a chave foi gerada (segredo PLUGGY_CHAVE_DESDE), o Real não consegue avisar antes de ela vencer.</p>'}</section>`;
+}
+
 /* ---------- ações ---------- */
 const planOf = (id) => S.plan.items.find((p) => p.id === id);
 const ACT = {
@@ -956,6 +1281,21 @@ const ACT = {
   closewk: (d) => openClose(d.k), closeto: (d) => { SH.to = d.t; drawClose(); }, closegoal: (d) => { SH.goal = d.id; drawClose(); },
   reopenwk: (d) => { if (reopen(d.k)) { render(); toast('Semana reaberta.'); } },
   rules: () => openRules(),
+  // banco (Open Finance)
+  ofabre: () => { OF.aberto = !OF.aberto; render(); },
+  ofvisto: () => { ofMarcaVisto(); OF.aberto = false; render(); const c = $('#c-of'); if (c) { c.tabIndex = -1; c.focus({ preventScroll: true }); } },
+  ofundo: (d) => { const e = desfazer(ofEstado(), d.id); if (!e) return; ofAdota(e); render(); toast('Desfeito. O lançamento foi para a fila: diga o que ele é.'); },
+  offila: () => openOfq(false), ofensina: () => openOfq(true),
+  ofdatas: (d) => { if (SH?.kind !== 'ofq') return; SH.passo = d.ok ? 'perguntas' : 'datano'; drawOfq(); },
+  ofr: (d) => { const b = SH?.btns?.[int(d.i)]; if (b) ofResponde(b.r); },
+  ofg: (d) => { if (groups().some((g) => g.id === d.id)) ofResponde({ tipo: 'grupo', g: d.id }); },
+  ofpula: () => { if (SH?.kind !== 'ofq' || !SH.cur) return; SH.pul.push(SH.cur.id); SH.ult = null; drawOfq(); },
+  ofdesf: () => { const u = SH?.ult; if (!u) return; ofVolta(u.foto); SH.ult = null; SH.feitas = Math.max(0, SH.feitas - 1); if (SH.passo === 'fim') SH.passo = 'perguntas'; drawOfq(); },
+  ofaprova: () => { if (!S.of?.obs) return; const foto = ofFoto(), r = aprovar(ofEstado(), { today: today(), agora: Date.now() }), n = r.resumo ? r.resumo.recebidos - r.resumo.fila : 0; ofAdota(r.estado); OF.aberto = false; closeSheet(); toast(`Automação ligada. ${n ? plural(n, 'lançamento entrou', 'lançamentos entraram') : 'Nada entrou agora'}.`, undo(() => ofVolta(foto))); },
+  ofobs: () => { if (!ofOn()) return; S.of = { ...S.of, obs: true }; save('of'); render(); toast('O Real voltou a só observar. O que já entrou fica.', undo(() => { S.of = { ...S.of, obs: false }; save('of'); })); },
+  ofbusca: () => ofBuscar(true), ofcheck: () => ofConferir(), ofsabe: () => drawOfSabe(),
+  ofapaga: () => { const foto = ofFoto(); ofAdota(apagarDoBanco(ofEstado())); closeSheet(); toast('Apagado o que veio do banco. A busca foi desligada.', undo(() => ofVolta(foto))); },
+  ofdemo: () => { if (!DEMO || ofOn()) return; demoBanco('observar'); ofBuscar(false); },
   mkclear: () => { if (C().market > 0) { setMarket(0); $('#mk')?.focus({ preventScroll: true }); } }, // apaga o valor típico definido: a estimativa volta a vir do histórico
   canceldel: () => { $('#sheet .confirm').hidden = true; $('#sheet .normal').hidden = false; $('#sheet [data-a="askdel"]').focus(); },
   pick: (d) => $(`#${d.t}`)?.click(),
@@ -1073,6 +1413,9 @@ const FORMS = {
   // Valor típico da ida ao mercado: vale sobre o histórico até ser apagado (ação mkclear). Vazio e zero são recusados
   // (marketField, logic.js). As idas que ninguém ajustou à mão (sem a marca `adj`, posta em commitPlan) acompanham.
   market: () => { const a = marketField($('#mk').value); if (!valid([['#mk', !a.err, a.err]], '#main')) return; setMarket(a.v); },
+  // Ligar a busca do banco: começa sempre em "só observar" (nada entra até a pessoa aprovar o primeiro lote).
+  ofini: () => { const d = $('#of-ini').value, t = today(); if (!valid([['#of-ini', isDate(d) && d <= t && d >= addDays(t, -360), 'Informe uma data dos últimos 12 meses, até hoje.']], '#main')) return;
+    S.of = { cur: {}, fila: [], visto: {}, esp: {}, rend: {}, nao: {}, plc: {}, ...(S.of || {}), ini: d, obs: true }; save('of'); render(); ofBuscar(true); },
   login: doLogin,
 };
 document.addEventListener('click', (ev) => {
@@ -1114,7 +1457,7 @@ addEventListener('keydown', (e) => {
   if (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
 });
 // Ao voltar para o app: busca o que outro aparelho gravou e relê Aranda e Manga.
-document.addEventListener('visibilitychange', () => { const ep = EPOCH; if (!document.hidden && started && !DEMO && adoptTabs() && !col && !SH) render(); if (!document.hidden && col) pull(col).catch(() => false).then(() => { if (ep !== EPOCH) return null; tidyCfg(); cacheLocal(); flush(); return loadExt(); }).then(() => { if (ep === EPOCH && !SH) render(); }); });
+document.addEventListener('visibilitychange', () => { const ep = EPOCH; if (!document.hidden && started && !DEMO && adoptTabs() && !col && !SH) render(); if (!document.hidden && col) pull(col).catch(() => false).then(() => { if (ep !== EPOCH) return null; tidyCfg(); cacheLocal(); flush(); return loadExt(); }).then(() => { if (ep !== EPOCH) return; if (!SH) render(); ofAuto(); }); });
 
 /* ---------- demonstração (dados fictícios, ?demo) ---------- */
 function buildDemo() {
@@ -1137,6 +1480,17 @@ function buildDemo() {
   if (DEMO_PAID) S.ext.shop.push({ when: t, done: true, spent: 148.9 }, { when: t, done: true, spent: 37.45 }); // ida de hoje, já comprada, com o valor pago em dois itens
   S.plan.items = [...(DEMO_PAID ? [{ id: 'p0', src: 'manga', ref: t, name: 'Ida ao mercado', d: t, v: 260, g: 'mercado', n: 2 }] : []), { id: 'p1', src: 'aranda', ref: 1, name: '', d: t, v: 70, g: 'lazer' }, { id: 'p2', src: 'aranda', ref: 2, name: '', d: t, v: 55, g: 'compras' }, { id: 'p3', src: 'aranda', ref: 3, name: '', d: t, v: 150, g: 'compras' }];
   applyExt();
+  if (DEMO_BANCO === 'd6') { // o exemplo da decisão D6: valor da semana 700, gasto 310, reservado 120, e três itens na fila
+    const d = demoD6(t, S.cfg.ws); S.cfg.income = d.income; S.fixed.items = []; S.goals.items = []; S.months = {}; d.entries.forEach((e) => month(mkey(e.d)).entries.push(e));
+    S.ext.todos = []; S.ext.shop = []; S.plan.items = d.plan; S.of = d.of; OF.con = conferirResposta(respostaDemo(t, {}), { today: t }).conexoes; OF.est = 'ok';
+  } else if (DEMO_BANCO === 'falta') { OF.erro = lerErro(503, { erro: 'nao_configurado', falta: ['API_KEY_PLUGGY', 'PLUGGY_ITEM_IDS'] }); OF.est = 'erro'; }
+  else if (DEMO_BANCO) demoBanco(DEMO_BANCO);
+}
+/** Liga o banco fictício da demonstração. 'observar': primeira busca, nada entra. Os outros: automação ligada, como se as primeiras respostas já tivessem sido dadas. */
+function demoBanco(v) {
+  DEMO_BANCO = v; const lig = v !== 'observar';
+  S.cfg.rules = { ...S.cfg.rules, ...DEMO_REGRAS, ...(lig ? DEMO_ENSINADO.rules : {}) };
+  S.of = { ini: addDays(today(), -30), obs: !lig, cur: {}, fila: [], visto: {}, esp: {}, rend: lig ? { ...DEMO_ENSINADO.rend } : {}, nao: {}, plc: {} };
 }
 
 /* ---------- entrada ---------- */
@@ -1177,7 +1531,7 @@ let started = false;
 /** Zera tudo o que está na memória: dados, fila de envio, carimbos, folha aberta. Não mexe no aparelho. */
 function reset() {
   EPOCH++; clearTimeout(ftimer); col = null; flushing = false; dirty.clear(); Object.keys(SNAP).forEach((k) => delete SNAP[k]); REJ.length = 0; rejSeen = 0;
-  Object.assign(S, blank()); SH = null; OPENER = null; TACT = null; USER = null; started = false;
+  Object.assign(S, blank()); OF = novoOF(); SH = null; OPENER = null; TACT = null; USER = null; started = false;
   const sh = $('#sheet'); if (sh && !sh.hidden) { sh.hidden = true; sh.innerHTML = ''; $('#app').inert = false; document.body.classList.remove('locked'); }
   HIST = false; SHDIRTY = false; BUSY.clear(); PEND_AT = 0;
   const t = $('#toast'); if (t && !t.hidden) { clearTimeout(tt); t.hidden = true; t.innerHTML = ''; } // mensagem de antes ("Gasto registrado.") não fica na tela de entrada nem passa para a conta seguinte
@@ -1270,7 +1624,8 @@ function start(user) {
   if (started) return; reset(); started = true; USER = user; SINCE = Date.now(); shell(true); themeColor();
   if (DEMO) buildDemo(); else { loadLocal(); adoptTabs(); tidyCfg(); applyExt(!!S.ext.todos, !!S.ext.shop); warnRejected(); }
   S.view = viewOf(location.hash.slice(1)); if (location.hash.length > 1) syncHash(); render(); window.__hideSplash?.(); // endereço que não é tela (#xyz, #constructor): já abre na Semana, com o endereço acertado
-  if (!DEMO) initRemote(user).catch(() => {});
+  if (!DEMO) { ofLeVisto(); initRemote(user).catch(() => {}); }
+  else if (ofOn() && DEMO_BANCO !== 'd6') ofBuscar(false).then(() => (['vencido', 'erro'].includes(DEMO_BANCO) ? ofBuscar(false) : null)); // demonstração: o banco fictício responde na hora
 }
 // `cru` põe documentos na memória SEM passar pelo conferente (só existe na demonstração): é como o roteiro prova que a tela
 // escapa o que mostra mesmo se um dado ruim chegasse até ela.
