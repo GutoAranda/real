@@ -1,0 +1,16 @@
+{
+  "o_que_e": "Casos fictícios da revisão do Léo na R5-07b. Critério de pronto sugerido: R5-07-manga-conta-lenta.cjs sai com 0 nos casos 1 e 2 (e continua 0 nos roteiros da Duda).",
+  "causa": "Manga: alteração feita antes de a conta responder regrava o documento inteiro por cima do da conta (app.js, initRemote: keep[t] vence o que veio da conta). Com a cópia enxuta, o documento que não estava pendente começa vazio na memória.",
+  "conta_ficticia": { "pesos": 10, "itens_de_compras": 7, "receitas": 2, "metas_kcal": 2000 },
+  "casos": [
+    { "id": 1, "nome": "volta depois de saída por fora, conta lenta", "entrada": "1 alteração por enviar (água de hoje); sessão encerrada por fora; a mesma conta entra; a leitura da conta não chega; registra 1 peso e 1 item de compras; a rede volta", "esperado": { "pesos": 11, "itens_de_compras": 8, "receitas": 2, "metas_kcal": 2000 }, "obtido_832caa2": { "pesos": 1, "itens_de_compras": 1, "receitas": 2, "metas_kcal": 2000 }, "obtido_2807c74": { "pesos": 11, "itens_de_compras": 8, "receitas": 2, "metas_kcal": 2000 }, "comando": "node R5-07-manga-conta-lenta.cjs <porta>", "situacao": "FALHA em 832caa2; passava antes (regressão da R5-07b)" },
+    { "id": 2, "nome": "primeiro acesso no aparelho, conta lenta", "entrada": "aparelho sem cópia; a conta entra; a leitura não chega; sai do exemplo registrando 1 peso e 1 item; a rede volta", "esperado": { "pesos": 11, "itens_de_compras": 8, "receitas": 2, "metas_kcal": 2000 }, "obtido_832caa2": { "pesos": 1, "itens_de_compras": 1, "receitas": 2, "metas_kcal": null }, "obtido_2807c74": { "pesos": 1, "itens_de_compras": 1, "receitas": 2, "metas_kcal": null }, "comando": "PRIMEIRO=1 node R5-07-manga-conta-lenta.cjs <porta>", "situacao": "FALHA nos dois commits (já existia antes da R5-07)" },
+    { "id": 3, "nome": "sessão volta por outro app e o Manga abre sem rede", "entrada": "cópia enxuta no aparelho; a pessoa entra pelo Real; abre o Manga sem rede; mexe em peso, compras, cozinha ou metas; a rede volta", "esperado": "nada da conta se perde", "situacao": "NÃO RODADO: mesmo caminho de código do caso 1 (start, loadLocal, initRemote falha). Falta escrever o passo de pôr a sessão no aparelho sem passar pelo formulário" },
+    { "id": 4, "nome": "mesma família, outros documentos", "entrada": "como o caso 1, mexendo em cozinha (nova receita) ou em metas (\"Calcular as minhas\")", "esperado": "2 receitas viram 3; metas não voltam ao padrão", "situacao": "NÃO RODADO: mesma linha de código (keep[t]) para kitchen e profile" }
+  ],
+  "mesma_causa_nos_outros_apps": {
+    "Manga": "ocorre (casos 1 e 2 rodados)",
+    "Aranda": "não se aplica, por leitura: réplica sem a primeira carga trava na tela \"primeiro acesso precisa de internet\" (web/src/App.jsx:81-84) e a fila é por linha, não por documento. Coberto pelo caso \"ok 2\" do scripts/troca-de-conta.cjs do Aranda (resultado gravado da Duda para 39dd5e5); não rodei este cenário lá",
+    "Real": "não se aplica, por leitura: ao ler a conta, mescla item a item (mergeDoc em pull, web/src/app.js:219) em vez de regravar o documento. Não rodei este cenário no Real"
+  }
+}

@@ -1,0 +1,45 @@
+R5-07b, revisão do Léo. Manga 832caa2 (depois) e 2807c74 (antes), build com projeto fictício, Supabase de mentira. 2026-12-22T04:54:12Z
+
+== DEPOIS (832caa2): MANGA_DIR=... node R5-07-manga-conta-lenta.cjs 4899
+1. conta antes: {"pesos":10,"compras":7,"receitas":2,"metas":2000}
+2. por enviar: ["avisos","d-2026-12-22"]
+3. cópia à espera: campos ["uid","pend","wait","at","days"] pend ["d-2026-12-22"] tamanho 124
+4. tela Hoje com a conta sem responder: "Manga As metas ainda são as padrão (2.000 kcal). Calcular as minhas ‹ Hoje, 22 de dezembro › seg 21 ter 22 qua 23 qui 24 sex 25 sáb 26 dom 27 2.000 kcal restantes 0 de 2.000 kcal Nada registrado ainda hoje. Proteína 0 / 120 g Carboidrato 0 / 225 g Gordura 0 / "
+   tela Você: "‹ Metas e progresso Peso Registre o peso algumas vezes por semana. A linha de tendência suaviza as oscilações do dia a dia. Registrar Avisos Escolha o que quer receber. Os avisos começam a chegar quando os horários das refeições forem definidos no plano nutric"
+   tela Compras: "Compras 0 de 0 lista vazia Incluir Atualizar com o plano Meus dias de mercado dom seg ter qua qui sex sáb Planeje as refeições e toque em “Atualizar com o plano”, ou inclua itens à mão. A lista sai separada por ida ao mercado e por setor."
+5. por enviar depois de mexer: ["d-2026-12-22","weights","avisos","shop"]
+6. conta depois: {"pesos":1,"compras":1,"receitas":2,"metas":2000} | gravações: u-a:d-2026-12-22 u-a:weights u-a:avisos u-a:shop
+FALHOU: a conta perdeu dado (esperado 11 pesos e 8 itens; ficou com 1 e 1)
+exit=1
+
+== DEPOIS (832caa2), variante PRIMEIRO=1 (aparelho sem cópia)
+variante PRIMEIRO: aparelho sem cópia nenhuma; conta antes: {"pesos":10,"compras":7,"receitas":2,"metas":2000}
+4. tela Hoje com a conta sem responder: "Manga Estes são dados de exemplo, para você ver o app cheio. Nada foi salvo. Começar do zero ‹ Hoje, 22 de dezembro › seg 21 ter 22 qua 23 qui 24 sex 25 sáb 26 dom 27 1.626 kcal restantes 374 de 2.000 kcal O que está planejado soma 1.536 kcal. Proteína 20 / 12"
+   tela Você: "‹ Metas e progresso Peso tendência 72 kg (-0,5 em 13 dias) 71 72 73 74 8 de nov. hoje Registrar Avisos Escolha o que quer receber. Os avisos começam a chegar quando os horários das refeições forem definidos no plano nutricional. ✓ Hora de cada refeição o que e"
+   tela Compras: "Compras 0 de 0 lista vazia Incluir Atualizar com o plano Meus dias de mercado dom seg ter qua qui sex sáb Planeje as refeições e toque em “Atualizar com o plano”, ou inclua itens à mão. A lista sai separada por ida ao mercado e por setor."
+5. por enviar depois de mexer: ["profile","avisos","weights","shop"]
+6. conta depois: {"pesos":1,"compras":1,"receitas":2,"metas":null} | gravações: u-a:profile u-a:avisos u-a:weights u-a:shop
+FALHOU: a conta perdeu dado (esperado 11 pesos e 8 itens; ficou com 1 e 1)
+exit=1
+
+== ANTES (2807c74): mesmo roteiro, porta 4898
+1. conta antes: {"pesos":10,"compras":7,"receitas":2,"metas":2000}
+2. por enviar: ["avisos","d-2026-12-22"]
+3. cópia à espera: campos ["uid","pend","profile","days","weights","kit","shop"] pend ["d-2026-12-22","avisos"] tamanho 1475
+4. tela Hoje com a conta sem responder: "Manga ‹ Hoje, 22 de dezembro › seg 21 ter 22 qua 23 qui 24 sex 25 sáb 26 dom 27 2.000 kcal restantes 0 de 2.000 kcal Nada registrado ainda hoje. Proteína 0 / 104 g Carboidrato 0 / 261 g Gordura 0 / 60 g Café da manhã + Nada aqui. Almoço + Nada aqui. Lanches + "
+   tela Você: "‹ Metas e progresso Peso tendência 70,4 kg (-0,1 em 7 dias) 69 70 71 72 8 de nov. hoje Registrar Avisos Escolha o que quer receber. Os avisos começam a chegar quando os horários das refeições forem definidos no plano nutricional. ✓ Hora de cada refeição o que "
+   tela Compras: "Compras 4 de 7 itens no carrinho Incluir Atualizar com o plano Tirar os 4 comprados Meus dias de mercado dom seg ter qua qui sex sáb Comprar hoje · 3 itens Ida concluída. Quanto custou? (opcional) Guardar Fica guardado na lista; o Real sugere esse valor quando"
+5. por enviar depois de mexer: ["d-2026-12-22","avisos","weights","shop"]
+6. conta depois: {"pesos":11,"compras":8,"receitas":2,"metas":2000} | gravações: u-a:d-2026-12-22 u-a:avisos u-a:weights u-a:shop
+ok: nada se perdeu (11 pesos, 8 itens, 2 receitas, metas)
+exit=0
+
+== ANTES (2807c74), variante PRIMEIRO=1
+variante PRIMEIRO: aparelho sem cópia nenhuma; conta antes: {"pesos":10,"compras":7,"receitas":2,"metas":2000}
+4. tela Hoje com a conta sem responder: "Manga Estes são dados de exemplo, para você ver o app cheio. Nada foi salvo. Começar do zero ‹ Hoje, 22 de dezembro › seg 21 ter 22 qua 23 qui 24 sex 25 sáb 26 dom 27 1.626 kcal restantes 374 de 2.000 kcal O que está planejado soma 1.536 kcal. Proteína 20 / 12"
+   tela Você: "‹ Metas e progresso Peso tendência 72 kg (-0,5 em 13 dias) 71 72 73 74 8 de nov. hoje Registrar Avisos Escolha o que quer receber. Os avisos começam a chegar quando os horários das refeições forem definidos no plano nutricional. ✓ Hora de cada refeição o que e"
+   tela Compras: "Compras 0 de 0 lista vazia Incluir Atualizar com o plano Meus dias de mercado dom seg ter qua qui sex sáb Planeje as refeições e toque em “Atualizar com o plano”, ou inclua itens à mão. A lista sai separada por ida ao mercado e por setor."
+5. por enviar depois de mexer: ["profile","avisos","weights","shop"]
+6. conta depois: {"pesos":1,"compras":1,"receitas":2,"metas":null} | gravações: u-a:profile u-a:avisos u-a:weights u-a:shop
+FALHOU: a conta perdeu dado (esperado 11 pesos e 8 itens; ficou com 1 e 1)
+exit=1
