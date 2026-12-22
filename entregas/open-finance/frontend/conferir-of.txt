@@ -1,5 +1,5 @@
 conferir-of: passou
-código conferido: 1e62e9e
+código conferido: aeb65ba
 relógio fixo: 22/12/2026 10:00, e 20 e 21/12 nas cenas de fechar (America/Sao_Paulo); banco fictício de web/src/of-tela.js; nenhuma rede além do próprio site
 capturas: 156 em shots/open-finance/ (3 tamanhos x 2 temas x 26 cenas); folhas de contato em entregas/open-finance/frontend/contato-{cel,tab,pc}.jpg
 em cada cena: console sem erro, nenhum pedido para fora, sem aviso sobre o conteúdo, nada fixo cobrindo valor ou botão (topo e fim da rolagem), contraste >= 4,5:1, alvo de toque, letra >= 12 px, descrição com HTML como texto

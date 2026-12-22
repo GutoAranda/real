@@ -1,14 +1,14 @@
 {
  "roteiro": "scripts/tres-apps.cjs",
- "inicio": "2026-12-22T22:38:57.364Z",
- "segundos": 116,
+ "inicio": "2026-12-22T23:13:17.202Z",
+ "segundos": 121,
  "builds": [
   {
    "app": "Real",
    "pasta": "/real/",
    "repositorio": "/home/user/real-calmo",
    "branch": "calmo",
-   "commit": "1e62e9e",
+   "commit": "aeb65ba",
    "alteracoes_fora_de_commit": []
   },
   {
@@ -42,7 +42,7 @@
     "pc: uma entrada só (no Real) e 6 travessias pelos atalhos, todas com a sessão de pé: Real → Aranda, Aranda → Manga, Manga → Real, Real → Manga, Manga → Aranda, Aranda → Real; e o voltar do navegador"
    ],
    "falhas": [],
-   "s": 11.3
+   "s": 12.3
   },
   {
    "id": "caches",
@@ -53,7 +53,7 @@
     "guardiões: /manga/, /real/, /treinos/; nada na raiz (404)"
    ],
    "falhas": [],
-   "s": 6.5
+   "s": 7.1
   },
   {
    "id": "enderecos",
@@ -65,7 +65,7 @@
     "Manga: #constructor, #__proto__, #toString, #nada, abrindo direto e trocando com o app aberto: cai na tela inicial, sem erro"
    ],
    "falhas": [],
-   "s": 25.2
+   "s": 26.3
   },
   {
    "id": "manifesto",
@@ -77,7 +77,7 @@
     "Manga: abrir o manifesto e o ícone na barra de endereço não troca a página guardada; sem rede, a tela abre"
    ],
    "falhas": [],
-   "s": 14.7
+   "s": 15
   },
   {
    "id": "copia",
@@ -86,10 +86,10 @@
    "conferidas": [
     "Real: depois de Sair no Manga com alteração por enviar, o aparelho guarda só a alteração pendente, com o dono; a renda que a conta já tem saiu (cópia de 638 para 512 caracteres)",
     "Manga: depois de Sair no Real com alteração por enviar, o aparelho guarda só a alteração pendente, com o dono; o peso (dado de saúde) que a conta já tem saiu (cópia de 439 para 912 caracteres)",
-    "Aranda: depois de Sair no Real com alteração por enviar, o aparelho guarda só a alteração pendente, com o dono; o remédio (dado de saúde) que a conta já tem saiu (cópia de 1698 para 367 caracteres)"
+    "Aranda: depois de Sair no Real com alteração por enviar, o aparelho guarda só a alteração pendente, com o dono; o remédio (dado de saúde) que a conta já tem saiu (cópia de 1699 para 367 caracteres)"
    ],
    "falhas": [],
-   "s": 22.5
+   "s": 23.2
   },
   {
    "id": "barras",
@@ -99,7 +99,7 @@
     "Manga: nome, marca e quantidade com <img onerror>, <script> e <b> vindos do Open Food Facts aparecem como texto; nada rodou, nenhum elemento novo, nenhuma violação da política, 1 pedido (respondido aqui)"
    ],
    "falhas": [],
-   "s": 3.8
+   "s": 4
   },
   {
    "id": "abas",
@@ -110,7 +110,7 @@
     "Real S2: com pendência em outra aba e a aba do botão de volta ao foco, Sair avisa; com \"Ficar\", o lançamento chegou à conta"
    ],
    "falhas": [],
-   "s": 21.1
+   "s": 21.4
   },
   {
    "id": "politica",
