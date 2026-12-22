@@ -14,6 +14,34 @@ O quadro de pendências (`PENDENCIAS.md`) continua sendo só da Kaká; aqui fica
 | R5-06 | Telas sem miudeza: (a) a mensagem de sucesso sai quando o campo seguinte dá erro; (b) o aviso da entrada diz que outra conta descarta o que espera; barra de baixo em 360 px e guarda de toque duplo | Duda | fechada pela Duda em 22/12/2026; falta a revisão do Theus (tela e o texto novo do aviso) e a decisão da Claudia sobre a guarda de toque duplo (proposta: 500 para 350 ms, não aplicada). `npm test` 106 de 107 (1 pendente da R5-03), `conferir-tela.cjs` 22 de 22 **Revisão do Theus (22/12/2026, sobre `37c43ed`): aprovada na tela e no texto do aviso;** continua faltando a decisão da Claudia sobre a guarda. Achados de design para ordem nova do front-end (não são do R5-06): anel de foco some no cartão verde (1,00:1 claro, 2,53:1 escuro); mensagem rápida cobre título e botões no celular em conta de verdade; em 360 px o cabeçalho da Semana quebra e a data de "Vence nesta semana" é cortada. `DESIGN.md` atualizado para o desenho atual. Não verificado: aparelho de verdade, conta de verdade, leitor de tela | `eb5005c`; revisão e `DESIGN.md` no commit do Theus com "R5-06" no título (`entregas/rodada-5/design/`) |
 | R5-07 | Manga e Aranda coexistindo com o Real: (a) endereço estranho, (b) cópia que espera a conta enxuta, com dono, data, prazo de 30 dias (suposição, aguarda o dono) e aviso na entrada, (c) guardião só guarda HTML como página | Duda, cobrindo os vizinhos (revisor: Léo) | feita, aguardando a revisão do Léo; `npm test` passa nos dois (Manga 30, Aranda 133) e `scripts/tres-apps.cjs` passa 6 de 6 sobre estes commits. Prova em `entregas/rodada-5/frontend/` de cada repositório. **Revisão do Léo (22/12/2026): Aranda aprovado; Manga (a) e (c) aprovados; Manga (b) volta para correção**: conta lenta depois da volta regrava documento inteiro (1 de 11 pesos fictícios sobra). Teste e casos em `entregas/rodada-5/seguranca-privacidade/` (R5-07-relato.md) | Manga `integracao-real`: `87af1b1` (a), `fab9523` + `e0db938` (b), `832caa2` (c). Aranda `integracao-real`: `d624aca` + `e85d14e` (b), `8b4ecd2` (c), `39dd5e5` (a) |
 
+## Correções da revisão (segunda passada da rodada 5, 22/12/2026)
+
+Achados da Bia, do Léo e do Theus sobre as ordens acima, corrigidos pelo Rafa (com a parte de tela que cabia à Duda).
+Um commit por achado. Falta a revisão de cada um (Bia: R5-03a a d; Léo: R5-04a, R5-04b, R5-05a, R5-05b, R5-02a, R5-02b, R5-07d, R5-07e; Theus: R5-06c a e).
+Fecho rodado sobre `ffd547d` (Real), `d39f9a1` (Manga) e `f56f487` (Aranda): `entregas/rodada-5/backend/R5-fecho-roteiros.txt`.
+
+| Ordem | O quê | Dono | Situação | Commit |
+| --- | --- | --- | --- | --- |
+| R5-03a | Trocar o "Já guardado" na folha Editar meta grava a diferença no histórico; o livre e a semana não mudam (57,93 antes e depois, na tela) | Rafa | corrigida; falta a Bia. Decisão que fica com a Claudia: meta nova já com valor guardado segue sem linha no histórico | `78f3f12`, `9d8cc44` (teste pendente saiu do `todo`) |
+| R5-03b | Semana que atravessa a virada do mês muda no dia 1 para quem não guardou a parcela exata | Rafa | **não corrigida: espera a regra da Claudia.** Teste fixa os números de hoje (675,45 → 668,51; 491,13 → 512,90) e o README diz o efeito | `48bcfd0` |
+| R5-03c | Reabrir em janeiro fechamento de dezembro refaz a parcela de janeiro | Rafa | regra escrita no README, com teste (2.130,37 → 2.100,00) | `6408fd1` |
+| R5-03d | Meio centavo no valor da semana (672,625 dá 672,63) | Rafa | corrigida | `62ac087` |
+| R5-04a | Fila por aba no aparelho (`real:pend:<aba>`), adoção ao abrir e ao voltar ao foco, "Sair mesmo assim" pergunta de novo, marca de saída no lugar da janela de 15 s | Rafa | corrigida no Real (S2, S8, S9, S10 em `scripts/abas-saida.cjs`); ameaças e casos não validados pelo Léo antes. **Manga e Aranda: mesma causa, não corrigida** | `3ce0d11`, `4160dc6` (caso 18c) |
+| R5-04b | Teto de 500 na resposta das outras abas (S7) | Rafa | corrigida | `8a005fc` |
+| R5-05a | Máscara do extrato: os 24 casos do Léo | Rafa | corrigida (24 de 24). Decisão tomada pelo Rafa, para a Claudia confirmar: CPF de 10 dígitos é escondido só em linha de transferência | `9ee3fb6` |
+| R5-05b | E-mails fictícios só em `exemplo.test` | Rafa | corrigida (testes e 2 roteiros) | `f6d0a41`, `145ae2a` (conserto de um assert que quebrei no primeiro) |
+| R5-02a | Condição 2 do `INTEGRACAO.md`: link com `noopener` não é código de terceiros | Rafa | corrigida | `9af579b` |
+| R5-02b | `tres-apps.cjs`: conferências `barras` e `abas` | Rafa | feita; `abas` cobre só o Real | `10d567c` |
+| R5-06c | Anel de foco no cartão verde (5,04:1) | Rafa, na parte da Duda | corrigida; falta o Theus | `5e273f4` |
+| R5-06d | Cabeçalho da Semana em uma linha em 360 px | Rafa, na parte da Duda | corrigida só na semana de hoje (em outra semana, com "Esta semana", uma linha cortava o título); falta o Theus | `0f3f427` |
+| R5-06e | "+ Tarefa" na segunda linha abaixo de 390 px, data sem reticências | Rafa, na parte da Duda | corrigida; falta o Theus | `fb1abd3` |
+| R5-07d | Manga: alteração feita antes de a conta responder é somada ao documento da conta | Rafa (repositório do Manga, `integracao-real`) | corrigida pela alternativa do Léo (mescla), porque o roteiro dele exige 11 pesos e 8 itens; roteiro sai com 0 com e sem `PRIMEIRO=1`. Casos 3 e 4 do Léo não rodados na tela | Manga `4b8fd03` |
+| R5-07e | Relógio atrasado renova o prazo de 30 dias | Rafa | limite aceito e registrado nos três | Real `ffd547d`, Manga `d39f9a1`, Aranda `f56f487` |
+
+Não corrigidos, à espera de decisão (Claudia ou dono): guardar além do alvo da meta; mensagem rápida que cobre o título no
+celular (mudança visual, pede aprovação do dono); "Guardar" como botão principal em meta alcançada; guarda de toque duplo
+(500 ou 350 ms); Aranda manter ou descartar a fila da outra conta; enxugamento da cópia só quando o próprio app abre.
+
 ## Commits e envios de quem orquestra
 
 | Quando (UTC) | Quem | O quê | Motivo |
