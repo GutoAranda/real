@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { goalMonthly, goalMonthRest, goalSavedAt, goalEta, goalDeposit, monthPlan, weekInfo, closeWeek, reopenWeek, addMonths, r2 } from './logic.js';
+import { goalMonthly, goalMonthRest, goalSavedAt, goalEta, goalDeposit, monthPlan, weekInfo, closeWeek, reopenWeek, addMonths, r2, pendingElsewhere } from './logic.js';
 
 const guardar = (ctx, id, v, dia) => ({ ...ctx, goals: ctx.goals.map((g) => (g.id === id ? goalDeposit(g, v, dia).goal : g)) });
 
@@ -161,4 +161,30 @@ test('R5-03 pendente: trocar o "Já guardado" na folha Editar meta não deveria 
   const ym = '2026-12', ctx = { cfg: { income: [{ v: 3000 }] }, fixed: [], goals: [{ id: 'm', target: 1000, saved: 0, due: '2027-02-28' }] };
   const editado = { ...ctx, goals: [{ ...ctx.goals[0], saved: 333.34 }] }; // o que saveGoal (app.js) grava hoje: sem linha no histórico
   assert.equal(monthPlan(editado, ym, ym).free, monthPlan(ctx, ym, ym).free);
+});
+
+// R5-04: antes de sair pelo botão, a aba pergunta às outras e olha a cópia do aparelho. A tabela de casos está em
+// entregas/rodada-5/backend/R5-04-casos.md; o caso de ponta a ponta (duas abas de verdade) é o 18 do scripts/troca-de-conta.cjs.
+test('R5-04: pendência fora desta aba conta para o aviso de saída (respostas das abas e cópia do aparelho)', () => {
+  const copia = (pend, uid = 'u-b') => ({ uid, pend });
+  assert.equal(pendingElsewhere(null, 'u-b', [], []), 0, 'nada em lugar nenhum: sai sem perguntar');
+  assert.equal(pendingElsewhere(copia([]), 'u-b', [], [0, 0]), 0, 'outras abas abertas, todas sem pendência');
+  assert.equal(pendingElsewhere(copia([]), 'u-b', [], [1]), 1, 'outra aba respondeu que tem 1');
+  assert.equal(pendingElsewhere(copia([]), 'u-b', [], [1, 2, 0]), 3, 'duas abas com pendência somam');
+  assert.equal(pendingElsewhere(copia(['m-2026-12']), 'u-b', [], []), 1, 'ninguém respondeu (aba dormindo ou fechada), mas a cópia tem pendência');
+  assert.equal(pendingElsewhere(copia(['m-2026-12', 'cfg']), 'u-b', ['cfg'], []), 1, 'o que é desta aba não conta como "de fora"');
+  assert.equal(pendingElsewhere(copia(['m-2026-12']), 'u-b', ['m-2026-12'], []), 0, 'a pendência da cópia é a desta aba: o aviso comum já cobre');
+  assert.equal(pendingElsewhere(copia(['m-2026-12']), 'u-b', [], [1]), 1, 'cópia e resposta falam da mesma alteração: não conta em dobro');
+  assert.equal(pendingElsewhere(copia(['m-2026-12', 'm-2026-12']), 'u-b', [], []), 1, 'id repetido na cópia conta uma vez');
+});
+test('R5-04, entrada hostil: cópia de outra conta, sem dono ou torta e resposta que não é número não inventam nem escondem pendência', () => {
+  assert.equal(pendingElsewhere({ uid: 'u-a', pend: ['cfg'] }, 'u-b', [], []), 0, 'cópia de outra conta');
+  assert.equal(pendingElsewhere({ pend: ['cfg'] }, 'u-b', [], []), 0, 'cópia sem dono');
+  assert.equal(pendingElsewhere({ uid: 'u-b', pend: 'cfg' }, 'u-b', [], []), 0, 'pend que não é lista');
+  assert.equal(pendingElsewhere({ uid: 'u-b', pend: ['<img src=x>', '__proto__', 7, null, 'm-2026-13'] }, 'u-b', [], []), 0, 'ids que não são de documento');
+  for (const lixo of ['texto', 7, [], undefined]) assert.equal(pendingElsewhere(lixo, 'u-b', [], []), 0);
+  assert.equal(pendingElsewhere(null, 'u-b', [], ['2', -1, 1.5, NaN, Infinity, null, {}, '<b>']), 0, 'respostas que não são inteiro positivo valem zero');
+  assert.equal(pendingElsewhere(null, 'u-b', [], ['2', 1]), 1, 'a resposta boa no meio das ruins conta');
+  assert.equal(pendingElsewhere({ uid: 'u-b', pend: ['cfg'] }, '', [], []), 0, 'sem conta nesta aba');
+  assert.equal(pendingElsewhere({ uid: 'u-b', pend: ['cfg'] }, 'u-b', 'cfg', 'x'), 1, 'mine e replies que não são lista não quebram');
 });

@@ -1,0 +1,16 @@
+# R5-04, prova. Build da árvore de trabalho que vira o commit da ordem (pai: 85c42c4).
+
+## ANTES: web/src/app.js do commit pai, roteiro novo. $ node scripts/troca-de-conta.cjs 4871
+FALHOU page.waitForSelector: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for locator('#sheet .modal') to be visible[22m
+
+    at /home/user/real/scripts/troca-de-conta.cjs:322:51 {
+  log: [ "  - waiting for locator('#sheet .modal') to be visible" ],
+  name: 'TimeoutError'
+}
+exit 1
+
+## DEPOIS: $ node scripts/troca-de-conta.cjs 4871
+ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg","m-2026-12"],"pedidosTodos":["GET ?select=id%2Cdate%2Ctext%2Cdone&user_id=eq.u-a&date=gte.2026-11-07&order=date.asc","GET ?select=id%2Cdate%2Ctext%2
+exit 0

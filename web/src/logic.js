@@ -692,6 +692,25 @@ export function waitingCopy(o, now) {
   }
   return out.pend.length ? out : null;
 }
+/**
+ * Antes de sair pelo botão: quantas alterações ainda não enviadas existem FORA desta aba (outra aba do Real aberta na
+ * mesma conta, ou uma aba que já fechou e deixou a pendência na cópia do aparelho). Sair apaga a cópia do aparelho e a
+ * outra aba sai junto, então a pessoa tem de ser avisada mesmo quando a aba do botão não tem nada por enviar.
+ * - `copy`: a cópia do aparelho (real:v1) como estava ANTES de esta aba tentar enviar o que é dela;
+ * - `uid`: a conta desta aba; cópia de outra conta ou sem dono não conta;
+ * - `mine`: ids dos documentos que esta aba tem por enviar (esses já entram no aviso pela conta dela);
+ * - `replies`: o que cada outra aba respondeu (quantos documentos tem por enviar).
+ * Devolve o maior dos dois sinais (a cópia e as respostas falam das mesmas alterações: somar contaria em dobro).
+ * Resposta que não é inteiro positivo vale zero. Não altera nada.
+ */
+export function pendingElsewhere(copy, uid, mine, replies) {
+  const own_ = new Set(Array.isArray(mine) ? mine : []);
+  const inCopy = isObj(copy) && typeof uid === 'string' && !!uid && copy.uid === uid && Array.isArray(copy.pend)
+    ? new Set(copy.pend.filter((id) => isDocId(id) && !own_.has(id))).size : 0;
+  let said = 0;
+  for (const n of Array.isArray(replies) ? replies : []) if (Number.isInteger(n) && n > 0) said += n;
+  return Math.max(inCopy, said);
+}
 
 /** Texto canônico (chaves em ordem) para comparar dois valores sem depender da ordem das chaves. */
 export function canon(v) {

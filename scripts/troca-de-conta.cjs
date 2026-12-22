@@ -12,6 +12,8 @@
 // "Descartar" pede confirmação e apaga real:v1. E os atalhos para o Aranda e o Manga: aparecem fora da demonstração quando
 // o build tem as pastas (VITE_ARANDA e VITE_MANGA, lidas aqui de web/.env ou do ambiente) e não aparecem quando não tem.
 // Para conferir um build feito sem as pastas: VITE_ARANDA= VITE_MANGA= node scripts/troca-de-conta.cjs <porta>
+// Rodada 5 (R5-04): (18) a pendência está na outra aba e a aba do botão não tem nada por enviar: o botão pergunta às outras
+// abas e olha a cópia do aparelho antes de sair; "Sair sem enviar?" aparece nos dois casos (aba acordada e aba dormindo).
 // Nenhuma requisição sai para a internet: o que não é localhost é respondido aqui ou abortado.
 const { chromium } = require('playwright');
 const assert = require('assert');
@@ -301,6 +303,48 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'lg-e', 'o foco vai para o e-mail');
   await page.reload(); await page.waitForSelector('#lg-e'); await sleep(300); assert.equal(await page.locator('#lg-wait').count(), 0, 'recarregar: continua sem aviso');
   semRede = false; await entrar(page, 'b@exemplo.test'); await sleep(1500); assert.ok(!valores('u-b').includes(95), 'o que foi descartado não foi para a conta'); assert.ok(!JSON.stringify(await copia()).includes('"v":95'), 'nem voltou para o aparelho');
+  // 18) Rodada 5 (R5-04): duas abas da mesma conta; a pendência está na OUTRA aba e a aba do botão não tem nada por enviar.
+  //     Antes, o botão saía sem perguntar e o lançamento da outra aba sumia. Agora a aba do botão pergunta às outras
+  //     (canal 'real:saida') e olha a cópia do aparelho; havendo pendência em qualquer das duas, mostra "Sair sem enviar?".
+  const antes18 = valores('u-b');
+  // 18a) Controle: outra aba aberta SEM pendência. Sair não pergunta nada.
+  const aba3 = await ctx.newPage(); const errs3 = []; aba3.on('pageerror', (e) => errs3.push(String(e)));
+  await aba3.goto(`http://localhost:${PORT}/`); await aba3.waitForSelector('#side .brand'); await sleep(800);
+  await noMes(); await page.click('[data-a=logout]'); await page.waitForSelector('#lg-e'); assert.equal(await page.isVisible('#sheet .modal'), false, '18a: outra aba sem pendência, Sair não pergunta');
+  await aba3.waitForSelector('#lg-e'); await sleep(600); await entrar(page, 'b@exemplo.test'); await aba3.waitForSelector('#side .brand'); await sleep(1000);
+  // 18b) A outra aba (acordada) lança sem conseguir enviar. A cópia do aparelho é regravada sem a marca de pendência, como
+  //      se a aba do botão tivesse gravado por último: o aviso tem de vir só da resposta da outra aba.
+  semRede = true;
+  await aba3.click('#side [data-a=add]'); await aba3.fill('#e-v', '96'); await aba3.click('form[data-f=entry] button[type=submit]'); await sleep(1200);
+  assert.deepEqual(valores('u-b'), antes18, '18b: o 96 não subiu (rede caída)');
+  await page.evaluate(() => { const o = JSON.parse(localStorage.getItem('real:v1')); o.pend = []; localStorage.setItem('real:v1', JSON.stringify(o)); });
+  await noMes(); assert.match(await page.textContent('#c-conta'), /Dados sincronizados/, '18b: a aba do botão não tem nada por enviar');
+  await page.click('[data-a=logout]'); await page.waitForSelector('#sheet .modal');
+  assert.equal(await page.textContent('#sh-t'), 'Sair sem enviar?', '18b: a aba do botão pergunta antes de sair');
+  assert.match(await page.textContent('#sheet [role=alert]'), /^Há uma alteração em outra aba do Real que ainda não foi para a conta\. Sair apaga a cópia deste aparelho: o que não foi enviado se perde\.$/);
+  assert.match(await page.textContent('#sheet .small'), /^Sair aqui também sai da outra aba\./);
+  assert.deepEqual(await page.$$eval('#sheet .m-foot .btn', (bs) => bs.map((b) => b.textContent)), ['Ficar', 'Sair mesmo assim']);
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Ficar', '18b: o foco começa em "Ficar"');
+  await page.screenshot({ path: path.join(SHOTS, 'r5-04-sair-com-pendencia-em-outra-aba-pc.png') });
+  await page.click('#sheet .btn.primary[data-a=close]'); await sleep(200);
+  assert.ok(await page.isVisible('#side .brand') && await aba3.isVisible('#side .brand'), '18b: "Ficar": as duas abas continuam dentro');
+  semRede = false; await sleep(6500); // a outra aba tenta de novo sozinha, 5 s depois da falha
+  assert.deepEqual(valores('u-b'), [...antes18, 96].sort((a, b) => a - b), '18b: com a rede de volta, o lançamento da outra aba chegou à conta');
+  assert.deepEqual(errs3, [], 'sem erro de página na aba 3'); await aba3.close();
+  // 18c) A outra aba está dormindo (só processa avisos entre abas 1,5 s depois, mais que a espera da pergunta): não responde
+  //      a tempo. O aviso vem da cópia do aparelho, que guarda a pendência dela. "Sair mesmo assim" perde o que o aviso disse.
+  const aba4 = await ctx.newPage(); const errs4 = []; aba4.on('pageerror', (e) => errs4.push(String(e)));
+  await aba4.addInitScript(() => { const add = BroadcastChannel.prototype.addEventListener; BroadcastChannel.prototype.addEventListener = function (t, fn, o) { return add.call(this, t, t === 'message' ? (ev) => setTimeout(() => fn.call(this, ev), 1500) : fn, o); }; });
+  await aba4.goto(`http://localhost:${PORT}/`); await aba4.waitForSelector('#side .brand'); await sleep(800);
+  semRede = true;
+  await aba4.click('#side [data-a=add]'); await aba4.fill('#e-v', '97'); await aba4.click('form[data-f=entry] button[type=submit]'); await sleep(1200);
+  await noMes(); await page.click('[data-a=logout]'); await page.waitForSelector('#sheet .modal');
+  assert.match(await page.textContent('#sheet [role=alert]'), /^Há uma alteração em outra aba do Real que ainda não foi para a conta\./, '18c: aba dormindo, o aviso vem da cópia do aparelho');
+  await page.click('[data-a=logoutgo]'); await page.waitForSelector('#lg-e'); await aba4.waitForSelector('#lg-e'); await sleep(800);
+  assert.equal(await copia(), null, '18c: "Sair mesmo assim": nenhuma cópia fica no aparelho');
+  assert.deepEqual(errs4, [], 'sem erro de página na aba 4'); await aba4.close();
+  semRede = false; await sleep(600); await entrar(page, 'b@exemplo.test'); await sleep(1500);
+  assert.deepEqual(valores('u-b'), [...antes18, 96].sort((a, b) => a - b), '18c: o 97 se perdeu, como o aviso disse; o 96 segue na conta');
   semRede = false;
   assert.deepEqual(semTrava, [], 'toda consulta a real_docs, todos e manga_docs levou o id da conta');
   assert.deepEqual(semDono, [], 'nenhum pedido de dados saiu sem sessão');

@@ -5,7 +5,7 @@ import {
   dkey, pkey, addDays, mkey, r2, addMonths, monthsBetween, money, DEFAULT_GROUPS, isDate, isYm, monthDocId, MAX_MONEY, fixedIn, installmentNo, installmentLeft,
   goalMonthly, goalMonthRest, monthPlan, weekInfo, closeWeek, reopenWeek, monthPace, reconcile, pending, paidHint, marketEstimate, marketInfo, marketField, applyMarket, weekStart, payFixed, stampDoc, mergeDoc, sameDoc,
   weekDues, dueDate, dueDay, installmentPurchase, installmentProblem, purchasePair, purchaseLocked, editPurchase, moneyField, parseIntIn, parseDay, parseTimes,
-  dateRange, ymInRange, fileProblem, goalEta, goalDeposit, isDocId, waitingCopy,
+  dateRange, ymInRange, fileProblem, goalEta, goalDeposit, isDocId, waitingCopy, pendingElsewhere,
 } from './logic.js';
 import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames } from './extrato.js';
 import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv, conferirDoc, idTarefa } from './backup.js';
@@ -969,11 +969,15 @@ const ACT = {
   // Sair: tenta enviar o que falta; se ainda houver algo só neste aparelho, pergunta antes (sair apaga a cópia do aparelho).
   logout: async (d, el) => {
     if (el) { el.disabled = true; el.setAttribute('aria-busy', 'true'); }
+    const ep = EPOCH, before = localCopy(); // a cópia do aparelho antes de esta aba regravar: pode ter pendência de outra aba
     if (col && dirty.size) await flush().catch(() => {});
+    const fora = await pendingInOtherTabs(before);
     if (el?.isConnected) { el.disabled = false; el.removeAttribute('aria-busy'); }
-    if (!dirty.size) return signOut();
+    if (ep !== EPOCH || !started) return; // saiu por fora enquanto perguntava: não há mais o que encerrar aqui
+    if (!dirty.size && !fora) return signOut();
     const n = dirty.size; SH = { kind: 'msg' };
-    sheet({ title: 'Sair sem enviar?', focus: '#sheet [data-a="close"].btn', body: `<div class="banner warn" role="alert">${n === 1 ? 'Há uma alteração que ainda não foi' : `Há ${n} alterações que ainda não foram`} para a conta. Sair apaga a cópia deste aparelho: o que não foi enviado se perde.</div><p class="small muted">Com internet, espere aparecer “Sincronizado” e saia depois. Para garantir, exporte os dados antes de sair.</p>`,
+    const oque = fora ? (n ? 'Há alterações, nesta aba e em outra aba do Real, que ainda não foram' : fora === 1 ? 'Há uma alteração em outra aba do Real que ainda não foi' : `Há ${fora} alterações em outra aba do Real que ainda não foram`) : n === 1 ? 'Há uma alteração que ainda não foi' : `Há ${n} alterações que ainda não foram`;
+    sheet({ title: 'Sair sem enviar?', focus: '#sheet [data-a="close"].btn', body: `<div class="banner warn" role="alert">${oque} para a conta. Sair apaga a cópia deste aparelho: o que não foi enviado se perde.</div><p class="small muted">${fora ? 'Sair aqui também sai da outra aba. ' : ''}Com internet, espere aparecer “Sincronizado” e saia depois. Para garantir, exporte os dados antes de sair.</p>`,
       foot: '<button type="button" class="btn primary block" data-a="close">Ficar</button><button type="button" class="btn danger block" data-a="logoutgo">Sair mesmo assim</button>' });
   },
   logoutgo: () => { closeSheet(); return signOut(); },
@@ -1150,9 +1154,24 @@ let LEAVING = false; // o botão Sair desta aba está em andamento: o SIGNED_OUT
 const BYE = (() => { try { return new BroadcastChannel('real:saida'); } catch (e) { return null; } })();
 let BYE_AT = 0;
 const byeRecent = () => Date.now() - BYE_AT < 15000;
+const byeSayMsg = (m) => { try { BYE?.postMessage(m); } catch (e) { /* sem canal: vale só a cópia do aparelho */ } };
 const byeSay = (by) => { try { BYE?.postMessage({ by, t: Date.now() }); } catch (e) { /* sem canal: vale o comportamento de saída por fora */ } };
+// Antes de sair, a aba do botão pergunta às outras se têm algo por enviar ('pergunta'); cada aba que está dentro da conta
+// responde com quantos documentos tem na fila ('resposta'). Sem isso, a aba do botão, sem nada pendente, sairia sem
+// aviso e a pendência da outra aba seria apagada junto. A espera é curta (ASK_MS): aba que não responde a tempo (dormindo,
+// ou já fechada) é coberta pela cópia do aparelho, lida antes (pendingElsewhere, em logic.js).
+const TAB = Math.random().toString(36).slice(2), ASK_MS = 400;
+let ASK = null; // { q, got: Map(aba -> quantos) } enquanto esta aba espera as respostas
+const localCopy = () => { try { return JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { return null; } };
+async function pendingInOtherTabs(before) {
+  const mine = [...dirty], ask = BYE && !DEMO ? { q: `${TAB}-${Date.now()}`, got: new Map() } : null;
+  if (ask) { ASK = ask; byeSayMsg({ by: 'pergunta', q: ask.q }); await new Promise((r) => setTimeout(r, ASK_MS)); if (ASK === ask) ASK = null; }
+  return pendingElsewhere(before, USER, mine, ask ? [...ask.got.values()] : []);
+}
 BYE?.addEventListener('message', (ev) => {
   if (DEMO) return;
+  if (ev.data?.by === 'pergunta') { if (started && typeof ev.data.q === 'string') byeSayMsg({ by: 'resposta', q: ev.data.q, tab: TAB, n: dirty.size }); return; }
+  if (ev.data?.by === 'resposta') { if (ASK && ev.data.q === ASK.q && typeof ev.data.tab === 'string') ASK.got.set(ev.data.tab, ev.data.n); return; }
   if (ev.data?.by === 'cancelou') { BYE_AT = 0; return; } // a saída pelo botão falhou na outra aba: ninguém saiu
   if (ev.data?.by !== 'botao') return;
   if (started) BYE_AT = Number.isFinite(ev.data.t) ? Math.min(ev.data.t, Date.now()) : Date.now(); // ainda dentro: a saída vem a seguir
