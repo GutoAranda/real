@@ -28,6 +28,9 @@
 //  manifesto  abrir o manifesto pela barra de endereço não troca a página guardada; sem rede, o app abre (e não um texto)
 //  copia      sessão encerrada por OUTRO app (Sair no Real, para o Manga e o Aranda; Sair no Manga, para o Real) com alteração
 //             por enviar: no aparelho fica só o que falta enviar, com o dono; o que a conta já tem (renda, peso, remédio) sai
+//  barras     Manga: a resposta do Open Food Facts (de mentira, com HTML no nome do produto) aparece como texto e nada roda
+//  abas       Real: duas abas da mesma conta com alteração por enviar numa delas (S10 e S2 do roteiro de abas); Manga e
+//             Aranda têm a mesma causa e ainda NÃO estão cobertos
 //  politica   durante tudo isso: nenhuma violação da política de conteúdo, nenhum pedido a terceiros, script só do próprio site
 const { chromium } = require('playwright');
 const assert = require('assert'); const fs = require('fs'); const path = require('path'); const http = require('http'); const os = require('os');
@@ -339,6 +342,55 @@ conferencia('copia', 'sessão encerrada por fora com alteração por enviar: no 
       ok(`${app.nome}: depois de Sair no ${por} com alteração por enviar, o aparelho guarda só a alteração pendente, com o dono; ${caso.oQue} que a conta já tem saiu (cópia de ${antes.length} para ${depois.length} caracteres)`);
     } catch (e) { falha(`${app.nome}: ${msgDe(e).slice(0, 460)}`); } finally { await v.fim(); }
   }
+});
+
+/* ---------- 5b. barras: o único dado de terceiros que entra nos três apps (R5-02b, achado do Léo) ---------- */
+conferencia('barras', 'Manga: resposta do Open Food Facts com HTML no nome do produto aparece como texto, sem rodar nada', async (ok) => {
+  const v = await visita({ tam: 'pc', guardiao: false }); const { p } = v; const pedidos = [];
+  const NOME = '<img src=x onerror="window.__xss=1">Biscoito fictício', MARCA = '<script>window.__xss=2</script>Marca';
+  try {
+    // Resposta de mentira no lugar do Open Food Facts (rota registrada por último: vale antes da do banco). Nada sai para a internet.
+    await v.ctx.route('https://world.openfoodfacts.org/**', (route) => { pedidos.push(new URL(route.request().url()).pathname);
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ status: 1, product: { product_name: NOME, brands: MARCA, quantity: '<b>200 g</b>', serving_quantity: 30, nutriments: { 'energy-kcal_100g': 480, proteins_100g: 6, carbohydrates_100g: 70, fat_100g: 19 } } }) }); });
+    await v.entrarPeloReal(); assert.strictEqual(await v.abrir('manga'), 'dentro'); await p.waitForTimeout(500); const antes = vigia.csp.length;
+    await p.click('[data-a=scan]'); await p.waitForSelector('#ean-in'); await p.fill('#ean-in', '7890000000000'); await p.click('form[data-f=ean] button[type=submit]'); await p.waitForTimeout(1500);
+    assert.deepStrictEqual(pedidos, ['/api/v2/product/7890000000000.json'], 'o Manga consultou o código digitado, uma vez');
+    const d = await p.evaluate(() => ({ xss: window.__xss ?? null, imgs: document.querySelectorAll('img[src="x"], #sheet script').length, texto: document.querySelector('#sheet').innerText, campos: [...document.querySelectorAll('#sheet input')].map((i) => i.value).join(' | ') }));
+    assert.strictEqual(d.xss, null, 'o código que veio no nome do produto rodou'); assert.strictEqual(d.imgs, 0, 'o nome do produto virou elemento da página');
+    assert.ok(`${d.texto} ${d.campos}`.includes('<img src=x'), `o nome não apareceu como texto na folha. Na tela: "${d.texto.replace(/\s+/g, ' ').slice(0, 200)}" campos: "${d.campos.slice(0, 200)}"`);
+    assert.strictEqual(vigia.csp.length, antes, `a política de conteúdo registrou violação: ${vigia.csp.slice(antes).join(' | ')}`);
+    assert.deepStrictEqual(v.erros, [], 'sem erro de página');
+    ok('Manga: nome, marca e quantidade com <img onerror>, <script> e <b> vindos do Open Food Facts aparecem como texto; nada rodou, nenhum elemento novo, nenhuma violação da política, 1 pedido (respondido aqui)');
+  } finally { await v.fim(); }
+});
+
+/* ---------- 5c. abas: duas abas do mesmo app, alteração por enviar numa delas (R5-04a; achados do Léo) ---------- */
+// Só o REAL está coberto: a correção (fila por aba, real:pend:<aba>) foi feita nele. Manga e Aranda têm a mesma causa
+// (manga/web/src/app.js, cacheLocal; treinos/web/src/App.jsx) e ainda não têm correção nem cenário: quando tiverem, entram aqui.
+conferencia('abas', 'Real, com os três apps no mesmo endereço: aba fechada sem enviar não perde o lançamento, e Sair com pendência em outra aba avisa (Manga e Aranda: ainda não cobertos)', async (ok) => {
+  const v = await visita({ tam: 'pc', guardiao: false }); const { p: A } = v;
+  const naConta = () => (v.banco.tabelas['u-a'].real_docs || []).filter((l) => String(l.id).startsWith('m-')).flatMap((l) => (l.data.entries || []).filter((e) => !e.del).map((e) => e.v));
+  const filas = (pg) => pg.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('real:pend:')).length);
+  const lancar = async (pg, valor) => { await pg.click('#side [data-a=add]'); await pg.fill('#e-v', String(valor)); await pg.click('form[data-f=entry] button[type=submit]'); await pg.waitForTimeout(1200); };
+  const foco = (pg) => pg.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  try {
+    await v.entrarPeloReal(); await A.waitForTimeout(600);
+    // S10: a aba B lança o 97 sem conseguir enviar e é fechada; a aba A volta ao foco; a rede volta; A é recarregada.
+    const B = await v.ctx.newPage(); assert.strictEqual(await v.abrir('real', '', B), 'dentro'); await B.waitForTimeout(600);
+    v.banco.semEnvio = true; await lancar(B, 97); assert.ok(!naConta().includes(97), 'S10: o 97 não subiu (rede caída)'); assert.strictEqual(await filas(A), 1, 'S10: a aba B deixou a fila dela no aparelho'); await B.close();
+    await foco(A); await A.waitForTimeout(1500); v.banco.semEnvio = false; await A.reload(); await v.estado('real', A); await A.waitForTimeout(3000);
+    assert.ok(naConta().includes(97), `S10: o 97 não chegou à conta (na conta: ${JSON.stringify(naConta())})`); assert.strictEqual(await filas(A), 0, 'S10: sem fila sobrando');
+    ok('Real S10: a aba fechada sem enviar deixou a fila no aparelho; a outra aba adotou ao voltar ao foco e o lançamento chegou à conta');
+    // S2: a aba C tem o 98 por enviar; a aba A volta ao foco e a pessoa toca em Sair: o aviso aparece; "Ficar" e o 98 chega.
+    const C = await v.ctx.newPage(); assert.strictEqual(await v.abrir('real', '', C), 'dentro'); await C.waitForTimeout(600);
+    v.banco.semEnvio = true; await lancar(C, 98); await foco(A); await A.waitForTimeout(1500);
+    await A.click('#side [data-a=go][data-v=mes]'); await A.click('[data-a=logout]'); await A.waitForSelector('#sheet .modal');
+    assert.match(await A.textContent('#sheet [role=alert]'), /ainda não (foi|foram) para a conta/, 'S2: o aviso "Sair sem enviar?" aparece');
+    await A.click('#sheet .btn.primary[data-a=close]'); v.banco.semEnvio = false; await A.waitForTimeout(7000);
+    assert.ok(naConta().includes(98), `S2: com "Ficar", o 98 não chegou à conta (na conta: ${JSON.stringify(naConta())})`);
+    assert.strictEqual(await v.sessaoGuardada(A), 'u-a', 'S2: ninguém saiu'); assert.deepStrictEqual(v.erros, [], 'sem erro de página');
+    ok('Real S2: com pendência em outra aba e a aba do botão de volta ao foco, Sair avisa; com "Ficar", o lançamento chegou à conta');
+  } finally { v.banco.semEnvio = false; await v.fim(); }
 });
 
 /* ---------- 6. política de conteúdo e terceiros: vale para tudo o que rodou acima ---------- */
