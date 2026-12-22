@@ -284,8 +284,8 @@ Nenhum deles entra em código, commit, `.env` versionado, log ou navegador. Os v
 | lançamento, marcas | `ofp: 1` (ainda pendente no banco), `ofm: 1` (era um lançamento feito à mão que o banco confirmou), `ofx: 1` (o dono mandou manter um valor diferente do banco: não perguntar de novo) | |
 | lançamento, campo `id` | derivado do id da Pluggy (`of-` + 32 hex), não sorteado | dois aparelhos que recebem a mesma transação geram o **mesmo** lançamento e a mescla junta, em vez de duplicar (teste) |
 | conta fixa (`fixed`) | `pv`: por mês, o valor realmente pago quando difere do cadastrado (decisão D4) | o livre do mês usa o que saiu de verdade |
-| documento novo `of` | `ini` (data de início), `obs` (modo "só observar"), `car` (há cartão ligado), `bus` (hora da última busca), `cur` e `cont` (carimbo e continuação por conta), `topo` (maior carimbo visto durante uma leitura em partes), `fila`, `visto` (o que não é gasto: id, data, valor, tipo, e a anotação mascarada de até 80; limpo em 400 dias), `esp` (agendamentos à espera), `rend` (descrição de empresa → renda cadastrada), `nao` (descrição de empresa → "é fatura", "é transferência minha", "ignorar"), `plc` (placar do mês: quantos entraram sozinhos e quantos perguntaram) | a fila, o descarte e o que foi ensinado têm de valer nos dois aparelhos |
-| item da `fila` | `id`, `d`, `v`, `t`, `n` (descrição mascarada, até 200), `m` (motivo), `ref` e `tp` (conta e tipo), e, **só enquanto a dúvida existe**, as pistas `st`, `op`, `pn`/`pd` (parcela) e `meu` | sem as pistas, a pergunta não pode ser refeita no outro aparelho. Respondida a dúvida, o item some e as pistas com ele |
+| documento novo `of` | `ini` (data de início), `obs` (modo "só observar"), `car` (há cartão ligado), `bus` (hora da última busca), `cur` e `cont` (carimbo e continuação por conta), `topo` (maior carimbo visto durante uma leitura em partes), `fila`, `visto` (o que não é gasto: id, data, valor, tipo, e a anotação mascarada de até 80; limpo em 400 dias; na fixa reconhecida, também o dia e o valor com que o dono a tinha marcado como paga antes, `pa` e `pv0`, para o Desfazer devolver; tipo `ap` = lançamento do banco que o dono apagou à mão), `esp` (agendamentos à espera), `rend` (descrição de empresa → renda cadastrada), `nao` (descrição de empresa → "é fatura", "é transferência minha", "ignorar"), `plc` (placar do mês: quantos o Real resolveu sozinho, quantos perguntou e, dos resolvidos, quantos viraram lançamento) | a fila, o descarte e o que foi ensinado têm de valer nos dois aparelhos |
+| item da `fila` | `id`, `d`, `v`, `t`, `n` (descrição mascarada, até 200), `m` (motivo), `ref` e `tp` (conta e tipo), e, **só enquanto a dúvida existe**, as pistas `st`, `op`, `pn`/`pd` (parcela), `meu`, `fi` (a fixa de que a pergunta fala) e `rs` (a resposta que o dono deu em "só observar" e que espera a aprovação: só o tipo e os ids escolhidos) | sem as pistas, a pergunta não pode ser refeita no outro aparelho. Respondida a dúvida, o item some e as pistas com ele |
 | `cfg.rules`, `cfg.fixAlias` | os grupos e as fixas lembrados, **os mesmos do extrato** | o que o dono já ensinou importando arquivo vale para o banco no primeiro dia |
 
 Do banco ficam guardados **só data, valor, descrição e id da transação**. A descrição segue as regras do extrato:
@@ -360,12 +360,14 @@ Ordem de avaliação: de cima para baixo, a primeira linha que casar decide.
 | 16 | Qualquer outro gasto. Palpite por palavra ("SHOW DE BOLA PNEUS" → lazer) **não entra sozinho** | fila (`grupo`), com o palpite e o plano sugerido já preenchidos | pesa como gasto | o grupo escolhido vira regra; os iguais na fila se resolvem junto |
 
 **D6, quanto a fila pesa no Livre** (`filaNaSemana`): só o que é gasto na certa é descontado. Motivos que pesam como
-gasto: `grupo`, `pessoa`, `fixa_valor`, `fixa_qual`, `parcela`, `parcelar`, `plano_valor` (só o excedente),
-`desfeito`. Motivos mostrados à parte, sem descontar: `dup`, `meu`, `fatura`, `sinal`. O resto não pesa. Exemplo do
+gasto: `grupo`, `pessoa`, `fixa_valor` (só o que passa do valor da fixa, que já está em Fixas; ordem OF-C01),
+`parcela`, `parcelar`, `plano_valor` (só o excedente), `desfeito`. Motivos mostrados à parte, sem descontar: `dup`,
+`meu`, `fatura`, `sinal`. O resto não pesa (`fixa_qual` inclusive: a fixa já está na conta). Em "só observar" nada é
+descontado: o que o Real lançaria aparece como "esperando você aprovar, fora da conta" (ordem OF-C02; **decisão que
+era da Claudia, tomada pela recomendação do design, reversível**). Exemplo do
 plano, em teste: valor da semana R$ 700,00, gasto R$ 310,00, reservado R$ 120,00, na fila R$ 84,90 e R$ 30,00 sem
 grupo e uma possível transferência sua de R$ 500,00 → Livre **R$ 155,10**, com R$ 500,00 "a conferir". Sem descontar
-nada daria R$ 270,00 (otimista em R$ 114,90); descontando tudo, R$ 344,90 negativos (estouro falso). **A tela ainda
-não usa essa função.**
+nada daria R$ 270,00 (otimista em R$ 114,90); descontando tudo, R$ 344,90 negativos (estouro falso). A tela usa essa função no cartão do Livre.
 
 **Pendente, mudança e sumiço.** Pendente de hoje ou do passado é decidido como qualquer outro e, se entrar, leva a
 marca `ofp`. Quando confirma com o mesmo valor e a mesma data, perde a marca sem pergunta. Se o valor ou a data
@@ -373,9 +375,20 @@ mudam (gorjeta, ajuste), **nada muda sozinho**: fila (`mudou`), com "atualizar" 
 leitura completa, fila (`sumiu`): "apagar" ou "manter".
 
 **Desfazer e observar.** Tudo o que entra sozinho pode ser desfeito (`desfazer`): o lançamento sai (ou perde a
-ligação, se era do dono), a fixa volta a não paga, o plano reabre, a compra estornada volta; o item vai para a fila
-como `desfeito` e nunca mais entra sozinho. No modo "só observar" (`of.obs`), nada entra: o que entraria fica na
-fila como `auto`, e `aprovar` aplica o lote e liga a automação.
+ligação, se era do dono), a fixa volta ao que era antes do banco (não paga, ou paga no dia e com o valor que o dono
+tinha posto à mão; ordem OF-C09), o plano reabre, a compra estornada volta; o item vai para a fila como `desfeito` e
+nunca mais entra sozinho. No modo "só observar" (`of.obs`), nada entra: o que entraria fica na fila como `auto`, e
+`aprovar` aplica o lote e liga a automação. A resposta dada em "só observar" **ensina na hora e não lança**: fica
+guardada no item (`rs`), que passa a esperar a aprovação com os outros (ordem OF-C08; **decisão que era da Claudia,
+tomada pela recomendação do QA, reversível**).
+
+**Lançado à mão, apagado à mão, importado por arquivo (ordens OF-C03, OF-C04 e OF-C11).** O item que espera na fila
+e é o mesmo gasto que o dono lançou depois vira a pergunta "é o mesmo que você lançou?" e sai da conta do Livre
+(`casarFila`, depois de salvar, importar ou apagar). No arquivo de extrato, a linha que o banco já resolveu ou que
+está na fila vem desmarcada, com o motivo (`marcarDoBanco`). Editar um lançamento do banco mantém a ligação; trocar o
+grupo de um lançamento criado pelo banco ensina a descrição. Apagar à mão um lançamento do banco anota a transação
+(`ap`) e ela não volta na busca seguinte. Se a função de verdade reenvia um id já entregue, **não sabemos** (só uma
+conta real diz); o app está coberto nos dois casos.
 
 **Invariantes com teste:** cada transação termina em exatamente um destino; rodar duas vezes a mesma busca não muda
 nada; entrou + casou + fixas + renda + não-gasto + estornos + fila + ignorado + espera = recebido, no centavo;
@@ -532,7 +545,7 @@ issue ou arquivo do repositório.**
 - **Relido em 22/12/2026, na construção:** o OpenAPI público (`openapi/pluggy-api.json`). Dele saíram três correções
   ao contrato anterior: a consulta de lançamentos anda por cursor (não por página de 500); existe o erro
   `CLIENT_IP_NOT_ALLOWED`; `dateFrom` e `createdAtFrom` não podem ir juntos.
-- **Verificado por teste automático (`npm test`, 181 testes: 180 passam, 1 pendente de propósito):** a função inteira
+- **Verificado por teste automático (`npm test`, 222 testes em 22/12/2026, depois das correções da revisão: 221 passam, 1 pendente de propósito, a anomalia D4, que espera decisão):** a função inteira
   contra uma Pluggy e um Supabase **de mentira** (porta fechada sem sessão, outro usuário, falta de segredo, corpo
   hostil, resposta mínima, log sem dado, erros da Pluggy, cache da chave, cursor, conexão vencida, CORS, regra de
   data); o validador do navegador campo por campo; a tabela da seção 6 linha por linha; os invariantes de dinheiro; o
@@ -546,6 +559,15 @@ issue ou arquivo do repositório.**
   "Ensine o Real", desfazer), a busca ao abrir e ao voltar ao app, a simulação em `?demo&banco` e o uso de
   `filaNaSemana` no Livre. Roteiro: `node scripts/conferir-of.cjs <porta>`. Quem nunca ligou o banco só vê a seção
   "Bancos" em Mês e ajustes; o app não chama a função antes de a pessoa tocar em "Conferir a ligação".
+- **Correções da revisão (segurança, QA e design), ordens OF-C01 a OF-C18:** os casos estão em
+  `web/src/of-casos.test.js` e no fim de `supabase/functions/pluggy/pluggy.test.js`. Na tela, conferidas só na
+  demonstração: `node entregas/open-finance/qa/reproduzir.cjs <porta>` (os 8 casos do QA) e
+  `node scripts/conferir-of.cjs <porta>`. Registro em `entregas/open-finance/backend/correcoes/`. Medido antes e
+  depois (2.500 dúvidas iguais numa busca): de 8 a 17 s para menos de 50 ms, com o estado final idêntico byte a byte.
+  **Não medido:** o tamanho do documento `of` com milhares de itens na fila (cerca de 800 kB com 5.000) contra o
+  limite do armazenamento do aparelho; a tela de início avisa para começar pelo mês atual.
+- **Fica para decisão (não corrigido):** descrições que só diferem por um número viram uma pergunta só (é a regra de
+  lembrar grupos que já existia no arquivo de extrato; mudar muda também o arquivo).
 - **Não construído:** criar compra parcelada pela fila, apelido de conta.
 - **Medido:** ver "Medição em dois meses fictícios", na seção 6.
 
