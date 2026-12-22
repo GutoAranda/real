@@ -256,6 +256,25 @@ test('R5-03b: semana de 28/12 a 03/01 vista em 31/12 e em 01/01, para quem não 
   // Não guardou nada em C: janeiro passa a pedir 300,00 (900/3). 4 x 2.175/31 + 3 x 2.100/31 = 483,87 (cai 7,26).
   assert.equal(sem(C, '2026-12-31'), 491.13); assert.equal(sem(C, '2027-01-01'), 483.87);
 });
+// R5-03c (achado da Bia): reabrir, num mês, o fechamento feito em mês anterior tira dinheiro da meta e refaz a parcela
+// do mês atual. É a mesma regra da virada ("quando o mês vira, vale o guardado de verdade"); está escrita no README.
+test('R5-03c: reabrir em janeiro a semana de dezembro cuja sobra foi para a meta refaz a parcela de janeiro; dezembro não muda', () => {
+  const C = { cfg: { income: [{ v: 2400 }], ws: 1 }, fixed: [], goals: [{ id: 'm', target: 900, saved: 0, due: '2027-03-31' }], plan: [], entries: [{ d: '2026-12-15', v: 400, g: 'x' }] };
+  const f = closeWeek(C, '2026-12-14', { to: 'goal', goal: 'm', today: '2026-12-22' });
+  assert.equal(f.v, 91.13); // 491,13 da semana - 400,00 gastos
+  const fechado = { ...C, cfg: { ...C.cfg, closes: f.closes }, goals: f.goals };
+  // Janeiro com a semana fechada: faltam 808,87 em 3 meses = 269,63; livre 2.130,37.
+  assert.equal(monthPlan(fechado, '2027-01', '2027-01').free, 2130.37);
+  const r = reopenWeek(fechado, '2026-12-14');
+  const reaberto = { ...fechado, cfg: { ...fechado.cfg, closes: r.closes }, goals: r.goals };
+  // Reaberta em janeiro: a meta volta a 0,00, faltam 900,00 em 3 meses = 300,00; livre 2.100,00 (30,37 a menos).
+  assert.equal(reaberto.goals[0].saved, 0); assert.equal(monthPlan(reaberto, '2027-01', '2027-01').free, 2100);
+  // Dezembro, visto de janeiro, é o mesmo com a semana fechada ou reaberta: 225,00 de reserva, livre 2.175,00.
+  assert.equal(monthPlan(fechado, '2026-12', '2027-01').free, 2175); assert.equal(monthPlan(reaberto, '2026-12', '2027-01').free, 2175);
+  // Reaberta ainda em dezembro (mesmo mês do fechamento): nem dezembro nem a semana mudam (já tinha teste; aqui com estes números).
+  assert.equal(monthPlan(fechado, '2026-12', '2026-12').free, 2175); assert.equal(monthPlan(reaberto, '2026-12', '2026-12').free, 2175);
+});
+
 // R5-04: antes de sair pelo botão, a aba pergunta às outras e olha a cópia do aparelho. A tabela de casos está em
 // entregas/rodada-5/backend/R5-04-casos.md; o caso de ponta a ponta (duas abas de verdade) é o 18 do scripts/troca-de-conta.cjs.
 test('R5-04: pendência fora desta aba conta para o aviso de saída (respostas das abas e cópia do aparelho)', () => {
