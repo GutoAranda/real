@@ -1,0 +1,16 @@
+Sonda de desempenho da fila do banco (ordem OF-C06). Dados fictícios. Uso: node entregas/open-finance/backend/correcoes/desempenho.mjs
+
+ANTES (commit 659aa6e, antes da OF-C06), medido nesta máquina em 22/12/2026:
+  500 iguais obs=true: receber 362 ms, resposta 351 ms
+  2500 iguais obs=true: receber 8097 ms, resposta 8242 ms, fila 5000, of 813 kB
+  2500 iguais obs=false: receber 17226 ms, resposta 8392 ms, fila 5000, of 813 kB
+  No commit 595d2b9 (logo depois da OF-C06) o resumo SHA-256 do estado final foi idêntico ao de antes nos 5 cenários:
+  6895c4b1f95fa50a, b584990f3649f6eb, 61013187b6f53759, dc6944a3e1898500, c9e835c55b115f88.
+  Os resumos de hoje diferem em 3 cenários porque ordens posteriores mudaram o documento (o placar ganhou o terceiro número).
+
+DEPOIS (commit 85aa78f):
+  500 iguais obs=true: receber 9 ms, resposta 9 ms, fila 1000, visto 0, of 163 kB, hash 6895c4b1f95fa50a
+  500 pares obs=false: receber 5 ms, resposta 0 ms, fila 0, visto 1000, of 97 kB, hash becdb20186772256
+  2500 iguais obs=true: receber 30 ms, resposta 25 ms, fila 5000, visto 0, of 813 kB, hash 61013187b6f53759
+  2500 iguais obs=false: receber 44 ms, resposta 14 ms, fila 5000, visto 0, of 813 kB, hash 8f99c6a7f93b479b
+  2500 pares obs=false: receber 13 ms, resposta 0 ms, fila 0, visto 5000, of 489 kB, hash fcf1e18e424f971b

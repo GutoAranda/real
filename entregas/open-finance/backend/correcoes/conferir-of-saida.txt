@@ -1,0 +1,40 @@
+conferir-of: passou
+código conferido: 5e07ca6
+relógio fixo: 22/12/2026 10:00 (America/Sao_Paulo); banco fictício de web/src/of-tela.js; nenhuma rede além do próprio site
+capturas: 132 em shots/open-finance/ (3 tamanhos x 2 temas x 22 cenas); folhas de contato em entregas/open-finance/frontend/contato-{cel,tab,pc}.jpg
+em cada cena: console sem erro, nenhum pedido para fora, sem aviso sobre o conteúdo, nada fixo cobrindo valor ou botão (topo e fim da rolagem), contraste >= 4,5:1, alvo de toque, letra >= 12 px, descrição com HTML como texto
+menor contraste medido por cena:
+  01-bancos-desligado: 5.04:1
+  02-bancos-falta-configurar: 5.05:1
+  03-semana-observando: 5.04:1
+  04-ensine-datas: 5.04:1
+  05-ensine-dia-errado: 5.04:1
+  06-ensine-pergunta-junta: 5.05:1
+  07-ensine-descricao-com-html: 5.04:1
+  08-ensine-aprovar: 5.04:1
+  09-semana-aprovado: 5.04:1
+  10-semana-ligado: 5.04:1
+  11-semana-do-banco-aberto: 5.04:1
+  12-fila-pergunta: 5.04:1
+  13-fila-respondida-com-desfazer: 5.05:1
+  14-bancos-ligado: 5.04:1
+  15-o-que-o-real-sabe: 5.04:1
+  22-bancos-comecar: 5.04:1
+  16-fixas-acima-do-normal: 5.04:1
+  17-semana-consentimento-vencido: 5.04:1
+  18-bancos-consentimento-vencido: 5.04:1
+  19-bancos-erro: 5.04:1
+  20-bancos-chave-vencendo: 5.04:1
+  21-d6-livre-com-fila: 5.04:1
+Perguntas do primeiro uso (demonstração, mês fictício de 35 lançamentos):
+  Pergunta 1 de 9: Em que grupo entram os 4 lançamentos “APP TRANSPORTE EXEMPLO”? [Não é gasto]
+  Pergunta 2 de 9: 3 lançamentos “MERCADO EXEMPLO LTDA” são Mercado? [É Mercado | Não é gasto]
+  Pergunta 3 de 9: 2 lançamentos “RESTAURANTE EXEMPLO” são Comer fora? [É Comer fora | Não é gasto]
+  Pergunta 4 de 9: É Salário? [É Salário | Entrada extra: soma à semana | Não contar]
+  Pergunta 5 de 9: “SHOW DE BOLA PNEUS” é Lazer? [É Lazer | Não é gasto]
+  Pergunta 6 de 9: Em que grupo entra? [Não é gasto]
+  Pergunta 7 de 9: “<b>BAR</b> <img src=x onerror=alert(1)> EXEMPLO” é Comer fora? [É Comer fora | Não é gasto]
+  Pergunta 8 de 9: Transferência entre contas suas? [É, não é gasto]
+  Pergunta 9 de 9: É o mesmo que você lançou em 19 dez? [É o mesmo | Não, é outro gasto]
+Cartão principal no exemplo D6: Livre nesta semana R$155,10 R$ 25,85 por dia até domingo. Valor da semana R$ 700 Gasto R$ 310 Reservado R$ 120 A conferir R$ 114,90: gasto que veio do banco e espera a sua resposta. Já saiu do livre. R$ 500,00 esperando sua resposta, fora da conta.
+não conferido por este roteiro: Pluggy, Supabase e sessão de verdade; celular de verdade; leitor de tela.

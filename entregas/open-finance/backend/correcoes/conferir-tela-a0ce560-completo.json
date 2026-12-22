@@ -1,0 +1,214 @@
+{
+ "roteiro": "scripts/conferir-tela.cjs",
+ "commit": "a0ce560",
+ "alteracoes_fora_de_commit": false,
+ "modo": "completo",
+ "porta": 4981,
+ "relogio_do_navegador": "2026-12-21T12:00:00.000Z",
+ "inicio": "2026-12-22T08:27:17.747Z",
+ "segundos": 125.32,
+ "passos": 22,
+ "passaram": 22,
+ "falharam": 0,
+ "conferencias": 69,
+ "resultado": [
+  {
+   "n": 1,
+   "nome": "texto mínimo de 12 px e alvo de 44 x 44 (5 telas, 9 folhas, 3 tamanhos)",
+   "ok": true,
+   "conferencias": 3,
+   "s": 31.22,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 2,
+   "nome": "Feito e Não gastei concluem a tarefa do Aranda",
+   "ok": true,
+   "conferencias": 2,
+   "s": 2.48,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 3,
+   "nome": "desfazer nas quatro exclusões",
+   "ok": true,
+   "conferencias": 1,
+   "s": 28.86,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 4,
+   "nome": "foco nas folhas",
+   "ok": true,
+   "conferencias": 2,
+   "s": 2.17,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 5,
+   "nome": "extrato x fixa, vence nesta semana, parcelar, exportar e restaurar",
+   "ok": true,
+   "conferencias": 9,
+   "s": 15.58,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 6,
+   "nome": "estados difíceis: estouro, primeiro uso, seis dígitos",
+   "ok": true,
+   "conferencias": 2,
+   "s": 13.34,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 7,
+   "nome": "microtextos das telas",
+   "ok": true,
+   "conferencias": 1,
+   "s": 7.56,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 8,
+   "nome": "cópia maliciosa e política de conteúdo",
+   "ok": true,
+   "conferencias": 2,
+   "s": 3.2,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 9,
+   "nome": "respiro do Lançar, símbolo no escuro, sinal no prefixo",
+   "ok": true,
+   "conferencias": 3,
+   "s": 13.88,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 10,
+   "nome": "acabamento das telas",
+   "ok": true,
+   "conferencias": 1,
+   "s": 7.37,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 11,
+   "nome": "defeitos do QA: validação, travas, retirar, compra parcelada, extrato com data inválida",
+   "ok": true,
+   "conferencias": 8,
+   "s": 19.74,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 12,
+   "nome": "fechamento da semana e grupos lembrados",
+   "ok": true,
+   "conferencias": 3,
+   "s": 5.57,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 13,
+   "nome": "cosméticos: toque duplo, grupo repetido, datas, sinal, contraste",
+   "ok": true,
+   "conferencias": 3,
+   "s": 10.26,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 14,
+   "nome": "sem rede depois de uma visita",
+   "ok": true,
+   "conferencias": 1,
+   "s": 0.5,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 15,
+   "nome": "segunda linha em trechos, Mês e ajustes, cabeçalho de Fixas",
+   "ok": true,
+   "conferencias": 6,
+   "s": 35.71,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 16,
+   "nome": "valor típico da ida ao mercado",
+   "ok": true,
+   "conferencias": 1,
+   "s": 1.4,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 17,
+   "nome": "a tela segue o endereço",
+   "ok": true,
+   "conferencias": 1,
+   "s": 6.16,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 18,
+   "nome": "atalhos para o Aranda e o Manga",
+   "ok": true,
+   "conferencias": 1,
+   "s": 7.38,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 19,
+   "nome": "textos e casos de borda (parcelas, metas, cópias, extrato, oito dígitos)",
+   "ok": true,
+   "conferencias": 4,
+   "s": 16.38,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 20,
+   "nome": "endereço com nome interno do JavaScript",
+   "ok": true,
+   "conferencias": 1,
+   "s": 5.88,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 21,
+   "nome": "separador por CSS, parcela em 2 linhas, origem do valor típico, nome sem espaço, folha x endereço",
+   "ok": true,
+   "conferencias": 4,
+   "s": 46.12,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 22,
+   "nome": "miudezas: sucesso some no erro seguinte, aviso da entrada fala da outra conta, barra de baixo em 360 px",
+   "ok": true,
+   "conferencias": 10,
+   "s": 43.34,
+   "erro": "",
+   "onde": ""
+  }
+ ]
+}

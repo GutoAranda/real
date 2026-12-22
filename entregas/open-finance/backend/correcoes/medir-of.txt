@@ -1,0 +1,14 @@
+Medição do Open Finance em dois meses fictícios (commit 5e07ca6; 103 transações)
+
+2027-01: recebidos 50 | entraram sozinhos 31 (62%) | foram para a fila 19 (38%) | respostas que o dono deu 21 | resolvidos pela resposta de outro 0
+  sozinhos, por destino: entrou 20, fixa 5, nao 4, casou 1, estorno 1
+  fila, por motivo: grupo 11, entrada 2, pessoa 2, fatura 1, dup 1, meu 1, parcelar 1
+  em reais: recebido 16127.25 = sozinho 6801.90 + fila 9325.35
+2027-02: recebidos 53 | entraram sozinhos 43 (81%) | foram para a fila 10 (19%) | respostas que o dono deu 10 | resolvidos pela resposta de outro 0
+  sozinhos, por destino: entrou 29, nao 6, fixa 5, casou 1, renda 1, plano 1
+  fila, por motivo: pessoa 3, grupo 3, entrada 2, fechada 1, fixa_valor 1
+  em reais: recebido 22086.70 = sozinho 15524.60 + fila 6562.10
+
+No fim: fila 0, regras de grupo ensinadas 15, apelidos de fixa 1, recusados pelo validador 0
+Legenda: entrou = gasto com grupo ensinado; plano = fechou um planejado; casou = era o lançamento feito à mão; fixa = marcou fixa ou parcela como paga;
+  renda = salário que confirma a renda; nao = não é gasto (transferência sua, fatura, rendimento); estorno = desfez a compra.

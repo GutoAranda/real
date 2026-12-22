@@ -1,5 +1,5 @@
 conferir-of: passou
-código conferido: f54851d
+código conferido: 5e07ca6
 relógio fixo: 22/12/2026 10:00 (America/Sao_Paulo); banco fictício de web/src/of-tela.js; nenhuma rede além do próprio site
 capturas: 132 em shots/open-finance/ (3 tamanhos x 2 temas x 22 cenas); folhas de contato em entregas/open-finance/frontend/contato-{cel,tab,pc}.jpg
 em cada cena: console sem erro, nenhum pedido para fora, sem aviso sobre o conteúdo, nada fixo cobrindo valor ou botão (topo e fim da rolagem), contraste >= 4,5:1, alvo de toque, letra >= 12 px, descrição com HTML como texto
@@ -36,5 +36,5 @@ Perguntas do primeiro uso (demonstração, mês fictício de 35 lançamentos):
   Pergunta 7 de 9: “<b>BAR</b> <img src=x onerror=alert(1)> EXEMPLO” é Comer fora? [É Comer fora | Não é gasto]
   Pergunta 8 de 9: Transferência entre contas suas? [É, não é gasto]
   Pergunta 9 de 9: É o mesmo que você lançou em 19 dez? [É o mesmo | Não, é outro gasto]
-Cartão principal no exemplo D6: Livre nesta semana R$155,10 R$ 25,85 por dia até domingo. Valor da semana R$ 700 Gasto R$ 310 Reservado R$ 120 A conferir R$ 114,90: veio do banco e espera o grupo. Já saiu do livre. R$ 500,00 esperando sua resposta, fora da conta.
+Cartão principal no exemplo D6: Livre nesta semana R$155,10 R$ 25,85 por dia até domingo. Valor da semana R$ 700 Gasto R$ 310 Reservado R$ 120 A conferir R$ 114,90: gasto que veio do banco e espera a sua resposta. Já saiu do livre. R$ 500,00 esperando sua resposta, fora da conta.
 não conferido por este roteiro: Pluggy, Supabase e sessão de verdade; celular de verdade; leitor de tela.

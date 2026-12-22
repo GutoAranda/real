@@ -1,0 +1,16 @@
+node scripts/troca-de-conta.cjs 4981, build do commit 85aa78f, 22/12/2026. 10 execuções: 9 passaram, 1 falhou (a primeira logo depois do build e do conferir-of).
+
+A que falhou (o roteiro ainda não dizia qual pedido; agora diz):
+FALHOU AssertionError [ERR_ASSERTION]: nenhum pedido de dados saiu sem sessão
+    at /home/user/real-of/scripts/troca-de-conta.cjs:359:10 {
+  generatedMessage: false,
+
+As 6 seguidas depois dela (mais 3 avulsas, que também passaram):
+ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg
+ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg
+ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg
+ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg
+ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg
+ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg
+
+Não descobri qual pedido saiu sem sessão naquela execução, nem se a falha já acontecia antes das correções (não rodei o roteiro repetidas vezes no commit 1f64ce8).
