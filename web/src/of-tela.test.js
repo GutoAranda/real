@@ -133,7 +133,8 @@ test('situação dos bancos: em dia até a mais antiga; aviso da chave 30 dias a
   const c = (banco, situacao, motivo, em) => ({ con: 'cccccccccccc', banco, situacao, motivo, bancoAtualizouEm: em, consentimentoVence: null, contas: [] });
   assert.equal(emDiaAte([c('A', 'ok', '', '2026-12-21T21:00:00.000Z'), c('B', 'ok', '', '2026-12-20T09:00:00.000Z'), c('C', 'reconectar', 'venceu', '2026-12-01T09:00:00.000Z')]), '2026-12-20T09:00:00.000Z');
   assert.deepEqual(problemas([c('A', 'ok', 'parcial', null), c('B', 'reconectar', 'revogado', null), c('C', 'sumiu', '', null), c('D', 'reconectar', '', null)]).map((p) => p.tipo), ['revogado', 'sumiu', 'reconectar']);
-  assert.deepEqual(chaveVence('2026-07-01', HOJE), { em: '2026-12-28', dias: 6, avisar: true });
+  // Chave gerada depois de 24/11/2026 (a regra dos 180 dias; a das chaves mais antigas tem teste próprio, OF-C07).
+  const cv = chaveVence('2026-11-25', '2027-05-18'); assert.deepEqual([cv.em, cv.dias, cv.avisar], ['2027-05-24', 6, true]);
   assert.equal(chaveVence('2026-12-01', HOJE).avisar, false);
   assert.equal(chaveVence(null, HOJE), null);
 });
