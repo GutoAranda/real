@@ -163,8 +163,12 @@ Conferência da interface (com o site gerado e servido em outra aba do terminal)
 
 ```bash
 npm run build && npx vite preview web --port 4517
-node scripts/conferir-tela.cjs 4517   # texto mínimo, área de toque, foco, desfazer, extrato, parcelas, cópia
-                                      # o relógio do navegador fica fixo em 21/12/2026 (os valores conferidos dependem do dia); não aceita outro dia
+node scripts/conferir-tela.cjs 4517 --fumaca   # conferência rápida (uns 15 s): rode a cada mudança
+node scripts/conferir-tela.cjs 4517            # os 21 passos, 3 ao mesmo tempo (uns 2 min); não para na primeira falha: lista todas no fim
+node scripts/conferir-tela.cjs 4517 --passo 5  # só um passo (ou vários: --passo 5,9); --lista mostra o que cada um confere
+                                               # o resultado fica em entregas/rodada-5/conferir-tela-<commit>-<modo>.json
+                                               # o relógio do navegador fica fixo em 21/12/2026 (textos conferidos dependem do dia e do mês)
+                                               # as regras de conta são provadas no `npm test` (web/src/conta-da-tela.test.js), não aqui
 node scripts/gerar-icones.cjs         # refaz os PNG do ícone a partir de scripts/icone-app.svg
 node scripts/sync-dois-aparelhos.cjs 4517      # dois aparelhos contra um servidor de mentira
 node scripts/troca-de-conta.cjs 4517           # duas contas no mesmo navegador: nada de uma vai para a outra
