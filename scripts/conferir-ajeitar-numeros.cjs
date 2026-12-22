@@ -20,7 +20,7 @@ const confere = (nome, prometido, mostrado) => { const ok = prometido === mostra
   { // 2. semana passada: 700 - 600 = 100; 80 do banco sem resposta: 20. O cartão de cima e o pedido de fechar, na mesma tela.
     const p = await abre(docs([E(15, 600)], { of: of(16, 80) })); await semana(p, -1); confere('2. semana passada com gasto do banco sem resposta', vale(await p.locator('#wk-close .t').innerText()), await grande(p)); }
   { // 3. passada passou 50; nesta já saíram 500: sobram 200, e tirando os 50 sobram 150.
-    const p = await abre(docs([E(15, 750), E(21, 500)])); await p.click('.pede [data-a="ajeita"]'); const diz = vale(await p.locator('.o[data-t="next"] .d').innerText());
+    const p = await abre(docs([E(15, 750), E(21, 500)], { of: { ...of(21, 1), fila: [] } })); await p.click('.pede [data-a="ajeita"]'); const diz = vale(await p.locator('.o[data-t="next"] .d').innerText());
     await p.click('[data-a="ajok"]'); await p.waitForSelector('#resposta'); confere('3. "Esta semana fica com", aberta pela semana passada', diz, await grande(p)); }
   await b.close(); process.exit(res.every(Boolean) ? 0 : 1);
 })().catch((e) => { console.error(e.message); process.exit(1); });
