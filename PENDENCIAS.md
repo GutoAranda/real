@@ -1,5 +1,37 @@
 # Pendências do Real
 
+## Fecho da rodada 4 (Claudia, 22/12/2026)
+
+Decisão: **Real não aprovado; teste do dono com a conta real liberado com dois cuidados; bloqueio de publicar os três
+apps no mesmo endereço mantido.** O motivo e o que foi e não foi verificado estão no RELATORIO-CEO.md. As ordens P1 a
+P8 e D1 a D8 foram entregues e conferidas por mim (`npm test` 82 de 82, build, `conferir-tela.cjs` com 60 conferências,
+`troca-de-conta`, `abre-sem-rede` na raiz e em `/real/`, `sync-dois-aparelhos`, `conferir-compra-parcelada`, `csp-hash`).
+
+Ordens abertas para a próxima rodada (só correção):
+
+| # | Onde | Ordem | Dono | Pronto quando |
+|---|---|---|---|---|
+| 1 | Real | Guardar numa meta não pode aumentar o livre do mês nem o valor da semana (`goalMonthly`, `monthPlan`). Renda 3.000, meta 1.000 até fev/27: livre 2.666,66 vira 2.777,78 depois de guardar 333,34 e 3.000,00 depois de guardar tudo | back-end | teste: guardar a parcela não muda o livre; a folha Guardar não sugere segunda parcela no mês |
+| 2 | Real | Duas abas: a aba do botão Sair pergunta às outras se há alteração por enviar antes de sair sem aviso | back-end | caso novo no `troca-de-conta.cjs` |
+| 3 | Real | Contorno no cartão da semana estourada (`.card.hero.neg`), A2 do Theus | front-end | capturas em 390, 820 e 1280, claro e escuro |
+| 4 | Real | "Lançar" na barra de baixo até 899 px, sem botão flutuante (B1 do Theus) | front-end, Theus confere | nenhum valor nem "Feito" coberto; capturas antes e depois |
+| 5 | Real | Mensagem de sucesso some quando a validação seguinte falha; aviso da entrada diz que outra conta descarta o que espera | front-end | passo no `conferir-tela.cjs` |
+| 6 | Real | Extrato: CPF com espaço ou barra, CNPJ com letras, e-mail e telefone depois de PIX saem mascarados; README diz o que a máscara cobre | back-end | testes com exemplos fictícios |
+| 7 | Manga | `Object.hasOwn` em `VIEWS` e `ACT` (`web/src/app.js` 333, 469, 489, 519) | vizinhos | roteiro abre `#constructor`, `#__proto__`, `#valueOf`, `#toString` e cai em Hoje |
+| 8 | Manga, Aranda | Cópia à espera enxuta: só o que falta enviar, com dono, data e prazo, e aviso na entrada | vizinhos | caso no `troca-de-conta.cjs` de cada um |
+| 9 | Manga, Aranda | Guardião só guarda `text/html` como página (`web/public/sw.js`) | vizinhos | `abre-sem-rede.cjs` de cada um navega ao manifesto |
+| 10 | Real | Roteiro versionado que serve os três apps juntos, a partir do rascunho do Léo | back-end | passa antes de qualquer publicação conjunta |
+| 11 | Real | INTEGRACAO.md: tabela do aparelho com o Manga e o Aranda como estão hoje; A1 e A2 como feitos nos branches; condição "nenhum outro site no mesmo endereço e nenhum código de terceiros"; leitura de `todos` pelo Aranda sem `user_id` como diferença conhecida | back-end | no mesmo commit das ordens 8 e 9 |
+
+O bloqueio cai com 2, 7, 8, 9 e 10 fechados e revisão do Léo.
+
+Anotado, sem ordem: opção do `.seg` com 36 px num trilho de 44; texto repetido no cartão do estouro; capturas
+`final-manga-*` com a mensagem "Valor guardado" por cima do conteúdo e `r4-d6-*` com "Gasto registrado." (refazer na
+próxima captura); design não conferiu o separador por CSS depois de pronto; campo de data não visto em aparelho.
+
+Depende do dono: aprovação visual; tema escuro (B2 do Theus); teste com a conta real; regras de acesso das três
+tabelas; se há outro site no mesmo endereço; prazo do dado de saúde não enviado; publicação; agente de integração.
+
 ## Rodada 4, relato do back-end (Rafa, 22/12/2026)
 
 Ordens P1 a P8 do arquivo de ordens da CEO. Conferido com `npm test` (81 de 81), no modo demonstração (`?demo`, dados

@@ -1,109 +1,191 @@
-# Relatório final da Claudia (CEO) sobre o Real
+# Relatório da CEO: fecho da rodada 4 (Claudia, 22/12/2026)
 
-Data: 22/12/2026. Tudo abaixo foi feito com dados fictícios e sem publicar nada.
+Substitui o relatório anterior. Tudo aqui foi conferido só com dados fictícios, no modo demonstração (`?demo`) e com
+servidor de mentira. Ninguém da equipe tem acesso à sua conta nem ao banco de verdade.
 
-## 1. Em três linhas
+## Conclusão
 
-- O Real saiu de protótipo e virou um app com marca própria, visual no nível do Aranda, layout para celular, tablet e PC, e as contas da semana testadas (64 testes passando, build ok).
-- **Não está pronto para publicar.** Fechei a última rodada como "não aprovado": sobraram 16 ordens pequenas no Real (2 mostram informação errada, 1 é de segurança) e nada foi testado com a sua conta de verdade.
-- O Aranda e o Manga ganharam as mudanças de integração em branch local, prontas para você olhar. Publicar os três juntos depende de você aprovar essas mudanças.
+- **O Real ainda não está aprovado.** Sobraram dois defeitos que eu não aceito num app de dinheiro: uma conta errada
+  em Metas e uma perda de lançamento com duas abas abertas. Os dois são pequenos de consertar e estão descritos abaixo.
+- **Você já pode testar o Real com a sua conta**, se quiser começar a usar antes da correção. O defeito de Metas erra
+  um número na tela, não estraga o que fica guardado; quando for corrigido, o número se acerta sozinho. Dois cuidados
+  até lá: use uma aba só, e desconfie do "Livre" logo depois de guardar dinheiro numa meta com prazo.
+- **O bloqueio de publicar os três apps no mesmo endereço fica.** A base está boa (o Léo e a Bia serviram os três
+  juntos e a navegação, a sessão e os caches funcionaram), mas o Manga e o Aranda ficaram sem três correções que o
+  Real recebeu nesta rodada. Uma delas deixa dado de saúde parado no aparelho sem prazo.
+- **Falta uma rodada curta**, com 9 ordens fechadas (lista em "O que ainda falta"). Nenhuma abre frente nova.
+- Das 16 ordens que eu tinha deixado para o Real (P1 a P8 e D1 a D8), as 16 foram entregues e eu conferi com os
+  roteiros. O que reprova a rodada não é ordem descumprida: é o que a Bia e o Léo acharam depois, testando além do
+  roteiro. É exatamente para isso que eles servem.
 
-## 2. Decisões e por quê
+## O que mudou nesta rodada
 
-**Ordem de prioridade que usei:** seu pedido primeiro (marca e design), depois o que quebra confiança (conta errada, perda de dado, privacidade), depois clareza, e novidade por último.
+No Real:
 
-**O que veio da pesquisa de mercado e entrou:**
-- Extrato que reconhece as contas fixas, para o aluguel não contar duas vezes.
-- "Vence nesta semana" na tela Semana, com botão para criar a tarefa de pagar no Aranda. É o nosso lembrete, sem precisar de servidor.
-- Compra parcelada direto no Lançar.
-- Exportar e restaurar os dados (cópia de segurança).
-- Fechamento da semana, mostrando a sobra ou o estouro da semana passada.
-- "Grupos lembrados": dá para ver e apagar o que o app aprendeu ao importar extrato.
+- Endereço estranho (um link ou favorito malformado) não derruba mais a tela: cai na Semana.
+- Meta com prazo: a parcela é arredondada para cima no centavo e a previsão nunca passa do prazo que você informou.
+- Valor típico do mercado: a tela diz de onde vem o valor ("é o valor que você definiu" ou "pelo seu histórico"), o
+  valor que você digita vale até você apagar, e existe o link "Apagar o valor".
+- Saída por outro app com lançamento ainda não enviado: o aparelho guarda só o que falta enviar, por até 30 dias, e a
+  tela de entrada avisa e oferece "Descartar" (com confirmação).
+- Extrato: CPF e CNPJ saem mascarados da anotação, e Pix ou transferência para pessoa não vira regra lembrada.
+- O "·" não começa mais linha nenhuma, o item Notebook cabe em 2 linhas de apoio, e nome longo sem espaço não empurra
+  a tela para o lado.
+- Seletor "Gasto / Entrada extra" e "Guardar / Retirar": a opção escolhida agora aparece de verdade nos dois temas
+  (o contraste foi de 1,20 para 6,29 no escuro e 13,85 no claro). Era a correção A1 do Theus.
+- Atalhos para o Aranda e o Manga ligados com as pastas que você definiu (`/treinos/` e `/manga/`).
 
-**O que avaliei e recusei, com o motivo:**
-- Orçamento por categoria com limite em cada uma: troca o seu número semanal por uma dúzia de números mensais.
-- Patrimônio e investimentos: o Real organiza gasto e não dá conselho de investimento.
-- Cartão completo com fatura, limite e bandeira: muito cadastro para pouco ganho; a compra parcelada cobre o que importa.
-- Desafios, calculadoras e ofertas de crédito: ruído, e abrem porta para padrão enganoso.
-- Compartilhamento em família e notificações próprias: o app é individual e não tem servidor.
-- Busca, histórico de semanas e conta anual (IPVA, IPTU): fazem sentido, mas ficaram no backlog para a rodada não inchar.
-- Dívida com juros e fatura de cartão: ficaram esperando sua resposta.
+No Aranda e no Manga (branch `integracao-real` de cada um):
 
-**Open Finance:** na pesquisa eu recomendei não copiar a sincronização bancária automática, porque pede servidor e guarda de credenciais. Não entrou nesta rodada. Existe no repositório um roteiro separado para a etapa de Open Finance (`.claude/workflows/open-finance.js`), para rodar depois desta. Essa decisão é sua e vale sobre a minha recomendação; esta rodada não implementou nada disso.
+- Atalhos ligados com as pastas `/real/`, `/treinos/` e `/manga/`.
+- No Aranda, no celular e no tablet, os atalhos saíram da barra de baixo (que voltou a ter só as quatro abas) e foram
+  para uma linha "Outros apps" no fim da Rotina e dos Ajustes. No PC continuam na barra lateral.
 
-**Outras decisões:**
-- Onde a auditoria e o DESIGN.md discordaram (letra mínima de 12 ou 13 px, o "R$" mais leve), valeu o DESIGN.md.
-- Saída entre apps: cada app limpa só a própria cópia no aparelho. Recusei o Real apagar o que é do Aranda ou do Manga, porque poderia perder alteração ainda não enviada. A Duda recusou a ordem contrária nos vizinhos pelo mesmo motivo, e concordo.
-- Publicar os três no mesmo endereço ficou bloqueado até os vizinhos pararem de apagar os arquivos uns dos outros. Isso já está corrigido nos branches (seção 5), mas não publicado.
-- Recusei também: barrar depósito acima do alvo da meta, recusar nomes repetidos, e reverter o rótulo "20 mi" do gráfico (o valor exato aparece no cartão).
-- Agente novo: continuo recomendando um só, "integração e dados", para cuidar do combinado entre os três apps. Criar é decisão sua; não criei.
+Decisões da equipe que eu aceito: o link "Apagar o valor", a confirmação no "Descartar", as pastas já preenchidas
+no arquivo de configuração e o novo lugar dos atalhos no Aranda (falta só o seu olho, ver a lista do dono).
 
-## 3. O que cada especialista fez
+## O que foi verificado, e por quem
 
-- **Theus (marca e design):** nome Real, símbolo (hexágono verde com anel e um gomo amarelo), ícones do app, paleta, fontes Jost e Figtree, o DESIGN.md inteiro e a revisão das telas a cada rodada. Aprovou o design na rodada 3 com 2 ajustes pequenos ainda abertos.
-- **Duda (front-end):** todas as telas no novo visual, navegação de celular, tablet e PC, as folhas (Lançar, extrato, fechamento, grupos lembrados) e as mudanças no Aranda e no Manga.
-- **Rafa (back-end):** as contas da semana com teste, extrato que não duplica fixa nem aceita data impossível, parcelas ligadas ao lançamento, cópia de segurança que confere tudo que entra, cópia do aparelho ligada à conta, e o contrato entre os apps por escrito (INTEGRACAO.md).
-- **Bia (qualidade):** usou o app como usuária tentando quebrar. Achou, entre outros, o extrato com ano absurdo, o endereço que não trocava a tela e os dois defeitos que ainda estão abertos (seção 6).
-- **Léo (segurança e privacidade):** achou o arquivo de cópia adulterado que executava código (corrigido), os apps apagando arquivos uns dos outros e a cópia do Manga sem dono (corrigidos nos branches dos vizinhos).
-- **Kaká (projetos):** backlog, critérios de pronto e auditoria de cada rodada. As 15 ordens da rodada 3 passaram, uma delas pela metade.
-- **Eu (Claudia):** pesquisa de mercado, prioridades, ordens e as três decisões de "não aprovado".
+**Por mim, nesta rodada:**
 
-## 4. O que foi verificado, e o que não foi
+- `npm test` nos três: Real 82 de 82, Aranda 125 de 125, Manga 25 de 25.
+- `npm run build` nos três: os três fecham sem erro.
+- No Real, sobre o build que eu mesma fiz: `conferir-tela.cjs` (60 conferências, nenhum erro no console),
+  `troca-de-conta.cjs`, `abre-sem-rede.cjs` na raiz e em `/real/`, `sync-dois-aparelhos.cjs`,
+  `conferir-compra-parcelada.cjs` e `csp-hash.cjs`. Todos passam.
+- Refiz a conta do defeito de Metas direto na lógica e ele se confirma (números em "O que ainda falta", item 1).
+- Li no código do Manga e do Aranda os pontos dos achados 1 e 4 do Léo: estão lá como ele descreveu.
+- Abri 12 capturas `final-*` e 4 comparações da proposta de design:
+  - Real: `final-real-cel-dark-semana`, `final-real-cel-light-planos`, `final-real-cel-dark-folha-guardar`,
+    `final-real-cel-dark-folha-lancar`, `final-real-tab-dark-fixas`, `final-real-tab-light-entrada`,
+    `final-real-pc-light-metas`, `final-real-pc-dark-mes`.
+  - Aranda: `final-aranda-cel-dark-atalhos`, `final-aranda-tab-dark-tarefas`.
+  - Manga: `final-manga-cel-light-compras-com-valor`, `final-manga-pc-dark-voce-fim`.
+  - Proposta: `comparacao-1`, `comparacao-3`, `comparacao-4` e `comparacao-6`.
+- O que eu vi nelas:
+  - O seletor novo está legível no escuro; nenhum "·" começando linha; Notebook em 2 linhas no tablet.
+  - Em `final-real-cel-light-planos`, o botão "+ Lançar" cobre o "Feito" de uma ida ao mercado. É o problema que o
+    Theus apontou, e ele continua no app.
+  - Nas duas capturas do Manga, a mensagem "Valor guardado" ficou por cima do conteúdo (numa delas, em cima do botão
+    de apagar dados). É descuido de captura, não defeito do app, mas é captura para você aprovar e saiu suja.
+  - O campo de data aparece como 12/22/2026. A equipe diz que é o navegador de teste; ninguém conferiu num aparelho.
+  - Nas capturas de página inteira do celular, a barra de baixo aparece no meio da imagem. É do modo de captura.
+- Encerrei pelo id os dois servidores que abri. Continuam no ar dois que não são meus (ids 794 e 9209, portas 4741 e
+  4742); não toquei.
+- `origin/inicio` continua em `31e80a8`. Nenhum push da equipe nesta rodada, nada em `main`.
 
-**Conferi eu mesma hoje:**
-- `npm test` no Real: 64 de 64 passam.
-- `npm run build` no Real: passa.
-- Testes do Aranda no branch novo: 125 de 125. Testes do Manga no branch novo: 25 de 25.
-- Abri 6 capturas: Semana no celular claro e no PC escuro, a Semana com valor vindo do Manga no tablet, Tarefas do Aranda com custo, Compras do Manga com valor pago e o ícone. Texto legível, nada estourando. Nas capturas de página inteira a barra de baixo aparece no meio da tela; é efeito da captura, não do app.
-- No código: o guardião de arquivos do Aranda e do Manga, nos branches novos, só apaga o que é do próprio app.
-- No código: o ponto de segurança do endereço (`VIEWS[h]`) **continua aberto** no Real, nas linhas 476, 491, 494 e 1078 de `web/src/app.js`.
+**Pela Bia (testes de uso, sem alterar código):** os três apps servidos juntos em `/real/`, `/treinos/` e `/manga/`;
+ida e volta pelos atalhos nos 3 tamanhos e 2 temas sem perder a sessão; contas refeitas à mão em dois cenários, tudo
+batendo fora do defeito de Metas; metas com prazo, valor típico, endereços estranhos, cópia à espera e extrato.
+Resultado dela: nada que impeça o uso, um defeito de conta e três miudezas.
 
-**Verificado pela equipe, que eu não refiz:** os roteiros de tela nos 3 tamanhos e 2 temas, troca de conta, dois aparelhos, abrir sem rede, e as demais capturas (são 994 arquivos em `shots/`; olhei 6).
+**Pelo Léo (segurança, sem alterar código):** os três juntos num endereço só, com projeto de banco fictício; os quatro
+caches convivem; nenhuma violação da política de conteúdo; texto vindo de fora não executa em nenhum dos três; toda
+leitura do Real e do Manga leva o id da conta. Resultado dele: não aprova a queda do bloqueio.
 
-**Não verificado por ninguém:**
-- Nada com a sua conta: entrada, Supabase de verdade, regras de acesso, criar e concluir tarefa no Aranda real.
-- Os três apps publicados juntos no mesmo endereço.
-- Celular físico, instalação como app e leitor de tela.
-- Um extrato do seu banco (só arquivos fictícios).
-- Câmera e código de barras do Manga com a nova política de segurança.
-- As fontes da pesquisa de mercado são páginas de divulgação; ninguém testou os apps concorrentes.
+**Pelo Rafa e pelo front-end:** os roteiros de cada ordem, descritos no PENDENCIAS.md.
 
-## 5. Mudanças nos apps vizinhos
+**Pelo Theus:** a avaliação de design, sobre o build anterior a esta rodada (`31e80a8`).
 
-Foram feitas depois da minha decisão final, em branch local `integracao-real` em cada um, sem publicar e sem SQL novo. Os originais (`main` do Aranda e `claude/manga-inicial` do Manga) estão intactos. Os patches estão em `/home/user/real/patches/`.
+## O que NÃO foi verificado
 
-**Aranda (2 commits):**
-- A Rotina mostra o custo planejado no Real ao lado da tarefa, na folha da tarefa e na Agenda. Só lê; não muda a tabela de tarefas.
-- Atalhos para o Real e o Manga na navegação, desligados até você dizer a pasta de cada app.
-- Para de apagar os arquivos guardados pelos outros dois apps.
-- Mesma proteção de conteúdo do Real, e um conserto num link de nota de exercício que aceitava qualquer endereço.
-- Atenção: com os atalhos ligados, a barra de baixo passa de 4 para 6 itens. É mudança visual na tela de referência e precisa da sua aprovação.
+- **Conta e banco de verdade.** Entrada com senha, regras de acesso do Supabase (inclusive nas tabelas do Aranda e do
+  Manga), criar e concluir tarefa do Aranda pelo Real, ler a lista do Manga. O SQL você já rodou; se as regras estão
+  ativas, ninguém da equipe viu.
+- **Endereço publicado.** Os atalhos só funcionam se cada app for publicado exatamente na pasta combinada.
+- **Celular de verdade, app instalado, leitor de tela.**
+- **Outro navegador além do Chromium.** O aviso entre abas e o funcionamento sem rede só rodaram nele.
+- **O design depois das correções.** O Theus avaliou o build anterior. O separador "·" foi feito pelo front-end com
+  CSS próprio (o "CSS que o Theus testou", citado na minha ordem, não existia em arquivo nenhum; erro meu na ordem).
+  Eu vi as capturas e está bom, mas o design não conferiu.
+- **A maior parte das capturas.** São 186 `final-*`; o front-end abriu 14 e eu abri 12. As outras foram conferidas só
+  por medição automática.
+- **A perda com duas abas (achado do Léo).** Ele reproduziu; eu não refiz.
+- **Os oito exemplos de extrato "do Léo".** O Rafa não achou a lista original e montou a dele. O Léo testou outros
+  casos por conta própria e achou brechas (item 8 abaixo).
+- **A proposta de tema escuro (B2)** só foi desenhada em 5 telas. Metas, Mês e ajustes, extrato, fechamento, entrada e
+  avisos não foram vistos com as cores novas.
+- Nenhum dado financeiro ou de saúde real foi usado ou procurado.
 
-**Manga (1 commit):**
-- Cada ida ao mercado mostra "Reservado para esta ida", lido do Real, e pede "Quanto custou?" quando tudo foi comprado. O Real usa esse valor como sugestão, que você confere antes de lançar.
-- A cópia no aparelho passa a ter dono: outra conta no mesmo navegador não herda seus dados de alimentação.
-- Para de apagar os arquivos dos outros apps, e ganhou a mesma proteção de conteúdo.
-- Risco: quem tiver dado antigo nunca enviado e a conta vazia perde esse dado na primeira abertura.
+## O que ainda falta (ordens da próxima rodada, só correção)
 
-**Real (1 commit, no branch `manga-valor-pago`):** mostra "Feito no Manga. Lá consta R$ X. Confira e lance." Nada é lançado sozinho.
+No Real:
 
-**Não foi feito:** abrir o Real na semana exata da tarefa (o Real ainda não entende isso), e a convergência visual do Manga com os outros dois.
+1. **Meta e livre do mês (conta de dinheiro; achado da Bia, confirmado por mim).** Com renda de 3.000 e meta de 1.000
+   até fev/27, o app reserva 333,34 e o livre do mês é 2.666,66. Depois de guardar os 333,34, a reserva cai para
+   222,22 e o livre sobe para 2.777,78: guardar dinheiro faz o app dizer que sobrou mais para gastar. Guardando tudo
+   no mesmo mês, o livre volta a 3.000,00 com 1.000 já fora da conta. Vale também para meta com valor fixo por mês.
+   Pronto quando: um teste prova que guardar a parcela não muda o livre do mês nem o valor da semana, e a folha
+   Guardar não sugere segunda parcela no mesmo mês. Dono: back-end.
+2. **Perda silenciosa com duas abas (achado do Léo).** Uma aba tem lançamento não enviado; a outra, sem nada
+   pendente, toca em Sair. Ninguém vê "Sair sem enviar?" e o lançamento some. Pronto quando: a aba do botão pergunta
+   às outras antes de sair, o aviso aparece, e o caso entra no `troca-de-conta.cjs`. Dono: back-end.
+3. **Semana estourada: contorno no cartão** (correção A2 do Theus, aprovada). Hoje o cartão do estouro é o menos
+   visível da tela. Capturas nos 3 tamanhos e 2 temas. Dono: front-end.
+4. **"+ Lançar" na barra de baixo, sem botão flutuante** (B1 do Theus, aprovada por mim como correção: hoje o botão
+   cobre valores e o "Feito"). Capturas antes e depois nos 3 tamanhos e 2 temas, e você vê na aprovação. Dono:
+   front-end, com conferência do Theus.
+5. **Duas miudezas de tela:** a mensagem de sucesso some quando o campo seguinte dá erro; o aviso da entrada diz que
+   outra conta entrando descarta o que estava à espera. Dono: front-end.
+6. **Extrato:** mascarar CPF escrito com espaço ou barra e CNPJ com letras; mascarar também e-mail e telefone depois
+   de PIX (é dado de outra pessoa indo para a sua conta). Escrever no README o que a máscara cobre e o que não cobre.
+   Dono: back-end.
 
-## 6. Pendências que dependem de você, em ordem
+No Manga e no Aranda (o que segura o bloqueio):
 
-1. **Envios antigos ao GitHub.** O registro mostra 5 envios para `origin/inicio`, até o commit `7248f4c`. Isso contraria a regra "nada é publicado" e não consegui estabelecer quem enviou. Diga se foi a seu pedido. Não mexi no remoto.
-2. **Aprovar o visual.** Capturas `r3-depois-*` (Real), `aranda-depois-*`, `manga-depois-*` e o ícone, em `/home/user/real/shots/`.
-3. **Autorizar mais uma rodada curta no Real** para as 16 ordens que ficaram. As que importam mais:
-   - previsão de meta que cai um mês depois do prazo;
-   - valor típico do mercado que muda a ida prevista para um valor que você não digitou;
-   - o ponto de segurança do endereço;
-   - a cópia que espera a conta voltar guardar só o pendente, por 30 dias;
-   - esconder números com cara de CPF ou CNPJ na anotação do extrato;
-   - dois ajustes de design na linha de apoio dos itens.
-4. **Arrumar a casa no repositório do Real.** O branch atual é `manga-valor-pago`, um commit à frente do `inicio`; o `PENDENCIAS.md` está modificado sem commit; a pasta `patches/` e este relatório estão fora de commit. Quatro servidores de preview de outros agentes seguem ligados (ids 977, 11471, 11824 e 14064); não encerrei porque não são meus.
-5. **Confirmar a pasta de cada app** no endereço comum. Os atalhos entre os três só ligam depois disso.
-6. **Revisar e publicar as mudanças do Aranda e do Manga**, se aprovar.
-7. **Rodar o SQL** (`supabase/2026-12-21-real.sql`) e **testar com a sua conta** e com um extrato do seu banco. Diga também se o banco exporta CSV sem cabeçalho.
-8. **Decidir:** dívida com juros, fatura de cartão, a etapa de Open Finance e o agente "integração e dados".
+7. **Manga: endereço estranho derruba a tela** (`/manga/#constructor` mostra "[object Object]"). É a mesma causa que
+   o Real corrigiu nesta rodada e ninguém levou ao vizinho. Pronto quando: roteiro abre os quatro endereços e cai em
+   Hoje sem erro.
+8. **Manga e Aranda: cópia que espera a conta.** Com a sessão encerrada por fora e algo por enviar, o Manga deixa no
+   aparelho perfil, peso e alimentação inteiros, sem data e sem prazo; o Aranda, a réplica inteira. Levar a regra do
+   Real: só o que falta enviar, com dono e data, por prazo limitado, com aviso na entrada.
+9. **Manga e Aranda: abrir o arquivo de manifesto troca a página guardada**, e sem rede o app mostra texto em vez da
+   tela. Mesma correção que o Real já tem.
 
-Resumo sincero: a base ficou boa e dá gosto de ver, mas eu não publicaria hoje. Com a rodada curta do item 3 e o seu teste na conta real, aí sim.
+Junto com 7 a 9: guardar no repositório do Real um **roteiro que serve os três apps juntos** (hoje só existe no
+rascunho do Léo, que some) e exigir que passe antes de publicar. E acertar o INTEGRACAO.md, que ainda descreve o
+Manga como estava antes das correções dele e não registra duas condições do Léo: nenhum outro site no mesmo endereço
+e nenhum código de terceiros nos três apps.
+
+**O bloqueio cai quando** os itens 2, 7, 8 e 9 estiverem fechados, o roteiro dos três juntos passar e o Léo revisar.
+
+Recusado ou adiado, com o motivo:
+
+- **Redesenhar o Real:** recusado. O Theus não recomenda e eu concordo: a estrutura funciona, e redesenhar antes de
+  você usar uma semana é trocar um palpite por outro.
+- **Opção do seletor com 44 px de altura** e **texto repetido no cartão do estouro:** ficam anotados, sem ordem agora.
+- **Prazo de 30 dias só conferido ao abrir o Real** e **"só os pendentes" levar o mês inteiro:** limites aceitos,
+  ficam escritos.
+- **Leitura de tarefas do Aranda sem o id da conta:** não mexer agora; depende de conferir as regras do banco (lista
+  abaixo).
+- **Open Finance:** nada foi feito, como você decidiu. Fica para o roteiro próprio.
+
+## O que depende de você
+
+1. **Olhar as capturas e dizer se aprova o visual.** Estão em `shots/`: `final-real-*`, `final-aranda-*`,
+   `final-manga-*`. No Aranda, comparar `aranda-r3-barra-com-atalhos-*` (antes) com `final-aranda-*-atalhos` (depois).
+2. **Tema escuro do Real: manter a ardósia de hoje ou trocar pelo escuro proposto pelo Theus.** A apresentação dele
+   vem junto com este relatório. Eu recomendo trocar, mas é gosto seu.
+3. **Testar com a sua conta**, se quiser, com os dois cuidados da conclusão. Isso exige você rodar o app ou autorizar
+   uma publicação de teste: a equipe não publica nem faz push.
+4. **Conferir as regras de acesso do banco** nas três tabelas (`real_docs`, `todos`, `manga_docs`). O jeito mais
+   simples é entrar com uma segunda conta de teste e ver que ela não enxerga nada da primeira. Só você tem acesso.
+5. **Existe ou vai existir outro site no mesmo endereço do GitHub Pages?** No mesmo endereço, qualquer página alcança
+   os dados dos três apps. Se houver, precisamos saber antes de publicar junto.
+6. **Por quanto tempo um dado de saúde não enviado pode ficar no aparelho sem sessão** (item 8). A equipe propõe os
+   mesmos 30 dias do Real. Dado de saúde e dado de terceiros no extrato são assunto de privacidade: se tiver dúvida
+   sobre a regra, vale consultar quem cuida de privacidade antes de decidir.
+7. **Publicar** (qualquer coisa em `main`) continua sendo decisão sua, depois do bloqueio cair.
+8. **Criar o agente de integração** entre os três apps: continuo recomendando. Os achados 7, 8 e 9 passaram três
+   rodadas porque ninguém era dono de rodar os três juntos.
+
+## Sobre a equipe, sem enfeite
+
+- O que funcionou: as ordens vieram com evidência, e a Bia e o Léo testaram os três apps juntos de verdade, o que
+  ninguém tinha feito.
+- O que falhou: a regra "procure a mesma causa no resto" foi aplicada dentro do Real e parou na porta dos vizinhos.
+  Três dos achados do Léo são isso.
+- Erro meu: ordenei "o CSS que o Theus testou" sem conferir que ele existia, e fechei a rodada 3 sem um dono para o
+  conjunto dos três apps.
+- O defeito de Metas estava anotado pelo Rafa como "precisa de decisão" ("300 vira 262,50") e ninguém olhou o efeito
+  no livre do mês. Pendência de dinheiro sem dono vira defeito; passa a ter dono no mesmo dia.
