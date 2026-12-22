@@ -269,7 +269,7 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   assert.equal(await copia(), espera, 'abrir de novo sem sessão não muda a cópia nem renova a data');
   // 17) A tela de entrada avisa que há alterações esperando, sem dizer de quem nem o quê. "Descartar" pede confirmação; "Cancelar" não mexe em nada.
   const aviso = () => page.locator('#lg-wait');
-  assert.equal((await aviso().innerText()).replace(/\s+/g, ' ').trim(), 'Há alterações deste aparelho esperando a conta voltar. Elas são enviadas quando a mesma conta entrar. Descartar');
+  assert.equal((await aviso().innerText()).replace(/\s+/g, ' ').trim(), 'Há alterações deste aparelho esperando a conta voltar. Elas são enviadas quando a mesma conta entrar. Se outra conta entrar neste aparelho, elas são descartadas. Descartar');
   assert.ok(!/91|2\.000|exemplo\.test|u-b/.test(await page.textContent('body')), 'o aviso não mostra valor, e-mail nem id');
   await page.click('#lg-wait [data-a=waitask]'); assert.ok((await aviso().innerText()).includes('Não dá para desfazer'), 'Descartar pede confirmação'); assert.equal(await aviso().getAttribute('role'), 'alert'); assert.equal(await copia(), espera, 'pedir a confirmação não apaga nada');
   await page.click('#lg-wait [data-a=waitkeep]'); assert.ok((await aviso().innerText()).includes('esperando a conta voltar')); assert.equal(await copia(), espera, '"Cancelar" manteve a cópia');

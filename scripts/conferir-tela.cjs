@@ -11,7 +11,7 @@
 // Sai com 0 se tudo passou, 1 se algum passo falhou, 2 se a linha de comando está errada.
 //
 // O que cada passo confere está no nome dele (ver --lista). Capturas em shots/.
-// Rodada 1: passos 1 a 7. Rodada 2: 8 a 14. Rodada 3: 15 a 19. Rodada 4: 20 e 21.
+// Rodada 1: passos 1 a 7. Rodada 2: 8 a 14. Rodada 3: 15 a 19. Rodada 4: 20 e 21. Rodada 5: 22 (capturas e folhas de contato em entregas/rodada-5/frontend/).
 //
 // REGRAS DE CONTA NÃO MORAM AQUI (rodada 5). Quanto é o livre da semana, como a compra se divide em parcelas, o que o
 // fechamento leva, quanto cabe numa meta: tudo isso é provado no `npm test` (web/src/conta-da-tela.test.js refaz, em função
@@ -771,6 +771,88 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
     // o app segue normal depois disso: abrir e fechar folha, trocar de tela
     await lancar(p); await p.waitForSelector('#sheet .modal'); await p.keyboard.press('Escape'); await p.waitForTimeout(250); await vis(p, '#nav [data-v="planos"]').click(); assert.deepStrictEqual(await est(), { hash: '#planos', cur: 'planos', folha: false, v: null });
     ok('R4 D5: com Lançar aberto e 9,99 digitado, trocar para #metas mantém a folha e o valor e devolve o endereço; com a folha vazia, ela fecha, a tela muda e um único "voltar" volta à tela anterior'); await p.context().close(); }
+  });
+
+  /* 22. R5-06: duas miudezas de tela e a barra de baixo com o "Lançar" no meio.
+     (a) a mensagem de sucesso de antes ("Valor salvo.", "Gasto registrado.") sai da tela quando o campo seguinte dá erro;
+     (b) o aviso da tela de entrada diz que outra conta entrando descarta o que estava à espera;
+     (c) em 360 px (e em 320) os cinco itens da barra de baixo cabem sem cortar nem quebrar rótulo.
+     As capturas (3 tamanhos, 2 temas) vão para entregas/rodada-5/frontend/R5-06/, e a captura FALHA se houver mensagem
+     temporária por cima do conteúdo. No fim o passo monta as folhas de contato, uma por estado. */
+  passo(22, 'miudezas: sucesso some no erro seguinte, aviso da entrada fala da outra conta, barra de baixo em 360 px', async () => {
+    const DEST = path.join(RAIZ, 'entregas', 'rodada-5', 'frontend', 'R5-06'); fs.mkdirSync(DEST, { recursive: true });
+    const TEMA = { light: 'claro', dark: 'escuro' }, caps = [];
+    const toastOn = (p) => p.evaluate(() => { const t = document.getElementById('toast'); return t && !t.hidden ? t.innerText.trim() : ''; });
+    const limpa = async (p, nome) => { const t = await toastOn(p); assert.strictEqual(t, '', `${nome}: há mensagem temporária por cima do conteúdo ("${t}")`); await p.screenshot({ path: path.join(DEST, `${nome}.png`) }); caps.push(nome); };
+    // o erro do campo: visível, dentro da janela e fora de qualquer faixa fixa (barra de baixo, rodapé da folha)
+    const erroAVista = (p, sel, onde) => p.evaluate(([s, o]) => {
+      const e = document.querySelector(s); if (!e) return `${o}: sem mensagem de erro`;
+      const r = e.getBoundingClientRect(); if (r.height < 1 || r.top < 0 || r.bottom > innerHeight) return `${o}: o erro está fora da janela (${Math.round(r.top)} a ${Math.round(r.bottom)} de ${innerHeight})`;
+      const el = document.elementFromPoint(r.left + Math.min(r.width, 40) / 2, r.top + r.height / 2); return el === e || e.contains(el) ? '' : `${o}: o erro está coberto por ${el?.tagName}.${el?.className}`;
+    }, [sel, onde]);
+    for (const n of Object.keys(SIZES)) for (const th of ['light', 'dark']) {
+      const p = await ctx(n, th), id = `${n}-${TEMA[th]}`;
+      // (a) na própria tela: salvar o valor típico do mercado e, em seguida, mandar um valor que não vale
+      await open(p, 'planos'); await p.fill('#mk', '200'); await p.click('[data-f="market"] button[type=submit]');
+      assert((await toastOn(p)).startsWith('Valor salvo.'), `${id}: salvar mostra "Valor salvo."`);
+      await p.fill('#mk', 'abc'); await p.click('[data-f="market"] button[type=submit]'); await p.waitForTimeout(120);
+      assert.strictEqual(await toastOn(p), '', `${id}: com o erro no campo, o "Valor salvo." de antes saiu da tela`);
+      assert.strictEqual(await p.locator('[data-f="market"] .ferr').innerText(), 'Não entendi esse valor. Escreva como 1.234,56.'); assert.strictEqual(await p.getAttribute('#mk', 'aria-invalid'), 'true');
+      assert.strictEqual(await erroAVista(p, '[data-f="market"] .ferr', `${id} planos`), ''); await limpa(p, `a-planos-erro-${id}`);
+      await p.fill('#mk', '180'); await p.click('[data-f="market"] button[type=submit]'); assert((await toastOn(p)).startsWith('Valor salvo.'), `${id}: corrigido o campo, o sucesso aparece de novo`); assert.strictEqual(await p.locator('[data-f="market"] .ferr').count(), 0);
+      // (a) na folha: lançar um gasto e, com o "Gasto registrado." ainda na tela, tentar salvar outro sem valor
+      await open(p, 'semana'); await lancar(p); await p.fill('#e-v', '12'); await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
+      assert.strictEqual(await toastOn(p), 'Gasto registrado.'); await lancar(p); await p.waitForSelector('#sheet .modal');
+      assert.strictEqual(await toastOn(p), 'Gasto registrado.', `${id}: ao abrir o segundo lançamento a mensagem do primeiro ainda está na tela (é o caso da ordem)`);
+      await p.click('#sheet button[type=submit]'); await p.waitForTimeout(120);
+      assert.strictEqual(await toastOn(p), '', `${id}: com o erro no valor, o "Gasto registrado." de antes saiu da tela`); assert.strictEqual(await p.locator('#sheet .ferr').first().innerText(), 'Informe o valor.');
+      assert.strictEqual(await erroAVista(p, '#sheet .ferr', `${id} folha`), ''); await limpa(p, `a-lancar-erro-${id}`);
+      if (id === 'cel-claro') { // mensagem com "Desfazer" não sai: levar o botão junto tiraria da pessoa o desfazer
+        await p.keyboard.press('Escape'); await p.waitForSelector('#sheet', { state: 'hidden' }); await p.locator('[data-a="editentry"]').first().click(); await p.click('[data-a="askdel"]'); await p.click('[data-a="delentry"]'); await p.waitForSelector('#sheet', { state: 'hidden' });
+        assert.strictEqual(await p.locator('#toast button').innerText(), 'Desfazer'); await lancar(p); await p.waitForSelector('#sheet .modal'); await p.click('#sheet button[type=submit]'); await p.waitForTimeout(120);
+        assert.strictEqual(await p.locator('#sheet .ferr').count() > 0 && await p.locator('#toast button').innerText(), 'Desfazer', 'a mensagem com "Desfazer" continua na tela quando um campo dá erro');
+        ok('R5-06 (a): a mensagem com "Desfazer" fica na tela mesmo com erro no campo (o desfazer não se perde)'); }
+      await p.context().close();
+      // (b) tela de entrada com alteração à espera (cópia fictícia plantada no aparelho; nada sai para a internet)
+      const c = await b.newContext({ viewport: { width: SIZES[n][0], height: SIZES[n][1] }, deviceScaleFactor: 2, colorScheme: th, locale: 'pt-BR', serviceWorkers: 'block' }); const q = await c.newPage();
+      q.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); }); q.on('pageerror', (e) => errs.push(e.message));
+      await c.route('**/*', (r) => (/^https?:\/\/(localhost|127\.0\.0\.1)[:/]/.test(r.request().url()) ? r.continue() : r.abort()));
+      await q.goto(`http://localhost:${PORT}/`); await q.waitForSelector('#lg-e');
+      await q.evaluate(() => { const t = new Date(), ym = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`; localStorage.setItem('real:v1', JSON.stringify({ uid: 'conta-ficticia', wait: 1, at: Date.now(), pend: [`m-${ym}`], months: { [ym]: { entries: [{ id: 'e-ficticio', d: `${ym}-01`, v: 91, n: 'Gasto fictício', t: 'out', g: 'outros' }] } } })); });
+      await q.reload(); await q.waitForSelector('#lg-wait'); await q.waitForTimeout(300);
+      assert.strictEqual((await q.locator('#lg-wait').innerText()).replace(/\s+/g, ' ').trim(), 'Há alterações deste aparelho esperando a conta voltar. Elas são enviadas quando a mesma conta entrar. Se outra conta entrar neste aparelho, elas são descartadas. Descartar', `${id}: texto do aviso da entrada`);
+      const m = await q.evaluate(() => { const w = document.getElementById('lg-wait'), r = w.getBoundingClientRect(), bt = w.querySelector('button'), br = bt.getBoundingClientRect(), a = getComputedStyle(bt, '::after'), s = getComputedStyle(w);
+        const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); const px = (cor) => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = cor; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return `rgb(${d[0]}, ${d[1]}, ${d[2]})`; };
+        return { over: document.documentElement.scrollWidth - innerWidth, dentro: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, toque: br.height - parseFloat(a.top) - parseFloat(a.bottom), cor: px(s.color), fundo: px(s.backgroundColor), fonte: parseFloat(s.fontSize), corpo: document.body.innerText }; });
+      assert(m.over <= 0, `${id}: rolagem lateral na entrada`); assert(m.dentro, `${id}: o aviso cabe inteiro na janela`); assert(m.toque >= 44, `${id}: área de toque do Descartar (${m.toque})`); assert(m.fonte >= 12);
+      const ct = ratio(m.cor, m.fundo); assert(ct >= 4.5, `${id}: contraste do aviso ${ct.toFixed(2)}:1`); assert(!/91|fictíci|conta-ficticia/.test(m.corpo), `${id}: o aviso não mostra valor, nome nem id`);
+      await limpa(q, `b-entrada-aviso-${id}`);
+      ok(`R5-06 (${id}): "Valor salvo." e "Gasto registrado." saem da tela quando o campo seguinte dá erro, e o erro fica à vista; o aviso da entrada diz que outra conta descarta o que espera (contraste ${ct.toFixed(2)}:1, toque ${Math.round(m.toque)} px, sem rolagem lateral); 3 capturas sem mensagem por cima`);
+      await c.close();
+    }
+    // (c) barra de baixo em 360 px (a ordem) e em 320 px (o menor aparelho): cinco itens, rótulo inteiro e numa linha só
+    for (const w of [360, 320]) for (const th of ['light', 'dark']) {
+      const c = await b.newContext({ viewport: { width: w, height: 740 }, deviceScaleFactor: 2, colorScheme: th, locale: 'pt-BR' }); const p = await c.newPage(); await p.clock.install({ time: HOJE });
+      p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); }); p.on('pageerror', (e) => errs.push(e.message));
+      const linhas = [];
+      for (const v of VIEWS) { await open(p, v);
+        const r = await p.evaluate(() => [...document.querySelectorAll('#nav button')].map((bt) => { const tn = [...bt.childNodes].find((x) => x.nodeType === 3 && x.textContent.trim()), rg = document.createRange(); rg.selectNodeContents(tn); const t = rg.getBoundingClientRect(), k = bt.getBoundingClientRect(), s = getComputedStyle(bt);
+          return { rot: tn.textContent.trim(), texto: Math.round(t.width * 10) / 10, cabe: Math.round((k.width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)) * 10) / 10, linhas: rg.getClientRects().length, dentro: t.left >= k.left - 0.5 && t.right <= k.right + 0.5 && k.left >= 0 && k.right <= innerWidth, alt: Math.round(k.height), larg: Math.round(k.width), corte: s.overflow !== 'visible' || s.textOverflow === 'ellipsis' }; }));
+        assert.deepStrictEqual(r.map((x) => x.rot), ['Semana', 'Planos', 'Lançar', 'Fixas', 'Metas'], `${w}px ${v}: os cinco itens, com o Lançar no meio`);
+        for (const x of r) { assert(x.texto <= x.cabe && x.dentro && x.linhas === 1, `${w}px ${v}: o rótulo "${x.rot}" não cabe (texto ${x.texto} px, espaço ${x.cabe} px, ${x.linhas} linha(s))`); assert(x.alt >= 44 && x.larg >= 44, `${w}px ${v}: alvo do "${x.rot}" com ${x.larg} x ${x.alt}`); }
+        assert((await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, `${w}px ${v}: rolagem lateral`);
+        if (v === 'semana') linhas.push(...r.map((x) => `${x.rot} ${x.texto}/${x.cabe}`)); }
+      await open(p, 'semana'); await p.screenshot({ path: path.join(DEST, `c-barra-${w}-${TEMA[th]}.png`) }); caps.push(`c-barra-${w}-${TEMA[th]}`);
+      if (th === 'light') ok(`R5-06 (c) ${w} px: os cinco itens da barra cabem nas 5 telas, numa linha, sem corte e com alvo de 44 px ou mais (largura do texto/espaço, em px: ${linhas.join(', ')})`);
+      await c.close();
+    }
+    // folhas de contato: uma por estado, com as capturas lado a lado e o nome embaixo de cada uma
+    const pg = await (await b.newContext({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: 1 })).newPage(); let folhas = 0;
+    for (const [pre, tit] of [['a-planos-erro', '(a) Planos: valor típico do mercado salvo e, em seguida, valor inválido no mesmo campo'], ['a-lancar-erro', '(a) Lançar: gasto registrado e, em seguida, outro sem valor'], ['b-entrada-aviso', '(b) Entrada: aviso de alterações à espera'], ['c-barra', '(c) Barra de baixo em 360 e 320 px']]) {
+      const ns = caps.filter((x) => x.startsWith(pre)); assert.strictEqual(ns.length, pre === 'c-barra' ? 4 : 6, `folha ${pre}: ${ns.length} capturas`);
+      await pg.setContent(`<body style="margin:0;padding:16px;background:#888;font:14px sans-serif;color:#fff"><h1 style="font-size:18px;margin:0 0 12px">R5-06 ${tit} (${ns.length} capturas)</h1><div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap">${ns.map((x) => `<figure style="margin:0"><img style="height:${pre === 'c-barra' ? 640 : 560}px;display:block" src="data:image/png;base64,${fs.readFileSync(path.join(DEST, `${x}.png`)).toString('base64')}"><figcaption style="padding:4px 0">${x}</figcaption></figure>`).join('')}</div></body>`);
+      await pg.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0)); await pg.screenshot({ path: path.join(DEST, '..', `R5-06-folha-${pre}.png`), fullPage: true }); folhas++; }
+    ok(`R5-06: ${caps.length} capturas em entregas/rodada-5/frontend/R5-06/ e ${folhas} folhas de contato em entregas/rodada-5/frontend/R5-06-folha-*.png`);
   });
 
   /* 0. Fumaça: uma amostra de cada família de conferência, em menos de 1 minuto. Não substitui o roteiro inteiro:

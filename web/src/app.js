@@ -561,6 +561,8 @@ function toast(m, act) {
   t.classList.toggle('multi', m.length > 40); TACT = act?.fn || null; t.hidden = false;
   clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; t.innerHTML = ''; TACT = null; }, act ? 8000 : Math.max(3600, m.length * 70));
 }
+/** Um campo deu erro: a mensagem de sucesso de antes sai da tela. A que tem botão (Desfazer) fica, para não levar o desfazer junto. */
+function hideDoneToast() { const t = $('#toast'); if (!t || t.hidden || TACT) return; clearTimeout(tt); t.hidden = true; t.innerHTML = ''; }
 const undo = (fn) => ({ label: 'Desfazer', fn: () => { fn(); render(); toast('Desfeito.'); } });
 /** Tira um item da lista e devolve o que saiu e de onde, para poder devolver igual. */
 const takeOut = (list, id) => { const i = list.findIndex((x) => x.id === id); return i < 0 ? null : { i, item: list.splice(i, 1)[0] }; };
@@ -626,6 +628,7 @@ function valid(rules, root = '#sheet') {
     const p = document.createElement('p'); p.className = 'ferr'; p.id = `${el.id}-err`; p.setAttribute('role', 'alert'); p.textContent = msg;
     el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', p.id); (el.closest('[data-errbox]') || el.parentElement).append(p); first ||= el;
   }
+  if (first) hideDoneToast(); // "Valor salvo." de antes não fica na tela ao lado do erro de agora
   first?.focus(); return !first;
 }
 const gChips = (sel) => `<div class="chips" role="radiogroup" aria-label="Grupo">${groups().map((g) => `<button type="button" class="chip ${sel === g.id ? 'on' : ''}" data-a="pickg" data-id="${esc(g.id)}" role="radio" aria-checked="${sel === g.id}"><i class="dot" style="--c:var(${gc(g.c)})"></i>${esc(g.name)}</button>`).join('')}</div>`;
@@ -850,6 +853,7 @@ function drawRules() {
 /* fechamento da semana (DESIGN.md, seção 12). A conta está em closeWeek e reopenWeek (logic.js). */
 function openClose(k) { const t = today(), w = isDate(k) ? weekInfo(ctx(), k, t) : null; if (!w || !(t > w.end) || w.closed) return; SH = { kind: 'close', k: w.start, to: '', goal: '' }; drawClose('', '#sheet .opt'); }
 function drawClose(err = '', focus = '') {
+  if (err) hideDoneToast();
   const w = weekInfo(ctx(), SH.k, today()), neg = w.free < 0, v = brl(Math.abs(w.free)), gs = S.goals.items, total = w.allow + w.extra + w.carry;
   if (SH.to === 'goal' && !gs.some((g) => g.id === SH.goal)) SH.goal = gs.length === 1 ? gs[0].id : '';
   const opt = (to, title, sub, dis = false) => `<button type="button" class="opt ${SH.to === to ? 'on' : ''}" data-a="closeto" data-t="${to}" role="radio" aria-checked="${SH.to === to}" ${dis ? 'disabled' : ''}><i class="check" aria-hidden="true">${SH.to === to ? '✓' : ''}</i><span class="li-t"><span class="nm">${title}</span><small>${sub}</small></span></button>`;
@@ -881,7 +885,7 @@ function download(name, text, type) { const a = document.createElement('a'); a.h
 const semNada = (m) => String(m || '').replace(/\s*Nada foi alterado\.\s*$/, '');
 function openRestore(text) {
   const r = restaurar(text);
-  if (!r.ok) { SH = { kind: 'msg' }; sheet({ title: 'Não foi possível restaurar', body: `<div class="banner err" role="alert">${esc(semNada(r.erro))}</div><p class="small muted">Nada foi alterado no Real.</p>`, foot: '<button type="button" class="btn block" data-a="close">Fechar</button>' }); return; }
+  if (!r.ok) { hideDoneToast(); SH = { kind: 'msg' }; sheet({ title: 'Não foi possível restaurar', body: `<div class="banner err" role="alert">${esc(semNada(r.erro))}</div><p class="small muted">Nada foi alterado no Real.</p>`, foot: '<button type="button" class="btn block" data-a="close">Fechar</button>' }); return; }
   const ms = Object.keys(r.docs).filter((id) => id.startsWith('m-')), n = ms.reduce((a, id) => a + (r.docs[id].entries || []).length, 0), when = r.feito && !Number.isNaN(Date.parse(r.feito)) ? new Date(r.feito).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   SH = { kind: 'restore', text };
   sheet({ title: 'Restaurar esta cópia?', body: `<p>${when ? `Cópia feita em ${when}. ` : ''}Tem ${n} ${n === 1 ? 'lançamento' : 'lançamentos'} em ${ms.length} ${ms.length === 1 ? 'mês' : 'meses'}, ${(r.docs.fixed?.items || []).length} fixas e ${(r.docs.goals?.items || []).length} metas.</p>${r.docs.cfg ? '' : '<p id="rs-cfg">Esta cópia não traz a renda, os grupos nem os ajustes.</p>'}<div class="banner warn" id="rs-warn">${r.docs.cfg ? 'Restaurar troca tudo o que está no Real hoje, neste aparelho e na conta, pelo conteúdo da cópia.' : 'Restaurar troca os lançamentos, as fixas, as metas e os planejados que estão no Real hoje, neste aparelho e na conta, pelo conteúdo da cópia. A renda, os grupos e os ajustes ficam como estão hoje.'} Para guardar o estado atual, exporte os dados antes.</div>`,
@@ -1082,7 +1086,7 @@ function showLogin(msg, email = '') {
  ${waitNote()}
   <label class="field">E-mail<input class="inp" id="lg-e" type="email" autocomplete="username" value="${esc(email)}"></label><label class="field">Senha<input class="inp" id="lg-p" type="password" autocomplete="current-password"></label>
   ${msg ? `<p class="ferr" id="lg-err" role="alert">${esc(msg)}</p>` : ''}<button class="btn primary block" type="submit">Entrar</button><p class="small muted">É a mesma conta do Aranda e do Manga.</p></form></div>`;
-  if (msg) $(email ? '#lg-p' : '#lg-e')?.focus();
+  if (msg) { hideDoneToast(); $(email ? '#lg-p' : '#lg-e')?.focus(); }
   window.__hideSplash?.();
 }
 /**
@@ -1092,7 +1096,7 @@ function showLogin(msg, email = '') {
 function waitNote(ask = false) {
   if (DEMO || !copyPending()) return '';
   return ask ? `<div class="banner warn" id="lg-wait" role="alert"><span>Descartar apaga deste aparelho o que ainda não foi enviado para a conta. Não dá para desfazer.</span><span class="acts"><button type="button" class="btn sm ghost" data-a="waitkeep">Cancelar</button><button type="button" class="btn sm danger" data-a="waitdrop">Descartar</button></span></div>`
-    : `<div class="banner" id="lg-wait"><span>Há alterações deste aparelho esperando a conta voltar. Elas são enviadas quando a mesma conta entrar.</span><span class="acts"><button type="button" class="btn sm" data-a="waitask">Descartar</button></span></div>`;
+    : `<div class="banner" id="lg-wait"><span>Há alterações deste aparelho esperando a conta voltar. Elas são enviadas quando a mesma conta entrar. Se outra conta entrar neste aparelho, elas são descartadas.</span><span class="acts"><button type="button" class="btn sm" data-a="waitask">Descartar</button></span></div>`;
 }
 function redrawWait(ask, focus) { const el = $('#lg-wait'); if (!el || started) return; el.outerHTML = waitNote(ask); if (focus) $(focus)?.focus(); }
 let logging = false;
