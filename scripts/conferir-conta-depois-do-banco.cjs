@@ -2,7 +2,7 @@
 // Uso: npm run build && npx vite preview web --port 4711 &   e depois:  node scripts/conferir-conta-depois-do-banco.cjs 4711
 // Renda 3.100 em janeiro de 2027: semana de 700. Gasto do banco de 240 sem resposta: sobram 460. Criada a conta Luz de 240, ela sai do mês:
 // vale da semana aberta em diante, 240 / 21 dias x 7 = 80, semana de 620. O gasto do banco é o pagamento dela (se a conta já existisse, `decidir` a
-// marcaria como paga sozinha), então não pesa de novo: sobram 620. Hoje a tela diz 380: os mesmos R$ 240 contados duas vezes.
+// marcaria como paga sozinha), então não pesa de novo: sobram 620. Antes da correção (e16273a) a tela dizia 380: os mesmos R$ 240 contados duas vezes.
 // Plano: só informa, não falha (com o plano já cadastrado o app também pergunta e conta os dois até a resposta). Dados inventados. Sai com 1 se a conta não bater.
 const { chromium } = require('playwright'); const PORT = process.argv[2] || '4711', T = (s) => s.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ');
 const docs = { cfg: { income: [{ id: 'i', name: 'Salário', v: 3100, day: 5 }], ws: 1, market: 0, rules: {}, closes: { '2027-01-04': { to: 'zero', at: '2027-01-11', v: 0 } } }, fixed: { items: [] }, goals: { items: [] }, plan: { items: [] },

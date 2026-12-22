@@ -132,8 +132,9 @@ Regras para quem lê `real_docs`:
   caminho continua sendo o vizinho escrever no documento dele e o Real ler (como em R4).
 - **Como o Aranda grava em R5, passo a passo** (é o mesmo cuidado do `flush` do Real, sem a gravação forçada):
   1. Lê `plan` da própria conta (`user_id` e `id` na consulta), com `updated_at`.
-  2. Aplica só os pedidos da fila sobre o que leu. Item alterado ou novo: `u = max(agora, u anterior + 1)`. Item
-     apagado: `del[id] = max(agora, u do item + 1)`. Documento: `u = max(agora, u anterior + 1)`. `fu` e os demais
+  2. Aplica só os pedidos da fila sobre o que leu. Pedido mais velho que a mudança de valor no Real é descartado (seção 4,
+     item 9). Item alterado ou novo: `u = max(hora em que foi digitado, u anterior + 1)`. Item apagado:
+     `del[id] = max(hora em que foi digitado, u do item + 1)`. Documento: `u = max(agora, u anterior + 1)`. `fu` e os demais
      campos ficam como estavam.
   3. Grava só se `updated_at` ainda é o que foi lido (documento que não existe: insere; se outro inseriu antes, volta
      ao passo 1). Alguém gravou no meio: volta ao passo 1, até 3 vezes; depois desiste e **o pedido fica na fila**.
@@ -143,7 +144,7 @@ Regras para quem lê `real_docs`:
   (`<id da conta>:custos`, no mesmo armazenamento da réplica do Aranda), até chegar ao Real. Só segue quando há rede
   **e** as tarefas já foram enviadas: o Real nunca recebe custo de tarefa que ainda não existe na conta. Sem rede, sem a
   tabela `real_docs` no projeto ou com resposta estranha: fica na fila, sem aviso de erro, e tenta de novo a cada
-  sincronização. Fila com pedido conta como "alteração por enviar" na regra da cópia que espera a conta (seção 3).
+  sincronização. Sem espaço no aparelho, a mudança segue na memória da aba até ser gravada ou enviada (fechar a aba antes disso a perde). Fila com pedido conta como "alteração por enviar" na regra da cópia que espera a conta (seção 3).
 - **Conta em que o Real nunca foi aberto:** o Aranda cria o documento `plan` só com `items` e `u`. O Real, ao abrir
   pela primeira vez, lê e mescla como qualquer documento vindo de outro aparelho.
 - Item excluído não aparece em `items` (a marca fica em `del`). Ignore os campos `u`, `del` e `fu`.
@@ -249,6 +250,12 @@ Nada disto foi alterado nesta rodada. São decisões para o CEO.
    - *Tarefa que se repete* (item 3): o custo vale para a ocorrência em que foi digitado; a próxima nasce sem custo.
    - *Tarefa descartada no Aranda com custo já no Real*: o Aranda não apaga o planejado; o Real avisa que a tarefa
      sumiu e a pessoa decide (A6). Se o custo ainda estava só na fila, o pedido é descartado junto com a tarefa.
+   - *Custo digitado sem rede e mudado no Real antes do envio* (achado L2, corrigido no Aranda): vale o que foi mexido por
+     último. O pedido leva a hora em que foi digitado (`at`) e o item e o valor que a pessoa via (`item`, `era`); o `u` do item
+     passa a ser essa hora, não a do envio. Ex.: 45 às 10h sem rede, 60 no Real às 12h, envio às 14h: fica 60. Custo tirado no
+     Real às 12h não volta. Se no Real só mudou nome, dia ou grupo, o 45 vale. Limites: se o Aranda foi aberto sem rede e nunca
+     leu o plano, ele não sabe que item existia, e um custo tirado no Real nesse meio-tempo volta; e se o Real mudou o valor e
+     voltou ao que a pessoa via, vale o pedido.
    - *Relógio do aparelho*: os carimbos `u` usam a hora do aparelho, como no Real. Aparelho com relógio atrasado pode
      perder para uma alteração mais antiga feita em outro aparelho no mesmo item (nunca perde item novo nem exclusão
      de item que o outro lado não mexeu depois).
