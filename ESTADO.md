@@ -47,7 +47,7 @@ celular (mudança visual, pede aprovação do dono); "Guardar" como botão princ
 | Ordem | O quê | Dono | Situação | Commit |
 | --- | --- | --- | --- | --- |
 | OF-R4 | Valor de semana que já começou não muda sozinho: fixa paga pelo banco fora do normal (406,45 nas que passaram, 376,45 nas abertas) e virada do mês (675,45 e 491,13 não mudam no dia 1) | Rafa (revisa: Bia) | feita pelo Rafa em 22/12/2026; falta a Bia (conta, e refazer à mão as semanas seguintes da virada), o Theus e a aprovação do dono para a frase nova no cartão da semana e na fila (mudança visual), e a decisão da Claudia sobre dois achados da mesma causa (testes pendentes em `web/src/of-fixa.test.js`) | `aafbfd7` (fixa) e o commit seguinte, "OF-R4 (dinheiro, virada do mês)" |
-| OF-R5 | `OPEN-FINANCE.md` sem as duas frases velhas da seção 4; `troca-de-conta.cjs` 20 vezes | Rafa | ver o commit "OF-R5" e `entregas/open-finance/backend/OF-R5-troca-de-conta-20x.txt` | commit "OF-R5" |
+| OF-R5 | `OPEN-FINANCE.md` sem as duas frases velhas da seção 4; `troca-de-conta.cjs` 20 vezes | Rafa | frases trocadas (grep vazio). **Roteiro: 14 de 20; as 6 falhas têm a mesma causa, achada e não corrigida** (a fila de envio não para antes de `supabase.auth.signOut()`: uma leitura de `real_docs` sai sem sessão, com a chave pública). Mexe em sessão: pede ordem nova, com o Léo antes | commit "OF-R5"; saídas e causa em `entregas/open-finance/backend/OF-R5-troca-de-conta-20x.txt` |
 
 ## Commits e envios de quem orquestra
 
