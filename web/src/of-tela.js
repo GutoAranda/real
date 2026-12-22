@@ -166,6 +166,7 @@ export const ERROS = {
   metodo: 'O servidor recusou o pedido do Real. É um defeito do app, não seu: avise a equipe. Nada foi alterado.',
   rota: 'O servidor recusou o pedido do Real. É um defeito do app, não seu: avise a equipe. Nada foi alterado.',
   sessao_fora: 'Não foi possível confirmar a sua sessão agora. O Real tenta de novo depois.',
+  chave_do_projeto: `O servidor não conseguiu conferir a sua sessão: o Supabase recusou a chave pública do projeto. Sair e entrar de novo não resolve. ${DOC}`,
   nao_configurado: `Falta configurar o servidor. ${DOC}`,
   chave_recusada: 'A Pluggy recusou a chave. Confira no Supabase se API_KEY_PLUGGY tem o Client Secret e PLUGGY_CLIENT_ID o Client ID, os dois do mesmo acesso.',
   chave_vencida: 'A chave da Pluggy venceu. Gere outra no Pluggy Passport e troque o segredo API_KEY_PLUGGY no Supabase.',

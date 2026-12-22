@@ -32,6 +32,7 @@ export const MSG = {
   rota: 'Rota desconhecida.',
   nao_configurado: 'Falta configurar a ligação com o banco.',
   sessao_fora: 'Não consegui conferir a sua sessão agora. Tento de novo depois.',
+  chave_do_projeto: 'O Supabase recusou a chave pública do projeto ao conferir a sessão. Não é a sua senha: é configuração do servidor.',
   chave_recusada: 'A Pluggy recusou a chave. Confira se API_KEY_PLUGGY tem o Client Secret e PLUGGY_CLIENT_ID o Client ID, os dois do mesmo acesso.',
   chave_vencida: 'A chave da Pluggy venceu. Gere outra no Passport e troque o segredo API_KEY_PLUGGY.',
   acesso_desligado: 'O acesso via API foi desligado no Passport.',
@@ -45,7 +46,9 @@ const REF = /^[0-9a-f]{12}$/;
 const DIA = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
 const CURSOR = /^[A-Za-z0-9+/=_-]{1,400}$/;
-const ORIGEM = /^https?:\/\/[a-z0-9.-]{1,200}(:\d{1,5})?$/;
+// Site publicado só por https; http vale apenas para o computador de quem desenvolve (localhost).
+const ORIGEM = /^(https:\/\/[a-z0-9.-]{1,200}|http:\/\/localhost)(:\d{1,5})?$/;
+const CHAVE_PUBLICA = /^[A-Za-z0-9._-]{20,600}$/; // a chave pública do projeto que o app manda no cabeçalho `apikey`
 const MAX_CORPO = 20000, MAX_VALOR = 9999999.99, ESPERA_MS = 10000, CHAVE_MS = 90 * 60000;
 const PREFIXO_SEGREDO = new RegExp(`^${'pluggy'}_${'sk'}_`, 'i'); // o prefixo dos Client Secrets novos, escrito em pedaços: a busca por segredo no repositório não deve achar este arquivo
 const PAGINAS = 5; // páginas de lançamentos lidas por conta em cada chamada; o resto fica para a chamada seguinte (`cont`)
@@ -292,16 +295,33 @@ export function criar({ env, fetch: buscar, agora = Date.now, log = console.log,
       if (!token) return erro(401, 'sem_sessao');
       const [sbUrl, sbAnon] = [env('SUPABASE_URL').trim().replace(/\/+$/, ''), env('SUPABASE_ANON_KEY').trim()];
       if (!sbUrl || !sbAnon) return erro(503, 'nao_configurado'); // sem a lista de nomes: quem pergunta ainda não provou quem é
+      // A chave pública que acompanha a conferência é a do ambiente (SUPABASE_ANON_KEY). Se o projeto do dono tiver as
+      // chaves antigas desligadas, o Supabase recusa essa chave, e não o token: aí a conferência é refeita com a chave
+      // pública que o próprio app mandou no pedido (é pública; quem decide se o token vale continua sendo o Supabase).
+      // [hipótese da revisão de segurança; o formato da recusa de chave no Supabase não foi verificado contra um projeto real]
+      const quem = (chave) => buscar(`${sbUrl}/auth/v1/user`, { headers: { Authorization: `Bearer ${token}`, apikey: chave }, signal: AbortSignal.timeout(ESPERA_MS) });
+      const doPedido = (req.headers.get('apikey') || '').trim();
       let u;
-      try { u = await buscar(`${sbUrl}/auth/v1/user`, { headers: { Authorization: `Bearer ${token}`, apikey: sbAnon }, signal: AbortSignal.timeout(ESPERA_MS) }); } catch (e) { return erro(503, 'sessao_fora'); }
+      try {
+        u = await quem(sbAnon);
+        if ((u.status === 401 || u.status === 403) && CHAVE_PUBLICA.test(doPedido) && doPedido !== sbAnon) u = await quem(doPedido); // vale a segunda resposta: se a chave do pedido serve, o que ela disser do token é o que conta
+      } catch (e) { return erro(503, 'sessao_fora'); }
       if (u.status >= 500) return erro(503, 'sessao_fora');
       let uid = '';
       if (u.status === 200) { try { const j = await u.json(); uid = typeof j?.id === 'string' ? j.id.toLowerCase() : ''; } catch (e) { uid = ''; } }
+      else if (u.status === 401 || u.status === 403) {
+        // Recusa que fala da chave do projeto, e não do token: mandar o dono "entrar de novo" não resolve. O texto do
+        // Supabase só é lido para escolher o código; nada dele vai para a resposta nem para o registro.
+        let txt = ''; try { txt = (await u.text()).slice(0, 2000); } catch (e) { txt = ''; }
+        if (/api[ _-]?key/i.test(txt)) return erro(503, 'chave_do_projeto');
+      }
       if (!UUID.test(uid)) return erro(401, 'sem_sessao');
 
       // 2. Dono: fecha por padrão. Sem REAL_DONO_ID ninguém passa.
       const dono = env('REAL_DONO_ID').trim().toLowerCase();
-      if (!UUID.test(dono)) return erro(503, 'nao_configurado', { falta: ['REAL_DONO_ID'] });
+      // Sem dono configurado, quem pergunta é só "um usuário do projeto": não recebe nem o nome do segredo que falta.
+      // O nome vai para o registro da função, que só o dono do projeto lê.
+      if (!UUID.test(dono)) { cont.falta = 'REAL_DONO_ID'; return erro(503, 'nao_configurado'); }
       if (uid !== dono) return erro(403, 'nao_e_o_dono');
 
       // 3. Configuração: só nomes de segredo, nunca valores.

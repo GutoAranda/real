@@ -106,10 +106,10 @@ idêntica de `web/src/mascara.js`; um teste falha se as duas divergirem). Nenhum
 | Regra | Detalhe |
 |---|---|
 | Método | Só `POST` (e `OPTIONS` para o navegador). O resto: 405. |
-| Sessão | Cabeçalho `Authorization: Bearer <sessão do Supabase>`. A função confere o token com o próprio Supabase (`GET <SUPABASE_URL>/auth/v1/user`, com a chave pública `SUPABASE_ANON_KEY`; as duas variáveis a plataforma fornece sozinha **[não confirmado]**), não só na borda. Sem token ou token inválido: 401. Servidor de sessão fora do ar: 503 `sessao_fora` (nunca "deixa passar"). |
+| Sessão | Cabeçalho `Authorization: Bearer <sessão do Supabase>`. A função confere o token com o próprio Supabase (`GET <SUPABASE_URL>/auth/v1/user`, com a chave pública `SUPABASE_ANON_KEY`; as duas variáveis a plataforma fornece sozinha **[não confirmado]**), não só na borda. Sem token ou token inválido: 401. Servidor de sessão fora do ar: 503 `sessao_fora` (nunca "deixa passar"). Se o Supabase recusar com 401 ou 403, a função confere de novo com a chave pública que o app mandou no cabeçalho `apikey` (o app usa a chave nova, `VITE_SUPABASE_PUBLISHABLE_KEY`; num projeto com as chaves antigas desligadas a `SUPABASE_ANON_KEY` do ambiente pode não servir). Quem diz se o token vale continua sendo o Supabase; a segunda chave não abre nada a quem não é o dono (teste OF-C16). Se a recusa fala da chave e não do token: 503 `chave_do_projeto`, que não manda o dono "entrar de novo". **[hipótese: o texto que o Supabase usa ao recusar uma chave não foi verificado contra um projeto real]** |
 | Rota | Só `estado` e `lancamentos`. Outra: 404 `rota`. A ordem das conferências é: método, sessão, dono, configuração, rota, corpo. Quem não é o dono não descobre nem quais rotas existem nem o que falta configurar. |
-| Dono | O id do usuário da sessão tem de ser igual ao segredo `REAL_DONO_ID`. Diferente: 403. Segredo ausente: 503, **fecha por padrão**. Motivo: as credenciais da Pluggy são de uma pessoa só; sem essa trava, qualquer conta criada no mesmo projeto Supabase (que serve três apps) leria o banco do dono. |
-| Origem | `Access-Control-Allow-Origin` só para `REAL_ORIGEM`. Não é segurança (quem tem token chama de qualquer lugar), é superfície menor. |
+| Dono | O id do usuário da sessão tem de ser igual ao segredo `REAL_DONO_ID`. Diferente: 403. Segredo ausente: 503, **fecha por padrão**, e a resposta não traz nem o nome do segredo que falta (quem pergunta é só "um usuário do projeto"; o nome vai para o registro da função, campo `falta`). Motivo: as credenciais da Pluggy são de uma pessoa só; sem essa trava, qualquer conta criada no mesmo projeto Supabase (que serve três apps) leria o banco do dono. |
+| Origem | `Access-Control-Allow-Origin` só para `REAL_ORIGEM`, que tem de ser `https://…` (ou `http://localhost`, para desenvolvimento); outro valor é acusado em `formato`. Não é segurança (quem tem token chama de qualquer lugar), é superfície menor. |
 | Corpo | JSON de até 20 kB. Campo desconhecido, tipo errado ou tamanho acima do limite: 400, sem eco do que veio. A rota `estado` só aceita `{}`. |
 | Banco de dados | A função **não lê nem grava** em tabela nenhuma e não usa a chave de serviço do Supabase. Se for invadida, não alcança `real_docs`. |
 | Registro (log) | Uma linha por chamada: `{fn, rota, http, erro, contas, itens, fora, ms}`. Nunca token, chave, corpo, descrição, valor, id de usuário ou texto vindo da Pluggy (teste confere). |
@@ -236,6 +236,7 @@ Pluggy nunca é repassado.
 | 405 | `metodo` | não é POST | |
 | 404 | `rota` | rota que não existe (só o dono chega a ver) | |
 | 503 | `sessao_fora` | o servidor de sessão do Supabase não respondeu | "não consegui confirmar a sua sessão agora" |
+| 503 | `chave_do_projeto` | o Supabase recusou a chave pública do projeto (a do ambiente e a que o app mandou) ao conferir a sessão | "o servidor não conseguiu conferir a sua sessão: o Supabase recusou a chave pública do projeto; sair e entrar de novo não resolve" |
 | 503 | `nao_configurado` | falta segredo ou o valor tem a forma errada. `falta: ["PLUGGY_CLIENT_ID"]` e `formato: ["API_KEY_PLUGGY"]` trazem só **nomes**. `formato` acusa: `API_KEY_PLUGGY` com cara de chave temporária (`eyJ…`) ou igual ao `PLUGGY_CLIENT_ID` (o engano previsto na dúvida 9; segredo com cara de UUID **não** é mais recusado, ordem OF-C07), `PLUGGY_CLIENT_ID` que é chave temporária ou começa com o prefixo dos segredos, `PLUGGY_ITEM_IDS` que não são UUID, `REAL_ORIGEM` com caminho ou barra no fim, `PLUGGY_CHAVE_DESDE` que não é data | "falta configurar: …" ou "confira o valor de: …", com link para o passo a passo |
 | 502 | `chave_recusada` | Pluggy respondeu `CLIENT_KEYS_UNAUTHORIZED` **[doc]** | "confira se `API_KEY_PLUGGY` tem o Client Secret e `PLUGGY_CLIENT_ID` o Client ID" |
 | 502 | `chave_vencida` | `CLIENT_SECRET_EXPIRED` **[doc]** | "a chave da Pluggy venceu: gere outra no Passport e troque o segredo" |
@@ -270,7 +271,7 @@ pendente e como primeira conferência do dono no dia em que ligar (seção 9, d�
 | `PLUGGY_CLIENT_ID` | O **Client ID** do mesmo acesso. Aparece no Passport junto com o segredo. Não é segredo sozinho, mas só serve junto com ele **[doc]**. A documentação não descreve o formato dele; a função só recusa quando ele é uma chave temporária ou começa com o prefixo dos segredos (o Client Secret colado no lugar errado) | o dono (**falta criar**) | nunca |
 | `PLUGGY_ITEM_IDS` | Os `itemId` das conexões liberadas, separados por vírgula. Copiados de Passport → Acesso via API → "Conexões na API", embaixo de cada banco com "Disponível na API" **[doc]**. Não servem os ids da Carteira nem os do MCP **[doc]** | o dono (**falta criar**) | nunca |
 | `REAL_DONO_ID` | O id (UUID) do usuário do dono no Supabase (Authentication → Users) | o dono (**falta criar**) | nunca |
-| `REAL_ORIGEM` | A origem do site, sem barra no fim (ex.: `https://usuario.github.io`) | o dono (**falta criar**) | é pública |
+| `REAL_ORIGEM` | A origem do site, sem barra no fim (ex.: `https://usuario.github.io`). Só `https://`; `http://` vale apenas para `localhost` | o dono (**falta criar**) | é pública |
 | `PLUGGY_CHAVE_DESDE` | Opcional: o dia em que o Client Secret foi gerado (`AAAA-MM-DD`). Com ele o app avisa 30 dias antes do vencimento (180 dias, ou 24/11/2027 se a data for anterior a 24/11/2026) | o dono | vai na rota `estado` |
 
 Nenhum deles entra em código, commit, `.env` versionado, log ou navegador. Os valores são desconhecidos da equipe.
@@ -326,7 +327,7 @@ para o Real. Apagar do lado de lá é no Passport (revogar o acesso ou excluir a
 
 **Tabela não validada por Bia, Léo e Claudia.** Foi escrita pelo back-end a partir das decisões D1 a D7 do plano e é
 o que o código faz hoje (`decidir`, em `web/src/of.js`, função pura; um teste por linha em `web/src/of.test.js`).
-**Na dúvida, fila.** Os casos do Léo (`web/src/of-casos.js`, ordem OF-01) não existiam quando isto foi construído.
+**Na dúvida, fila.** Os casos da revisão (segurança, QA e design) estão gravados em `web/src/of-casos.test.js` e no fim de `supabase/functions/pluggy/pluggy.test.js` (testes `OF-Cnn`), e rodam no `npm test`. Foram escritos pelo back-end a partir dos relatos; **a tabela de casos da segurança não foi validada pelo Léo**. Quando a tela foi construída eles não existiam.
 
 Ordem de avaliação: de cima para baixo, a primeira linha que casar decide.
 
@@ -472,6 +473,8 @@ investimento e conta, e é o item que mais amplia o que se guarda.
 | 11 | `createdAtFrom` traz mesmo "o que foi registrado depois" (inclusive compra antiga entregue atrasada)? E o cursor `next`/`after` funciona como o OpenAPI descreve? | lançamento atrasado não chega; ou a leitura em partes para na primeira página | comparar uma semana com o app do banco |
 | 12 | A lista de `operationType` de conta (PIX, TED, folha…) é a que a Pluggy manda? | `op` vem vazio: estorno e rendimento passam a depender só da descrição; mais perguntas, nenhum erro de dinheiro | primeiras transações |
 | 13 | O `verify_jwt` padrão da plataforma aceita a sessão do app na borda? | 401 antes de a função rodar | primeira chamada |
+| 14 | A `SUPABASE_ANON_KEY` do ambiente da função serve para conferir a sessão no projeto do dono (ou as chaves antigas estão desligadas)? | a função tenta de novo com a chave que o app mandou; se nenhuma servir, `chave_do_projeto` | primeira chamada; registro da função |
+| 15 | Quanto tempo leva um pedido de verdade (um pedido vira dezenas de chamadas à Pluggy: por conexão 1 + contas; por conta até 5 páginas e até 5 conferências por id) e qual é o limite de tempo da função no Supabase? | busca cortada no meio; o app repete e retoma pelo cursor | na primeira semana, ler no registro da função os campos `ms`, `contas` e `itens`; se `ms` passar de 20 000, baixar `PAGINAS` em `nucleo.js` |
 
 ---
 

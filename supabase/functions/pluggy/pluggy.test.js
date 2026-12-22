@@ -317,3 +317,51 @@ test('OF-C15 caracteres invisíveis: a função tira largura zero e viradas de d
   const j = await (await pedir(w, 'estado', {})).json();
   assert.equal(j.conexoes[0].banco, 'Banco olpmexE');
 });
+
+test('OF-C16 chave pública do projeto: recusada a do ambiente, a função confere a sessão com a que o app mandou; a dúvida que sobra tem erro próprio', async () => {
+  const NOVA = 'sb_publishable_ficticia_0000000000', ANTIGA = 'anon-ficticia';
+  // Projeto fictício com as chaves antigas desligadas: só a chave nova serve; com a antiga o Supabase responde 401 falando da chave.
+  const projeto = (aceita) => (u, opts, json) => {
+    if (u.origin !== SB) return json(200, { apiKey: CHAVE });
+    if (!aceita.includes(opts.headers.apikey)) return json(401, { message: 'Invalid API key', hint: 'texto do Supabase que não pode vazar' });
+    const t = opts.headers.Authorization; return t === `Bearer ${T_DONO}` ? json(200, { id: DONO }) : t === `Bearer ${T_OUTRO}` ? json(200, { id: OUTRO }) : json(401, { msg: 'invalid JWT' });
+  };
+  const com = (w, token, apikey) => w.atender(new Request(`${SB}/functions/v1/pluggy/estado`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(apikey ? { apikey } : {}) }, body: '{}' }));
+  const sb = (w) => w.chamadas.filter((c) => c.startsWith('GET SB/auth/v1/user')).length;
+  let w = mundo({ rede: projeto([NOVA]) }), r = await com(w, T_DONO, NOVA);
+  assert.notEqual(r.status, 401, 'o dono, com a chave nova no pedido, passa da porta'); assert.equal(sb(w), 2, 'uma tentativa com a chave do ambiente, outra com a do pedido');
+  w = mundo({ rede: projeto([NOVA]) }); r = await com(w, T_OUTRO, NOVA);
+  assert.deepEqual([r.status, (await r.json()).erro], [403, 'nao_e_o_dono'], 'a segunda chave não abre nada: quem não é o dono continua fora');
+  w = mundo({ rede: projeto([NOVA]) }); r = await com(w, 'sessao-ficticia-que-nao-existe-0009', NOVA);
+  assert.deepEqual([r.status, (await r.json()).erro], [401, 'sem_sessao'], 'token inválido com chave válida: é a sessão mesmo');
+  // Nenhuma chave serve (ou o pedido veio sem `apikey`): erro próprio, que não manda "entrar de novo", e nada do texto do Supabase.
+  for (const apikey of ['', ANTIGA, 'chave com espaço e <b>', 'x'.repeat(601)]) {
+    w = mundo({ rede: projeto([NOVA]) }); r = await com(w, T_DONO, apikey); const t = await r.text();
+    assert.deepEqual([r.status, JSON.parse(t).erro], [503, 'chave_do_projeto'], `apikey ${apikey.slice(0, 12)}`);
+    assert.ok(!/vazar|Invalid/.test(t + w.linhas.join('')), 'o texto do Supabase não vai para a resposta nem para o registro');
+    assert.equal(w.chamadas.filter((c) => !c.includes('SB/')).length, 0, 'nada chega à Pluggy');
+  }
+  // Projeto em que a chave do ambiente serve: nada muda, uma chamada só.
+  w = mundo(); r = await com(w, T_DONO, NOVA); assert.equal(r.status, 200); assert.equal(sb(w), 1);
+  w = mundo(); r = await com(w, 'sessao-ficticia-que-nao-existe-0009', NOVA); assert.deepEqual([r.status, (await r.json()).erro, sb(w)], [401, 'sem_sessao', 2]);
+});
+
+test('OF-C17 observações da segurança: origem só https (ou localhost); sem dono configurado, nem o nome do segredo sai na resposta', async () => {
+  // (1) REAL_ORIGEM
+  for (const [origem, ok] of [['https://site.exemplo.test', true], ['https://site.exemplo.test:8443', true], ['http://localhost:5173', true], ['http://localhost', true],
+    ['http://site.exemplo.test', false], ['http://localhost.exemplo.test', false], ['http://127.0.0.1:5173', false], ['https://site.exemplo.test/caminho', false], ['*', false]]) {
+    const w = mundo({ env: { REAL_ORIGEM: origem } }), r = await pedir(w, 'estado', {});
+    assert.equal(r.status, ok ? 200 : 503, origem); assert.equal(r.headers.get('Access-Control-Allow-Origin'), ok ? origem : null, origem);
+    if (!ok) assert.deepEqual((await r.json()).formato, ['REAL_ORIGEM']);
+  }
+  // (2) sem REAL_DONO_ID: o dono e o estranho recebem a mesma resposta, sem lista; o nome fica no registro da função
+  for (const token of [T_DONO, T_OUTRO]) {
+    const w = mundo({ env: { REAL_DONO_ID: '' } }), r = await pedir(w, 'estado', {}, { token }), j = await r.json();
+    assert.equal(r.status, 503); assert.deepEqual(Object.keys(j).sort(), ['erro', 'msg']); assert.equal(j.erro, 'nao_configurado');
+    assert.equal(JSON.parse(w.linhas.at(-1)).falta, 'REAL_DONO_ID');
+  }
+  // com o dono configurado, só ele vê o que falta
+  const w = mundo({ env: { PLUGGY_CLIENT_ID: '' } });
+  assert.deepEqual((await (await pedir(w, 'estado', {})).json()).falta, ['PLUGGY_CLIENT_ID']);
+  assert.deepEqual(Object.keys(await (await pedir(w, 'estado', {}, { token: T_OUTRO })).json()).sort(), ['erro', 'msg']);
+});
