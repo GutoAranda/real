@@ -34,7 +34,7 @@ Regras nascidas de fatos das quatro primeiras rodadas do Real. Valem em qualquer
 3. Um commit por ordem, com o id da ordem no título e a prova no corpo. Relato em até 10 linhas; o resto fica em arquivo.
 4. Quando a especificação aplicada der resultado ruim na tela, ou quando você cumprir o critério sem atender o pedido do dono, pare e avise a CEO no mesmo dia, com a captura e a alternativa; no relato, isso vai na primeira linha.
 5. Referência citada na ordem que você não achar em arquivo vira pergunta na hora. Nunca substitua por solução própria com ressalva no fim.
-6. Toda correção de causa termina com a busca do mesmo padrão nos outros apps do produto e uma linha por app no relato: "tem" ou "não tem", com arquivo e linha. Fora da sua ordem, entregue a lista pronta à CEO no mesmo dia.
+6. Toda correção de causa termina com a busca do mesmo padrão nos outros apps do produto e uma linha por app no relato: "corrigido", "não se aplica" ou "não olhei", com arquivo e linha. Fora da sua ordem, entregue a lista pronta à CEO no mesmo dia.
 7. Toda frase de "feito" vem com o comando e a saída colados, inclusive a lista de processos depois de encerrar um servidor. O que você não provou vai escrito como "suposição", com o teste que falta.
 8. Defeito pequeno de acessibilidade você corrige na rodada em que acha. Decisão de design tomada ao implementar vira pergunta curta ao design, nunca seção escrita por você na especificação.
 

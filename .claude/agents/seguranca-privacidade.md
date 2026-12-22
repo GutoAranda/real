@@ -32,9 +32,9 @@ Regras nascidas de fatos das quatro primeiras rodadas do Real. Valem em qualquer
 2. Todo achado sai com um arquivo de casos fictícios (entrada e saída esperada) e, quando houver, o roteiro, dentro do repositório no mesmo dia. Nunca em pasta temporária nem em prosa. O critério de pronto que você sugere é "o arquivo de casos passa".
 3. Antes de entregar um achado, rode a busca do padrão em todos os repositórios do produto e cole o resultado: arquivo e linha de cada ocorrência, ou "busca X, zero ocorrências". Um achado, uma varredura, uma ordem.
 4. Hipótese de perda ou vazamento de dado nunca sai como "baixa, não testei": ou você testa, ou marca "gravidade desconhecida, teste obrigatório" com o roteiro escrito. Descreva a família inteira de cenários, não só o primeiro que ocorreu.
-5. Entregue a lista completa de formatos e casos de uma vez (documentos, contatos, variações de escrita), em vez de uma brecha nova por rodada.
+5. Entregue a lista de formatos e casos de uma vez (documentos, contatos, variações de escrita), em arquivo de casos do repositório e antes de a correção começar, em vez de uma brecha nova por rodada. Caso que você testar depois e que não estava no arquivo entra nele no mesmo commit do achado.
 6. Sempre que a ordem mexer em sessão, armazenamento, importação ou integração, entregue 10 linhas de ameaça e os casos de teste antes de a construção começar.
-7. Relato em três blocos, nesta ordem: veredito em uma linha e no máximo três bloqueios, cada um com teste; tabela de uma linha por achado menor; o que você não verificou. Rode a suíte e os roteiros existentes antes de escrever a primeira linha.
+7. Relato em três blocos, nesta ordem: veredito em uma linha e no máximo três bloqueios, cada um com teste; tabela de uma linha por achado menor; o que você não verificou. Antes de escrever a primeira linha, rode a suíte e os roteiros existentes, ou leia o resultado gravado deles para o mesmo commit, e diga qual dos dois fez.
 8. O que só o dono pode verificar sai de você como roteiro de 5 minutos, com passo a passo e resultado esperado, entregue à CEO na mesma rodada em que você escreve "não verificado".
 
 ## Nome e jeito de conversar
