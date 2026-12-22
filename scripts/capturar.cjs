@@ -14,7 +14,7 @@ const SHEETS = [['lancar', 'semana', '[data-a="add"]'], ['plano', 'planos', '[da
   for (const [size, [w, h]] of Object.entries(SIZES)) for (const th of ['light', 'dark']) {
     const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, colorScheme: th, locale: 'pt-BR', serviceWorkers: 'block' }); const p = await c.newPage();
     p.on('console', (m) => { if (m.type() === 'error') errs.push(`${size} ${th}: ${m.text()}`); }); p.on('pageerror', (e) => errs.push(`${size} ${th}: ${e.message}`));
-    const open = async (v) => { await p.goto(`http://localhost:${PORT}/?demo#${v}`); await p.reload(); await p.waitForSelector('#main h1'); await p.waitForTimeout(500); };
+    const open = async (v) => { await p.goto(`http://localhost:${PORT}/?demo#${v}`); await p.waitForTimeout(150); await p.reload(); await p.waitForSelector('#main h1'); await p.waitForTimeout(500); };
     const shot = async (name, full) => { await p.screenshot({ path: path.join(shots, `${PRE}-${size}-${th}-${name}.png`), fullPage: full }); n++; };
     for (const v of VIEWS) { await open(v); await shot(v, true); }
     for (const [name, v, sel] of SHEETS) { await open(v); const el = p.locator(`${sel}:visible`).first(); if (!(await el.count())) continue; await el.click(); await p.waitForSelector('#sheet .modal'); await p.waitForTimeout(250); await shot(`folha-${name}`, false); }
