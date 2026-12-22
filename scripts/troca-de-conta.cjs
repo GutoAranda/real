@@ -356,7 +356,7 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   assert.deepEqual(valores('u-b'), [...antes18, 96].sort((a, b) => a - b), '18c: o 97 se perdeu, como o aviso disse; o 96 segue na conta');
   semRede = false;
   assert.deepEqual(semTrava, [], 'toda consulta a real_docs, todos e manga_docs levou o id da conta');
-  assert.deepEqual(semDono, [], 'nenhum pedido de dados saiu sem sessão');
+  assert.deepEqual(semDono, [], `nenhum pedido de dados saiu sem sessão: ${JSON.stringify(semDono)}`);
   assert.deepEqual(errs, [], 'sem erro de página');
   console.log('ok: troca de conta', JSON.stringify({ contaA: valores('u-a'), contaB: valores('u-b'), documentosB: [...docs['u-b'].keys()], pedidosTodos }));
   await browser.close();

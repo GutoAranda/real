@@ -140,11 +140,11 @@ function medir([raiz, topo]) {
     await p.click('[data-a="ofbusca"]'); await p.clock.runFor(100); await espera(`${onde0} 14`, '#toast', /1 entrou sozinho · 2 para conferir/);
     await p.click('[data-a="ofbusca"]'); await p.clock.runFor(100); await espera(`${onde0} 14`, '#toast', /Nada novo no banco\./); await semAviso(`${onde0} 14`);
     await p.click('[data-a="ofsabe"]'); await confere('15-o-que-o-real-sabe', { folha: true }); await espera(`${onde0} 15`, '#sheet .m-body', /a data, o valor, a descrição e o identificador/);
-    await p.click('#sheet [data-a="askdel"]'); await p.clock.runFor(600); await p.click('#sheet [data-a="ofapaga"]'); await p.clock.runFor(100); await espera(`${onde0} 15`, '#toast', /Apagado o que veio do banco.*Desfazer/); await espera(`${onde0} 15`, '#c-bancos', /Banco Exemplo ✓ em dia.*Buscar lançamentos desde/);
+    await p.click('#sheet [data-a="askdel"]'); await p.click('#sheet [data-a="ofapaga"]'); await p.clock.runFor(100); await espera(`${onde0} 15`, '#toast', /Apagado o que veio do banco.*Desfazer/); await espera(`${onde0} 15`, '#c-bancos', /Banco Exemplo ✓ em dia.*Buscar lançamentos desde/);
     await p.click('#toast [data-a="toastact"]'); await p.clock.runFor(100); await espera(`${onde0} 15`, '#c-bancos', /resolveu 31 sozinho/); await semAviso(`${onde0} 15`);
     await p.click('[data-a="ofobs"]'); await p.clock.runFor(50); await espera(`${onde0} 15`, '#of-modo', /só observando/); await semAviso(`${onde0} 15`);
     // ligar de novo: a conexão está viva e a busca desligada; data errada dá erro no campo; "Começar" busca e fica só observando
-    await abre('demo&banco=ligado', 'mes'); await p.click('[data-a="ofsabe"]'); await p.click('#sheet [data-a="askdel"]'); await p.clock.runFor(600); await p.click('#sheet [data-a="ofapaga"]'); await confere('22-bancos-comecar', { alvo: '#c-bancos' });
+    await abre('demo&banco=ligado', 'mes'); await p.click('[data-a="ofsabe"]'); await p.click('#sheet [data-a="askdel"]'); await p.click('#sheet [data-a="ofapaga"]'); await confere('22-bancos-comecar', { alvo: '#c-bancos' });
     await p.fill('#of-ini', '2027-03-01'); await p.click('#c-bancos [type="submit"]'); await espera(`${onde0} 22`, '#c-bancos .ferr', /Informe uma data dos últimos 12 meses, até hoje\./);
     await p.fill('#of-ini', '2026-12-01'); await p.click('#c-bancos [type="submit"]'); await p.clock.runFor(100); await espera(`${onde0} 22`, '#toast', /lançamentos chegaram do banco\. Nada entrou: o Real está só observando\./); await espera(`${onde0} 22`, '#of-modo', /só observando/); await semAviso(`${onde0} 22`);
     await abre('demo&banco=ligado', 'fixas'); await confere('16-fixas-acima-do-normal'); await espera(`${onde0} 16`, '#main', /Academia Vence dia 10 R\$ 4,90 acima do normal/);

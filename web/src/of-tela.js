@@ -97,8 +97,8 @@ export function problemas(conexoes) {
   return out;
 }
 /**
- * O segundo toque de um toque duplo (achado A3): o conteúdo da folha mudou debaixo do dedo (a pergunta seguinte, a
- * confirmação de apagar) e o segundo toque cairia no botão que apareceu no mesmo lugar, respondendo o que o dono não leu.
+ * O segundo toque de um toque duplo (achado A3): o conteúdo da folha mudou debaixo do dedo (a pergunta seguinte da
+ * fila) e o segundo toque cairia no botão que apareceu no mesmo lugar, respondendo o que o dono não leu.
  * g: { t, x, y } de quando a folha mudou por um toque; devolve true se o toque em (x, y) no instante `agora` deve ser
  * ignorado: menos de 500 ms depois e a menos de 30 px (as mesmas medidas da guarda de quando a folha fecha).
  */

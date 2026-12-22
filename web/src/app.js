@@ -651,8 +651,10 @@ function backSilently(rewrite = false) { HSKIP++; if (rewrite) HREPL = true; try
 // LASTP é o último clique de ponteiro (onde e quando); GUARD, onde e quando um clique fechou a folha (o "Salvar" envia o
 // formulário logo depois do clique, por isso a folga de 80 ms). Fechar pelo teclado ou pelo "voltar" não arma a guarda.
 let LASTP = null, GUARD = null;
-// TROCA: onde e quando um toque trocou o conteúdo da folha sem fechá-la (a pergunta seguinte do banco, a confirmação de
-// apagar). O segundo toque de um toque duplo, no mesmo lugar, não vale para o que apareceu ali.
+// TROCA: onde e quando um toque trocou o conteúdo da folha sem fechá-la (a pergunta seguinte da fila do banco). O
+// segundo toque de um toque duplo, no mesmo lugar, não vale para o que apareceu ali. A confirmação de apagar (askdel)
+// troca a folha do mesmo jeito e NÃO tem esta guarda: toda exclusão tem Desfazer no aviso, e a resposta do banco não
+// lida ensina regra, o que o Desfazer da fila desfaz só enquanto a folha está aberta.
 let TROCA = null;
 const trocou = () => { TROCA = LASTP && performance.now() - LASTP.t < 80 ? { t: performance.now(), x: LASTP.x, y: LASTP.y } : null; };
 addEventListener('click', (e) => { LASTP = e.detail ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; }, true);
@@ -1299,7 +1301,7 @@ const ACT = {
   go: (d) => go(d.v), close: () => closeSheet(),
   sibdemo: (d) => toast(`Na demonstração, o atalho não sai do Real. Na sua conta, ele abre o ${IRMAOS.find((a) => a.id === d.app)?.nome || 'outro app'}.`),
   toastact: () => { const fn = TACT; TACT = null; clearTimeout(tt); $('#toast').hidden = true; fn?.(); },
-  askdel: () => { trocou(); $('#sheet .normal').hidden = true; $('#sheet .confirm').hidden = false; $('#sheet [data-a="canceldel"]').focus(); },
+  askdel: () => { $('#sheet .normal').hidden = true; $('#sheet .confirm').hidden = false; $('#sheet [data-a="canceldel"]').focus(); },
   closewk: (d) => openClose(d.k), closeto: (d) => { SH.to = d.t; drawClose(); }, closegoal: (d) => { SH.goal = d.id; drawClose(); },
   reopenwk: (d) => { if (reopen(d.k)) { render(); toast('Semana reaberta.'); } },
   rules: () => openRules(),
@@ -1447,6 +1449,7 @@ document.addEventListener('click', (ev) => {
   // Segundo toque no mesmo lugar logo depois de a folha fechar (toque duplo em "Salvar"): não vale para o que ficou embaixo.
   if (GUARD && ev.detail && !ev.target.closest?.('#sheet') && performance.now() - GUARD.t < 500 && Math.hypot(ev.clientX - GUARD.x, ev.clientY - GUARD.y) < 30) { ev.preventDefault(); return; }
   if (ev.detail && ev.target.closest?.('#sheet') && toqueRepetido(TROCA, ev.clientX, ev.clientY, performance.now())) { ev.preventDefault(); return; }
+  TROCA = null; // a guarda vale só para o toque seguinte ao que trocou a folha: um toque aceito em outro lugar a desarma
   const el = ev.target.closest('[data-a]'); if (!el) { if (ev.target.id === 'sheet') closeSheet(); return; }
   if (el.disabled || el.getAttribute('aria-busy') === 'true') return;
   if (SH?.busy && el.closest('#sheet') && el.dataset.a !== 'close') return; // a folha espera a rede: só dá para fechar
