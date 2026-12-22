@@ -702,6 +702,36 @@ export function filaNaSemana(of, start, end, plan = [], fixed = []) {
   return { conferir: conferir / 100, fora: fora / 100, aprovar: aprovar / 100, n };
 }
 
+const CAMPOS_BANCO = ['of', 'ofa', 'ofp', 'ofm', 'ofx'];
+/** Os campos que ligam um lançamento ao banco (id da transação, quando entrou e as marcas), para a edição não os perder (achado A2). */
+export function camposDoBanco(e) {
+  const out = {};
+  if (isObj(e) && ehUuid(e.of)) for (const k of CAMPOS_BANCO) if (e[k] != null && e[k] !== false) out[k] = e[k];
+  return out;
+}
+/**
+ * O dono trocou o grupo de um lançamento que o BANCO criou (não o que ele mesmo lançou e foi ligado): é uma resposta, e
+ * ensina. Devolve { k, g } (chave da descrição e grupo novo) ou null. Não ensina: entrada, pagamento a pessoa, descrição
+ * que o dono reescreveu (a chave seria a do texto dele, não a do banco) e grupo que não mudou.
+ */
+export function grupoEnsinado(antes, depois) {
+  if (!isObj(antes) || !isObj(depois) || !antes.of || antes.ofm || antes.t === 'in' || depois.t === 'in') return null;
+  if (!depois.g || depois.g === antes.g || (antes.n || '') !== (depois.n || '') || personTransfer(antes.n || '')) return null;
+  const k = ruleKey(antes.n || '');
+  return k && !reservedKey(k) ? { k, g: depois.g } : null;
+}
+/**
+ * O dono apagou à mão um lançamento que veio do banco: a transação fica anotada como "não conta" para não voltar na
+ * busca seguinte (o banco reenvia o que já mandou; suspeita 1 do QA). É o que o Desfazer já fazia por outro caminho.
+ * `desfaz: true` tira a anotação (o Desfazer do aviso "Lançamento apagado"). Devolve o documento `of` novo, ou o mesmo.
+ */
+export function apagadoPeloDono(of, e, { agora = 0, desfaz = false } = {}) {
+  if (!isObj(e) || !ehUuid(e.of) || !isObj(of)) return of;
+  const d = docOf(of), visto = { ...d.visto };
+  if (desfaz) { if (visto[e.of]?.k !== 'ig') return of; delete visto[e.of]; } else visto[e.of] = { d: e.d, v: e.v, k: 'ig', n: maskDocs(e.n || '').slice(0, 80), a: agora };
+  return { ...d, visto, fila: d.fila.filter((f) => f.id !== e.of || desfaz) };
+}
+
 /** O que o banco já disse de uma linha do arquivo: por que ela vem desmarcada (texto nosso, sem nada vindo de fora). */
 export const JA_NO_BANCO = {
   tr: 'o banco já trouxe: transferência entre contas suas, não é gasto', fa: 'o banco já trouxe: pagamento de fatura, não é gasto', ig: 'o banco já trouxe e você disse que não conta',

@@ -303,3 +303,42 @@ test('OF-C10 (A1): autorização vencida: o aviso diz que o banco não foi lido,
   assert.equal(avisoBusca({ recebidos: 3, sozinho: 1, fila: 2, obs: false, contas: 3, lidas: 3 }), '1 entrou sozinho\u00a0· 2 para conferir');
   assert.equal(avisoBusca({ recebidos: 35, sozinho: 0, fila: 35, obs: true, contas: 3, lidas: 3 }), '35 lançamentos chegaram do banco. Nada entrou: o Real está só observando.');
 });
+
+/* ---------- OF-C11 (A2 e suspeita 1 do QA): editar e apagar um lançamento que veio do banco ---------- */
+
+test('OF-C11 (A2): a edição guarda a ligação com o banco; trocar o grupo de um lançamento criado pelo banco ensina a descrição', async () => {
+  const { camposDoBanco, grupoEnsinado, entrouDesde } = await import('./of.js');
+  const e = roda(base(), [L('2027-01-19', 8.9, 'PADARIA EXEMPLO', { id: uuid(1), ref: CARTAO, st: 'pend' })]).estado, x = e.entries[0];
+  assert.deepEqual(camposDoBanco(x), { of: uuid(1), ofa: 5000, ofp: 1 });
+  // O que a folha de edição monta (id, data, valor, grupo, anotação, tipo) mais os campos do banco: segue "do banco" e "pendente".
+  const editado = { id: x.id, d: x.d, v: x.v, g: 'comida', n: x.n, t: 'out', ...camposDoBanco(x) };
+  assert.equal(entrouDesde({ ...e, entries: [editado] }, 0).length, 1, 'continua na lista "Do banco", com o Desfazer');
+  assert.equal(conferirDoc('m-2027-01', { entries: [editado] }).fora.length, 0);
+  assert.deepEqual(grupoEnsinado(x, editado), { k: 'padaria exemplo', g: 'comida' });
+  // Não ensina: grupo igual, descrição reescrita, entrada, lançamento do dono ligado ao banco, pagamento a pessoa, lançamento sem banco.
+  assert.equal(grupoEnsinado(x, { ...editado, g: x.g }), null);
+  assert.equal(grupoEnsinado(x, { ...editado, n: 'Pão' }), null);
+  assert.equal(grupoEnsinado({ ...x, t: 'in' }, editado), null);
+  assert.equal(grupoEnsinado({ ...x, ofm: 1 }, editado), null);
+  assert.equal(grupoEnsinado({ ...x, n: 'PIX ENVIADO FULANO DE TAL' }, { ...editado, n: 'PIX ENVIADO FULANO DE TAL' }), null, 'nome de gente não vira regra');
+  assert.equal(grupoEnsinado({ id: 'a', d: x.d, v: 1, g: 'mercado', n: 'x', t: 'out' }, { g: 'comida', n: 'x', t: 'out' }), null);
+  // Campo hostil não passa: id do banco fora do formato não leva nada junto.
+  assert.deepEqual(camposDoBanco({ of: '<b>', ofa: 1, ofp: 1 }), {}); assert.deepEqual(camposDoBanco(null), {});
+});
+
+test('OF-C11 (suspeita 1): lançamento do banco apagado à mão não volta quando o banco reenvia o mesmo id; o Desfazer do aviso devolve tudo', async () => {
+  const { apagadoPeloDono } = await import('./of.js');
+  const linha = () => L('2027-01-19', 8.9, 'PADARIA EXEMPLO', { id: uuid(1), ref: CARTAO });
+  const e = roda(base(), [linha()]).estado, x = e.entries[0];
+  // Antes da correção: apagar só tirava o lançamento, e o reenvio o trazia de volta.
+  assert.equal(roda({ ...e, entries: [] }, [linha()]).estado.entries.length, 1, 'sem a anotação, volta (era o defeito)');
+  const of = apagadoPeloDono(e.of, x, { agora: 9 });
+  assert.deepEqual(of.visto[uuid(1)], { d: '2027-01-19', v: 8.9, k: 'ig', n: 'PADARIA EXEMPLO', a: 9 });
+  assert.equal(conferirDoc('of', of).fora.length, 0);
+  const de_novo = roda({ ...e, entries: [], of }, [linha()]);
+  assert.deepEqual([de_novo.estado.entries.length, de_novo.resumo.ignorados, de_novo.estado.of.fila.length], [0, 1, 0], 'o banco reenviou e nada voltou');
+  assert.equal(apagadoPeloDono(of, x, { desfaz: true }).visto[uuid(1)], undefined, 'desfazer o apagar tira a anotação');
+  assert.equal(apagadoPeloDono(e.of, { id: 'mao', d: '2027-01-19', v: 5 }, { agora: 9 }), e.of, 'lançamento sem banco não anota nada');
+  const fx = { ...e.of, visto: { [uuid(1)]: { d: x.d, v: x.v, k: 'fx', r: 'f1|2027-01' } } };
+  assert.equal(apagadoPeloDono(fx, x, { desfaz: true }), fx, 'desfazer não apaga anotação que não é a dele');
+});
