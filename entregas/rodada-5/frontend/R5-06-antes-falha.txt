@@ -1,0 +1,6 @@
+$ node scripts/conferir-tela.cjs 4622 --passo 22   (build do código de ANTES: web/src/app.js de 83f4443, roteiro novo)
+FALHOU  passo 22 (miudezas: sucesso some no erro seguinte, aviso da entrada fala da outra conta, barra de baixo em 360 px) em 1.12 s: cel-claro: com o erro no campo, o "Valor salvo." de antes saiu da tela + actual - expected + 'Valor salvo. 2 idas ao mercado passaram para R$ 200,00.' - '' [conferir-tela.cjs:799]
+
+Resumo (passo-22, commit 83f4443 com alterações fora de commit): 1 passo(s), 0 passaram, 1 falharam, 0 conferências, 1.18 s
+  FALHOU  passo 22 (miudezas: sucesso some no erro seguinte, aviso da entrada fala da outra conta, barra de baixo em 360 px): cel-claro: com o erro no campo, o "Valor salvo." de antes saiu da tela + actual - expected + 'Valor salvo. 2 idas ao mercado passaram para R$ 200,00.' - '' [conferir-tela.cjs:799]
+Resultado gravado em ../../../tmp/claude-0/s/179487659774/scratchpad/antes/conferir-tela-83f4443-sujo-passo-22.json

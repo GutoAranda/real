@@ -1,0 +1,40 @@
+$ node scripts/conferir-tela.cjs 4622   (build do commit eb5005c)
+PASSOU  passo 2 (Feito e Não gastei concluem a tarefa do Aranda): 2 conferência(s) em 2.37 s
+PASSOU  passo 4 (foco nas folhas): 2 conferência(s) em 2.04 s
+PASSOU  passo 5 (extrato x fixa, vence nesta semana, parcelar, exportar e restaurar): 9 conferência(s) em 15.89 s
+PASSOU  passo 3 (desfazer nas quatro exclusões): 1 conferência(s) em 28.72 s
+PASSOU  passo 1 (texto mínimo de 12 px e alvo de 44 x 44 (5 telas, 9 folhas, 3 tamanhos)): 3 conferência(s) em 31.3 s
+PASSOU  passo 6 (estados difíceis: estouro, primeiro uso, seis dígitos): 2 conferência(s) em 13.45 s
+PASSOU  passo 8 (cópia maliciosa e política de conteúdo): 2 conferência(s) em 3.12 s
+PASSOU  passo 7 (microtextos das telas): 1 conferência(s) em 7.59 s
+PASSOU  passo 10 (acabamento das telas): 1 conferência(s) em 7.38 s
+PASSOU  passo 12 (fechamento da semana e grupos lembrados): 3 conferência(s) em 5.16 s
+PASSOU  passo 9 (respiro do Lançar, símbolo no escuro, sinal no prefixo): 3 conferência(s) em 13.59 s
+PASSOU  passo 14 (sem rede depois de uma visita): 1 conferência(s) em 0.29 s
+PASSOU  passo 11 (defeitos do QA: validação, travas, retirar, compra parcelada, extrato com data inválida): 8 conferência(s) em 19.21 s
+PASSOU  passo 16 (valor típico da ida ao mercado): 1 conferência(s) em 1.25 s
+PASSOU  passo 13 (cosméticos: toque duplo, grupo repetido, datas, sinal, contraste): 3 conferência(s) em 9.98 s
+PASSOU  passo 17 (a tela segue o endereço): 1 conferência(s) em 5.96 s
+PASSOU  passo 18 (atalhos para o Aranda e o Manga): 1 conferência(s) em 7.22 s
+PASSOU  passo 20 (endereço com nome interno do JavaScript): 1 conferência(s) em 5.88 s
+PASSOU  passo 19 (textos e casos de borda (parcelas, metas, cópias, extrato, oito dígitos)): 4 conferência(s) em 16.2 s
+PASSOU  passo 15 (segunda linha em trechos, Mês e ajustes, cabeçalho de Fixas): 6 conferência(s) em 34.76 s
+PASSOU  passo 21 (separador por CSS, parcela em 2 linhas, origem do valor típico, nome sem espaço, folha x endereço): 4 conferência(s) em 45.17 s
+PASSOU  passo 22 (miudezas: sucesso some no erro seguinte, aviso da entrada fala da outra conta, barra de baixo em 360 px): 10 conferência(s) em 42.59 s
+Resumo (completo, commit eb5005c): 22 passo(s), 22 passaram, 0 falharam, 69 conferências, 123.22 s
+  nenhuma falha; nenhum erro no console em nenhum passo
+Resultado gravado em entregas/rodada-5/conferir-tela-eb5005c-completo.json
+
+[exited with code 0]
+
+Conferências do passo 22:
+ok  R5-06 (a): a mensagem com "Desfazer" fica na tela mesmo com erro no campo (o desfazer não se perde)
+ok  R5-06 (cel-claro): "Valor salvo." e "Gasto registrado." saem da tela quando o campo seguinte dá erro, e o erro fica à vista; o aviso da entrada diz que outra conta descarta o que espera (contraste 13.38:1, toque 44 px, sem rolagem lateral); 3 capturas sem mensagem por cima
+ok  R5-06 (cel-escuro): "Valor salvo." e "Gasto registrado." saem da tela quando o campo seguinte dá erro, e o erro fica à vista; o aviso da entrada diz que outra conta descarta o que espera (contraste 11.11:1, toque 44 px, sem rolagem lateral); 3 capturas sem mensagem por cima
+ok  R5-06 (tab-claro): "Valor salvo." e "Gasto registrado." saem da tela quando o campo seguinte dá erro, e o erro fica à vista; o aviso da entrada diz que outra conta descarta o que espera (contraste 13.38:1, toque 44 px, sem rolagem lateral); 3 capturas sem mensagem por cima
+ok  R5-06 (tab-escuro): "Valor salvo." e "Gasto registrado." saem da tela quando o campo seguinte dá erro, e o erro fica à vista; o aviso da entrada diz que outra conta descarta o que espera (contraste 11.11:1, toque 44 px, sem rolagem lateral); 3 capturas sem mensagem por cima
+ok  R5-06 (pc-claro): "Valor salvo." e "Gasto registrado." saem da tela quando o campo seguinte dá erro, e o erro fica à vista; o aviso da entrada diz que outra conta descarta o que espera (contraste 13.38:1, toque 44 px, sem rolagem lateral); 3 capturas sem mensagem por cima
+ok  R5-06 (pc-escuro): "Valor salvo." e "Gasto registrado." saem da tela quando o campo seguinte dá erro, e o erro fica à vista; o aviso da entrada diz que outra conta descarta o que espera (contraste 11.11:1, toque 44 px, sem rolagem lateral); 3 capturas sem mensagem por cima
+ok  R5-06 (c) 360 px: os cinco itens da barra cabem nas 5 telas, numa linha, sem corte e com alvo de 44 px ou mais (largura do texto/espaço, em px: Semana 43.7/69.6, Planos 35.6/69.6, Lançar 36.6/69.6, Fixas 27.5/69.6, Metas 33.4/69.6)
+ok  R5-06 (c) 320 px: os cinco itens da barra cabem nas 5 telas, numa linha, sem corte e com alvo de 44 px ou mais (largura do texto/espaço, em px: Semana 43.7/61.6, Planos 35.6/61.6, Lançar 36.6/61.6, Fixas 27.5/61.6, Metas 33.4/61.6)
+ok  R5-06: 22 capturas em entregas/rodada-5/frontend/R5-06/ e 4 folhas de contato em entregas/rodada-5/frontend/R5-06-folha-*.png
