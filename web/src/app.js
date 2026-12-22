@@ -9,7 +9,7 @@ import {
 } from './logic.js';
 import { semVirada } from './mascara.js';
 import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames, classify } from './extrato.js';
-import { conferirResposta, semSemanaAberta, receber, responder, desfazer, aprovar, pergunta, pedido, podeBuscar, filaNaSemana, entrouDesde, placar, arrumar, marcarDoBanco, casarFila, placarPartes, camposDoBanco, grupoEnsinado, apagadoPeloDono, JA_NO_BANCO, BUSCA_MS } from './of.js';
+import { conferirResposta, semSemanaAberta, receber, responder, desfazer, aprovar, pergunta, pedido, podeBuscar, filaNaSemana, filaNoMes, entrouDesde, placar, arrumar, marcarDoBanco, casarFila, placarPartes, camposDoBanco, grupoEnsinado, apagadoPeloDono, JA_NO_BANCO, BUSCA_MS } from './of.js';
 import { livreComFila, aindaVaiCair, difPago, filaAoFechar, fraseAoFechar, semanaQueMuda, ordemFila, resumoAuto, cincoDatas, emDiaAte, problemas, chaveVence, lerErro, fraseErro, avisoBusca, avisoRecusados, toqueRepetido, FALTA_LIGAR, mesclaOf, apagarDoBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
 import { filaDaSemana, inteiro, paraDepois, contadoAte } from './fila.js';
 import { custo, fechaSoma, mudaSemanas } from './calmo-telas.js';
@@ -93,7 +93,7 @@ const allEntries = () => Object.values(S.months).flatMap((m) => m.entries || [])
 const gc = (c) => (/^--g[1-8]$/.test(c) ? c : '--g8'); // a cor do grupo vem dos dados: só entra no HTML se for uma das oito variáveis
 // O gasto do banco que espera resposta sai do livre em toda conta de semana, inclusive no que passa para a seguinte (weekInfo).
 const aConferir = (ini, fim) => (ofOn() ? filaNaSemana(S.of, ini, fim, S.plan.items, S.fixed.items).conferir : 0);
-const ctx = () => ({ cfg: C(), fixed: S.fixed.items, goals: S.goals.items, plan: S.plan.items, entries: allEntries(), conferir: aConferir });
+const ctx = () => ({ cfg: C(), fixed: S.fixed.items, goals: S.goals.items, plan: S.plan.items, entries: allEntries(), conferir: aConferir, conferirMes: (ym) => (ofOn() ? filaNoMes(S.of, ym, S.fixed.items) : 0) });
 // Conta, renda ou meta apagada pode ficar na lista só para a conta das semanas passadas (marca `x`, ver alive em logic.js): quem LISTA usa
 // estas três; quem SOMA usa a lista inteira. Gravar é sempre por setFixed, setIncome, setGoal, removeFixed e removeGoal (OF-R4-A1).
 const contas = () => alive(S.fixed.items), metas = () => alive(S.goals.items), rendas = () => alive(C().income);
@@ -460,10 +460,11 @@ function resposta(v) {
   const q = cur ? cap(`até ${dia}`) : `Semana de ${esc(range(v.start, v.end))}`;
   if (v.state === 'pouco') return card({ q, big: v.when === 'past' ? `Sobrou menos de ${brl0(1)}.` : `Sobra menos de ${brl0(1)}.`, sub: cur ? 'A semana está no fim do dinheiro, e está tudo certo: nada passou.' : 'Nada passou.' });
   if (v.state === 'zero') return card({ q, big: cur ? `Não sobra nada até ${dia}.` : v.when === 'past' ? 'Não sobrou nada.' : 'Não sobra nada.', sub: `${v.when === 'future' ? 'O dinheiro da semana já está todo separado.' : 'Você usou exatamente o dinheiro da semana.'} Nada passou.` });
-  if (!cur) return card({ sand: 1, q, big: v.when === 'past' ? 'O dinheiro da semana foi todo usado.' : 'Esta semana já começa sem dinheiro.', sub: `Passou ${X}.` });
+  const falta0 = v.detail.allow < 0; // as contas do mês já passam da renda: a semana começou sem dinheiro, ninguém "usou"
+  if (!cur) return card({ sand: 1, q, big: v.when === 'past' && falta0 ? 'A semana já começou sem dinheiro.' : v.when === 'past' ? 'O dinheiro da semana foi todo usado.' : 'Esta semana já começa sem dinheiro.', sub: `Passou ${X}.` });
   // Passou do dinheiro: areia, sem vermelho. Diz de onde o valor sai e deixa escolher (D2).
-  const f = ajeite(v.start), fecha = WDF[(v.endDow + 1) % 7], trocar = `<button class="btn" data-a="ajeita" data-k="${esc(v.start)}">Trocar</button>`, o = { sand: 1, q: 'Esta semana', big: 'O dinheiro da semana já foi usado.' };
-  if (!v.fix.chosen) return card({ ...o, sub: `Passou ${X}. Acontece. Esse valor sai de algum lugar, e é você quem escolhe de onde.`, acts: `<button class="btn primary" data-a="ajeita" data-k="${esc(v.start)}">Ver como ajeitar</button><button class="btn ghost" data-a="deixa" data-k="${esc(v.start)}">Deixar assim</button>`, foot: `Se deixar assim, o mês fecha ${brl0(v.big)} abaixo do planejado.` });
+  const f = ajeite(v.start), fecha = WDF[(v.endDow + 1) % 7], trocar = `<button class="btn" data-a="ajeita" data-k="${esc(v.start)}">Trocar</button>`, o = { sand: 1, q: 'Esta semana', big: falta0 ? 'Esta semana já começou sem dinheiro.' : 'O dinheiro da semana já foi usado.' };
+  if (!v.fix.chosen) return card({ ...o, sub: `${falta0 ? `${passam(monthPlan(ctx(), mkey(t)))} do que entra no mês. Nesta semana faltam ${X}.` : `Passou ${X}. Acontece.`} Esse valor sai de algum lugar, e é você quem escolhe de onde.`, acts: `<button class="btn primary" data-a="ajeita" data-k="${esc(v.start)}">Ver como ajeitar</button><button class="btn ghost" data-a="deixa" data-k="${esc(v.start)}">Deixar assim</button>`, foot: `Se deixar assim, o mês fecha ${brl0(v.big)} abaixo do planejado.` });
   if (v.fix.to === 'next') return card({ ...o, sub: `Passou ${X}. Você escolheu tirar da semana que vem: ela ${comeca(f.options[0].week.after)}.`, acts: trocar, foot: `A semana que vem já conta com isso. Dá para trocar até ${fecha}, quando esta fechar.` });
   return card({ ...o, sub: `Passou ${X}. Você deixou assim: as semanas não mudam e o mês fecha ${brl0(v.big)} abaixo do planejado.`, acts: trocar, foot: `Dá para trocar até ${fecha}, quando a semana fechar.` });
 }
@@ -485,9 +486,15 @@ function fechaCard(k) {
 }
 /** Plano que já devia ter acontecido (15.5). A data de tarefa do Aranda e de ida do Manga muda lá, não aqui (INTEGRACAO.md). */
 const planoTit = (p) => (p.done || p.gone ? `${esc(p.name)}: quanto custou?` : `${esc(p.name)} era ${p.d === addDays(today(), -1) ? 'ontem' : `${doDia(p.d).slice(3)}, ${dm(p.d)}`}. Aconteceu?`);
+/** Para onde volta o dinheiro do plano que não aconteceu: ele era da semana do plano. Só chega à de hoje se é ela, ou se a sobra foi levada adiante. */
+function voltaPara(p) {
+  const t = today(), ini = weekStart(p.d, C().ws), x = ctx(); if (ini === weekStart(t, C().ws)) return 'a semana';
+  const ganho = r2(weekInfo({ ...x, plan: x.plan.filter((y) => y.id !== p.id) }, t, t).sobra - weekInfo(x, t, t).sobra);
+  return ganho >= r2(p.v) ? 'esta semana' : `a semana de ${esc(range(ini, addDays(ini, 6)))}${ganho > 0 ? '' : '. Esta não muda'}`;
+}
 function planoPede(p) {
   const feito = p.done || p.gone, onde = p.src === 'manga' ? 'Manga' : 'Aranda', vol = custo(p.v), id = `data-id="${esc(p.id)}"`;
-  const d = [feito ? (p.gone && !p.done ? `Não está mais no ${onde}.` : p.src === 'livre' ? '' : `Está marcado como feito no ${onde}.`) : '', paidHint(p) ? 'O valor que está no Manga já vem preenchido.' : '', vol > 0 ? `Se não ${feito ? 'gastou' : 'aconteceu'}, ${vol === 1 ? `${sai(p.v)} volta` : `os ${sai(p.v)} voltam`} para a semana.` : '', !feito && p.src !== 'livre' ? `O dia muda no ${onde}.` : ''].filter(Boolean).join(' ');
+  const d = [feito ? (p.gone && !p.done ? `Não está mais no ${onde}.` : p.src === 'livre' ? '' : `Está marcado como feito no ${onde}.`) : '', paidHint(p) ? 'O valor que está no Manga já vem preenchido.' : '', vol > 0 ? `Se não ${feito ? 'gastou' : 'aconteceu'}, ${vol === 1 ? `${sai(p.v)} volta` : `os ${sai(p.v)} voltam`} para ${voltaPara(p)}.` : '', !feito && p.src !== 'livre' ? `O dia muda no ${onde}.` : ''].filter(Boolean).join(' ');
   return { d, acts: `<button class="btn sm primary" data-a="pdone" ${id}>${feito ? 'Dizer quanto' : 'Sim, gastei'}</button><button class="btn sm" data-a="pskip" ${id}>${feito ? 'Não gastei' : 'Não aconteceu'}</button>${!feito && p.src === 'livre' ? `<button class="btn sm ghost" data-a="pday" ${id}>Mudar o dia</button>` : ''}` };
 }
 const planoCard = (p) => { const x = planoPede(p); return pedidoCard(planoTit(p), x.d, x.acts, `pl-${esc(p.id)}`); };
@@ -642,13 +649,13 @@ function vPlanos() {
 
 function vFixas() {
   const t = today(), ym = S.fmonth, cur = ym === mkey(t), its = contas().filter((f) => fixedIn(f, ym) > 0).sort((a, b) => dueDay(a, ym) - dueDay(b, ym)), pagas = its.filter((f) => f.paid?.[ym]), falta = its.filter((f) => !f.paid?.[ym]);
-  const soma = (l) => r2(l.reduce((a, f) => a + fixedIn(f, ym), 0)), n = its.length, np = pagas.length, venceu = falta.some((f) => dueDate(f, ym) < t);
+  const soma = (l) => r2(l.reduce((a, f) => a + fixedIn(f, ym), 0)), n = its.length, np = pagas.length, venceu = falta.some((f) => dueDate(f, ym) < t), semMarca = n > 0 && !np && ym < mkey(t); // mês passado sem nenhuma marca: pode ser de antes do app, então não vira dívida
   const bate = [falta, pagas].every((l) => fechaSoma(l.map((f) => custo(fixedIn(f, ym))), custo(soma(l)))) && fechaSoma([custo(soma(falta)), custo(soma(pagas))], custo(soma(its)));
   const total = n ? `<p class="small muted pad" id="ct-total">${n === 1 ? `A conta do mês é de ${sai(soma(its))}.` : `As ${n} contas do mês somam ${sai(soma(its))}.`}</p>` : '';
-  const frase = !n ? (contas().length ? 'Nenhuma conta neste mês.' : 'Aluguel, luz, internet, parcelas: o que vence todo mês.') : np === n ? (n === 1 ? 'Já está paga.' : `As ${n} já estão pagas.`) : np ? `${np} de ${n} já ${np === 1 ? 'está paga' : 'estão pagas'}.` : n === 1 ? 'Ela ainda não foi paga.' : `Nenhuma das ${n} foi paga ainda.`;
+  const frase = semMarca ? 'Nada foi marcado neste mês.' : !n ? (contas().length ? 'Nenhuma conta neste mês.' : 'Aluguel, luz, internet, parcelas: o que vence todo mês.') : np === n ? (n === 1 ? 'Já está paga.' : `As ${n} já estão pagas.`) : np ? `${np} de ${n} já ${np === 1 ? 'está paga' : 'estão pagas'}.` : n === 1 ? 'Ela ainda não foi paga.' : `Nenhuma das ${n} foi paga ainda.`;
   return `<header class="top">${cur ? `<span class="when">${cap(MONF[+ym.slice(5) - 1])} de ${ym.slice(0, 4)}</span>` : `<button class="back" data-a="fm" data-n="0">${IC.prev}Este mês</button>`}<span class="row"><button class="ico" data-a="fm" data-n="-1" aria-label="Mês anterior">${IC.prev}</button><button class="ico" data-a="fm" data-n="1" aria-label="Próximo mês">${IC.next}</button></span></header>
   <div class="headline"><h1>${cur ? 'Contas do mês' : `Contas de ${mesNome(ym)}`}</h1><p>${frase}</p>${n ? `<div class="bar" role="img" aria-label="${np} de ${n} pagas"><i style="width:${pct((np / n) * 100)}%"></i></div>` : ''}</div>
-  ${falta.length ? `${secao(venceu ? 'Falta pagar' : 'Ainda vão vencer', sai(soma(falta)))}<section class="card linhas" id="c-falta"><ul class="rows">${falta.map((f) => contaRow(f, ym)).join('')}</ul></section>` : ''}
+  ${falta.length ? `${secao(semMarca ? 'Sem marcação' : venceu ? 'Falta pagar' : 'Ainda vão vencer', sai(soma(falta)))}<section class="card linhas" id="c-falta"><ul class="rows">${falta.map((f) => contaRow(f, ym)).join('')}</ul></section>` : ''}
   ${np ? `${abre('pagas', !!ABERTO.pagas, `<span>Já pagas (${np})${DOT}<span class="num">${sai(soma(pagas))}</span></span>`, 'c-pagas', 'conta-b')}${ABERTO.pagas ? `<section class="card linhas" id="c-pagas"><ul class="rows">${pagas.map((f) => contaRow(f, ym)).join('')}</ul></section>${total}` : ''}` : total}
   ${bate || (np && !ABERTO.pagas && fechaSoma(falta.map((f) => custo(fixedIn(f, ym))), custo(soma(falta)))) ? '' : VARIA}
   ${linhaMais('newfixed', 'Nova conta')}
@@ -671,6 +678,8 @@ function vMetas() {
 const syncText = () => (DEMO ? 'Demonstração: nada é salvo' : !S.online ? 'Sem conexão: salvo neste aparelho' : dirty.size ? 'Enviando para a conta…' : 'Sincronizado');
 /** Contas reconhecidas no extrato (cfg.fixAlias): [{ key, id, name }]; name vazio se a fixa não existe mais. */
 const rememberedFixed = () => listRules(C().fixAlias).map((r) => ({ key: r.key, id: r.g, name: fixedById(r.g)?.name || '' }));
+/** Quem passa da renda quando o livre do mês é negativo. Não é gasto: ninguém gastou nada ainda. */
+const passam = (p) => `${p.fixed > 0 && p.goals > 0 ? 'As contas e as metas' : p.goals > 0 ? 'As metas' : 'As contas'} passam`;
 function vMes() {
   const t = today(), ym = mkey(t), p = monthPace(ctx(), ym, t), c = C();
   const theme = document.documentElement.getAttribute('data-theme') || 'auto', nr = rememberedRules().length + rememberedFixed().length;
@@ -679,8 +688,8 @@ function vMes() {
   return `${head({ eyebrow: monthName(ym), title: 'Mês' })}<div class="cols half"><div class="stack">
   <section class="card"><h2>Conta do mês</h2><div class="list"><div class="eq"><span>Renda</span><span class="val">${rs(p.income)}</span></div><div class="eq"><span>Contas</span><span class="val">${brl0(-custo(p.fixed) || 0)}</span></div><div class="eq pre"><span>Metas</span><span class="val">${brl0(-custo(p.goals) || 0)}</span></div>
     <div class="eq tot"><span>Livre no mês</span><span class="val">${rs(p.free)}</span></div><div class="eq"><span>Em média, por semana</span><span class="val">${rs((p.free / new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate()) * 7)}</span></div></div>${fechaSoma([inteiro(p.income), -custo(p.fixed), -custo(p.goals)], inteiro(p.free)) ? '' : VARIA}</section>
-  ${ready() ? `<section class="card"><h2>Ritmo de ${MONF[+ym.slice(5) - 1]}</h2><div class="row between"><span class="small muted">Gasto do livre até hoje</span><span class="val">${sai(p.spent)}</span></div><div class="bar"><i class="${p.ahead >= 0 ? '' : 'bad'}" style="width:${pct(p.free > 0 ? (Math.max(0, p.spent) / p.free) * 100 : 100)}%"></i></div>
-    <p class="small">${p.ahead >= 0 ? `Você gastou ${rs(p.ahead)} a menos do que o previsto até hoje.` : `Você gastou ${sai(-p.ahead)} a mais do que o previsto até hoje.`} <span class="muted">Restam ${rs(p.left)} do livre do mês.</span></p></section>` : ''}
+  ${ready() ? `<section class="card"><h2>Ritmo de ${MONF[+ym.slice(5) - 1]}</h2><div class="row between"><span class="small muted">Gasto do livre até hoje</span><span class="val">${sai(p.spent)}</span></div>${p.free < 0 ? '' : `<div class="bar"><i class="${p.ahead >= 0 ? '' : 'bad'}" style="width:${pct(p.free > 0 ? (Math.max(0, p.spent) / p.free) * 100 : p.spent > 0 ? 100 : 0)}%"></i></div>`}
+    ${p.conferir > 0 ? `<p class="small muted" id="mes-banco">Já conta ${sai(p.conferir)} do banco que ${custo(p.conferir) === 1 ? 'espera' : 'esperam'} a sua resposta.</p>` : ''}<p class="small" id="mes-ritmo">${p.free < 0 ? `${passam(p)} do que entra em ${sai(-p.free)} neste mês. Se faltou alguma renda, acrescente em “Renda”.</p></section>` : `${p.ahead >= 0 ? `Você gastou ${rs(p.ahead)} a menos do que o previsto até hoje.` : `Você gastou ${sai(-p.ahead)} a mais do que o previsto até hoje.`} <span class="muted">${p.left < 0 ? `Passou ${sai(-p.left)} do livre do mês.` : `Restam ${rs(p.left)} do livre do mês.`}</span></p></section>`}` : ''}
   <section class="card"><div class="card-title"><h2>Renda</h2><button class="btn sm ghost" data-a="income">Editar</button></div>${ready() ? `<div class="list">${rendas().map((i) => `<div class="li"><span class="li-t"><span class="nm">${esc(i.name)}</span>${int(i.day) ? `<small>Cai dia ${int(i.day)}</small>` : ''}</span><span class="val">${rs(i.v)}</span></div>`).join('')}</div>` : `<p class="none">Informe quanto entra por mês para o Real calcular a semana.</p>`}</section>
   ${ofBancos()}
   <section class="card"><h2>Extrato do banco</h2><p class="lead">Confira o que faltou lançar com o arquivo do banco (CSV ou OFX). Ele é lido neste aparelho; só o que você confirmar vira lançamento.</p><div class="row"><button class="btn" data-a="pick" data-t="stmt">Escolher arquivo</button><input type="file" id="stmt" accept=".csv,.ofx,.txt,text/csv" hidden tabindex="-1"></div></section>
@@ -969,12 +978,28 @@ function commitDay() {
 /** Campo de dinheiro das folhas, com o R$ dentro. */
 const campoRs = (id, rot, v, attrs = '') => `<label class="field" data-errbox><span id="${id}-l">${rot}</span><span class="rsin"><small aria-hidden="true">R$</small><input class="inp" id="${id}" aria-labelledby="${id}-l" inputmode="decimal" value="${inVal(v)}" placeholder="0,00" autocomplete="off" ${attrs}></span></label>`;
 const recolhe = (rot, corpo) => `<details class="mais" ${SH.more ? 'open' : ''}><summary class="opt2">${rot}<span aria-hidden="true">${IC.next}</span></summary><div class="stack tight">${corpo}</div></details>`;
-/** "O dinheiro das semanas diminui uns R$ 73 por semana." A de hoje aparece à parte quando pesa diferente (mudaSemanas). */
-function efeitoTxt(depois, from = '') {
-  const m = mudaSemanas(ctx(), depois, today(), from), uns = (v) => `uns <b>${v > 0 ? sai(v) : rs(-v)}</b>`, verbo = (v) => (v > 0 ? 'diminui' : 'aumenta'), tem = (v) => Math.abs(v) >= 1;
+/** "O dinheiro das semanas diminui uns R$ 104 por semana até o fim de janeiro. Depois, uns R$ 78." Um pedaço por trecho de mudaSemanas. */
+function efeitoTxt(depois, limite = '') {
   if (!ready()) return '';
-  if (tem(m.depois)) return `O dinheiro das semanas ${verbo(m.depois)} ${uns(m.depois)} por semana.${Math.abs(m.agora - m.depois) < 1 ? '' : tem(m.agora) ? ` Nesta semana, ${m.agora * m.depois > 0 ? '' : `${verbo(m.agora)} `}${uns(m.agora)}.` : ' Esta semana não muda.'}`;
-  return tem(m.agora) ? `O dinheiro desta semana ${verbo(m.agora)} ${uns(m.agora)}. As outras não mudam.` : '';
+  const m = mudaSemanas(ctx(), depois, today(), limite), tem = (v) => Math.abs(v) >= 1, uns = (v) => `uns <b>${v > 0 ? sai(v) : rs(-v)}</b>`, verbo = (v) => (v > 0 ? 'diminui' : 'aumenta');
+  const nada = (v) => (v ? 'quase não muda' : 'não muda');
+  // Trechos vizinhos com o mesmo valor (menos de R$ 1 de diferença por semana) viram um só.
+  const ts = m.trechos.reduce((l, x) => { const u = l.at(-1); if (u && Math.abs(u.v - x.v) < 1 && tem(u.v) === tem(x.v)) u.ate = x.ate; else l.push({ ...x }); return l; }, []);
+  if (!ts.some((x) => tem(x.v))) return '';
+  const now = mkey(today()), hoje = m.so && ts[0].ate === now, ate = (x) => (!x.ate ? '' : x.ate === now ? ` até o fim de ${mesNome(now)}` : ` até ${mesNome(x.ate)}`), out = [];
+  const i0 = ts.findIndex((x) => tem(x.v)), [x0, ...resto] = ts.slice(i0);
+  if (!i0 && hoje) out.push(`O dinheiro desta semana ${verbo(x0.v)} ${uns(x0.v)}.`);
+  else out.push(`${i0 ? `A partir de ${mesNome(x0.ym)}, o` : 'O'} dinheiro das semanas ${verbo(x0.v)} ${uns(x0.v)} por semana${ate(x0)}.`);
+  let era = x0.v;
+  for (const x of resto) { out.push(tem(x.v) ? `Depois, ${x.v * era > 0 ? '' : `${verbo(x.v)} `}${uns(x.v)} por semana${ate(x)}.` : !i0 && hoje && x === resto[0] && !x.ate ? `As outras ${x.v ? 'quase não mudam' : 'não mudam'}.` : `Depois, ${nada(x.v)}${ate(x)}.`); era = x.v; }
+  // A semana de hoje começou no mês passado: só os dias deste mês contam.
+  if (!i0 && !m.so && Math.abs(m.agora - x0.v) >= 1) out.push(tem(m.agora) ? `Nesta semana, ${uns(m.agora)}.` : `Esta semana ${nada(m.agora)}.`);
+  return out.join(' ');
+}
+/** O mês em que a troca da conta já mostra o efeito definitivo: as duas versões já começaram e, se mudou a forma, as parcelas acabaram. */
+function mesDefinitivo(row) {
+  const was = S.fixed.items.find((x) => x.id === row.id), fim = (f) => (f?.kind === 'parcela' && isYm(f.first) && f.n >= 1 ? addMonths(f.first, f.n) : '');
+  return [row.first, was?.first, ...(was && (was.kind !== row.kind || fim(was) !== fim(row)) ? [fim(was), fim(row)] : [])].reduce((a, x) => (isYm(x) && x > a ? x : a), '');
 }
 function openFixed(f = {}) { SH = { kind: 'fixed', f: { id: null, kind: 'conta', name: '', v: 0, day: 0, first: mkey(today()), n: 0, off: false, ...f } }; drawFixed(f.id ? '' : '#f-n'); }
 const fixedLocked = (f) => !!f.id && purchaseLocked(allEntries(), S.fixed.items, f);
@@ -989,7 +1014,7 @@ function fixedRow(f) {
 /** O que a conta vai fazer, dito enquanto se digita. Vazio enquanto falta valor, dia ou parcelas. */
 function fixedHint() {
   const f = SH.f, p = f.kind === 'parcela', now = mkey(today()); if (fixedLocked(f) || !(f.v > 0) || moneyField($('#f-v').value).err || !(f.day >= 1) || (p && !(f.n >= 1)) || (p ? !ymInRange(f.first, today()) : f.first && !ymInRange(f.first, today()))) return '';
-  const row = fixedRow(f), txt = [p ? `A última cai em <b>${mesNome(addMonths(f.first, f.n - 1))}</b>.` : '', !f.id && !f.off ? `Entra nas contas a partir de ${mesNome(f.first && f.first > now ? f.first : now)}.` : '', efeitoTxt({ ...ctx(), fixed: setFixed(ctx(), row, today()) }, f.first || '')];
+  const row = fixedRow(f), txt = [p ? `A última cai em <b>${mesNome(addMonths(f.first, f.n - 1))}</b>.` : '', !f.id && !f.off ? `Entra nas contas a partir de ${mesNome(f.first && f.first > now ? f.first : now)}.` : '', efeitoTxt({ ...ctx(), fixed: setFixed(ctx(), row, today()) }, mesDefinitivo(row))];
   return txt.filter(Boolean).join(' ');
 }
 function drawFixed(focus = '') {
@@ -1068,7 +1093,7 @@ function drawDeposit(focus = '') {
   sheet({ cls: 'lan', title: `${out ? 'Retirar de' : 'Guardar em'} ${esc(g.name)}`, form: 'dep', focus, body: `
     <div class="seg" role="radiogroup" aria-label="Movimento"><button type="button" class="${out ? '' : 'on'}" data-a="dmode" data-t="in" role="radio" aria-checked="${!out}">Guardar</button><button type="button" class="${out ? 'on' : ''}" data-a="dmode" data-t="out" role="radio" aria-checked="${out}">Retirar</button></div>
     <div data-errbox><label class="amt"><small aria-hidden="true">R$</small><input id="d-v" aria-label="Valor, em reais" inputmode="decimal" placeholder="0,00" value="${esc(SH.v)}" autocomplete="off"></label></div>
-    <p class="small muted">${out ? `Guardado hoje: ${brl(g.saved || 0)}. A retirada diminui o guardado da meta.` : `Guardado hoje: ${brl(g.saved || 0)}. O valor entra no guardado da meta.`}</p>`, foot: saveFoot(null, out ? 'Retirar' : 'Guardar') });
+    <p class="small muted">${(g.saved || 0) > 0 ? `Você já tem ${brl(g.saved)} nesta meta.` : 'Ainda não há nada guardado nesta meta.'}</p>`, foot: saveFoot(null, out ? 'Retirar' : 'Guardar') });
 }
 
 /* renda e grupos */

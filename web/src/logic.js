@@ -862,7 +862,11 @@ export function reopenWeek(ctx, k) {
   return { closes: { ...ctx.cfg.closes, [start]: null }, goals };
 }
 
-/** Ritmo do mês até `today`: quanto do livre do mês já foi gasto contra o que o calendário previa. */
+/**
+ * Ritmo do mês até `today`: quanto do livre do mês já foi gasto contra o que o calendário previa.
+ * ctx.conferirMes (opcional): (ym) -> gasto do banco daquele mês que ainda espera resposta (filaNoMes, em of.js). Como na Semana,
+ * é gasto certo: já está em `spent`, `ahead` e `left`, e volta à parte em `conferir`.
+ */
 export function monthPace(ctx, ym, today) {
   const plan = monthPlan(ctx, ym, isDate(today) ? mkey(today) : undefined);
   const n = daysInMonth(ym);
@@ -873,7 +877,9 @@ export function monthPace(ctx, ym, today) {
   // trouxe acima do normal no dia 20 não refaz, para trás, o previsto dos dias 1 a 17 (mesma regra de weekAllow).
   const now = isDate(today) ? mkey(today) : undefined;
   const expected = passed ? fracToMoney(daysFrac(ctx, Array.from({ length: passed }, (_, i) => `${ym}-${pad(i + 1)}`), now)) : 0;
-  return { ...plan, spent: r2(spent), expected, ahead: r2(expected - spent), left: r2(plan.free - spent) };
+  const conferir = fila({ conferir: ctx.conferirMes?.(ym) });
+  spent += conferir;
+  return { ...plan, spent: r2(spent), conferir, expected, ahead: r2(expected - spent), left: r2(plan.free - spent) };
 }
 
 /* ---------- integração: Aranda (tarefas) e Manga (idas ao mercado) ---------- */

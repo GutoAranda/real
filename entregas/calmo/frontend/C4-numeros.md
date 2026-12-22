@@ -20,7 +20,7 @@ inteiro; o que sobra, entra ou está guardado desce. O valor exato fica na folha
 | Acima ou abaixo do normal | "R$ 55,40 acima do normal" | "Veio R$ 56 acima do normal." | ao tocar na conta |
 | Quantas não valem neste mês | "1 item não vale neste mês" | "Não valem neste mês (1)" | "Ver todas as contas" |
 | Conta em outro mês | setas | setas e "Este mês" | alto da tela |
-| Efeito na semana ao criar ou editar | não havia | "uns R$ 73 por semana" | folha da conta |
+| Efeito na semana ao criar ou editar | não havia | "uns R$ 73 por semana" | folha da conta; desde a correção da revisão: "uns R$ 104 por semana até o fim de janeiro. Depois, uns R$ 78 por semana." |
 
 ## Contas que vencem (dentro da Semana)
 
@@ -63,5 +63,7 @@ inteiro; o que sobra, entra ou está guardado desce. O valor exato fica na folha
 | Ritmo: gasto, diferença e quanto resta | 805,10, 1.329,61 e 2.202,90 | 806, 1.329 e 2.202 |
 | Cada renda e o dia | R$ 6.200,00, dia 5 | R$ 6.200, dia 5 (exato em "Editar") |
 | Primeiro uso | não tinha valor | não tem valor; a renda digitada é gravada como veio |
+
+Correção da revisão (T2): com gasto do banco sem resposta, o Ritmo desconta esse valor. Demonstração com o banco ligado: gasto 1.609 vira 2.073 e "Restam" 1.394 vira 930 (R$ 464 do banco); exemplo D6: R$ 115 a mais no gasto.
 
 Centavos continuam em: "Ver a conta da semana" e telas abertas por ela (gastos, planos da semana), folhas de digitar valor, extrato e "Do banco" (C5).

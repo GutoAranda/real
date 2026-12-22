@@ -734,7 +734,7 @@ export function desfazer(estado, id) {
  * porque o dia pode vir trocado, e descontar da semana antes de o dono conferir as datas desfaria esse cuidado. O que o
  * Real lançaria sozinho e espera a aprovação vem em `aprovar`; o que esperaria resposta, em `fora`. O Livre não muda.
  */
-export function filaNaSemana(of, start, end, plan = [], fixed = []) {
+export function filaNaSemana(of, start, end, plan = [], fixed = [], mes = false) {
   const doc = docOf(of), obs = !!doc.obs;
   let conferir = 0, fora = 0, aprovar = 0, n = 0;
   for (const f of doc.fila) {
@@ -743,7 +743,7 @@ export function filaNaSemana(of, start, end, plan = [], fixed = []) {
     if (f.t !== 'out') continue;
     const c = Math.round(f.v * 100);
     if (f.m === 'auto') { if (f.a === 'entra' || f.a === 'plano') aprovar += c; continue; }
-    const peso = MOTIVOS[f.m] || 'fora';
+    const peso = mes && f.m === 'plano_qual' ? 'conferir' : MOTIVOS[f.m] || 'fora';
     if (peso === 'fora') fora += c;
     if (peso !== 'conferir') continue;
     const p = f.m === 'plano_valor' && f.p ? plan.find((x) => x.id === f.p && holds(x)) : null; // o planejado já segura o valor dele
@@ -753,6 +753,11 @@ export function filaNaSemana(of, start, end, plan = [], fixed = []) {
   }
   return { conferir: conferir / 100, fora: fora / 100, aprovar: aprovar / 100, n };
 }
+/**
+ * O gasto do banco sem resposta no mês `ym`, em reais, para o Mês (monthPace). É a regra da semana, menos num ponto: o Mês não
+ * separa dinheiro de plano, então o gasto que é de um plano pesa inteiro aqui (na semana, só o que passa do separado).
+ */
+export const filaNoMes = (of, ym, fixed = []) => filaNaSemana(of, `${ym}-01`, `${ym}-31`, [], fixed, true).conferir;
 
 const CAMPOS_BANCO = ['of', 'ofa', 'ofp', 'ofm', 'ofx', 'ofc'];
 /** Os campos que ligam um lançamento ao banco (id da transação, quando entrou e as marcas), para a edição não os perder (achado A2). */
