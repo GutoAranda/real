@@ -1,0 +1,279 @@
+// Testes da função `pluggy` com uma Pluggy e um Supabase de mentira (nenhuma rede, nenhum dado real).
+// Tudo aqui é fictício: ids, nomes, documentos e valores foram inventados para o teste.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { criar, cortar, diaDeBrasilia, lerPedido, ref12, OPS, MSG } from './nucleo.js';
+
+const SB = 'https://projeto.exemplo.test', API = 'https://pluggy.exemplo.test';
+const DONO = '11111111-1111-4111-8111-111111111111', OUTRO = '22222222-2222-4222-8222-222222222222';
+const T_DONO = 'sessao-ficticia-do-dono-0001', T_OUTRO = 'sessao-ficticia-de-outra-conta-0002';
+const ITEM = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', ITEM2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const CONTA = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', CARTAO = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const SEGREDO = 'segredo-ficticio-de-teste-nao-e-chave', CHAVE = 'chave-temporaria-ficticia';
+const CPF_TITULAR = '123.456.789-09', NOME_TITULAR = 'Titular Ficticio da Silva';
+const tx = (n, extra = {}) => ({
+  id: `eeeeeeee-eeee-4eee-8eee-${String(n).padStart(12, '0')}`, description: `COMPRA EXEMPLO ${n}`, currencyCode: 'BRL', amount: -10 - n, date: '2026-12-10T00:00:00.000Z',
+  type: 'DEBIT', status: 'POSTED', balance: 4321.09, accountId: CONTA, providerCode: 'NSU777', category: 'Categoria Paga', merchant: { name: 'Loja Paga', cnpj: '12345678000190' },
+  createdAt: `2026-12-11T10:00:${String(n % 60).padStart(2, '0')}.000Z`, updatedAt: '2026-12-11T10:00:00.000Z', ...extra,
+});
+
+/** Monta um mundo de mentira. `m` troca respostas; devolve { atender, chamadas, linhas }. */
+function mundo(m = {}) {
+  const amb = { REAL_ORIGEM: 'https://site.exemplo.test', SUPABASE_URL: SB, SUPABASE_ANON_KEY: 'anon-ficticia', REAL_DONO_ID: DONO, API_KEY_PLUGGY: SEGREDO, PLUGGY_CLIENT_ID: '99999999-9999-4999-8999-999999999999', PLUGGY_ITEM_IDS: ITEM, PLUGGY_CHAVE_DESDE: '2026-12-01', ...(m.env || {}) };
+  const chamadas = [], linhas = [];
+  const json = (status, corpo, headers = {}) => new Response(JSON.stringify(corpo), { status, headers });
+  const txs = m.txs || { [CONTA]: [tx(1), tx(2)], [CARTAO]: [] };
+  const fetchFalso = async (url, opts = {}) => {
+    const u = new URL(url); chamadas.push(`${opts.method || 'GET'} ${u.origin === API ? '' : 'SB'}${u.pathname}${u.search}`);
+    if (m.rede) return m.rede(u, opts, json);
+    if (u.origin === SB) { const t = opts.headers.Authorization; return t === `Bearer ${T_DONO}` ? json(200, { id: DONO, email: 'dono@exemplo.test' }) : t === `Bearer ${T_OUTRO}` ? json(200, { id: OUTRO }) : json(401, { msg: 'invalid JWT' }); }
+    if (u.pathname === '/auth') { const b = JSON.parse(opts.body); if (m.auth) return m.auth(json); return b.clientSecret === amb.API_KEY_PLUGGY ? json(200, { apiKey: CHAVE }) : json(401, { code: 401, codeDescription: 'CLIENT_KEYS_UNAUTHORIZED', message: 'Client keys are invalid' }); }
+    if (opts.headers['X-API-KEY'] !== CHAVE) return json(403, { code: 403, message: 'Missing or invalid authorization token' });
+    if (m.dados) { const r = m.dados(u, json); if (r) return r; }
+    if (u.pathname.startsWith('/items/')) return u.pathname.endsWith(ITEM) ? json(200, { id: ITEM, connector: { name: 'Banco <b>Exemplo</b>' }, status: 'UPDATED', executionStatus: 'SUCCESS', lastUpdatedAt: '2026-12-21T09:14:00.000Z', consentExpiresAt: null, parameter: { cpf: CPF_TITULAR } }) : json(404, { code: 404, codeDescription: 'ITEM_NOT_FOUND', message: 'item not found' });
+    if (u.pathname === '/accounts') return json(200, { page: 1, total: 2, totalPages: 1, results: [
+      { id: CONTA, type: 'BANK', subtype: 'CHECKING_ACCOUNT', number: '0001/98765-4', name: 'Conta Corrente', balance: 98765.43, itemId: ITEM, taxNumber: CPF_TITULAR, owner: NOME_TITULAR, bankData: { transferNumber: '0001/98765-4', closingBalance: 98765.43 } },
+      { id: CARTAO, type: 'CREDIT', subtype: 'CREDIT_CARD', number: 'xxxx4242', name: 'Cartão Exemplo', balance: 1500.55, itemId: ITEM, taxNumber: CPF_TITULAR, owner: NOME_TITULAR, creditData: { creditLimit: 20000 } }] });
+    if (u.pathname === '/v2/transactions') {
+      const todos = txs[u.searchParams.get('accountId')] || [], ids = u.searchParams.get('ids');
+      if (ids) return json(200, { results: todos.filter((t) => ids.split(',').includes(t.id)), next: null });
+      return json(200, { results: todos, next: null });
+    }
+    return json(404, {});
+  };
+  const atender = criar({ env: (n) => amb[n] ?? '', fetch: fetchFalso, agora: m.agora || (() => Date.parse('2026-12-22T12:00:00Z')), log: (l) => linhas.push(l), pluggy: API });
+  return { atender, chamadas, linhas, amb };
+}
+const pedir = (w, rota, corpo, { token = T_DONO, metodo = 'POST', cru } = {}) => w.atender(new Request(`${SB}/functions/v1/pluggy/${rota}`, { method: metodo, headers: token ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } : {}, ...(metodo === 'POST' ? { body: cru ?? JSON.stringify(corpo) } : {}) }));
+const LANC = { inicio: '2026-12-01' };
+
+test('OF-06 porta fechada: sem token, token inválido, outra conta, método errado; nada disso chega à Pluggy', async () => {
+  const w = mundo();
+  for (const [opts, http, erro] of [[{ token: '' }, 401, 'sem_sessao'], [{ token: 'curto' }, 401, 'sem_sessao'], [{ token: 'sessao-ficticia-que-nao-existe-0009' }, 401, 'sem_sessao'], [{ token: T_OUTRO }, 403, 'nao_e_o_dono'], [{ metodo: 'GET' }, 405, 'metodo'], [{ metodo: 'DELETE' }, 405, 'metodo']]) {
+    for (const rota of ['estado', 'lancamentos']) {
+      const r = await pedir(w, rota, LANC, opts), j = await r.json();
+      assert.equal(r.status, http, `${rota} ${JSON.stringify(opts)}`); assert.equal(j.erro, erro); assert.equal(j.msg, MSG[erro]);
+      assert.deepEqual(Object.keys(j).sort(), ['erro', 'msg']);
+    }
+  }
+  assert.equal(w.chamadas.filter((c) => !c.includes('SB/')).length, 0, 'nenhuma chamada à Pluggy para quem não é o dono');
+});
+
+test('OF-06 fecha por padrão: sem REAL_DONO_ID ninguém passa, nem o dono; a resposta lista só o nome do segredo', async () => {
+  for (const id of ['', 'nao-e-uuid']) {
+    const w = mundo({ env: { REAL_DONO_ID: id } }), r = await pedir(w, 'lancamentos', LANC), j = await r.json();
+    assert.equal(r.status, 503); assert.deepEqual(j.falta, ['REAL_DONO_ID']);
+    assert.equal(w.chamadas.filter((c) => !c.includes('SB/')).length, 0);
+  }
+  // Sem as variáveis da plataforma não dá para conferir a sessão: 503 sem lista nenhuma (quem pergunta ainda é anônimo).
+  const s = mundo({ env: { SUPABASE_URL: '' } }), rs = await pedir(s, 'estado', {});
+  assert.equal(rs.status, 503); assert.deepEqual(Object.keys(await rs.json()).sort(), ['erro', 'msg']);
+});
+
+test('OF-06 segredo que falta ou está trocado: 503 com NOMES, nunca valores; sem chamar a Pluggy', async () => {
+  const w = mundo({ env: { API_KEY_PLUGGY: '', PLUGGY_ITEM_IDS: '' } }), r = await pedir(w, 'estado', {}), txt = await r.text();
+  assert.equal(r.status, 503); assert.deepEqual(JSON.parse(txt).falta, ['API_KEY_PLUGGY', 'PLUGGY_ITEM_IDS']);
+  // Client Secret trocado pela chave temporária (JWT) ou pelo Client ID; itemId que não é UUID; origem com caminho.
+  const e = { API_KEY_PLUGGY: 'eyJhbGciOi.ficticio.ficticio', PLUGGY_ITEM_IDS: 'meu-banco', PLUGGY_CLIENT_ID: 'abc', REAL_ORIGEM: 'https://site.exemplo.test/real' };
+  const w2 = mundo({ env: e }), r2 = await pedir(w2, 'estado', {}), t2 = await r2.text();
+  assert.deepEqual(JSON.parse(t2).formato.sort(), ['API_KEY_PLUGGY', 'PLUGGY_CLIENT_ID', 'PLUGGY_ITEM_IDS', 'REAL_ORIGEM']);
+  for (const v of Object.values(e)) assert.ok(!t2.includes(v), 'valor de segredo na resposta');
+  assert.equal([...w.chamadas, ...w2.chamadas].filter((c) => !c.includes('SB/')).length, 0);
+  assert.equal(r2.headers.get('access-control-allow-origin'), null, 'origem fora do formato não vira cabeçalho');
+});
+
+test('OF-06 corpo fora do contrato: 400, sem eco do que veio', async () => {
+  const w = mundo(), uuid = tx(1).id;
+  const ruins = [
+    ['{', 'JSON quebrado'], ['[]', 'lista'], ['null', 'nulo'], ['"<script>alert(1)</script>"', 'texto'], [JSON.stringify({}), 'sem inicio'],
+    [JSON.stringify({ inicio: '2026-02-31' }), 'data impossível'], [JSON.stringify({ inicio: '2027-01-01' }), 'futuro'], [JSON.stringify({ inicio: '2025-12-21' }), 'mais de 12 meses'],
+    [JSON.stringify({ inicio: 20261201 }), 'número'], [JSON.stringify({ ...LANC, extra: 1 }), 'campo a mais'], [JSON.stringify({ ...LANC, __proto__x: 1 }), 'campo estranho'],
+    [JSON.stringify({ ...LANC, desde: { 'nao-e-ref': '2026-12-01T00:00:00.000Z' } }), 'ref ruim'], [JSON.stringify({ ...LANC, desde: { aaaaaaaaaaaa: 'ontem' } }), 'carimbo ruim'],
+    [JSON.stringify({ ...LANC, desde: [] }), 'desde lista'], [JSON.stringify({ ...LANC, rever: ['1; DROP TABLE'] }), 'id ruim'], [JSON.stringify({ ...LANC, rever: uuid }), 'rever texto'],
+    [JSON.stringify({ ...LANC, rever: Array.from({ length: 501 }, () => uuid) }), '501 ids'], [JSON.stringify({ ...LANC, cont: { aaaaaaaaaaaa: 'a b&accountId=outra' } }), 'cursor com injeção'],
+    [JSON.stringify({ ...LANC, x: 'A'.repeat(21000) }), 'grande demais'],
+  ];
+  for (const [cru, nome] of ruins) {
+    const r = await pedir(w, 'lancamentos', null, { cru }), t = await r.text();
+    assert.equal(r.status, 400, nome); assert.equal(t, JSON.stringify({ erro: 'pedido_invalido', msg: MSG.pedido_invalido }), nome);
+  }
+  assert.equal((await pedir(w, 'estado', { a: 1 })).status, 400, 'estado só aceita {}');
+  assert.equal((await pedir(w, 'outra', {})).status, 404);
+  assert.equal(w.chamadas.filter((c) => !c.includes('SB/')).length, 0, 'pedido ruim não chega à Pluggy');
+});
+
+test('OF-06 resposta mínima: sem saldo, número de conta, nome, documento, paymentData, itemId nem id de conta', async () => {
+  const hostil = tx(3, { description: '<img src=x onerror=alert(1)> PIX ENVIADO FULANO DE TAL 123.456.789-00 fulano@exemplo.test\u0000\n\u2028 fim', paymentData: { payer: { name: 'Titular Ficticio', documentNumber: { type: 'CPF', value: CPF_TITULAR }, accountNumber: '98765-4', branchNumber: '0001' }, receiver: { name: 'Fulano de Tal Recebedor', documentNumber: { type: 'CPF', value: '987.654.321-00' }, accountNumber: '55555-5' }, paymentMethod: 'PIX' }, operationType: 'PIX' });
+  const w = mundo({ txs: { [CONTA]: [tx(1), hostil], [CARTAO]: [tx(4, { accountId: CARTAO, amount: 120, creditCardMetadata: { installmentNumber: 2, totalInstallments: 6, cardNumber: '4242', billId: 'fatura-1', totalAmount: 720 } })] } });
+  const r = await pedir(w, 'lancamentos', LANC), t = await r.text(), j = JSON.parse(t);
+  assert.equal(r.status, 200);
+  for (const proibido of ['98765', '4321.09', '1500.55', '20000', NOME_TITULAR, 'Titular', CPF_TITULAR, '12345678909', '987.654.321', 'Recebedor', '55555', ITEM, CONTA, CARTAO, CHAVE, SEGREDO, 'paymentData', 'balance', 'merchant', 'Loja Paga', 'Categoria Paga', 'NSU777', '4242', 'fatura-1', 'fulano@exemplo', 'dono@exemplo'])
+    assert.ok(!t.includes(proibido), `a resposta traz "${proibido}"`);
+  assert.deepEqual(Object.keys(j).sort(), ['chaveGeradaEm', 'conexoes', 'contas', 'reverCompleto', 'revistos', 'sumiram']);
+  const [conta, cartao] = j.contas;
+  assert.deepEqual(Object.keys(conta).sort(), ['con', 'cont', 'desde', 'fora', 'itens', 'lida', 'mais', 'ref', 'tipo']);
+  assert.equal(conta.ref, await ref12(CONTA)); assert.equal(conta.con, await ref12(ITEM)); assert.equal(conta.tipo, 'conta'); assert.equal(cartao.tipo, 'cartao');
+  for (const it of [...conta.itens, ...cartao.itens]) assert.deepEqual(Object.keys(it).sort(), ['amb', 'd', 'desc', 'id', 'meu', 'op', 'parc', 'st', 't', 'v']);
+  const h = conta.itens[1];
+  assert.equal(h.desc, '<img src=x onerror=alert(1)> PIX ENVIADO FULANO DE TAL ***.***.***-** ******@*******.**** fim'); // HTML segue como texto (quem mostra usa esc); documento e e-mail mascarados; caractere de controle vira espaço
+  assert.equal(h.meu, false); assert.equal(h.op, 'PIX'); assert.equal(h.v, 13); assert.equal(h.t, 'out'); assert.equal(h.d, '2026-12-10');
+  assert.deepEqual(cartao.itens[0].parc, { n: 2, de: 6 }); assert.equal(cartao.itens[0].t, 'out'); assert.equal(cartao.itens[0].amb, false);
+  assert.equal(j.conexoes[0].banco, 'Banco <b>Exemplo</b>'); assert.equal(j.conexoes[0].situacao, 'ok'); assert.equal(j.chaveGeradaEm, '2026-12-01');
+  assert.equal(r.headers.get('access-control-allow-origin'), 'https://site.exemplo.test'); assert.equal(r.headers.get('cache-control'), 'no-store');
+});
+
+test('OF-06 registro: só rota, código e contagens; nunca token, chave, descrição ou valor', async () => {
+  const w = mundo({ txs: { [CONTA]: [tx(1, { description: 'DESCRICAO SECRETA', amount: -777.77 })] } });
+  await pedir(w, 'lancamentos', LANC); await pedir(w, 'estado', {}, { token: T_OUTRO }); await pedir(w, 'lancamentos', null, { cru: '{"segredo":"NAO REGISTRAR"}' });
+  assert.equal(w.linhas.length, 3);
+  for (const l of w.linhas) {
+    assert.deepEqual(Object.keys(JSON.parse(l)).sort(), ['contas', 'erro', 'fn', 'fora', 'http', 'itens', 'ms', 'rota']);
+    for (const p of [T_DONO, T_OUTRO, CHAVE, SEGREDO, 'DESCRICAO', '777', 'NAO REGISTRAR', DONO, OUTRO, ITEM, CONTA]) assert.ok(!l.includes(p), `o registro traz "${p}"`);
+  }
+  assert.deepEqual(w.linhas.map((l) => [JSON.parse(l).http, JSON.parse(l).erro, JSON.parse(l).itens]), [[200, '', 1], [403, 'nao_e_o_dono', 0], [400, 'pedido_invalido', 0]]);
+});
+
+test('OF-06 erros da Pluggy viram frase nossa; o texto dela nunca é repassado', async () => {
+  const casos = [['CLIENT_KEYS_UNAUTHORIZED', 401, 502, 'chave_recusada'], ['CLIENT_SECRET_EXPIRED', 401, 502, 'chave_vencida'], ['CLIENT_DISABLED', 401, 502, 'acesso_desligado'], ['CLIENT_IP_NOT_ALLOWED', 403, 502, 'ip_recusado'], ['INTERNAL_SERVER_ERROR', 500, 502, 'pluggy_fora']];
+  for (const [cod, st, http, erro] of casos) {
+    const w = mundo({ auth: (json) => json(st, { code: st, codeDescription: cod, message: 'TEXTO DA PLUGGY <script>' }) }), r = await pedir(w, 'lancamentos', LANC), t = await r.text();
+    assert.equal(r.status, http, cod); assert.equal(JSON.parse(t).erro, erro); assert.ok(!t.includes('TEXTO DA PLUGGY') && !t.includes(cod), cod);
+  }
+  const lento = mundo({ dados: (u, json) => json(429, { message: 'too many' }, { 'retry-after': '17' }) }), rl = await pedir(lento, 'estado', {});
+  assert.equal(rl.status, 429); assert.deepEqual(await rl.json(), { erro: 'devagar', msg: MSG.devagar, esperar: 17 });
+  const fora = mundo({ dados: (u, json) => (u.pathname === '/v2/transactions' ? json(200, { results: 'não é lista' }) : null) });
+  assert.equal((await (await pedir(fora, 'lancamentos', LANC)).json()).erro, 'pluggy_fora');
+  const caiu = mundo({ rede: async (u, o, json) => { if (u.origin === SB) return json(200, { id: DONO }); throw new Error('rede caiu com detalhe interno'); } }), rc = await pedir(caiu, 'estado', {}), tc = await rc.text();
+  assert.equal(rc.status, 502); assert.ok(!tc.includes('detalhe'));
+  const semSb = mundo({ rede: async () => { throw new Error('x'); } });
+  assert.equal((await pedir(semSb, 'estado', {})).status, 503, 'servidor de contas fora do ar não vira "entre de novo"');
+});
+
+test('OF-06 chave temporária: pedida uma vez, guardada na memória, refeita se a Pluggy recusar; vence em 90 min', async () => {
+  let agora = Date.parse('2026-12-22T12:00:00Z'), recusa = 0;
+  const w = mundo({ agora: () => agora, dados: (u, json) => (recusa-- > 0 ? json(401, { code: 401, message: 'expired' }) : null) });
+  await pedir(w, 'estado', {}); await pedir(w, 'estado', {});
+  const auths = () => w.chamadas.filter((c) => c.startsWith('POST /auth')).length;
+  assert.equal(auths(), 1);
+  recusa = 1; assert.equal((await pedir(w, 'estado', {})).status, 200); assert.equal(auths(), 2, 'recusada no meio: pede outra e repete a leitura');
+  agora += 91 * 60000; await pedir(w, 'estado', {}); assert.equal(auths(), 3);
+  recusa = 99; const r = await pedir(w, 'estado', {}); assert.equal(r.status, 200); assert.equal((await r.json()).conexoes[0].situacao, 'semdado', 'recusa que não passa: situação desconhecida, sem laço infinito');
+});
+
+test('OF-06 busca: primeira vez por data, depois por "criado desde"; nunca os dois; cursor e continuação', async () => {
+  const ref = await ref12(CONTA);
+  const pags = { '': { results: [tx(1), tx(2)], next: `?accountId=${CONTA}&after=Y3Vyc29yMQ%3D%3D` }, 'Y3Vyc29yMQ==': { results: [tx(3)], next: null } };
+  const w = mundo({ dados: (u, json) => (u.pathname === '/v2/transactions' && u.searchParams.get('accountId') === CONTA && !u.searchParams.get('ids') ? json(200, pags[u.searchParams.get('after') || '']) : null) });
+  const j = await (await pedir(w, 'lancamentos', LANC)).json(), c = j.contas[0];
+  assert.equal(c.itens.length, 3); assert.equal(c.mais, false); assert.equal(c.cont, null); assert.equal(c.desde, '2026-12-11T10:00:03.000Z', 'o carimbo é o maior "criado em" lido');
+  const lidas = w.chamadas.filter((x) => x.includes(`accountId=${CONTA}`));
+  assert.ok(lidas.every((x) => x.includes('dateFrom=2026-12-01') && !x.includes('createdAtFrom')));
+  w.chamadas.length = 0;
+  await pedir(w, 'lancamentos', { ...LANC, desde: { [ref]: c.desde } });
+  const depois = w.chamadas.filter((x) => x.includes(`accountId=${CONTA}`));
+  assert.ok(depois.every((x) => x.includes('createdAtFrom=2026-12-11T10%3A00%3A03.000Z') && !x.includes('dateFrom')));
+  // Mais páginas do que o limite por chamada: devolve `mais` e o cursor; o carimbo só anda com o que foi lido.
+  const semFim = mundo({ dados: (u, json) => (u.pathname === '/v2/transactions' && u.searchParams.get('accountId') === CONTA ? json(200, { results: [tx(+(u.searchParams.get('after') || 'p0').slice(1))], next: `?after=p${+(u.searchParams.get('after') || 'p0').slice(1) + 1}` }) : null) });
+  const s1 = (await (await pedir(semFim, 'lancamentos', LANC)).json()).contas[0];
+  assert.equal(s1.itens.length, 5); assert.equal(s1.mais, true); assert.equal(s1.cont, 'p5');
+  const s2 = (await (await pedir(semFim, 'lancamentos', { ...LANC, cont: { [ref]: s1.cont } })).json()).contas[0];
+  assert.deepEqual(s2.itens.map((i) => i.id), [5, 6, 7, 8, 9].map((n) => tx(n).id)); assert.equal(s2.cont, 'p10');
+  // Sem nada novo, o carimbo não é inventado: fica o que veio.
+  const vazio = mundo({ txs: {} }), v = (await (await pedir(vazio, 'lancamentos', LANC)).json()).contas[0];
+  assert.equal(v.desde, null); assert.equal(v.lida, true);
+});
+
+test('OF-06 conexão vencida não é erro da chamada nem "não houve gasto": não é lida, e nada "sumiu"', async () => {
+  const w = mundo({ env: { PLUGGY_ITEM_IDS: `${ITEM},${ITEM2}` }, dados: (u, json) => (u.pathname === `/items/${ITEM}` ? json(200, { connector: { name: 'Banco Exemplo' }, status: 'LOGIN_ERROR', executionStatus: 'USER_AUTHORIZATION_REVOKED', lastUpdatedAt: '2026-12-01T10:00:00.000Z' }) : null) });
+  const r = await pedir(w, 'lancamentos', { ...LANC, rever: [tx(1).id] }), j = await r.json();
+  assert.equal(r.status, 200);
+  assert.deepEqual(j.conexoes.map((c) => [c.situacao, c.motivo]), [['reconectar', 'revogado'], ['sumiu', '']]);
+  assert.ok(j.contas.every((c) => c.lida === false && c.itens.length === 0));
+  assert.deepEqual(j.sumiram, []); assert.equal(j.reverCompleto, false);
+  assert.equal(w.chamadas.filter((c) => c.includes('/v2/transactions')).length, 0);
+  // Consentimento com data de vencimento já passada: mesma coisa, mesmo que a situação ainda diga "atualizado".
+  const venc = mundo({ dados: (u, json) => (u.pathname === `/items/${ITEM}` ? json(200, { status: 'UPDATED', consentExpiresAt: '2026-12-20T00:00:00.000Z' }) : null) });
+  assert.deepEqual((await (await pedir(venc, 'estado', {})).json()).conexoes.map((c) => [c.situacao, c.motivo]), [['reconectar', 'venceu']]);
+});
+
+test('OF-06 conferir de novo por id: o que mudou volta em `revistos`; o que a Pluggy não tem mais, em `sumiram`', async () => {
+  const sumido = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+  const w = mundo({ txs: { [CONTA]: [tx(1, { amount: -55.5, status: 'POSTED' }), tx(2)], [CARTAO]: [] } });
+  const j = await (await pedir(w, 'lancamentos', { ...LANC, rever: [tx(1).id, sumido, tx(1).id] })).json();
+  assert.deepEqual(j.revistos.map((r) => [r.id, r.v, r.st, r.ref]), [[tx(1).id, 55.5, 'ok', await ref12(CONTA)]]);
+  assert.deepEqual(j.sumiram, [sumido]); assert.equal(j.reverCompleto, true);
+});
+
+test('OF-06 CORS só para a origem configurada', async () => {
+  const w = mundo(), r = await pedir(w, 'estado', null, { metodo: 'OPTIONS', token: '' });
+  assert.equal(r.status, 204); assert.equal(r.headers.get('access-control-allow-origin'), 'https://site.exemplo.test'); assert.equal(r.headers.get('access-control-allow-methods'), 'POST, OPTIONS');
+  const s = mundo({ env: { REAL_ORIGEM: '' } }), rs = await pedir(s, 'estado', null, { metodo: 'OPTIONS', token: '' });
+  assert.equal(rs.headers.get('access-control-allow-origin'), null, 'sem origem configurada, nenhum site é liberado (nunca "*")');
+  assert.equal(w.chamadas.length + s.chamadas.length, 0);
+});
+
+test('OF-06 data: meia-noite UTC é "só o dia"; qualquer outra hora vira o dia de Brasília (dúvida 1, regra de partida)', () => {
+  const casos = [
+    ['2026-12-21T00:00:00.000Z', '2026-12-21'], ['2026-12-21T00:00:00Z', '2026-12-21'], ['2026-12-21', '2026-12-21'],
+    ['2026-12-21T02:59:59.000Z', '2026-12-20'], ['2026-12-21T03:00:00.000Z', '2026-12-21'], // domingo 20/12 x segunda 21/12: semanas diferentes
+    ['2026-12-20T02:59:00.000Z', '2026-12-19'], ['2027-01-01T02:00:00.000Z', '2026-12-31'], ['2027-01-01T00:00:00.000Z', '2027-01-01'], // virada de ano
+    ['2026-03-01T01:30:00.000Z', '2026-02-28'], ['2028-03-01T01:30:00.000Z', '2028-02-29'], ['2026-12-21T23:59:59-03:00', '2026-12-21'],
+    ['2026-02-31T00:00:00.000Z', null], ['2026-13-01T00:00:00.000Z', null], ['21/12/2026', null], ['', null], [null, null], [20261221, null], ['2026-12-21T25:00:00.000Z', null],
+  ];
+  for (const [e, s] of casos) assert.equal(diaDeBrasilia(e), s, String(e));
+});
+
+test('OF-06 corte de um lançamento: campo por campo, com entrada hostil', () => {
+  const conta = { tipo: 'conta', doc: '12345678909' }, cartao = { tipo: 'cartao', doc: '12345678909' }, b = tx(1);
+  const c = (extra, onde = conta) => cortar({ ...b, ...extra }, onde);
+  // id
+  for (const id of [null, 7, '', 'x', `${b.id}0`, '<b>']) assert.equal(c({ id }), null, `id ${id}`);
+  assert.equal(c({ id: b.id.toUpperCase() }).id, b.id);
+  // valor: número de verdade, maior que zero, até o teto do app; sempre positivo e no centavo
+  for (const amount of ['10', null, NaN, Infinity, 0, 0.004, 1e12, -1e12, {}]) assert.equal(c({ amount }), null, `valor ${amount}`);
+  assert.equal(c({ amount: -0.005 }).v, 0.01); assert.equal(c({ amount: -1.005 }).v, 1.01); assert.equal(c({ amount: -9999999.99 }).v, 9999999.99);
+  assert.equal(c({ currencyCode: 'USD', amount: -10 }), null, 'outra moeda sem o valor em reais não entra');
+  assert.equal(c({ currencyCode: 'USD', amount: -10, amountInAccountCurrency: -54.32 }).v, 54.32);
+  // sentido e ambiguidade
+  assert.deepEqual([c({}).t, c({}).amb], ['out', false]);
+  assert.deepEqual([c({ type: 'CREDIT', amount: 50 }).t, c({ type: 'CREDIT', amount: 50 }).amb], ['in', false]);
+  assert.deepEqual([c({ type: 'DEBIT', amount: 50 }).t, c({ type: 'DEBIT', amount: 50 }).amb], ['out', true], 'conta: saída com sinal de entrada é dúvida');
+  assert.deepEqual([c({ type: undefined, amount: -50 }).t, c({ type: undefined, amount: -50 }).amb], ['out', true], 'sem tipo: vale o sinal, e é dúvida');
+  assert.deepEqual([c({ type: 'DEBIT', amount: 50 }, cartao).t, c({ type: 'DEBIT', amount: 50 }, cartao).amb], ['out', false], 'cartão: compra é positiva');
+  assert.deepEqual([c({ type: 'CREDIT', amount: -50 }, cartao).t, c({ type: 'CREDIT', amount: -50 }, cartao).amb], ['in', false]);
+  assert.equal(c({ type: 'CREDIT', amount: 50 }, cartao).amb, true);
+  // descrição: sempre texto, até 200, sem caractere de controle, com documento mascarado
+  assert.equal(c({ description: 'A'.repeat(500) }).desc.length, 200);
+  assert.equal(c({ description: 42 }).desc, '42'); assert.equal(c({ description: null, descriptionRaw: null }).desc, ''); assert.equal(c({ description: { a: 1 } }).desc, '[object Object]');
+  assert.equal(c({ description: 'TED 12.345.678/0001-90 EXEMPLO LTDA' }).desc, 'TED **.***.***/****-** EXEMPLO LTDA');
+  assert.equal(c({ description: `${'X'.repeat(190)} 123.456.789-00` }).desc.includes('123'), false, 'o documento é mascarado antes do corte');
+  // situação, operação, parcela
+  assert.equal(c({ status: 'PENDING' }).st, 'pend'); assert.equal(c({ status: 'QUALQUER' }).st, 'pend'); assert.equal(c({ status: undefined }).st, 'ok');
+  assert.equal(c({ operationType: 'ESTORNO' }).op, 'ESTORNO'); assert.equal(c({ operationType: '<script>' }).op, ''); assert.equal(c({ operationType: 7 }).op, '');
+  for (const m of [{ installmentNumber: 0, totalInstallments: 3 }, { installmentNumber: 4, totalInstallments: 3 }, { installmentNumber: 1.5, totalInstallments: 3 }, { installmentNumber: 1, totalInstallments: 421 }, { installmentNumber: '1', totalInstallments: '3' }, { installmentNumber: 1, totalInstallments: 1 }, 'x'])
+    assert.equal(c({ creditCardMetadata: m }, cartao).parc, null, JSON.stringify(m));
+  // "é conta minha": só sim ou não
+  const doc = (v) => ({ documentNumber: { type: 'CPF', value: v } });
+  assert.equal(c({ paymentData: { payer: doc('123.456.789-09'), receiver: doc('12345678909') } }).meu, true);
+  assert.equal(c({ paymentData: { receiver: doc('123.456.789-09') } }).meu, true, 'saída para o documento do titular da conta');
+  assert.equal(c({ paymentData: { payer: doc('123.456.789-09'), receiver: doc('987.654.321-00') } }).meu, false);
+  assert.equal(c({ paymentData: { payer: doc(''), receiver: doc('') } }).meu, false, 'dois documentos vazios não são "o mesmo"');
+  assert.equal(c({ paymentData: 'x' }).meu, false); assert.equal(c({ paymentData: null }).meu, false);
+  for (const ruim of [null, undefined, 'x', 7, [], [b]]) assert.equal(cortar(ruim, conta), null);
+});
+
+test('OF-06 pedido: o que passa volta limpo (carimbo normalizado, ids sem repetição)', () => {
+  const p = lerPedido({ inicio: '2026-12-01', desde: { aaaaaaaaaaaa: '2026-12-21T09:14:00Z' }, rever: [tx(1).id, tx(1).id] }, '2026-12-22');
+  assert.deepEqual(p, { inicio: '2026-12-01', desde: { aaaaaaaaaaaa: '2026-12-21T09:14:00.000Z' }, cont: {}, rever: [tx(1).id] });
+  assert.ok(lerPedido({ inicio: '2025-12-22' }, '2026-12-22')); assert.equal(lerPedido({ inicio: '2025-12-21' }, '2026-12-22'), null);
+});
+
+test('OF-06 a máscara da função é a mesma do app (cópia idêntica) e nenhum arquivo da função traz chave', () => {
+  const ler = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+  assert.equal(ler('./mascara.js'), ler('../../../web/src/mascara.js'), 'rode: cp web/src/mascara.js supabase/functions/pluggy/');
+  const cara = new RegExp(`${'pluggy'}_${'sk'}_|client_?secret\\s*[:=]\\s*['"]`, 'i'); // o prefixo dos segredos da Pluggy, escrito em pedaços para a busca do repositório não achar este teste
+  for (const f of ['./nucleo.js', './index.ts', './mascara.js']) assert.ok(!cara.test(ler(f)), f);
+  assert.ok(!/Deno|process\.env/.test(ler('./nucleo.js').replace(/\/\/.*$/gm, '')), 'nucleo.js não lê ambiente por conta própria');
+  assert.equal(new Set(OPS).size, OPS.length);
+});

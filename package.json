@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "vite web",
     "build": "vite build web",
-    "test": "node --test web/src/*.test.js"
+    "test": "node --test web/src/*.test.js supabase/functions/pluggy/*.test.js"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.0",
