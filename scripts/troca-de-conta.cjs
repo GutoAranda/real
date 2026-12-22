@@ -5,6 +5,9 @@
 // (b) sessão encerrada por fora com alteração por enviar e (c) cópia sem dono. E que toda consulta leva o id da conta.
 // Rodada 3: (10) Sair com alteração não enviada pergunta antes e "Ficar" não perde nada; (11) "Sair mesmo assim" perde só o
 // que o aviso disse; (12) sair sem rede sai deste aparelho do mesmo jeito; (13) se a saída falha de verdade, nada é apagado e a pessoa é avisada. E os atalhos para os irmãos não aparecem sem caminho definido.
+// Rodada 4: (14) "Sair mesmo assim" numa aba com pendência na outra não deixa cópia no aparelho; (15) ler e concluir tarefa
+// do Aranda e ler a lista do Manga levam o id da conta; (16) a cópia que espera a conta tem só os documentos pendentes, sem
+// nada dos vizinhos, sobe quando a mesma conta volta e some com o relógio 31 dias à frente.
 // Nenhuma requisição sai para a internet: o que não é localhost é respondido aqui ou abortado.
 const { chromium } = require('playwright');
 const assert = require('assert');
@@ -16,6 +19,9 @@ const quem = (req) => { try { return JSON.parse(Buffer.from((req.headers().autho
 const docs = { 'u-a': new Map(), 'u-b': new Map() }; // real_docs de cada conta
 // Lista de compras fictícia do Manga da conta A: tem nome de item, que o Real não pode guardar.
 const SHOP = { 'u-a': [{ data: { items: [{ id: 's1', name: 'Arroz fictício 5 kg', qty: '1', cat: 'mercearia', when: '2026-12-28', done: false }, { id: 's2', name: 'Feijão inventado', when: '2026-12-28', done: true, spent: 12.5 }] } }], 'u-b': [] };
+const hoje = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+// Tarefa fictícia do Aranda na conta B, para o caso 15 (definir custo, lançar e concluir a tarefa pelo Real).
+const TODOS = { 'u-a': [], 'u-b': [{ id: 5, date: hoje, text: 'Tarefa fictícia com custo', done: false }] }, pedidosTodos = [];
 const semDono = [], semTrava = []; let semRede = false, semLogout = false; // semRede: a gravação em real_docs falha como rede caída
 async function handler(route) {
   const req = route.request(), url = new URL(req.url());
@@ -28,10 +34,17 @@ async function handler(route) {
   const uid = quem(req);
   if (url.pathname.startsWith('/auth/v1/')) return json(200, sessao(uid).user);
   if (!docs[uid]) { semDono.push(`${req.method()} ${url.pathname}`); return json(401, { message: 'sem sessão' }); }
-  if (url.pathname === '/rest/v1/todos') return json(200, []);
-  if (url.pathname === '/rest/v1/manga_docs') return json(200, SHOP[uid]);
+  const q = url.searchParams, eq = (k) => ((q.get(k) || '').startsWith('eq.') ? q.get(k).slice(3) : null), id = eq('id'), seen = eq('updated_at');
+  // Segunda trava também nos dados dos vizinhos: ler tarefas e compras, e concluir tarefa, só com user_id = dono da sessão.
+  if (url.pathname === '/rest/v1/todos' || url.pathname === '/rest/v1/manga_docs') {
+    if (eq('user_id') !== uid) semTrava.push(`${req.method()} ${url.pathname}${url.search}`);
+    if (url.pathname === '/rest/v1/manga_docs') return json(200, SHOP[uid]);
+    pedidosTodos.push(`${req.method()} ${url.search}`);
+    if (req.method() === 'PATCH') { const t = TODOS[uid].find((x) => String(x.id) === id); if (t && eq('user_id') === uid) Object.assign(t, req.postDataJSON()); return json(200, []); }
+    return json(200, TODOS[uid]);
+  }
   if (url.pathname !== '/rest/v1/real_docs') return route.abort();
-  const table = docs[uid], q = url.searchParams, eq = (k) => ((q.get(k) || '').startsWith('eq.') ? q.get(k).slice(3) : null), id = eq('id'), seen = eq('updated_at');
+  const table = docs[uid];
   // Segunda trava: toda leitura e toda alteração de linha existente tem de vir com user_id = dono da sessão.
   if ((req.method() === 'GET' || req.method() === 'PATCH') && eq('user_id') !== uid) semTrava.push(`${req.method()} ${url.search}`);
   if (semRede && req.method() !== 'GET') return route.abort('internetdisconnected');
@@ -200,9 +213,63 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   await page.evaluate(() => localStorage.setItem('manga:v1', '{"ficticio":1}'));
   await sair(page);
   assert.equal(await page.evaluate(() => localStorage.getItem('manga:v1')), '{"ficticio":1}', '(d) sair do Real não apaga manga:v1');
-  assert.deepEqual(semTrava, [], 'toda consulta a real_docs levou o id da conta');
+
+  // 14) Duas abas da mesma conta. Na aba 2 há uma alteração que não subiu; na aba 1 a pessoa lê o aviso e toca "Sair mesmo
+  //     assim". A aba 2 recebe a saída "por fora", mas ela veio do botão: não pode regravar a cópia. Nada fica no aparelho.
+  await sleep(600); await entrar(page, 'b@exemplo.test'); await sleep(1000);
+  const aba2 = await ctx.newPage(); const errs2 = []; aba2.on('pageerror', (e) => errs2.push(String(e)));
+  // A aba 2 está "em segundo plano": só processa os avisos entre abas 1,5 s depois (como uma aba que o navegador pôs para
+  // dormir). Assim a saída chega nela DEPOIS de a aba 1 já ter apagado a cópia, que é quando a cópia poderia ser regravada.
+  await aba2.addInitScript(() => { const add = BroadcastChannel.prototype.addEventListener; BroadcastChannel.prototype.addEventListener = function (t, fn, o) { return add.call(this, t, t === 'message' ? (ev) => setTimeout(() => fn.call(this, ev), 1500) : fn, o); }; });
+  await aba2.goto(`http://localhost:${PORT}/`); await aba2.waitForSelector('#side .brand'); await sleep(800);
+  semRede = true;
+  await aba2.click('#side [data-a=add]'); await aba2.fill('#e-v', '93'); await aba2.click('form[data-f=entry] button[type=submit]'); await sleep(1200);
+  assert.ok((await copia()).includes('"v":93'), 'a pendência da aba 2 está na cópia do aparelho');
+  await lancar(94); await sleep(1200); await noMes(); await page.click('[data-a=logout]'); await page.waitForSelector('#sheet .modal'); await page.click('[data-a=logoutgo]');
+  await page.waitForSelector('#lg-e'); assert.equal(await copia(), null, 'a aba 1 apagou a cópia'); await aba2.waitForSelector('#lg-e'); await sleep(800);
+  assert.equal(await copia(), null, '"Sair mesmo assim" numa aba com pendência na outra: nenhuma cópia fica no aparelho');
+  assert.ok(!/93,00|94,00|2\.000/.test(await aba2.textContent('body')), 'a aba 2 foi para a entrada sem mostrar nada');
+  assert.deepEqual(errs2, [], 'sem erro de página na aba 2'); await aba2.close();
+  semRede = false; await sleep(600); await entrar(page, 'b@exemplo.test'); await sleep(1500);
+  assert.deepEqual(valores('u-b'), [7, 55, 88], 'o 93 e o 94 se perderam, como o aviso disse; nada deles chegou à conta');
+  // Já a saída que NÃO veio do botão continua guardando a pendência da outra aba (é o caso 6): conferido de novo no caso 16.
+
+  // 15) Dados dos vizinhos com o id da conta: definir o custo de uma tarefa do Aranda, lançar ("Feito") e a tarefa é concluída lá.
+  await page.click('#side [data-a=go][data-v=planos]'); await page.click('[data-a=cost]'); await page.fill('#p-v', '15'); await page.click('form[data-f=plan] button[type=submit]'); await sleep(400);
+  await page.click('#side [data-a=go][data-v=semana]'); await page.click('#c-res [data-a=pdone]'); await page.waitForSelector('#e-v'); assert.equal(await page.inputValue('#e-v'), '15,00');
+  await page.click('form[data-f=entry] button[type=submit]'); await sleep(1500);
+  assert.equal(TODOS['u-b'][0].done, true, 'a tarefa foi concluída no Aranda de mentira');
+  assert.ok(pedidosTodos.some((r) => r.startsWith('PATCH') && r.includes('user_id=eq.u-b') && r.includes('id=eq.5')), `concluir a tarefa levou o id da conta: ${pedidosTodos.filter((r) => r.startsWith('PATCH'))}`);
+  assert.ok(pedidosTodos.some((r) => r.startsWith('GET') && r.includes('user_id=eq.u-b')), 'ler as tarefas levou o id da conta');
+  assert.deepEqual(valores('u-b'), [7, 15, 55, 88]);
+
+  // 16) A cópia que espera a conta voltar. B lança sem conseguir enviar e a sessão é encerrada por fora: fica no aparelho só
+  //     o documento pendente (o mês), com o id da conta e a data. Nada de renda, fixas, metas, planejados, tarefas ou compras.
+  semRede = true; await lancar(91); await sleep(1200); await sairPorFora();
+  const espera = await copia(); c = JSON.parse(espera);
+  assert.deepEqual(Object.keys(c).sort(), ['at', 'months', 'pend', 'uid', 'wait'], `a cópia à espera tem só o que falta enviar: ${Object.keys(c)}`);
+  assert.ok(c.uid === 'u-b' && c.wait === 1 && c.pend.length === 1 && c.pend[0].startsWith('m-'), `pendente: ${c.pend}`);
+  assert.deepEqual(Object.keys(c.months), [c.pend[0].slice(2)], 'só o mês pendente'); assert.ok(espera.includes('"v":91'), 'o lançamento não enviado está lá');
+  assert.ok(!/"income"|Salário|"ext"|"cfg"|"fixed"|"goals"|"todos"|"shop"|"done"/.test(espera), `sem renda, sem tarefas do Aranda, sem compras do Manga: ${espera.slice(0, 300)}`);
+  assert.ok(Math.abs(c.at - Date.now()) < 60000, 'a data da espera é a de agora');
+  await page.reload(); await page.waitForSelector('#lg-e'); await sleep(300);
+  assert.equal(await copia(), espera, 'abrir de novo sem sessão não muda a cópia nem renova a data');
+  // A mesma conta volta: o 91 sobe e o que a conta já tinha continua inteiro (a cópia enxuta não apaga nada na conta).
+  semRede = false; await entrar(page, 'b@exemplo.test'); await sleep(1500);
+  assert.deepEqual(valores('u-b'), [7, 15, 55, 88, 91], 'a alteração que esperava foi enviada');
+  assert.equal(docs['u-b'].get('cfg').data.income[0].v, 2000, 'a renda da conta segue lá'); c = JSON.parse(await copia());
+  assert.ok(!c.wait && c.cfg.income[0].v === 2000 && c.pend.length === 0, 'de volta, a cópia do aparelho é a de uso, completa e sem pendência');
+  // De novo com pendência, e o relógio 31 dias à frente: ao abrir o Real, a cópia vencida some. Aos 29 dias ainda estava lá.
+  semRede = true; await lancar(92); await sleep(1200); await sairPorFora(); assert.ok((await copia()).includes('"v":92'));
+  const DIA = 864e5, t0 = Date.now();
+  await page.clock.setFixedTime(new Date(t0 + 29 * DIA)); await page.reload(); await page.waitForSelector('#lg-e'); await sleep(300);
+  assert.ok((await copia())?.includes('"v":92'), 'com 29 dias a cópia ainda espera');
+  await page.clock.setFixedTime(new Date(t0 + 31 * DIA)); await page.reload(); await page.waitForSelector('#lg-e'); await sleep(300);
+  assert.equal(await copia(), null, 'com o relógio 31 dias à frente, a cópia à espera foi apagada');
+  semRede = false;
+  assert.deepEqual(semTrava, [], 'toda consulta a real_docs, todos e manga_docs levou o id da conta');
   assert.deepEqual(semDono, [], 'nenhum pedido de dados saiu sem sessão');
   assert.deepEqual(errs, [], 'sem erro de página');
-  console.log('ok: troca de conta', JSON.stringify({ contaA: valores('u-a'), contaB: valores('u-b'), documentosB: [...docs['u-b'].keys()] }));
+  console.log('ok: troca de conta', JSON.stringify({ contaA: valores('u-a'), contaB: valores('u-b'), documentosB: [...docs['u-b'].keys()], pedidosTodos }));
   await browser.close();
 })().catch((e) => { console.error('FALHOU', e); process.exit(1); });

@@ -156,22 +156,49 @@ export function classify(desc, rules = {}) {
 /* ---------- regras lembradas, sob controle da pessoa ---------- */
 
 // Sinais de que quem recebeu é uma empresa, e não uma pessoa. "MEI" e "EIRELI" ficam de fora de propósito: o nome
-// de quem é MEI é o nome da própria pessoa ("FULANO DE TAL MEI").
-const EMPRESA = /\b(ltda|epp|cia|comercio|comercial|servicos|pagamentos|industria|distribuidora|supermercados?|restaurante|farmacia|posto|loja|qrs)\b/;
-const MOVE = /\b(pix|ted|doc|tev|transf\w*|pagamento|pagto|pgto|pag)\b/; // PIX, transferência e "Pagamento Fulano"
-const SO_PESSOA = /\b(mei|eireli)\b/;
+// de quem é MEI é o nome da própria pessoa ("FULANO DE TAL MEI"). "loja" e "qrs" também ficaram de fora (rodada 4):
+// "PIX LOJA DA BELTRANA" e "PIX QRS FULANO DE TAL" (PIX por QR Code para uma pessoa) trazem nome de gente.
+const EMPRESA = /\b(ltda|epp|cia|comercio|comercial|servicos|pagamentos|industria|distribuidora|supermercados?|restaurante|farmacia|posto)\b/;
+// Movimento de dinheiro entre contas: PIX (também colado no nome, "PIXFULANO", e soletrado, "P I X"), TED, DOC,
+// transferência (inclusive com erro de digitação, "tranferencia"), "Pagamento Fulano", remetente ("REM:"), envio e resgate.
+// Palavra que só começa com "pix" ("Pixel", "Pixar") não é PIX.
+const MOVE = /\b(pix(?!el|ar\b|ie\b)\w*|p i x|ted|doc|tev|tran[sz]?f\w*|pagamento|pagto|pgto|pag|rem|remet\w*|remessa|envio|envi[ao]d[oa]s?|resgate\w*)\b/;
+const SO_PESSOA = /\b(mei|eireli|cpf)\b/;
+// Número com formato de CPF (11 dígitos) ou CNPJ (14), com ou sem pontuação, inclusive já meio escondido pelo banco
+// ("***.456.789-**"). Não pega o que está grudado em mais dígitos (código de barras, NSU).
+const D = '[\\d*•]';
+const DOC_NUM = new RegExp(`(?<![\\d*•])(?:${D}{2}\\.?${D}{3}\\.?${D}{3}/?${D}{4}-?${D}{2}|${D}{3}\\.?${D}{3}\\.?${D}{3}-?${D}{2})(?![\\d*•])`, 'g');
+const CPF = /(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)/;
+/**
+ * Esconde, num texto de extrato, as sequências com formato de CPF ou CNPJ: os dígitos viram "*" e a pontuação fica
+ * ("123.456.789-00" -> "***.***.***-**"). É o que vai para a anotação do lançamento importado: o número do documento
+ * de quem recebeu não é guardado no aparelho nem enviado à conta. Sequência sem nenhum dígito (só máscara) fica igual.
+ */
+export const maskDocs = (s) => String(s ?? '').replace(DOC_NUM, (m) => (/\d{3}/.test(m.replace(/\D/g, '')) ? m.replace(/[\d•]/g, '*') : m));
 /**
  * A linha pode ser um pagamento a uma pessoa? Dessas o Real não aprende regra nem fixa reconhecida: a chave guardaria
- * o nome de alguém, e o mesmo nome não diz o grupo do gasto. Vale para PIX, TED, DOC, transferência e "Pagamento ...":
- * só ensinam quando a descrição tem sinal claro de empresa (EMPRESA: "ltda", "comercio", "qrs"...). Palavra de grupo
- * conhecido NÃO conta como sinal: "Claro", "Feira", "Show" e "Vivo" também são sobrenomes. Na dúvida, é pessoa.
- * Descrição com "MEI" ou "EIRELI" é sempre tratada como pessoa.
- * Limite: descrição que é só um nome, sem "PIX" nem "Pagamento" na frente, não dá para distinguir de nome de loja.
+ * o nome de alguém, e o mesmo nome não diz o grupo do gasto. Vale para PIX, TED, DOC, transferência, "Pagamento ...",
+ * "REM:", envio e resgate (MOVE): só ensinam quando a descrição tem sinal claro de empresa (EMPRESA: "ltda",
+ * "comercio"...). Palavra de grupo conhecido NÃO conta como sinal: "Claro", "Feira", "Show" e "Vivo" também são
+ * sobrenomes; "loja" e "qrs" também não. Na dúvida, é pessoa.
+ * Descrição com "MEI", "EIRELI", "CPF" ou um número com formato de CPF é sempre tratada como pessoa.
+ * Limite: descrição que é só um nome, sem nada disso, não dá para distinguir de nome de loja.
  */
 export function personTransfer(desc) {
   const k = fullKey(desc);
-  if (SO_PESSOA.test(k)) return true;
+  if (SO_PESSOA.test(k) || CPF.test(String(desc ?? ''))) return true;
   return MOVE.test(k) && !EMPRESA.test(k);
+}
+/** O nome que sobra de uma chave de pagamento a pessoa, sem as palavras do movimento ("pix enviado fulano claro" -> "fulano claro"). */
+const nameOf = (k) => words(k).filter((w) => !MOVE.test(w) && !SO_PESSOA.test(w) && w !== 'qrs' && w !== 'loja' && w !== 'recebido' && w !== 'recebida').join(' ');
+/**
+ * Os nomes de pessoa que um mapa guardado revela: de cada chave de pagamento a pessoa, o que sobra sem as palavras do
+ * movimento. Serve para a arrumação (tidyRules) tirar também a chave que é SÓ esse nome, no mesmo mapa ou no outro.
+ */
+export function personNames(rules = {}) {
+  const out = new Set();
+  for (const k of Object.keys(rules || {})) { if (!keyOk(k) || typeof rules[k] !== 'string' || !rules[k] || !personTransfer(k)) continue; const n = nameOf(k); if (n) out.add(n); }
+  return out;
 }
 /** Chave que pode ser guardada: tem texto, não é nome interno do JavaScript e não se confunde com marca de exclusão. */
 const keyOk = (k) => typeof k === 'string' && !!k && !reservedKey(k) && !isTomb(k);
@@ -210,14 +237,18 @@ export const aliasKey = (desc) => words(ruleKey(desc)).join(' ');
  * Arruma o mapa guardado (cfg.rules; com opts.alias, cfg.fixAlias). Roda ao carregar e depois de cada conferência:
  * chave antiga é trocada pela de hoje (regra: cortada em 40 caracteres; fixa reconhecida: só as palavras que
  * identificam), chave de pagamento a pessoa sai, chave reservada sai, e as marcas são limpas (sweepTextMap).
+ * Sai também a chave que é só o nome de uma pessoa conhecida: o nome que aparece numa chave de pagamento a pessoa deste
+ * mapa ou em `opts.nomes` (personNames do outro mapa). Nome sozinho, sem chave de pagamento da mesma pessoa, fica:
+ * não dá para distinguir de nome de loja.
  * Tudo o que sai deixa só a marca sem texto. Não altera o que recebe; rodar duas vezes dá o mesmo resultado.
  */
-export function tidyRules(rules = {}, { today = hoje(), alias = false } = {}) {
+export function tidyRules(rules = {}, { today = hoje(), alias = false, nomes = [] } = {}) {
   let out = sweepTextMap(rules || {}, today);
+  const gente = new Set([...nomes, ...personNames(out)]);
   for (const k of Object.keys(out)) {
     const g = out[k];
     if (isTomb(k) || typeof g !== 'string' || !g) { if (!isTomb(k)) delete out[k]; continue; }
-    const nk = alias ? aliasKey(k) : ruleKey(k), sai = !keyOk(nk) || personTransfer(k);
+    const nk = alias ? aliasKey(k) : ruleKey(k), sai = !keyOk(nk) || personTransfer(k) || gente.has(nameOf(k));
     if (!sai && nk === k) continue;
     out = removeRule(out, k, today);
     if (!sai && own(out, nk) == null && !isDate(out[mapTomb(nk)])) out[nk] = g;
@@ -324,7 +355,7 @@ export function importPlan(rows, { groups = [], newId, today = hoje() }) {
       continue;
     }
     const g = groups.includes(r.g) ? r.g : groups[0] ?? 'outros';
-    entries.push({ id: newId(), d: r.d, v: r.v, g: r.dir === 'in' ? '' : g, n: String(r.desc || '').slice(0, 80), t: r.dir === 'in' ? 'in' : 'out', x: 1 });
+    entries.push({ id: newId(), d: r.d, v: r.v, g: r.dir === 'in' ? '' : g, n: maskDocs(r.desc || '').slice(0, 80), t: r.dir === 'in' ? 'in' : 'out', x: 1 }); // a anotação vai sem CPF nem CNPJ
     // Aprende o grupo escolhido à mão, menos de pagamento a pessoa (não guarda nome de ninguém).
     const rk = ruleKey(r.desc);
     if (r.dir === 'out' && r.touched && keyOk(rk) && !personTransfer(r.desc)) rules[rk] = g;

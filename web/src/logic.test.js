@@ -657,30 +657,30 @@ test('regras lembradas: PIX para pessoa não ensina, a chave tem no máximo 40 c
   const linha = (desc, g = 'lazer') => ({ d: '2026-12-21', v: 10, dir: 'out', desc, g, on: true, touched: true });
   const longa = 'COMPRA CARTAO 21/12 LIVRARIA E PAPELARIA IMAGINARIA DO CENTRO DA CIDADE FICTICIA 0042', kl = ruleKey(longa);
   assert.equal(kl, 'compra cartao livraria e papelaria imagi'); assert.equal(kl.length, RULE_MAX); assert.equal(RULE_MAX, 40);
-  const p = importPlan([linha('PIX enviado Nome Fictício'), linha('TRANSFERENCIA ENVIADA Pessoa Inventada da Silva'), linha('TED 123 Outra Pessoa'), linha('PIX QRS UBER DO BRA07/10', 'transporte'), linha('Pix Padaria Exemplo Ltda', 'comida'), linha(longa, 'compras'), linha('12/12 0001', 'outros')], { groups: ['lazer', 'transporte', 'comida', 'compras', 'outros'], newId });
+  const p = importPlan([linha('PIX enviado Nome Fictício'), linha('TRANSFERENCIA ENVIADA Pessoa Inventada da Silva'), linha('TED 123 Outra Pessoa'), linha('CARTAO UBER DO BRA07/10', 'transporte'), linha('Pix Padaria Exemplo Ltda', 'comida'), linha(longa, 'compras'), linha('12/12 0001', 'outros')], { groups: ['lazer', 'transporte', 'comida', 'compras', 'outros'], newId });
   assert.equal(p.entries.length, 7); // todas viram lançamento; só a regra é que não é aprendida
-  assert.deepEqual(Object.keys(p.rules).sort(), [kl, 'pix padaria exemplo ltda', 'pix qrs uber do bra']);
+  assert.deepEqual(Object.keys(p.rules).sort(), ['cartao uber do bra', kl, 'pix padaria exemplo ltda']);
   assert.ok(!Object.keys(p.rules).some((k) => /ficticio|inventada|pessoa/.test(k)), 'nenhum nome de pessoa guardado');
   assert.ok(Object.keys(p.rules).every((k) => k.length <= RULE_MAX && k === k.trim() && k === ruleKey(k)));
   assert.equal(ruleKey('ÁÉÍ  Õ-ç 12/03 *x'), 'aei o c x'); assert.equal(ruleKey(`${'a'.repeat(39)} bcd`), 'a'.repeat(39)); // corta e não deixa espaço na ponta
-  for (const [d, r] of [['PIX enviado Nome Fictício', true], ['Pix recebido de Fulano Imaginário', true], ['TRANSF. ENTRE CONTAS Beltrana', true], ['DOC 0001 Sicrano', true], ['PIX QRS UBER DO BRA', false], ['PIX Mercado Exemplo', true], ['Padaria Bom Dia', false], ['Pixel Store', false], ['Tedesco Calçados', false]]) assert.equal(personTransfer(d), r, d);
+  for (const [d, r] of [['PIX enviado Nome Fictício', true], ['Pix recebido de Fulano Imaginário', true], ['TRANSF. ENTRE CONTAS Beltrana', true], ['DOC 0001 Sicrano', true], ['PIX QRS UBER DO BRA', true], ['PIX Mercado Exemplo', true], ['Padaria Bom Dia', false], ['Pixel Store', false], ['Tedesco Calçados', false]]) assert.equal(personTransfer(d), r, d);
   // A regra cortada continua valendo para a mesma descrição, e a regra antiga (chave longa) também.
   assert.equal(classify(longa, p.rules), 'compras');
   const antiga = { 'compra cartao livraria e papelaria imaginaria do centro da cidade ficticia': 'lazer' };
   assert.equal(classify(longa, antiga), 'lazer');
   // Listar, apagar uma, apagar todas. Apagar tira a chave e deixa só a marca sem texto (ver rodada3.test.js).
   const regras = { ...p.rules }, H = '2026-12-21';
-  assert.deepEqual(listRules(regras).map((r) => r.key), [kl, 'pix padaria exemplo ltda', 'pix qrs uber do bra']);
-  const sem = removeRule(regras, 'pix qrs uber do bra', H);
-  assert.ok(!('pix qrs uber do bra' in sem)); assert.equal(regras['pix qrs uber do bra'], 'transporte'); // não altera o original
-  assert.equal(listRules(sem).length, 2); assert.equal(classify('PIX QRS UBER DO BRA07/10', sem), 'transporte'); // sem a regra, vale a palavra conhecida
+  assert.deepEqual(listRules(regras).map((r) => r.key), ['cartao uber do bra', kl, 'pix padaria exemplo ltda']);
+  const sem = removeRule(regras, 'cartao uber do bra', H);
+  assert.ok(!('cartao uber do bra' in sem)); assert.equal(regras['cartao uber do bra'], 'transporte'); // não altera o original
+  assert.equal(listRules(sem).length, 2); assert.equal(classify('CARTAO UBER DO BRA07/10', sem), 'transporte'); // sem a regra, vale a palavra conhecida
   assert.equal(classify(longa, removeRule(regras, kl, H)), 'outros');
   assert.deepEqual(removeRule(regras, 'não existe', H), regras);
   const zero = clearRules(regras, H); assert.deepEqual(listRules(zero), []); assert.equal(Object.keys(zero).length, 3); assert.ok(!/pix|livraria/.test(JSON.stringify(zero)));
   assert.deepEqual(listRules({}), []); assert.deepEqual(listRules(undefined), []); assert.deepEqual(clearRules(undefined, H), {});
   // A marca vence na mescla entre aparelhos: a regra apagada aqui não volta pelo outro.
   const t0 = Date.parse('2026-12-21T12:00:00Z'), aqui = stampDoc({ rules: regras, u: 1 }, { rules: sem, u: 1 }, t0), la = { rules: regras, u: 1 };
-  assert.ok(!('pix qrs uber do bra' in mergeDoc(aqui, la).rules)); assert.ok(!('pix qrs uber do bra' in mergeDoc(la, aqui).rules));
+  assert.ok(!('cartao uber do bra' in mergeDoc(aqui, la).rules)); assert.ok(!('cartao uber do bra' in mergeDoc(la, aqui).rules));
   assert.equal(restaurar(exportarTudo({ cfg: { groups: [{ id: 'lazer', name: 'Lazer', c: '--g6' }], rules: zero } })).ok, true); // a cópia com marcas é aceita
   // Arrumação do que já estava guardado: chave longa é trocada pela cortada, regra de pessoa sai e o texto antigo não fica.
   const t = tidyRules({ ...antiga, 'pix enviado nome ficticio': 'lazer', 'padaria bom dia': 'comida', apagada: null }, { today: H });

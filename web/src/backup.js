@@ -64,7 +64,8 @@ const ITEM = {
     !ou(p.name, texto) && 'planejado com nome longo demais ou que não é texto', !isDate(p.d) && 'planejado com data que não existe',
     !ou(p.v, valor) && 'planejado com custo que não é número ou é negativo', !ou(p.spent, valor) && 'planejado com valor pago que não é número',
     !ou(p.g, (g) => g === '' || idValido(g)) && 'planejado com grupo fora do formato', !ou(p.n, (n) => num(n, 0, 9999)) && 'planejado com contagem fora da faixa',
-    !ou(p.ref, p.src === 'manga' ? isDate : idTarefa) && 'planejado ligado a uma tarefa ou data fora do formato', !ou(p.entry, idValido) && 'planejado ligado a um lançamento fora do formato'),
+    !ou(p.ref, p.src === 'manga' ? isDate : idTarefa) && 'planejado ligado a uma tarefa ou data fora do formato', !ou(p.entry, idValido) && 'planejado ligado a um lançamento fora do formato',
+    !ou(p.adj, (a) => a === 1 || a === true) && 'planejado com marca de ajuste à mão fora do formato'), // adj: ida ao mercado com valor ajustado à mão
   lancamento: (e, ym) => primeiro(
     !idValido(e.id) && 'lançamento com id fora do formato', (!isDate(e.d) || mkey(e.d) !== ym) && 'lançamento com data que não existe ou fora do mês',
     !valor(e.v) && 'lançamento com valor que não é número ou fora da faixa', !ou(e.t, (t) => t === 'in' || t === 'out') && 'lançamento que não é gasto nem entrada',

@@ -3,11 +3,11 @@
 import { supabase } from './supabase.js';
 import {
   dkey, pkey, addDays, mkey, r2, addMonths, monthsBetween, money, DEFAULT_GROUPS, isDate, isYm, monthDocId, MAX_MONEY, fixedIn, installmentNo, installmentLeft,
-  goalMonthly, monthPlan, weekInfo, closeWeek, reopenWeek, monthPace, reconcile, pending, paidHint, marketEstimate, holds, weekStart, payFixed, stampDoc, mergeDoc, sameDoc,
-  weekDues, dueDate, installmentPurchase, installmentProblem, purchasePair, purchaseLocked, editPurchase, moneyField, parseIntIn, parseDay, parseTimes,
-  dateRange, ymInRange, fileProblem, goalEta, goalDeposit,
+  goalMonthly, monthPlan, weekInfo, closeWeek, reopenWeek, monthPace, reconcile, pending, paidHint, marketEstimate, marketInfo, marketField, applyMarket, weekStart, payFixed, stampDoc, mergeDoc, sameDoc,
+  weekDues, dueDate, dueDay, installmentPurchase, installmentProblem, purchasePair, purchaseLocked, editPurchase, moneyField, parseIntIn, parseDay, parseTimes,
+  dateRange, ymInRange, fileProblem, goalEta, goalDeposit, isDocId, waitingCopy,
 } from './logic.js';
-import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll } from './extrato.js';
+import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames } from './extrato.js';
 import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv, conferirDoc, idTarefa } from './backup.js';
 import { IRMAOS, caminhoIrmao } from './irmaos.js';
 import MARK from './assets/real-mark.svg?raw';
@@ -82,7 +82,7 @@ let col = null; const dirty = new Set(); let flushing = false, ftimer = null;
 const SNAP = {}; // cada documento como estava no último carimbo, para saber o que mudou desde então
 const DOCS = ['cfg', 'fixed', 'goals', 'plan'];
 // `pend` são os documentos com alteração que ainda não chegou à conta: é o que decide se a cópia pode ser apagada sem perda.
-const docId = (id) => typeof id === 'string' && (DOCS.includes(id) || (id.startsWith('m-') && isYm(id.slice(2))));
+const docId = isDocId;
 function cacheLocal() { if (DEMO || !USER) return; try { localStorage.setItem(LS, JSON.stringify({ uid: USER, pend: [...dirty], cfg: S.cfg, fixed: S.fixed, goals: S.goals, plan: S.plan, months: S.months, ext: S.ext })); } catch (e) { /* sem espaço: segue só na conta */ } }
 /**
  * Tudo que vem de fora (a conta e a cópia guardada no aparelho) passa pelo mesmo validador da cópia de segurança
@@ -114,6 +114,8 @@ function loadLocal() {
     // Cópia de outra conta, ou sem dono (de antes de o id ser guardado): apaga e começa do zero. Nunca é adotada:
     // sem o id não dá para saber de quem é, e adotar gravaria os dados de uma pessoa na conta de outra.
     if (typeof o.uid !== 'string' || o.uid !== USER) { localStorage.removeItem(LS); return; }
+    // Cópia que ficou esperando a conta (só os documentos por enviar) e passou do prazo de 30 dias: descartada sem ser lida.
+    if (o.wait && !waitingCopy(o, Date.now())) { localStorage.removeItem(LS); return; }
     for (const id of DOCS) put(id, vet(id, o[id], 'aparelho'));
     S.months = {}; for (const [k, m] of Object.entries(o.months && typeof o.months === 'object' ? o.months : {})) put(`m-${k}`, vet(`m-${k}`, m, 'aparelho'));
     S.ext = cleanExt(o.ext);
@@ -128,7 +130,9 @@ function loadLocal() {
  */
 function tidyCfg() {
   const c = S.cfg; if (DEMO || !c) return false;
-  const r = tidyRules(c.rules || {}, { today: today() }), a = tidyRules(c.fixAlias || {}, { today: today(), alias: true });
+  // Nome de pessoa que aparece num dos dois mapas (numa chave de pagamento) sai dos dois, também quando está sozinho.
+  const nomes = [...personNames(c.rules), ...personNames(c.fixAlias)];
+  const r = tidyRules(c.rules || {}, { today: today(), nomes }), a = tidyRules(c.fixAlias || {}, { today: today(), alias: true, nomes });
   const mr = !sameDoc(r, c.rules || {}), ma = !sameDoc(a, c.fixAlias || {});
   if (mr) c.rules = r; if (ma) c.fixAlias = a; if (mr || ma) save('cfg');
   return mr || ma;
@@ -243,13 +247,16 @@ function restoreBackup(text) {
 function entriesCsv(de, ate) { return lancamentosCsv(allEntries(), { de, ate, grupos: groups() }); }
 
 /* ---------- Aranda e Manga ---------- */
-/** Lê as tarefas do Aranda e a lista de compras do Manga e acerta o que está planejado aqui. */
+/**
+ * Lê as tarefas do Aranda e a lista de compras do Manga e acerta o que está planejado aqui. Como em real_docs, toda
+ * consulta aos dados dos vizinhos leva o id da conta (.eq('user_id', USER)), além da regra de acesso do banco.
+ */
 async function loadExt() {
-  if (DEMO || !supabase) return;
+  if (DEMO || !supabase || !USER) return;
   const since = addDays(today(), -45), ep = EPOCH;
   const [t, m] = await Promise.all([
-    supabase.from('todos').select('id,date,text,done').gte('date', since).order('date'),
-    supabase.from('manga_docs').select('data').eq('id', 'shop').maybeSingle(),
+    supabase.from('todos').select('id,date,text,done').eq('user_id', USER).gte('date', since).order('date'),
+    supabase.from('manga_docs').select('data').eq('user_id', USER).eq('id', 'shop').maybeSingle(),
   ]).catch(() => [{ error: true }, { error: true }]);
   if (ep !== EPOCH) return;
   // Do Manga fica só a data da ida, se foi comprado e quanto custou (shopItem): o nome do item nunca é guardado aqui.
@@ -260,7 +267,20 @@ async function loadExt() {
 function applyExt(hasTodos = true, hasShop = true) {
   const est = marketEstimate(allEntries(), C().market || 0);
   const r = reconcile(S.plan.items, { todos: hasTodos ? S.ext.todos : null, shop: hasShop ? S.ext.shop : null, today: today(), est, newId: uid });
-  if (r.changed) { S.plan.items = r.items; save('plan'); } else cacheLocal();
+  const m = applyMarket(r.items, est); // as idas previstas acompanham a estimativa de agora, mesmo sem conseguir ler o Manga
+  if (r.changed || m.changed) { S.plan.items = m.items; save('plan'); } else cacheLocal();
+}
+/**
+ * A estimativa da ida ao mercado pode ter mudado (lançou, editou ou apagou uma ida; definiu ou apagou o valor típico):
+ * as idas previstas que ninguém ajustou à mão passam a valer a estimativa de agora. Devolve quantas mudaram; quem chama grava.
+ */
+function syncMarket() { const m = applyMarket(S.plan.items, marketEstimate(allEntries(), C().market || 0)); if (m.changed) S.plan.items = m.items; return m.n; }
+/** Grava o valor típico definido pela pessoa (0 = apagado: volta a valer o histórico) e avisa o que de fato ficou valendo. */
+function setMarket(v) {
+  (S.cfg || (S.cfg = newCfg())).market = v; const n = syncMarket(), i = marketInfo(allEntries(), v);
+  save('cfg', 'plan'); render();
+  const idas = n ? ` ${n === 1 ? '1 ida ao mercado passou' : `${n} idas ao mercado passaram`} para ${i.v ? brl(i.v) : 'sem valor'}.` : '';
+  toast(v > 0 ? `Valor salvo.${idas}` : i.src === 'historico' ? `Valor apagado. A estimativa volta a vir do seu histórico: ${brl(i.v)}.` : `Valor apagado. As idas ao mercado ficam sem estimativa.`);
 }
 /** Cria a tarefa no Aranda (na data escolhida) e devolve a linha criada. Precisa de internet. */
 async function createTodo(text, date) {
@@ -270,7 +290,7 @@ async function createTodo(text, date) {
 }
 async function finishTodo(id) {
   const t = (S.ext.todos || []).find((x) => String(x.id) === String(id)); if (t) t.done = true;
-  if (!DEMO) await supabase.from('todos').update({ done: true }).eq('id', id).then(() => {}, () => {});
+  if (!DEMO && USER) await supabase.from('todos').update({ done: true }).eq('user_id', USER).eq('id', id).then(() => {}, () => {});
 }
 
 /* ---------- ícones e marca ---------- */
@@ -407,10 +427,10 @@ function vPlanos() {
 }
 
 function vFixas() {
-  const ym = S.fmonth, its = S.fixed.items.filter((f) => fixedIn(f, ym) > 0).sort((a, b) => (a.day || 0) - (b.day || 0));
+  const ym = S.fmonth, its = S.fixed.items.filter((f) => fixedIn(f, ym) > 0).sort((a, b) => dueDay(a, ym) - dueDay(b, ym));
   const total = its.reduce((a, f) => a + fixedIn(f, ym), 0), paid = its.filter((f) => f.paid?.[ym]).reduce((a, f) => a + fixedIn(f, ym), 0);
   const sec = (kind, title, emp) => { const l = its.filter((f) => f.kind === kind);
-    return `<section class="card"><div class="card-title"><h2>${title}</h2><span class="val">${brl(l.reduce((a, f) => a + fixedIn(f, ym), 0))}</span></div>${l.length ? `<div class="list">${l.map((f) => { const ok = !!f.paid?.[ym]; let sm = bits(`Vence dia ${int(f.day) || 1}`);
+    return `<section class="card"><div class="card-title"><h2>${title}</h2><span class="val">${brl(l.reduce((a, f) => a + fixedIn(f, ym), 0))}</span></div>${l.length ? `<div class="list">${l.map((f) => { const ok = !!f.paid?.[ym]; let sm = bits(`Vence dia ${dueDay(f, ym)}`); // o dia de verdade neste mês: dia 31 em mês de 30 vence no dia 30, como na Semana
       if (kind === 'parcela') { const x = installmentLeft(f, ym); sm = bits(`${int(installmentNo(f, ym))} de ${int(f.n)}`, `termina em ${ymTxt(x.end)}`, `faltam ${brl(x.left)}`); }
       return `<div class="li ${ok ? 'done' : ''}"><button class="check ${ok ? 'on' : ''}" data-a="pay" data-id="${esc(f.id)}" role="checkbox" aria-checked="${ok}" aria-label="Pago: ${esc(f.name)}">${ok ? '✓' : ''}</button><button class="li-t" data-a="editfixed" data-id="${esc(f.id)}"><span class="nm">${esc(f.name)}</span><small>${sm}</small></button><span class="val">${brl(fixedIn(f, ym))}</span></div>`; }).join('')}</div>` : `<p class="none">${emp}</p>`}</section>`; };
   const later = S.fixed.items.filter((f) => !fixedIn(f, ym)).length;
@@ -470,10 +490,14 @@ function vMes() {
 }
 
 const VIEWS = { semana: vSemana, planos: vPlanos, fixas: vFixas, metas: vMetas, mes: vMes };
+// O nome da tela vem de fora (o endereço, #semana) e VIEWS é um objeto comum: `VIEWS['constructor']` e `VIEWS['__proto__']` existem
+// por herança. Só vale o que é do próprio mapa. A mesma regra serve para ACT e FORMS (o nome vem do HTML).
+const isView = (v) => typeof v === 'string' && Object.hasOwn(VIEWS, v);
+const viewOf = (v) => (isView(v) ? v : 'semana');
 function render() {
   keep(() => {
     const cur = (v) => (S.view === v ? 'aria-current="page"' : '');
-    $('#main').innerHTML = (DEMO ? '<div class="banner">Demonstração com dados fictícios. Nada é salvo.</div>' : '') + (VIEWS[S.view] || vSemana)();
+    $('#main').innerHTML = (DEMO ? '<div class="banner">Demonstração com dados fictícios. Nada é salvo.</div>' : '') + VIEWS[viewOf(S.view)]();
     $('#nav').innerHTML = `<div class="in">${DEST.map(([v, l]) => `<button data-a="go" data-v="${v}" ${cur(v)}><span class="pill">${IC[v]}</span>${l}</button>`).join('')}</div>`;
     $('#side').innerHTML = `<div class="brand">${mark(32)}Real</div><button class="btn block" data-a="add"><span aria-hidden="true">+</span> Lançar</button>
       <nav aria-label="Áreas do app">${DEST.map(([v, l]) => `<button class="dest" data-a="go" data-v="${v}" ${cur(v)}>${IC[v]}${l}</button>`).join('')}</nav>
@@ -488,10 +512,10 @@ function render() {
  * Com um "voltar" pedido pelo próprio app ainda a caminho (HSKIP), espera ele chegar (popstate) antes de mexer no endereço.
  */
 function syncHash(push = false) { if (HSKIP || location.hash.slice(1) === S.view) return; try { history[push ? 'pushState' : 'replaceState'](null, '', `${location.search}#${S.view}`); } catch (e) { /* sem histórico: a tela muda do mesmo jeito */ } }
-function go(v) { const to = VIEWS[v] ? v : 'semana', changed = to !== S.view; S.view = to; syncHash(changed); render(); scrollTo(0, 0); }
+function go(v) { const to = viewOf(v), changed = to !== S.view; S.view = to; syncHash(changed); render(); scrollTo(0, 0); }
 function fromHash() {
   if (!started || HSKIP) return;
-  const h = location.hash.slice(1), v = VIEWS[h] ? h : 'semana';
+  const h = location.hash.slice(1), v = viewOf(h);
   if (!$('#sheet').hidden) closeSheet(true); // endereço trocado com a folha aberta: a folha fecha e a tela nova aparece
   if (v !== S.view) { S.view = v; render(); scrollTo(0, 0); }
   if (v !== h) syncHash(); // endereço que não é tela nenhuma (#xyz): vale a Semana e o endereço é acertado
@@ -621,6 +645,7 @@ function commitEntry() {
   saveMonth(mkey(row.d));
   // Só agora, com o valor salvo, a tarefa é concluída no Aranda: abrir "Feito" e desistir não mexe na rotina.
   if (e.pid) { const p = planOf(e.pid); if (p) { p.entry = row.id; save('plan'); if (p.src === 'aranda' && !p.done && !p.gone) finishTodo(p.ref); } }
+  if (row.plan === 'manga' && syncMarket()) save('plan'); // uma ida lançada (ou corrigida) muda o histórico: as previstas acompanham
   S.week = row.d; closeSheet(); toast(row.t === 'in' ? 'Entrada registrada.' : 'Gasto registrado.');
 }
 
@@ -722,7 +747,7 @@ function drawIncome(focus = '') {
     ${SH.list.map((i, n) => `<div class="card flat"><label class="field">Nome<input class="inp" data-i="${n}" data-k="name" value="${esc(i.name)}" maxlength="40"></label><div class="grid2"><label class="field">Valor<input class="inp" data-i="${n}" data-k="v" inputmode="decimal" value="${inVal(i.v)}" placeholder="0,00" autocomplete="off"></label><label class="field">Dia em que cai<input class="inp" data-i="${n}" data-k="day" type="number" inputmode="numeric" min="1" max="31" value="${int(i.day) || ''}"></label></div>${SH.list.length > 1 ? `<div class="row end"><button type="button" class="btn sm danger" data-a="delincome" data-i="${n}">Remover</button></div>` : ''}</div>`).join('')}
     <button type="button" class="btn ghost" data-a="addincome">Outra renda</button>`, foot: saveFoot(null) });
 }
-function readIncome() { document.querySelectorAll('#sheet [data-k]').forEach((el) => { const i = SH.list[+el.dataset.i], k = el.dataset.k; if (!i) return; i[k] = k === 'v' ? Math.max(0, money(el.value)) : k === 'day' ? parseDay(el.value) ?? 0 : el.value.trim(); }); }
+function readIncome() { document.querySelectorAll('#sheet [data-k]').forEach((el) => { const i = SH.list[+el.dataset.i], k = el.dataset.k; if (!i || !['name', 'v', 'day'].includes(k)) return; i[k] = k === 'v' ? Math.max(0, money(el.value)) : k === 'day' ? parseDay(el.value) ?? 0 : el.value.trim(); }); }
 function openGroup(id) { const g = groups().find((x) => x.id === id) || { id: '', name: '', c: `--g${(groups().length % 8) + 1}` }; SH = { kind: 'group', g: { ...g } };
   sheet({ title: g.id ? 'Editar grupo' : 'Novo grupo', form: 'group', body: `<label class="field">Nome<input class="inp" id="gr-n" value="${esc(g.name)}" maxlength="24"></label><div class="chips" id="gr-c" role="radiogroup" aria-label="Cor">${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<button type="button" class="chip ${g.c === `--g${n}` ? 'on' : ''}" data-a="gcolor" data-c="--g${n}" role="radio" aria-checked="${g.c === `--g${n}`}" aria-label="Cor ${n}"><i class="dot solo" style="--c:var(--g${n})"></i></button>`).join('')}</div>`,
     foot: saveFoot(g.id && !groupKeep(g) ? { a: 'delgroup', q: 'Apagar este grupo?', note: 'Os lançamentos dele passam a aparecer como Outros.' } : null) + (g.id && groupKeep(g) ? `<p class="small muted" id="gr-keep">${groupKeep(g)}</p>` : '') }); }
@@ -835,6 +860,7 @@ const ACT = {
   closewk: (d) => openClose(d.k), closeto: (d) => { SH.to = d.t; drawClose(); }, closegoal: (d) => { SH.goal = d.id; drawClose(); },
   reopenwk: (d) => { if (reopen(d.k)) { render(); toast('Semana reaberta.'); } },
   rules: () => openRules(),
+  mkclear: () => { if (C().market > 0) setMarket(0); }, // apaga o valor típico definido: a estimativa volta a vir do histórico
   canceldel: () => { $('#sheet .confirm').hidden = true; $('#sheet .normal').hidden = false; $('#sheet [data-a="askdel"]').focus(); },
   pick: (d) => $(`#${d.t}`)?.click(),
   wk: (d) => { const k = +d.n ? addDays(S.week, +d.n) : today(); if (k < dMin() || k > dMax()) return; S.week = k; render(); },
@@ -853,7 +879,7 @@ const ACT = {
     const fx = pair ? takeOut(S.fixed.items, pair.id) : null, ids = [`m-${ym}`, 'plan', ...(fx ? ['fixed'] : [])];
     applyExt(!!S.ext.todos, !!S.ext.shop); // o planejado volta a valer: confere se a tarefa já foi feita no Aranda
     save(...ids); closeSheet();
-    toast(fx ? 'Lançamento e parcelas apagados.' : 'Lançamento apagado.', undo(() => { putBack(month(ym).entries, r); S.plan.items.forEach((p) => { if (links.includes(p.id)) p.entry = e.id; }); if (fx) putBack(S.fixed.items, fx); save(...ids); }));
+    toast(fx ? 'Lançamento e parcelas apagados.' : 'Lançamento apagado.', undo(() => { putBack(month(ym).entries, r); S.plan.items.forEach((p) => { if (links.includes(p.id)) p.entry = e.id; }); if (fx) putBack(S.fixed.items, fx); syncMarket(); save(...ids); }));
   },
   newplan: () => openPlan(),
   cost: (d) => { const t = (S.ext.todos || []).find((x) => String(x.id) === d.id); if (t) openPlan({ ref: t.id, name: t.text, d: t.date < today() ? today() : t.date }); },
@@ -934,14 +960,9 @@ const FORMS = {
   close: commitClose,
   group: () => { const c = S.cfg || (S.cfg = newCfg()), name = $('#gr-n').value.trim(), same = (x) => x.trim().toLocaleLowerCase('pt-BR'), dup = name && groups().some((x) => x.id !== SH.g.id && same(String(x.name || '')) === same(name));
     if (!valid([['#gr-n', name && !dup, dup ? 'Já existe um grupo com esse nome.' : 'Informe o nome.']])) return; if (!c.groups?.length) c.groups = clone(groups()); const g = c.groups.find((x) => x.id === SH.g.id); if (g) Object.assign(g, { name, c: SH.g.c }); else c.groups.push({ id: uid(), name, c: SH.g.c }); save('cfg'); closeSheet(); },
-  // Valor típico da ida ao mercado. Campo vazio é recusado (zero vale: "sem estimativa"). As idas que ninguém ajustou à
-  // mão (sem a marca `adj`, posta em commitPlan) acompanham o valor novo, e o Reservado da Semana muda junto.
-  market: () => {
-    const a = moneyField($('#mk').value, { min: 0 }); if (!valid([['#mk', !a.err, a.err]], '#main')) return;
-    (S.cfg || (S.cfg = newCfg())).market = a.v; const est = marketEstimate(allEntries(), a.v); let n = 0;
-    S.plan.items.forEach((p) => { if (p.src === 'manga' && !p.adj && holds({ ...p, v: 1 }) && p.v !== est) { p.v = est; n++; } });
-    save('cfg', 'plan'); render(); toast(n ? `Valor salvo. ${n === 1 ? '1 ida ao mercado passou' : `${n} idas ao mercado passaram`} para ${brl(est)}.` : 'Valor salvo.');
-  },
+  // Valor típico da ida ao mercado: vale sobre o histórico até ser apagado (ação mkclear). Vazio e zero são recusados
+  // (marketField, logic.js). As idas que ninguém ajustou à mão (sem a marca `adj`, posta em commitPlan) acompanham.
+  market: () => { const a = marketField($('#mk').value); if (!valid([['#mk', !a.err, a.err]], '#main')) return; setMarket(a.v); },
   login: doLogin,
 };
 document.addEventListener('click', (ev) => {
@@ -950,9 +971,9 @@ document.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-a]'); if (!el) { if (ev.target.id === 'sheet') closeSheet(); return; }
   if (el.disabled || el.getAttribute('aria-busy') === 'true') return;
   if (SH?.busy && el.closest('#sheet') && el.dataset.a !== 'close') return; // a folha espera a rede: só dá para fechar
-  const fn = ACT[el.dataset.a]; if (fn) { ev.preventDefault(); fn(el.dataset, el); }
+  const fn = Object.hasOwn(ACT, el.dataset.a) ? ACT[el.dataset.a] : null; if (fn) { ev.preventDefault(); fn(el.dataset, el); }
 });
-document.addEventListener('submit', (ev) => { const f = ev.target.closest('[data-f]'); if (!f) return; ev.preventDefault(); FORMS[f.dataset.f]?.(); });
+document.addEventListener('submit', (ev) => { const f = ev.target.closest('[data-f]'); if (!f) return; ev.preventDefault(); if (Object.hasOwn(FORMS, f.dataset.f)) FORMS[f.dataset.f](); });
 document.addEventListener('input', (ev) => { if (ev.target.getAttribute?.('aria-invalid')) { ev.target.removeAttribute('aria-invalid'); ev.target.removeAttribute('aria-describedby'); ev.target.parentElement.querySelector('.ferr')?.remove(); } if (SH?.kind === 'entry' && (ev.target.id === 'e-v' || ev.target.id === 'e-q' || ev.target.id === 'e-d') && $('#e-ph')) $('#e-ph').textContent = parcHint(money($('#e-v').value), parseTimes($('#e-q').value) ?? 0, $('#e-d').value || today()); });
 const readFile = async (file) => { const buf = await file.arrayBuffer(); let text = new TextDecoder('utf-8', { fatal: false }).decode(buf); if (text.includes('\uFFFD')) text = new TextDecoder('windows-1252').decode(buf); return text; }; // bancos costumam exportar em Latin-1
 document.addEventListener('change', async (ev) => {
@@ -1039,16 +1060,26 @@ function reset() {
   const sh = $('#sheet'); if (sh && !sh.hidden) { sh.hidden = true; sh.innerHTML = ''; $('#app').inert = false; document.body.classList.remove('locked'); }
   HIST = false; BUSY.clear();
 }
-/** A cópia guardada no aparelho tem dono e alteração que ainda não foi para a conta? Só olha `uid` e `pend`. */
-function copyPending() { try { const o = JSON.parse(localStorage.getItem(LS) || 'null'); return !!o && typeof o.uid === 'string' && !!o.uid && Array.isArray(o.pend) && o.pend.some(docId); } catch (e) { return false; } }
-/** Apaga a cópia do aparelho, a não ser que ela guarde alteração por enviar (essa espera a mesma conta voltar). */
-function dropIdleCopy() { try { if (!copyPending()) localStorage.removeItem(LS); } catch (e) { /* sem armazenamento */ } }
+/**
+ * Há, no aparelho, uma cópia com dono e com alteração que ainda não foi para a conta, dentro do prazo de espera (30 dias)?
+ * A regra está em waitingCopy (logic.js). Só lê; não muda nada.
+ */
+function copyPending() { try { return !!waitingCopy(JSON.parse(localStorage.getItem(LS) || 'null'), Date.now()); } catch (e) { return false; } }
+/**
+ * Sem sessão, a cópia do aparelho ou some ou fica enxuta: se guarda alteração por enviar, fica só com os documentos
+ * pendentes, o id da conta e a data (waitingCopy), esperando a mesma conta voltar por até 30 dias; o resto dela (o que
+ * a conta já tem, tarefas do Aranda, compras do Manga) é apagado. Sem nada por enviar, ou vencido o prazo, some inteira.
+ */
+function dropIdleCopy() {
+  try { const w = waitingCopy(JSON.parse(localStorage.getItem(LS) || 'null'), Date.now()); if (w) localStorage.setItem(LS, JSON.stringify(w)); else localStorage.removeItem(LS); }
+  catch (e) { try { localStorage.removeItem(LS); } catch (e2) { /* sem armazenamento */ } } // cópia ilegível ou sem espaço para regravar: não fica nada
+}
 /**
  * Saiu da conta: zera a memória e volta para a entrada, que nunca mostra dado nenhum.
  * - Pelo botão Sair desta aba (`byButton`): apaga a cópia do aparelho. A pessoa já foi avisada se havia algo por enviar.
- * - Por fora (outra aba, outro app do mesmo endereço, sessão vencida): se há alteração por enviar, a cópia fica no aparelho,
- *   marcada com o id da conta; é enviada quando a mesma conta voltar (loadLocal + pull) e descartada se outra entrar
- *   (loadLocal). Sem nada por enviar, é apagada.
+ * - Por fora (outra aba, outro app do mesmo endereço, sessão vencida): se há alteração por enviar, fica no aparelho só
+ *   o que falta enviar (dropIdleCopy), marcado com o id da conta e a data; é enviado quando a mesma conta voltar
+ *   (loadLocal + pull), descartado se outra entrar (loadLocal) e descartado depois de 30 dias. Sem nada por enviar, tudo é apagado.
  * O Real só mexe na própria chave (real:v1): não toca em manga:v1 nem no IndexedDB do Aranda.
  */
 function leave(msg, byButton = false) {
@@ -1058,6 +1089,22 @@ function leave(msg, byButton = false) {
   showLogin(msg);
 }
 let LEAVING = false; // o botão Sair desta aba está em andamento: o SIGNED_OUT que vier é dele
+// Outra aba do Real aberta na mesma conta recebe a saída "por fora" e, se tiver alteração por enviar, guardaria a cópia à
+// espera. Mas quando a saída veio do botão Sair, a pessoa já foi avisada de que o que não foi enviado se perde: nada pode
+// ficar no aparelho. Por isso a aba do botão avisa as outras por um canal só do Real (BroadcastChannel 'real:saida').
+// O aviso vale para a saída que vem logo atrás dele (até 15 s, contados de quando foi enviado) e é gasto nela; uma entrada
+// nova também o apaga. Se chegar depois de esta aba já ter saído e regravado a cópia, a cópia é apagada na hora.
+const BYE = (() => { try { return new BroadcastChannel('real:saida'); } catch (e) { return null; } })();
+let BYE_AT = 0;
+const byeRecent = () => Date.now() - BYE_AT < 15000;
+const byeSay = (by) => { try { BYE?.postMessage({ by, t: Date.now() }); } catch (e) { /* sem canal: vale o comportamento de saída por fora */ } };
+BYE?.addEventListener('message', (ev) => {
+  if (DEMO) return;
+  if (ev.data?.by === 'cancelou') { BYE_AT = 0; return; } // a saída pelo botão falhou na outra aba: ninguém saiu
+  if (ev.data?.by !== 'botao') return;
+  if (started) BYE_AT = Number.isFinite(ev.data.t) ? Math.min(ev.data.t, Date.now()) : Date.now(); // ainda dentro: a saída vem a seguir
+  else { try { localStorage.removeItem(LS); } catch (e) { /* sem armazenamento */ } } // já saiu (e pode ter guardado a cópia à espera): apaga
+});
 /**
  * Encerra a sessão neste aparelho. A saída local não depende de internet. Se mesmo assim ela falhar e a sessão continuar
  * de pé, nada é apagado: a pessoa segue dentro, com os dados no aparelho, e é avisada.
@@ -1065,21 +1112,21 @@ let LEAVING = false; // o botão Sair desta aba está em andamento: o SIGNED_OUT
 async function signOut() {
   let still = false;
   const alive = async () => { try { return !!(await supabase.auth.getSession()).data?.session; } catch (e) { return true; } };
-  LEAVING = true;
+  LEAVING = true; byeSay('botao');
   try { const { error } = await supabase.auth.signOut({ scope: 'local' }); if (error) still = await alive(); } catch (e) { still = await alive(); }
-  if (still) { LEAVING = false; toast('Não foi possível sair agora. Nada foi apagado deste aparelho. Tente de novo.'); return; }
+  if (still) { LEAVING = false; byeSay('cancelou'); toast('Não foi possível sair agora. Nada foi apagado deste aparelho. Tente de novo.'); return; }
   if (started) leave(undefined, true); else { try { localStorage.removeItem(LS); } catch (e) { /* sem armazenamento */ } }
   LEAVING = false;
 }
 function start(user) {
   if (started && !DEMO && user !== USER) reset(); // entrou outra conta sem passar pela saída: nada da anterior fica na memória
-  if (started) return; reset(); started = true; USER = user; shell(true); themeColor(); $('#fab').innerHTML = '<span aria-hidden="true">+</span> Lançar';
+  if (started) return; reset(); started = true; USER = user; BYE_AT = 0; shell(true); themeColor(); $('#fab').innerHTML = '<span aria-hidden="true">+</span> Lançar';
   if (DEMO) buildDemo(); else { loadLocal(); tidyCfg(); applyExt(!!S.ext.todos, !!S.ext.shop); warnRejected(); }
-  const h = location.hash.slice(1); S.view = VIEWS[h] ? h : 'semana'; render(); window.__hideSplash?.();
+  S.view = viewOf(location.hash.slice(1)); if (location.hash.length > 1) syncHash(); render(); window.__hideSplash?.(); // endereço que não é tela (#xyz, #constructor): já abre na Semana, com o endereço acertado
   if (!DEMO) initRemote(user).catch(() => {});
 }
 // `cru` põe documentos na memória SEM passar pelo conferente (só existe na demonstração): é como o roteiro prova que a tela
 // escapa o que mostra mesmo se um dado ruim chegasse até ela.
 if (DEMO) { window.__realDemo = { tarefas: () => clone(S.ext.todos || []), regras: rememberedRules, descartados: rejected, cru: (docs) => { Object.entries(docs).forEach(([id, b]) => put(id, b)); render(); } }; start(null); } // só na demonstração: deixa o roteiro de conferência ver o Aranda simulado
 else if (!supabase) { shell(false); $('#main').innerHTML = `<div class="login-wrap"><div class="card login"><div class="brand">${mark(64)}<h1>Configuração pendente</h1></div><p class="muted">Falta informar o projeto Supabase em web/.env. Veja o README.</p></div></div>`; window.__hideSplash?.(); }
-else supabase.auth.onAuthStateChange((ev, s) => { if (s) start(s.user.id); else if (ev === 'SIGNED_OUT') leave(undefined, LEAVING); else if (ev === 'INITIAL_SESSION') { dropIdleCopy(); showLogin(); } }); // abriu sem sessão: cópia sem nada por enviar é apagada
+else supabase.auth.onAuthStateChange((ev, s) => { if (s) start(s.user.id); else if (ev === 'SIGNED_OUT') { const botao = LEAVING || byeRecent(); BYE_AT = 0; leave(undefined, botao); } else if (ev === 'INITIAL_SESSION') { dropIdleCopy(); showLogin(); } }); // abriu sem sessão: cópia sem nada por enviar é apagada

@@ -132,7 +132,8 @@ test('esquecer e sincronizar: a regra apagada aqui não volta pelo outro aparelh
 test('regras lembradas: nome de pessoa não vira regra, mesmo com sobrenome que parece loja', () => {
   const pessoas = ['PIX enviado Fulano Claro', 'PIX Beltrana Feira', 'TED 0001 Sicrano Show', 'Transferência enviada Fulano Vivo', 'PIX FULANO DE TAL MEI', 'FULANO DE TAL MEI', 'Pagamento Fulano Claro', 'Pagamento Beltrana Feira', 'PAGTO Sicrano Show', 'TRANSF Fulano Vivo', 'PIX Mercado Exemplo'];
   for (const d of pessoas) assert.equal(personTransfer(d), true, d);
-  const empresas = ['PIX QRS UBER DO BRA07/10', 'Pix Padaria Exemplo Ltda', 'TED Comercio Inventado', 'Pagamento Farmacia Exemplo', 'Padaria Bom Dia', 'Pixel Store', 'Tedesco Calçados', 'Supermercado Central'];
+  // Rodada 4: 'PIX QRS ...' saiu desta lista. "qrs" (PIX por QR Code) também aparece em pagamento a pessoa; ver rodada4.test.js.
+  const empresas = ['Pix Padaria Exemplo Ltda', 'TED Comercio Inventado', 'Pagamento Farmacia Exemplo', 'Padaria Bom Dia', 'Pixel Store', 'Tedesco Calçados', 'Supermercado Central'];
   for (const d of empresas) assert.equal(personTransfer(d), false, d);
   let i = 0; const linha = (desc) => ({ d: HOJE, v: 10, dir: 'out', desc, g: 'lazer', on: true, touched: true, fix: undefined });
   const p = importPlan(pessoas.map(linha), { groups: ['lazer'], newId: () => `r${++i}`, today: HOJE });
@@ -205,8 +206,9 @@ test('meta: previsão que não cabe numa data mostrável tem estado próprio', (
   // Fronteira: 600 meses (50 anos) ainda é data; 601 já é "mais de 50 anos".
   assert.deepEqual(goalEta({ target: 600, saved: 0, pm: 1 }, ym), { state: 'ym', ym: '2076-11', months: 600 });
   assert.deepEqual(goalEta({ target: 601, saved: 0, pm: 1 }, ym), { state: 'far', years: 50 });
-  // Prazo longe demais vindo de fora (cópia, conta): o valor por mês arredonda para zero e não há previsão, sem quebrar.
-  assert.deepEqual(goalEta({ target: 10, saved: 0, due: '9999-12-31' }, ym), { state: 'none' });
+  // Prazo longe demais vindo de fora (cópia, conta): sai um centavo por mês (a parcela com prazo arredonda para cima,
+  // rodada 4), o que levaria mais de 50 anos. Não vira data, e não quebra.
+  assert.deepEqual(goalEta({ target: 10, saved: 0, due: '9999-12-31' }, ym), { state: 'far', years: 50 });
 });
 
 test('meta: depósito que passaria do teto devolve erro em vez de ser cortado; retirada não passa do guardado', () => {

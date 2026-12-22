@@ -268,8 +268,13 @@ export function weekDues(fixed = [], k, ws = 1) {
   return out.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : String(a.name) < String(b.name) ? -1 : 1));
 }
 
-/** Dia em que a fixa vence em `ym` (AAAA-MM-DD). Dia 31 em mês de 30 (ou 29, 30 e 31 em fevereiro) cai no último dia do mês. */
-export const dueDate = (item, ym) => `${ym}-${pad(Math.min(Math.max(1, Math.trunc(item.day) || 1), daysInMonth(ym)))}`;
+/**
+ * Dia do mês em que a fixa vence em `ym` (número). Dia 31 em mês de 30 (ou 29, 30 e 31 em fevereiro) cai no último dia
+ * do mês. É a única conta do vencimento: a data da Semana (dueDate), a tarefa "Pagar X" e o texto de Fixas saem daqui.
+ */
+export const dueDay = (item, ym) => Math.min(Math.max(1, Math.trunc(item.day) || 1), daysInMonth(ym));
+/** Dia em que a fixa vence em `ym` (AAAA-MM-DD). Ver dueDay. */
+export const dueDate = (item, ym) => `${ym}-${pad(dueDay(item, ym))}`;
 
 /** Marca fixas como pagas sem tocar nas demais. pay: [{ id, ym, d }]. Devolve uma lista nova. */
 export function payFixed(fixed, pay) {
@@ -281,14 +286,25 @@ export function payFixed(fixed, pay) {
 
 /* ---------- metas ---------- */
 
-/** Quanto separar para a meta em `ym`: o valor fixado por mês, ou o que falta dividido pelos meses até a data. */
+const toCents = (x) => Math.round((Number(x) || 0) * 100);
+/** Meses de `ym` até o mês do prazo, contando os dois (pelo menos 1: prazo vencido vale "tudo agora"). */
+const monthsToDue = (goal, ym) => Math.max(1, monthsBetween(ym, mkey(goal.due)) + 1);
+/**
+ * Quanto separar para a meta em `ym`: o valor fixado por mês, ou o que falta dividido pelos meses até a data.
+ * Com prazo, a parcela é arredondada PARA CIMA no centavo (R$ 1.000,00 em 3 meses = 333,34, não 333,33): arredondada
+ * para baixo, faltaria um centavo no fim e a meta só fecharia um mês depois do prazo. Ela nunca passa do que falta, e
+ * é refeita a cada mês com o que falta e os meses que restam; por isso a última parcela pode ser menor.
+ * O mês de `ym` sempre conta aqui, com ou sem depósito nele: este é o valor que sai da renda do mês (monthPlan).
+ */
 export function goalMonthly(goal, ym) {
-  const left = (goal.target || 0) - (goal.saved || 0);
+  const left = r2((goal.target || 0) - (goal.saved || 0));
   if (goal.off || left <= 0) return 0;
   if (goal.pm > 0) return r2(Math.min(goal.pm, left));
   if (!goal.due) return 0;
-  return r2(left / Math.max(1, monthsBetween(ym, mkey(goal.due)) + 1));
+  return Math.min(left, Math.ceil(toCents(left) / monthsToDue(goal, ym)) / 100);
 }
+/** Quanto entrou na meta em `ym`, pelo histórico (depósitos menos retiradas do mês; nunca negativo). */
+export const goalMonthDeposits = (goal, ym) => Math.max(0, r2((goal.log || []).reduce((a, l) => a + (typeof l?.d === 'string' && mkey(l.d) === ym && Number.isFinite(l.v) ? l.v : 0), 0)));
 
 /** Maior previsão que vira data na tela: 50 anos. Além disso a conta não diz nada de útil. */
 export const ETA_MAX_MONTHS = 600;
@@ -297,13 +313,28 @@ export const ETA_MAX_MONTHS = 600;
  * { state: 'done' } já alcançada; { state: 'none' } sem ritmo (pausada, sem valor por mês nem prazo, ou valor que
  * arredonda para zero); { state: 'ym', ym, months } fecha em `ym`, daqui a `months` meses contando este;
  * { state: 'far', years: 50 } levaria mais de 50 anos (a tela diz "mais de 50 anos" em vez de uma data que não existe).
+ *
+ * Regra do mês atual (decidida na rodada 4): o mês de `ym` conta na previsão só enquanto a parcela dele não foi
+ * guardada. O histórico da meta (`log`) diz quanto já entrou no mês (goalMonthDeposits): se já entrou a parcela toda,
+ * a contagem do que falta começa no mês seguinte; se entrou só uma parte, o resto da parcela ainda conta neste mês.
+ * Assim guardar a parcela do mês não adianta nem atrasa a previsão. Exemplo: faltam R$ 8.600,00 a R$ 500,00 por mês,
+ * em dezembro. Sem depósito em dezembro, chega em mai/28 (18 meses contando dezembro); com os 500 de dezembro já
+ * guardados, jun/28 (18 meses a partir de janeiro).
+ * Meta com prazo (sem valor por mês): a parcela é refeita todo mês, então quem a segue fecha exatamente no mês do
+ * prazo, tenha ou não guardado neste mês. A previsão é o próprio prazo e nunca passa dele. (Se falta menos de um
+ * centavo por mês, vai um centavo por mês e fecha antes.)
  */
 export function goalEta(goal, ym) {
   const left = r2((goal.target || 0) - (goal.saved || 0));
   if (left <= 0) return { state: 'done' };
   const pm = goalMonthly(goal, ym);
   if (!(pm > 0)) return { state: 'none' };
-  const months = Math.ceil(left / pm - 1e-9);
+  const leftC = toCents(left), depC = toCents(goalMonthDeposits(goal, ym));
+  // Parcelas de `pmC` até fechar `leftC`; `shareC` é a parcela deste mês, da qual `depC` já foi guardado.
+  const count = (pmC, shareC) => { const rem = Math.max(0, shareC - depC); return rem >= leftC ? 1 : 1 + Math.ceil((leftC - rem) / pmC); };
+  let months;
+  if (goal.pm > 0) months = count(toCents(pm), toCents(goal.pm));
+  else { const n = monthsToDue(goal, ym); months = leftC >= n ? n : Math.min(n, count(1, 1)); }
   if (!(months <= ETA_MAX_MONTHS)) return { state: 'far', years: ETA_MAX_MONTHS / 12 };
   return { state: 'ym', ym: addMonths(ym, months - 1), months };
 }
@@ -357,13 +388,15 @@ export function weekInfo(ctx, k, today, depth = 0) {
   const [start, end] = [days[0], days[6]];
   const allow = r2(days.reduce((a, d) => a + dayRate(ctx, d), 0));
   const byDay = Object.fromEntries(days.map((d) => [d, 0]));
-  const byGroup = {};
+  // O id do grupo vem dos dados: a soma é feita num Map, que não tem chave herdada ("constructor", "__proto__").
+  const groupSum = new Map();
   let spent = 0, extra = 0;
   for (const e of ctx.entries || []) {
     if (e.d < start || e.d > end) continue;
     if (e.t === 'in') { extra += e.v; continue; }
-    spent += e.v; byDay[e.d] += e.v; byGroup[e.g] = (byGroup[e.g] || 0) + e.v;
+    spent += e.v; byDay[e.d] += e.v; groupSum.set(e.g, (groupSum.get(e.g) || 0) + e.v);
   }
+  const byGroup = Object.fromEntries(groupSum);
   const held = (ctx.plan || []).filter((p) => holds(p) && p.d >= start && p.d <= end);
   const reserved = held.reduce((a, p) => a + p.v, 0);
   // A semana anterior fechada com "levar" passa o que sobrou (ou faltou) nela, que por sua vez inclui o que ela recebeu.
@@ -481,12 +514,44 @@ export const paidHint = (p) => (p && p.src === 'manga' && !p.entry && !p.skip &&
 
 export const pending = (items, today) => items.filter((p) => !p.entry && !p.skip && (p.done || p.gone || p.d < today));
 
-/** Valor típico de uma ida ao mercado: mediana das últimas idas lançadas; sem histórico, o valor informado. */
-export function marketEstimate(entries, fallback = 0) {
+/** Mediana das últimas idas ao mercado lançadas (até 6; só gasto ligado a uma ida do Manga, `plan: 'manga'`). 0 sem histórico. */
+export function marketHistory(entries = []) {
   const vs = entries.filter((e) => e.plan === 'manga' && e.v > 0).sort((a, b) => (a.d < b.d ? 1 : -1)).slice(0, 6).map((e) => e.v).sort((a, b) => a - b);
-  if (!vs.length) return fallback;
+  if (!vs.length) return 0;
   const mid = vs.length >> 1;
   return r2(vs.length % 2 ? vs[mid] : (vs[mid - 1] + vs[mid]) / 2);
+}
+/**
+ * Quanto vale uma ida ao mercado prevista, e de onde vem o número: { v, src, hist }.
+ * - src 'definido': o valor típico que a pessoa definiu (`typed`, cfg.market). Vale sobre o histórico até ela apagar
+ *   (cfg.market de volta a 0).
+ * - src 'historico': sem valor definido, a mediana das últimas idas lançadas.
+ * - src 'nenhum': sem valor definido e sem histórico; v = 0 (a ida fica "sem valor").
+ * `hist` é a mediana do histórico (0 se não há), para a tela poder dizer as duas coisas.
+ */
+export function marketInfo(entries = [], typed = 0) {
+  const hist = marketHistory(entries), t = Number.isFinite(typed) && typed > 0 ? r2(typed) : 0;
+  return t > 0 ? { v: t, src: 'definido', hist } : hist > 0 ? { v: hist, src: 'historico', hist } : { v: 0, src: 'nenhum', hist: 0 };
+}
+/** O valor de uma ida ao mercado prevista (ver marketInfo): o definido pela pessoa; sem ele, o do histórico; sem os dois, 0. */
+export const marketEstimate = (entries, typed = 0) => marketInfo(entries, typed).v;
+/**
+ * Lê o campo "Valor típico de uma ida ao mercado". Devolve { v, err }. Vazio e zero são recusados com "Informe o valor."
+ * (zero não é um valor típico; para deixar de usar o valor definido existe a ação de apagar, que grava cfg.market = 0).
+ */
+export function marketField(s) {
+  const a = moneyField(s, { min: 0 });
+  return a.err || a.v === 0 ? { v: null, err: a.err || 'Informe o valor.' } : { v: a.v, err: '' };
+}
+/**
+ * Põe a estimativa `est` nas idas ao mercado previstas: item do Manga sem lançamento, que não foi descartado e que
+ * ninguém ajustou à mão (sem a marca `adj`). Roda sempre que a estimativa pode ter mudado (histórico novo, valor
+ * definido ou apagado), não só ao salvar o campo. Não altera `items`: devolve { items, changed, n } (n = idas que mudaram).
+ */
+export function applyMarket(items = [], est = 0) {
+  let n = 0;
+  const out = items.map((p) => (p.src === 'manga' && !p.entry && !p.skip && !p.adj && p.v !== est ? (n++, { ...p, v: est }) : p));
+  return { items: n ? out : items, changed: n > 0, n };
 }
 
 /* ---------- sincronização entre aparelhos: mescla por item ---------- */
@@ -505,7 +570,12 @@ export function marketEstimate(entries, fallback = 0) {
 const isObj = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
 const isList = (v) => Array.isArray(v) && v.every((x) => isObj(x) && x.id != null);
 const SYNC_META = new Set(['u', 'fu', 'del']);
-const maxMap = (a = {}, b = {}) => { const o = { ...a }; for (const [k, v] of Object.entries(b)) o[k] = Math.max(o[k] || 0, v || 0); return o; };
+// Os mapas da sincronização (del, fu) têm chave que vem dos dados (id de item, nome de campo). Dentro das contas eles
+// são objetos SEM protótipo, e todo campo é lido com `own`: assim "constructor", "__proto__" e "toString" são chaves
+// como outras quaisquer, e nunca o que um objeto comum herda. Na saída voltam a ser objetos comuns (plain).
+const own = (o, k) => (o != null && Object.hasOwn(o, k) ? o[k] : undefined);
+const plain = (o) => ({ ...o });
+const maxMap = (a, b) => { const o = Object.create(null); for (const m of [a, b]) for (const [k, v] of Object.entries(isObj(m) ? m : {})) o[k] = Math.max(o[k] || 0, v || 0); return o; };
 const noU = (it) => { const { u, ...rest } = it; return rest; };
 
 /* Mapas de texto (cfg.rules e cfg.fixAlias): a chave é um pedaço de descrição de extrato. Esquecer uma chave não pode
@@ -519,7 +589,7 @@ export const TOMB_DAYS = 90;
 /** Nome interno do JavaScript, que nunca pode ser chave de mapa guardado. */
 export const reservedKey = (k) => RESERVED.has(k);
 export const isTomb = (k) => TOMB.test(k);
-/** A marca de exclusão de uma chave: "#" e 8 dígitos hexadecimais (FNV-1a de 32 bits). Não dá para ler a chave de volta. */
+/** A marca de exclusão de uma chave: "#" e 8 dígitos hexadecimais (FNV-1a de 32 bits). Não guarda o texto, mas não é segredo: dá para testar descrições prováveis contra ela. */
 export function mapTomb(key) {
   let h = 0x811c9dc5; const t = String(key);
   for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193); }
@@ -542,6 +612,38 @@ export function sweepTextMap(m, day) {
 }
 const utcDay = (ms) => { try { return ms > 0 ? new Date(ms).toISOString().slice(0, 10) : null; } catch (e) { return null; } };
 
+/* ---------- a cópia do aparelho que espera a conta voltar ---------- */
+
+const DOC_IDS = ['cfg', 'fixed', 'goals', 'plan'];
+/** `id` é o id de um documento do Real em real_docs (cfg, fixed, goals, plan ou m-AAAA-MM)? */
+export const isDocId = (id) => typeof id === 'string' && (DOC_IDS.includes(id) || (id.startsWith('m-') && isYm(id.slice(2))));
+/** Por quantos dias a cópia com alteração por enviar espera, no aparelho, a mesma conta voltar. */
+export const COPY_WAIT_DAYS = 30;
+/**
+ * O que fica guardado no aparelho quando a sessão acaba (ou o app abre sem sessão) e há alteração que não chegou à conta.
+ * `o` é a cópia como está no aparelho (real:v1, já lida do JSON); `now`, o relógio em ms. Devolve a cópia enxuta, ou
+ * null quando não há o que esperar (aí quem chama apaga a chave):
+ * - fica só o que falta enviar: o id da conta (`uid`), a lista `pend` e os documentos dela. Documento já sincronizado,
+ *   e tudo o que veio do Aranda e do Manga (`ext`), sai: sem sessão, o aparelho não guarda o que a conta já tem;
+ * - leva a marca `wait` e a data em que começou a esperar (`at`). Reler não renova a data. Passados COPY_WAIT_DAYS
+ *   dias, devolve null: a alteração não enviada é descartada;
+ * - sem dono, sem nada pendente, ou com pendência que não tem conteúdo: null.
+ * Não altera `o`.
+ */
+export function waitingCopy(o, now) {
+  if (!isObj(o) || typeof o.uid !== 'string' || !o.uid || !Array.isArray(o.pend)) return null;
+  const at = o.wait && Number.isFinite(o.at) && o.at > 0 && o.at <= now ? o.at : now;
+  if (now - at > COPY_WAIT_DAYS * 864e5) return null;
+  const out = { uid: o.uid, pend: [], wait: 1, at, months: {} };
+  for (const id of new Set(o.pend.filter(isDocId))) {
+    const b = id.startsWith('m-') ? own(o.months, id.slice(2)) : own(o, id);
+    if (!isObj(b)) continue;
+    out.pend.push(id);
+    if (id.startsWith('m-')) out.months[id.slice(2)] = b; else out[id] = b;
+  }
+  return out.pend.length ? out : null;
+}
+
 /** Texto canônico (chaves em ordem) para comparar dois valores sem depender da ordem das chaves. */
 export function canon(v) {
   if (Array.isArray(v)) return `[${v.map((x) => canon(x ?? null)).join(',')}]`;
@@ -562,7 +664,7 @@ export function stampDoc(prev, cur, now) {
   let changed = false;
   for (const key of new Set([...Object.keys(p), ...Object.keys(cur)])) {
     if (SYNC_META.has(key)) continue;
-    const a = p[key], b = cur[key];
+    const a = own(p, key), b = own(cur, key);
     if ((a === undefined || isList(a)) && (b === undefined || isList(b))) {
       const before = new Map((a || []).map((it) => [String(it.id), it]));
       const seen = new Set();
@@ -580,8 +682,8 @@ export function stampDoc(prev, cur, now) {
     } else if (!sameDoc(a, b)) { fu[key] = Math.max(now, (fu[key] || 0) + 1); changed = true; }
   }
   if (changed) out.u = Math.max(now, (p.u || 0) + 1, cur.u || 0); else if (cur.u == null && p.u != null) out.u = p.u;
-  if (Object.keys(del).length) out.del = del; else delete out.del;
-  if (Object.keys(fu).length) out.fu = fu; else delete out.fu;
+  if (Object.keys(del).length) out.del = plain(del); else delete out.del;
+  if (Object.keys(fu).length) out.fu = plain(fu); else delete out.fu;
   return out;
 }
 
@@ -598,12 +700,12 @@ export function mergeDoc(a, b) {
   // "Principal": o documento mexido por último. Decide a ordem das listas e os empates.
   const first = (a.u || 0) !== (b.u || 0) ? (a.u || 0) > (b.u || 0) : canon(a) <= canon(b);
   const [x, y] = first ? [a, b] : [b, a];
-  const del = maxMap(a.del, b.del), fu = maxMap(a.fu, b.fu), out = {};
+  const del = maxMap(a.del, b.del), fu = maxMap(a.fu, b.fu), out = Object.create(null);
   const day = utcDay(Math.max(a.u || 0, b.u || 0)); // o "hoje" da mescla é o dia da última alteração (igual nos dois lados)
-  const newer = (key) => ((y.fu?.[key] || 0) > (x.fu?.[key] || 0) ? y : x);
+  const newer = (key) => ((own(y.fu, key) || 0) > (own(x.fu, key) || 0) ? y : x);
   for (const key of new Set([...Object.keys(x), ...Object.keys(y)])) {
     if (SYNC_META.has(key)) continue;
-    const vx = x[key], vy = y[key];
+    const vx = own(x, key), vy = own(y, key);
     if ((vx === undefined || isList(vx)) && (vy === undefined || isList(vy))) {
       const best = new Map(), order = [];
       for (const it of [...(vx || []), ...(vy || [])]) {
@@ -623,13 +725,13 @@ export function mergeDoc(a, b) {
       const [win, lose] = newer(key) === x ? [vx, vy] : [vy, vx];
       out[key] = TEXT_MAPS.has(key) ? sweepTextMap({ ...lose, ...win }, day) : { ...lose, ...win };
     } else {
-      const v = newer(key)[key];
+      const v = own(newer(key), key);
       if (v !== undefined) out[key] = TEXT_MAPS.has(key) ? sweepTextMap(v, day) : v;
     }
   }
   const u = Math.max(a.u || 0, b.u || 0);
   if (u) out.u = u;
-  if (Object.keys(del).length) out.del = del;
-  if (Object.keys(fu).length) out.fu = fu;
-  return out;
+  if (Object.keys(del).length) out.del = plain(del);
+  if (Object.keys(fu).length) out.fu = plain(fu);
+  return plain(out);
 }

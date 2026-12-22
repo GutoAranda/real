@@ -5,6 +5,7 @@
 // fechamento da semana, grupos lembrados, cosméticos medidos (contraste, formato do sinal) e sem rede com uma visita.
 // Rodada 3 (passos 15 a 19): trechos da segunda linha, cabeçalho de Fixas, ordem de "Mês e ajustes", valor típico do mercado,
 // a tela segue o endereço (voltar do navegador), atalhos para os apps irmãos e os textos e casos de borda do QA.
+// Rodada 4 (passo 20): endereço com nome interno do JavaScript cai na Semana.
 const { chromium } = require('playwright');
 const assert = require('assert'); const fs = require('fs'); const path = require('path');
 const PORT = process.argv[2] || 4517, shots = path.join(__dirname, '..', 'shots'); fs.mkdirSync(shots, { recursive: true });
@@ -530,7 +531,8 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
     await open(p, 'metas'); await p.evaluate(() => window.__realDemo.cru({ goals: { items: [{ id: 'gl', name: 'Meta longe', target: 9000000, saved: 0, pm: 0.01, due: '' }, { id: 'gc', name: 'Meta de centavo', target: 100, saved: 99.99, pm: 0, due: `${new Date().getFullYear() + 20}-01-01` }, { id: 'gs', name: 'Meta sem ritmo', target: 100, saved: 0, pm: 0, due: '' }, { id: 'gt', name: 'Meta no teto', target: 9999999.99, saved: 9999990, pm: 1, due: '' }] } }));
     const lead = async (nome) => T(await p.locator('.card', { hasText: nome }).locator('.lead').innerText());
     assert.strictEqual(await lead('Meta longe'), 'R$ 0,01 por mês. Nesse ritmo, a meta leva mais de 50 anos: aumente o valor por mês ou informe um prazo.');
-    assert.strictEqual(await lead('Meta de centavo'), 'O que falta, dividido pelos meses até o prazo, dá menos de um centavo por mês. Guarde o que falta de uma vez.');
+    // Rodada 4 (P2): a parcela com prazo arredonda para cima no centavo. Falta R$ 0,01 e o prazo é daqui a 20 anos: um centavo neste mês e a meta fecha, antes do prazo.
+    assert(/^R\$ 0,01 por mês · chega em [a-z]{3}\/\d\d · prazo jan\/\d\d$/.test(await lead('Meta de centavo')), await lead('Meta de centavo'));
     assert.strictEqual(await lead('Meta sem ritmo'), 'Sem valor mensal definido: informe um prazo ou quanto guardar por mês.'); assert(/^R\$ 1,00 por mês\s*· chega em [a-z]{3}\/\d\d$/.test(await lead('Meta no teto')), await lead('Meta no teto'));
     assert(!(await p.locator('#main').innerText()).match(/undefined|NaN|·\s*$/m), 'nenhuma frase pela metade'); await shot(p, 'r3-f5-meta-sem-previsao-cel');
     // depósito acima do teto: recusa embaixo do campo, a folha continua aberta e nada é guardado
@@ -588,6 +590,20 @@ const money = (s) => Number(s.replace(/[^\d,−-]/g, '').replace('−', '-').rep
         assert(ds.some((d) => /^1\d\.\d{3}$/.test(d.t)), `rótulo com separador de milhar: ${ds.map((d) => d.t)}`); assert(ds.every((d) => d.cabe), 'cabe na coluna'); await shot(p, 'r3-f5-rotulo-milhar-cel-light'); }
       await p.context().close(); }
     ok('R3 F5 (d): valores de oito dígitos em 390 px: trio da Semana sem encostar (rótulo à esquerda, valor à direita), número grande dentro do cartão, rótulo do gráfico com separador de milhar ("12.558") e abreviado de 100 mil para cima ("20 mi")'); }
+
+  /* 20. Rodada 4, P1: endereço com nome interno do JavaScript (#__proto__, #constructor...) não é tela: cai na Semana */
+  { const p = await ctx('cel'); const antes = errs.length;
+    const estado = () => p.evaluate(() => ({ hash: location.hash, cur: document.querySelector('#nav [aria-current="page"]')?.dataset.v, livre: !!document.querySelector('.hero .big'), h1: document.querySelector('#main h1')?.textContent || '' }));
+    for (const h of ['__proto__', 'constructor', 'valueOf', 'toString']) {
+      await p.goto(`http://localhost:${PORT}/?demo#${h}`); await p.reload(); await p.waitForSelector('#nav button'); await p.waitForTimeout(300);
+      let e = await estado(); assert.deepStrictEqual([e.hash, e.cur, e.livre], ['#semana', 'semana', true], `carga em #${h}: ${JSON.stringify(e)}`);
+      await open(p, 'fixas'); await p.evaluate((x) => { location.hash = x; }, h); await p.waitForTimeout(300);
+      e = await estado(); assert.deepStrictEqual([e.hash, e.cur, e.livre], ['#semana', 'semana', true], `troca para #${h} com o app aberto: ${JSON.stringify(e)}`);
+      await vis(p, '#nav [data-v="metas"]').click(); assert.strictEqual((await estado()).cur, 'metas', `depois de #${h} o app segue navegando`);
+    }
+    assert.deepStrictEqual(errs.slice(antes), [], 'sem erro no console com endereço de nome interno');
+    ok('R4 P1: #__proto__, #constructor, #valueOf e #toString, na carga e trocando o endereço com o app aberto, caem na Semana, o endereço é acertado para #semana e não há erro no console');
+    await p.context().close(); }
 
   await b.close();
   assert.deepStrictEqual(errs, [], 'erros no console'); ok('nenhum erro no console durante todo o roteiro');

@@ -3,6 +3,7 @@
 //   npx vite preview web --base /real/ --port 4518 &  depois  node scripts/abre-sem-rede.cjs 4518 /real/
 // Prova também que ativar o guardião do Real não apaga cache de vizinho ('aranda-x', 'manga-x'), só os 'real-' antigos.
 // Abre o app UMA vez (modo demonstração, dados fictícios), corta a rede e recarrega: a Semana precisa aparecer.
+// Rodada 4: navegar até manifest.webmanifest ou icon.svg não troca a página guardada.
 const { chromium } = require('playwright');
 const assert = require('assert');
 const PORT = process.argv[2] || 4517, BASE = process.argv[3] || '/', SITE = `http://localhost:${PORT}${BASE}`;
@@ -25,6 +26,14 @@ const PORT = process.argv[2] || 4517, BASE = process.argv[3] || '/', SITE = `htt
   const guardados = await page.evaluate(async (k) => (await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname + new URL(r.url).search).sort(), meu[0]);
   assert.ok(guardados.every((g) => g.startsWith(BASE)), `tudo o que foi guardado está dentro da pasta: ${guardados.join(', ')}`);
   for (const precisa of [new RegExp(`^${BASE}$`), /\/assets\/index-.*\.js$/, /\/assets\/index-.*\.css$/, /figtree-latin-wght.*\.woff2$/, /jost-latin-wght.*\.woff2$/, /icon-192\.png$/, /icon\.svg$/, /manifest\.webmanifest$/]) assert.ok(guardados.some((g) => precisa.test(g)), `guardado na instalação: ${precisa} (tem: ${guardados.join(', ')})`);
+  // Rodada 4 (P6): abrir o manifesto (ou outro arquivo da pasta) na barra de endereço também é "navegar". O guardião entrega
+  // o arquivo, mas não pode guardá-lo no lugar da página: sem rede, o app abriria mostrando o JSON do manifesto.
+  const paginaGuardada = () => page.evaluate(async (k) => { const r = await (await caches.open(k)).match('./'); return r ? { tipo: r.headers.get('content-type'), inicio: (await r.text()).slice(0, 15).toLowerCase() } : null; }, meu[0]);
+  const antes = await paginaGuardada(); assert.ok(/^text\/html/.test(antes.tipo) && antes.inicio.startsWith('<!doctype html'), `a página guardada é HTML: ${JSON.stringify(antes)}`);
+  await page.goto(`${SITE}manifest.webmanifest`); assert.match(await page.textContent('body'), /"name"/, 'o manifesto foi entregue'); await page.waitForTimeout(300);
+  assert.deepEqual(await paginaGuardada(), antes, 'navegar até manifest.webmanifest não trocou a página guardada');
+  await page.goto(`${SITE}icon.svg`); await page.waitForTimeout(300); assert.deepEqual(await paginaGuardada(), antes, 'navegar até icon.svg não trocou a página guardada');
+  await page.goto(`${SITE}?demo`); await page.waitForSelector('#nav button');
   await ctx.setOffline(true);
   const falhas = []; page.on('requestfailed', (r) => falhas.push(r.url()));
   await page.reload(); await page.waitForSelector('#nav button', { timeout: 8000 });
