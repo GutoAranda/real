@@ -25,11 +25,11 @@ test('OF-C01 (B1): fixa de R$ 240,00 que chega a R$ 296,40 pesa só R$ 56,40 enq
   const e = roda(base(), [L('2027-01-20', 296.4, 'CONTA LUZ E INTERNET EXEMPLO', { op: 'BOLETO' })]).estado;
   assert.deepEqual([e.of.fila[0].m, e.of.fila[0].fi], ['fixa_valor', 'f2']);
   assert.equal(conferirDoc('of', e.of).fora.length, 0, 'o item com a fixa anotada passa pelo validador do documento');
-  assert.deepEqual(filaNaSemana(e.of, ...SEM, e.plan, e.fixed), { conferir: 56.4, fora: 0, n: 1 }, 'os R$ 240,00 já saíram do mês em Fixas');
+  assert.deepEqual(filaNaSemana(e.of, ...SEM, e.plan, e.fixed), { conferir: 56.4, fora: 0, aprovar: 0, n: 1 }, 'os R$ 240,00 já saíram do mês em Fixas');
   // Invariante: o que pesa antes da resposta é o mesmo que a resposta "É, só neste mês" tira do mês (o valor pago menos a fixa).
   const r = responder(e, e.of.fila[0].id, { tipo: 'fixa', id: 'f2', ym: '2027-01' }, { today: HOJE }).estado;
   assert.equal(r.fixed[1].pv['2027-01'], 296.4); assert.equal(Math.round((r.fixed[1].pv['2027-01'] - r.fixed[1].v) * 100), 5640);
-  assert.deepEqual(filaNaSemana(r.of, ...SEM, r.plan, r.fixed), { conferir: 0, fora: 0, n: 0 });
+  assert.deepEqual(filaNaSemana(r.of, ...SEM, r.plan, r.fixed), { conferir: 0, fora: 0, aprovar: 0, n: 0 });
 });
 
 test('OF-C01 (B1): bordas: abaixo do valor não pesa; fixa que sumiu pesa inteira; "qual das fixas?" não pesa', () => {
@@ -42,5 +42,21 @@ test('OF-C01 (B1): bordas: abaixo do valor não pesa; fixa que sumiu pesa inteir
   const duas = base(); duas.fixed = [{ id: 'a', kind: 'conta', name: 'Seguro carro', v: 100, day: 20, first: '', paid: {} }, { id: 'b', kind: 'conta', name: 'Seguro casa', v: 100, day: 20, first: '', paid: {} }];
   const q = roda(duas, [L('2027-01-20', 100, 'SEGURO EXEMPLO SA')]).estado;
   assert.equal(q.of.fila[0].m, 'fixa_qual');
-  assert.deepEqual(filaNaSemana(q.of, ...SEM, [], q.fixed), { conferir: 0, fora: 0, n: 1 }, 'o valor está dentro do que uma das duas já tirou do mês');
+  assert.deepEqual(filaNaSemana(q.of, ...SEM, [], q.fixed), { conferir: 0, fora: 0, aprovar: 0, n: 1 }, 'o valor está dentro do que uma das duas já tirou do mês');
+});
+
+/* ---------- OF-C02: em "só observar" a fila não desconta do Livre ---------- */
+
+test('OF-C02: só observando, o gasto que o Real lançaria (R$ 8,90) espera a aprovação fora da conta; com a automação ligada, o mesmo item já entrou', () => {
+  const linhas = () => [L('2027-01-19', 8.9, 'PADARIA EXEMPLO', { id: uuid(1) }), L('2027-01-19', 84.9, 'LOJA SEM REGRA', { id: uuid(2) }), L('2027-01-20', 500, 'TED MESMA TITULARIDADE', { id: uuid(3), meu: true })];
+  const obs = base(); obs.of.obs = true;
+  const o = roda(obs, linhas()).estado;
+  assert.equal(o.entries.length, 0, 'nada entrou');
+  assert.deepEqual(filaNaSemana(o.of, ...SEM, o.plan, o.fixed), { conferir: 0, fora: 584.9, aprovar: 8.9, n: 3 }, 'nenhum centavo sai do Livre antes de aprovar');
+  const lig = roda(base(), linhas()).estado;
+  assert.equal(lig.entries.length, 1, 'a padaria entrou e já conta como gasto');
+  assert.deepEqual(filaNaSemana(lig.of, ...SEM, lig.plan, lig.fixed), { conferir: 84.9, fora: 500, aprovar: 0, n: 2 });
+  // Invariante: nos dois modos, cada centavo de saída que chegou está em exatamente um lugar (lançado, a conferir, a aprovar ou fora).
+  const soma = (e) => { const f = filaNaSemana(e.of, ...SEM, e.plan, e.fixed); return Math.round((e.entries.reduce((a, x) => a + x.v, 0) + f.conferir + f.fora + f.aprovar) * 100); };
+  assert.equal(soma(o), 59380); assert.equal(soma(lig), 59380);
 });

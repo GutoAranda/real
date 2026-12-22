@@ -11,11 +11,12 @@ const isObj = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
 /**
  * O livre da semana com a fila do banco (decisão D6 do plano): só o gasto certo que espera o grupo é descontado
  * (`conferir`); o que ainda pode não ser gasto fica numa linha à parte (`fora`) e não mexe no livre.
- * w: resultado de weekInfo; fq: resultado de filaNaSemana. Devolve { free, perDay, conferir, fora, n }.
+ * Em "só observar" nada é descontado: `aprovar` é o que o Real lançaria e espera a aprovação, fora da conta.
+ * w: resultado de weekInfo; fq: resultado de filaNaSemana. Devolve { free, perDay, conferir, fora, aprovar, n }.
  */
 export function livreComFila(w, fq) {
-  const conferir = r2(fq?.conferir || 0), fora = r2(fq?.fora || 0), free = r2(w.free - conferir);
-  return { free, conferir, fora, n: fq?.n || 0, perDay: w.daysLeft ? r2(free / w.daysLeft) : 0 };
+  const conferir = r2(fq?.conferir || 0), fora = r2(fq?.fora || 0), aprovar = r2(fq?.aprovar || 0), free = r2(w.free - conferir);
+  return { free, conferir, fora, aprovar, n: fq?.n || 0, perDay: w.daysLeft ? r2(free / w.daysLeft) : 0 };
 }
 
 /**

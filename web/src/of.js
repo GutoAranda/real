@@ -580,6 +580,7 @@ export function desfazer(estado, id) {
  * Quanto a fila pesa na semana de `start` a `end` (decisão D6):
  *   conferir: saídas que são gasto com certeza e só esperam o grupo ou o valor (descontam do Livre);
  *   fora: saídas cuja dúvida é "isto é gasto?" (ficam fora da conta, numa linha própria);
+ *   aprovar: gastos que o Real lançaria sozinho e esperam a aprovação do primeiro lote (só em "só observar"; fora da conta);
  *   n: quantos itens da fila caem na semana. Entrada na fila não soma em lugar nenhum.
  * Planejado que já reserva dinheiro não é descontado duas vezes: de "é a ida ao mercado, com outro valor?" só entra o
  * que passa do reservado; "qual dos planejados?" não pesa (o valor está dentro do que um deles já reserva).
@@ -587,21 +588,28 @@ export function desfazer(estado, id) {
  * guarda a fixa em `fi`) só pesa o que passa do valor da fixa (R$ 296,40 numa fixa de R$ 240,00: R$ 56,40); abaixo do
  * valor, nada. "Qual das fixas?" (`fixa_qual`) não pesa: o valor está dentro do que uma delas já tirou do mês.
  * Se a fixa não existe mais (ou o item não diz qual é), pesa o valor inteiro.
+ * Em "só observar" NADA é descontado (decisão pedida à Claudia; seguida a recomendação do design e do QA): o modo existe
+ * porque o dia pode vir trocado, e descontar da semana antes de o dono conferir as datas desfaria esse cuidado. O que o
+ * Real lançaria sozinho e espera a aprovação vem em `aprovar`; o que esperaria resposta, em `fora`. O Livre não muda.
  */
 export function filaNaSemana(of, start, end, plan = [], fixed = []) {
-  let conferir = 0, fora = 0, n = 0;
-  for (const f of docOf(of).fila) {
+  const doc = docOf(of), obs = !!doc.obs;
+  let conferir = 0, fora = 0, aprovar = 0, n = 0;
+  for (const f of doc.fila) {
     if (!(f.d >= start && f.d <= end)) continue;
     n++;
     if (f.t !== 'out') continue;
-    const peso = f.m === 'auto' ? (f.a === 'entra' ? 'conferir' : 'nada') : MOTIVOS[f.m] || 'fora';
-    if (peso === 'fora') fora += Math.round(f.v * 100);
+    const c = Math.round(f.v * 100);
+    if (f.m === 'auto') { if (f.a === 'entra' || f.a === 'plano') aprovar += c; continue; }
+    const peso = MOTIVOS[f.m] || 'fora';
+    if (peso === 'fora') fora += c;
     if (peso !== 'conferir') continue;
     const p = f.m === 'plano_valor' && f.p ? plan.find((x) => x.id === f.p && holds(x)) : null; // o planejado já segura o valor dele
     const fx = f.m === 'fixa_valor' && f.fi ? fixed.find((x) => x?.id === f.fi && !x.off && x.kind !== 'parcela' && x.v > 0) : null; // a fixa já saiu do mês
-    conferir += Math.max(0, Math.round(f.v * 100) - (p ? Math.round(p.v * 100) : 0) - (fx ? Math.round(fx.v * 100) : 0));
+    const pesa = Math.max(0, c - (p ? Math.round(p.v * 100) : 0) - (fx ? Math.round(fx.v * 100) : 0));
+    if (obs) fora += pesa; else conferir += pesa;
   }
-  return { conferir: conferir / 100, fora: fora / 100, n };
+  return { conferir: conferir / 100, fora: fora / 100, aprovar: aprovar / 100, n };
 }
 
 /** O que entrou sozinho desde `desde` (ms): [{ id, d, v, n, tipo: 'entra' | 'casa' | 'fixa' | 'renda' | 'nao' | 'estorno', pend }], do mais novo para o mais antigo. */
