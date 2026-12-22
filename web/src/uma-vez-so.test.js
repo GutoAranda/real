@@ -95,6 +95,12 @@ test('BIA-4: dois planos parecidos e um gasto na fila: sai um plano só; valores
   // 104 serve para os dois planos (100 e 108); 96 só para o de 100. O par mais próximo de 104 é qualquer um deles; os dois gastos têm de caber.
   for (const ls of [[linha(1, 104, LOJA), linha(2, 96, LOJA)], [linha(1, 104), linha(2, 96)], [linha(1, 104), linha(2, 96, LOJA)]]) for (const g of ['lazer', 'comida']) { const c = com(chega(base(), ...ls), livre('a', 100, { g }), livre('b', 108, { g })); assert.equal(sobra(c), 780, '980 - 104 - 96'); }
 });
+test('BIA-4: gasto ensinado e um plano do mesmo grupo, mas outro plano combina melhor com o valor: pergunta, em vez de ligar ao errado', () => {
+  const ar = (v) => ({ id: 'ar-1', src: 'aranda', ref: 1, name: 'Remédio', d: '2027-01-15', v }), e = com(chega({ ...base(), plan: [livre('b', 72.53, { g: 'comida' }), ar(72.83)] }, linha(1, 72.83))); assert.deepEqual([e.of.fila[0].m, pergunta(e, tx(1), R).sug.planos, sobra(e)], ['plano_qual', ['b', 'ar-1'], 834.64], '980 - 72,83 - 72,53'); inteiro(e);
+  assert.equal(sobra(responder(e, tx(1), { tipo: 'plano', plan: 'ar-1', g: 'comida' }, R).estado), 834.64); assert.equal(sobra(responder(e, tx(1), { tipo: 'plano', plan: 'b', g: 'comida' }, R).estado), 834.34);
+  for (const v of [72, 60]) { const s = chega({ ...base(), plan: [livre('b', 72.83, { g: 'comida' }), ar(v)] }, linha(1, 72.83)); assert.deepEqual([s.of.fila, s.plan[0].entry], [[], s.entries[0].id], 'o do mesmo grupo é o mais próximo: entra sozinho, como antes'); }
+  const l = chega({ ...base(), plan: [livre('b', 100, { g: 'comida' }), ar(72.83)] }, linha(1, 72.83)); assert.deepEqual([l.of.fila[0].m, sobra(l)], ['plano_qual', 807.17], '980 - 72,83 - 100: sai da conta o de 72,83');
+});
 test('BIA-5: mais gastos do que planos: cada um pesa, e só sai da conta o plano que tem um gasto para ele', () => {
   const p = [livre('a', 30, { g: 'comida' }), livre('b', 30, { g: 'comida' })]; for (const [n, certo] of [[1, 920], [2, 920], [3, 890], [4, 860]]) { const e = chega({ ...base(), plan: p }, ...Array.from({ length: n }, (_, i) => linha(i + 1, 30))); assert.equal(sobra(e), certo, `${n} gastos`); inteiro(e); }
   let e = chega({ ...base(), plan: p }, linha(1, 30), linha(2, 30), linha(3, 30)); for (const plan of ['a', 'b']) { if (!e.of.fila.length) break; e = responder(e, e.of.fila[0].id, { tipo: 'plano', plan, g: 'comida' }, R).estado; assert.equal(sobra(e), 890, plan); }

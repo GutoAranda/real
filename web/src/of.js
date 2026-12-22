@@ -343,16 +343,20 @@ export function decidir(estado, rows, opts = {}) {
     }
     const perto = fixaForaDoValor(r, alias);
     if (perto) return fila(r, 'fixa_valor', perto);
-    // Planejado da semana e ida ao mercado: mesmo grupo ENSINADO, mesma semana, valor dentro da tolerância.
+    // Os planos abertos da semana que o dono não disse que são outro, e os de valor próximo, de qualquer grupo.
+    const sem = weekStart(r.d, ws), livres = plan.filter((p) => holds(p) && !usadosPlano.has(p.id) && !(p.nb || []).includes(r.of) && isDate(p.d) && weekStart(p.d, ws) === sem), pl = livres.filter((p) => valorDoPlano(r.v, p));
+    // Planejado da semana e ida ao mercado: mesmo grupo ENSINADO, mesma semana, valor dentro da tolerância. Se um plano de outro grupo, ou sem grupo,
+    // combina melhor com o valor, o app não escolhe: pergunta (BIA-4; ligar ao plano errado deixa a diferença entre os dois na semana).
     if (g) {
-      const semana = weekStart(r.d, ws);
-      const cands = plan.filter((p) => holds(p) && !usadosPlano.has(p.id) && !(p.nb || []).includes(r.of) && isDate(p.d) && weekStart(p.d, ws) === semana && (p.g || (p.src === 'manga' ? 'mercado' : '')) === g);
-      const alvo = alvoDoPlano, dentro = (p) => valorDoPlano(r.v, p);
-      if (cands.length === 1 && dentro(cands[0])) { if (fechada(cfg, r.d)) return fila(r, 'fechada', { g }); usadosPlano.add(cands[0].id); return { linha: r, destino: 'plano', plan: cands[0].id, g }; }
-      if (cands.length > 1 && cands.some(dentro)) return fila(r, 'plano_qual', { planos: cands.map((p) => p.id), g });
-      if (cands.length === 1 && r.v >= alvo(cands[0]) / 2) return fila(r, 'plano_valor', { plan: cands[0].id, g, dif: r2(r.v - alvo(cands[0])) });
+      const cands = livres.filter((p) => (p.g || (p.src === 'manga' ? 'mercado' : '')) === g), alvo = alvoDoPlano, longe = (p) => Math.abs(cents(r.v) - cents(alvo(p))), todos = () => [...new Set([...cands, ...pl])].map((p) => p.id);
+      if (cands.length === 1 && pl.includes(cands[0])) {
+        if (fechada(cfg, r.d)) return fila(r, 'fechada', { g });
+        if (pl.some((p) => longe(p) < longe(cands[0]))) return fila(r, 'plano_qual', { planos: todos(), g });
+        usadosPlano.add(cands[0].id); return { linha: r, destino: 'plano', plan: cands[0].id, g };
+      }
+      if (cands.length > 1 && cands.some((p) => pl.includes(p))) return fila(r, 'plano_qual', { planos: todos(), g });
+      if (cands.length === 1 && r.v >= alvo(cands[0]) / 2) return pl.length ? fila(r, 'plano_qual', { planos: todos(), g }) : fila(r, 'plano_valor', { plan: cands[0].id, g, dif: r2(r.v - alvo(cands[0])) });
     }
-    const sem = weekStart(r.d, ws), pl = plan.filter((p) => holds(p) && !usadosPlano.has(p.id) && !(p.nb || []).includes(r.of) && isDate(p.d) && weekStart(p.d, ws) === sem && valorDoPlano(r.v, p));
     // Pagamento a pessoa nunca entra sozinho nem ensina regra: a chave guardaria o nome de alguém. Se parece um plano, a pergunta diz qual (BIA-3).
     if (pessoa) return pl.length > 1 ? fila(r, 'plano_qual', { planos: pl.map((p) => p.id) }) : fila(r, 'pessoa', pl.length ? { plan: pl[0].id } : {});
     if (g) {
