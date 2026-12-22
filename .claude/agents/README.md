@@ -14,6 +14,10 @@ de pronto e limites), sem nada específico deste app.
 | `seguranca-privacidade` (Léo) | acesso a dados, dados pessoais e integrações |
 | `sabrine` (Sabrine) | coach pessoal: decisões, treino, saúde mental, finanças pessoais e carreira; não faz parte da equipe de produto |
 
+## Hierarquia
+
+O dono fala com a CEO (Claudia); os outros agentes respondem a ela. Nada chega ao dono sem passar por ela, e é ela quem decide se apresenta ou se manda o próprio especialista apresentar. A Sabrine fica fora dessa cadeia: trabalha direto com o dono.
+
 ## Usar em outro projeto
 
 Copie a pasta `.claude/agents/` para a raiz do outro repositório (vale só para ele) ou para `~/.claude/agents/`

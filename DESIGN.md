@@ -8,6 +8,16 @@ Os valores abaixo foram tirados do código do Aranda e conferidos contra o Real 
 demonstração (390, 820 e 1280 px, claro e escuro). Os contrastes foram calculados (WCAG 2.1); onde o valor do
 Aranda não passa, está indicado o desvio.
 
+
+## Diretriz do dono (22/12/2026), vale acima do resto deste documento
+
+O Real começou com o visual do Aranda para sair do chão. Isso deixa de ser regra. São três apps com funções diferentes, e o design de cada um deve ser o melhor para o seu propósito; eles não precisam vestir o mesmo uniforme. O que se exige dos três é que sejam muito bons e convivam bem (mesmo login, atalhos entre eles, nenhum atrapalha o outro no mesmo endereço).
+
+Consequências:
+- "Igual ao Aranda" não é mais critério de aprovação nem motivo para manter um defeito. O que estiver pior por fidelidade ao Aranda deve ser corrigido no Real.
+- Um redesenho do Real pode acontecer se melhorar a experiência de uso. Quem propõe mostra o ganho concreto e o custo, com telas renderizadas; nada troca sem a aprovação do dono.
+- A proposta de aproximar o Manga do visual do Aranda está cancelada.
+
 ## 1. Posicionamento, nome e assinatura
 
 - **Em uma frase:** o Real é para quem planeja por semana: mostra quanto está livre nesta semana, depois das
