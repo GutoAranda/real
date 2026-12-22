@@ -183,6 +183,8 @@ a.btn, a.dest { text-decoration: none; }
 .hero .btn { background: color-mix(in srgb, var(--accent-ink) 18%, transparent); color: inherit; align-self: flex-start; }
 .hero .btn.primary { background: var(--hero-btn); color: var(--hero-btn-ink); }
 .card.hero:not(.neg) { --accent-ink: var(--hero-ink); }
+/* Anel de foco dentro do cartão verde: o anel padrão (--accent) é da cor do cartão (1,00:1 no claro, 2,53:1 no escuro). Branco sobre --hero dá 5,04:1 (DESIGN.md, seções 5 e 8). */
+.card.hero:not(.neg) :focus-visible { outline-color: var(--hero-ink); }
 .card.hero.neg { background: var(--danger-soft); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--danger), var(--shadow); }
 .hero.neg .big { color: var(--danger); }
 .hero.neg .hbar { background: color-mix(in srgb, var(--text) 16%, transparent); }

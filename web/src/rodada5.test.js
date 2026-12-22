@@ -392,3 +392,15 @@ test('R5-04a: o app (app.js) grava a fila por aba, adota ao abrir e ao voltar ao
   assert.doesNotMatch(app, /byeRecent|BYE_AT|15000/, 'a janela de 15 s saiu');
   assert.match(app, /if \(n > shown\.n \|\| fora > shown\.fora\) return askLeave\(n, fora, true\);/, '"Sair mesmo assim" refaz a pergunta');
 });
+
+// Achados do Theus na revisão da R5-06 (tela). A medição na tela, em 4 larguras e 2 temas, é scripts/medir-achados-360.cjs.
+const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
+test('R5-06c: o anel de foco dentro do cartão verde usa a cor do texto do cartão (contraste de pelo menos 3:1 nos três temas)', () => {
+  assert.match(css, /\.card\.hero:not\(\.neg\) :focus-visible \{ outline-color: var\(--hero-ink\); \}/);
+  const lum = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const cr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const pares = [...css.matchAll(/--hero: (#[0-9A-Fa-f]{6}); --hero-ink: (#[0-9A-Fa-f]{6});/g)];
+  assert.equal(pares.length, 3, 'claro, escuro por preferência do aparelho e escuro escolhido');
+  for (const [, fundo, anel] of pares) assert.ok(cr(fundo, anel) >= 3, `${anel} sobre ${fundo}: ${cr(fundo, anel).toFixed(2)}:1`);
+  assert.equal(cr('#2F7D4F', '#FFFFFF').toFixed(2), '5.04');
+});
