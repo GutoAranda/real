@@ -73,6 +73,7 @@ const ITEM = {
     !ou(p.ref, p.src === 'manga' ? isDate : idTarefa) && 'planejado ligado a uma tarefa ou data fora do formato', !ou(p.entry, idValido) && 'planejado ligado a um lançamento fora do formato',
     !ou(p.nb, (l) => Array.isArray(l) && l.length <= NB_MAX && l.every(ehUuid)) && 'planejado com a lista de gastos do banco fora do formato', // nb: "é outro", em "É o que já entrou?" (of.js)
     !ou(p.so, idValido) && 'planejado com a marca do lançamento de que se soltou fora do formato',
+    ['fe', 'se', 'nbu'].some((k) => !ou(p[k], carimboOk)) && 'planejado com a hora em que fechou, se soltou ou foi respondido fora do formato', // ver stampDoc, em logic.js
     !ou(p.adj, (a) => a === 1 || a === true) && 'planejado com marca de ajuste à mão fora do formato'), // adj: ida ao mercado com valor ajustado à mão
   lancamento: (e, ym) => primeiro(
     !idValido(e.id) && 'lançamento com id fora do formato', (!isDate(e.d) || mkey(e.d) !== ym) && 'lançamento com data que não existe ou fora do mês',

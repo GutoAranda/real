@@ -900,11 +900,12 @@ const fechado = (p) => (p?.src ? p.entry || (p.skip ? 'skip' : '') : '');
  * Plano já lançado ou "não gastei" não reabre porque o outro lado mudou o valor sem saber (item 7): o Aranda mudava o custo depois do lançamento
  * ainda não enviado, o item dele era o mais novo, a ligação se perdia, e a semana descontava o gasto e o plano. Prepara o documento `a` para a
  * mescla com `b`: item em aberto de `a`, mais novo que o mesmo item resolvido em `b`, passa a ser o resolvido. Só reabre quem se soltou de
- * propósito, no Real: esse diz em `so` do que se soltou (stampDoc). Não altera o que recebe.
+ * propósito, no Real: esse diz em `so` do que se soltou e em `se` a hora em que aquela ligação foi feita (`fe`, stampDoc). O id sozinho não basta:
+ * quem se soltou e voltou ao MESMO lançamento (apagar e Desfazer) é outra ligação, e a marca antiga não a desfaz (LEO-7b). Não altera o que recebe.
  */
 export function fechadoFica(a, b) {
   if (!Array.isArray(a?.items) || !Array.isArray(b?.items)) return a;
-  const por = new Map(b.items.filter(fechado).map((p) => [p.id, p])), volta = (p) => { const c = por.get(p.id); return c && !fechado(p) && p.so !== fechado(c) && (p.u || 0) >= (c.u || 0) ? { ...c, ...(p.u ? { u: p.u } : {}) } : p; };
+  const por = new Map(b.items.filter(fechado).map((p) => [p.id, p])), volta = (p) => { const c = por.get(p.id); return c && !fechado(p) && !(p.so === fechado(c) && (p.se || 0) >= (c.fe || 0)) && (p.u || 0) >= (c.u || 0) ? { ...c, ...(p.u ? { u: p.u } : {}) } : p; };
   const items = a.items.map(volta); return items.some((p, i) => p !== a.items[i]) ? { ...a, items } : a;
 }
 /**
@@ -1200,7 +1201,8 @@ export const sameDoc = (a, b) => canon(a) === canon(b);
  * Carimba o que mudou entre `prev` (o documento como estava no último carimbo; pode faltar) e `cur` (como está agora):
  * item novo ou alterado ganha `u = now`, item que sumiu vira marca em `del`, campo alterado ganha `fu[campo] = now`.
  * Item que voltou (desfazer, restaurar cópia) ganha `u` novo e deixa de estar em `del`. Não altera `cur`; devolve outro.
- * Plano que deixa de estar lançado ou de "não gastei" guarda em `so` do que se soltou (ver fechadoFica).
+ * Plano lançado ou "não gastei" guarda em `fe` a hora em que fechou; quando deixa de estar, guarda em `so` do que se soltou e em `se` aquela hora
+ * (ver fechadoFica). Lista de "é outro" (`nb`) que mudou guarda a hora em `nbu` (ver comNb).
  */
 export function stampDoc(prev, cur, now) {
   if (!isObj(cur)) return cur;
@@ -1219,8 +1221,12 @@ export function stampDoc(prev, cur, now) {
         let u = Math.max(it.u || 0, ou);
         if (!old || !sameDoc(noU(old), noU(it))) { u = Math.max(now, ou + 1, del[id] ? del[id] + 1 : 0); changed = true; }
         if (del[id] != null && del[id] < u) delete del[id];
-        const solto = old && fechado(old) && !fechado(it) ? { so: fechado(old) } : {}; // plano que se soltou do lançamento: ver fechadoFica
-        return u ? { ...it, ...solto, u } : { ...it, ...solto };
+        const era = fechado(old), eh = fechado(it), marca = {};
+        if (eh && eh !== era) marca.fe = u || now; else if (eh && old.fe) marca.fe = old.fe; // a ligação é a mesma: a hora dela não muda
+        if (era && !eh) { marca.so = era; if (old.fe) marca.se = old.fe; }
+        if (old ? canon(old.nb) !== canon(it.nb) : it.nb) marca.nbu = u || now;
+        const novo = { ...it, ...marca }; if (era && !eh) { delete novo.fe; if (!old.fe) delete novo.se; }
+        return u ? { ...novo, u } : novo;
       });
       for (const [id, old] of before) if (!seen.has(id)) { del[id] = Math.max(now, (old.u || 0) + 1, del[id] || 0); changed = true; }
       if (b !== undefined) out[key] = items;
@@ -1233,6 +1239,11 @@ export function stampDoc(prev, cur, now) {
   return out;
 }
 
+/** A resposta "é outro" (`nb`) vale pela hora dela (`nbu`), e não pela do item: o Aranda que muda o valor depois, sem saber, não a apaga (LEO-1b). */
+function comNb(fica, sai) {
+  if (!((sai.nbu || 0) > (fica.nbu || 0))) return fica;
+  const { nb, ...resto } = fica; return { ...resto, ...(sai.nb ? { nb: sai.nb } : {}), nbu: sai.nbu };
+}
 /**
  * Mescla duas versões do mesmo documento (a deste aparelho e a da conta, em qualquer ordem: o resultado é o mesmo).
  * Listas: por id, vence o item de `u` maior; marca de exclusão com tempo igual ou maior que o `u` do item o remove,
@@ -1257,8 +1268,8 @@ export function mergeDoc(a, b) {
       for (const it of [...(vx || []), ...(vy || [])]) {
         const id = String(it.id), cur = best.get(id);
         if (!cur) { best.set(id, it); order.push(id); continue; }
-        const [ui, uc] = [it.u || 0, cur.u || 0];
-        if (ui > uc || (ui === uc && canon(it) < canon(cur))) best.set(id, it);
+        const [ui, uc] = [it.u || 0, cur.u || 0], vence = ui > uc || (ui === uc && canon(it) < canon(cur));
+        best.set(id, vence ? comNb(it, cur) : comNb(cur, it));
       }
       out[key] = [];
       for (const id of order) {

@@ -32,3 +32,19 @@ test('item 7: em aberto dos dois lados, vale o mexido por último, como antes; d
   assert.deepEqual(mesclar('plan', null, conta), conta); assert.deepEqual(mesclar('plan', conta, null), conta);
   for (const so of [5, {}, '<b>', '']) assert.equal(conferirDoc('plan', { items: [{ ...P, so }] }).fora.length, 1, JSON.stringify(so));
 });
+
+// LEO-7b: a marca de quem se soltou (`so`) dizia só o id. Religado ao MESMO lançamento (apagar e Desfazer), a marca antiga reabria o plano.
+test('LEO-7b: lançado, solto e religado ao mesmo lançamento, com o Aranda mudando o valor depois: segue lançado, 956,30', () => {
+  const feito = muda(conta, T + 100, { entry: 'x1' }), solto = muda(feito, T + 200, { entry: undefined }), de = muda(solto, T + 300, { entry: 'x1' });
+  for (const visto of [conta, feito, solto]) for (const t of [T + 250, T + 400]) { const m = junta(de, aranda(visto, t, 30)); assert.deepEqual([m.items[0].entry, sobra(m)], ['x1', 956.3], `Aranda viu ${visto.items[0].entry || visto.items[0].so || 'aberto'}`); }
+  // Solto de novo depois disso: aí solta de verdade.
+  const outra = junta(muda(de, T + 500, { entry: undefined }), de); assert.deepEqual([outra.items[0].entry, sobra(outra, false)], [undefined, 956.3]);
+});
+test('LEO-7b: o mesmo com "não gastei": 980', () => {
+  const feito = muda(conta, T + 100, { skip: true }), solto = muda(feito, T + 200, { skip: undefined }), de = muda(solto, T + 300, { skip: true });
+  for (const visto of [conta, feito, solto]) for (const t of [T + 250, T + 400]) { const m = junta(de, aranda(visto, t, 30)); assert.deepEqual([m.items[0].skip, sobra(m, false)], [true, 980]); }
+});
+test('LEO-7b: dado gravado pela versão anterior (sem as horas) segue como era: solto continua solto', () => {
+  const velho = { items: [{ ...P, entry: 'x1', u: T + 100 }], u: T + 100 }, solto = { items: [{ ...P, so: 'x1', u: T + 200 }], u: T + 200 }; assert.equal(junta(velho, solto).items[0].entry, undefined);
+  const de = muda(solto, T + 300, { entry: 'x1' }); assert.equal(junta(de, aranda(solto, T + 400, 30)).items[0].entry, 'x1', 'religado na versão nova: vale a ligação nova');
+});
