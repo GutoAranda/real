@@ -79,3 +79,17 @@ test('OF-04 D4 e o extrato: linha de arquivo que paga a mesma fixa já paga pelo
   const hit = matchFixed({ d: '2027-01-05', v: 1260, dir: 'out', desc: 'PAGAMENTO ALUGUEL' }, paga);
   assert.equal(hit?.id, 'f1'); assert.equal(hit.paid, true); assert.equal(hit.v, 1260);
 });
+
+// ANOMALIA DE DINHEIRO (achado do back-end, espera decisão da Claudia): o valor pago entra na conta do MÊS, e o valor de
+// cada semana sai do livre do mês dividido pelos dias. Então pagar a fixa acima do normal no dia 20 baixa também o valor
+// das semanas de 4 a 10 e de 11 a 17, que já passaram e podem estar fechadas. Hoje isso já acontece quando o dono edita
+// o valor de uma fixa à mão; a novidade é acontecer sozinho, quando o banco chega.
+// Números (renda 3.000,00; fixa 1.200,00 paga a 1.260,00 em 20/01/2027): a semana de 04/01 valia 406,45 e passa a valer
+// 392,90 (13,55 a menos por semana cheia do mês). O teste abaixo descreve o que se espera DEPOIS da decisão (semana
+// fechada não muda sozinha) e por isso está marcado como pendente: hoje ele falha.
+test('OF-04 D4 pendente de decisão: pagar a fixa acima do normal não deveria mudar o valor de semana já fechada', { todo: 'decisão da Claudia: o valor pago muda semanas já fechadas do mesmo mês (406,45 vira 392,90)' }, () => {
+  const antes = [fixa()], depois = payFixed(antes, [{ id: 'f1', ym: '2027-01', d: '2027-01-20', v: 1260 }]);
+  const semana = (fixed) => weekAllow(ctx(fixed), weekDays('2027-01-04', 1), '2027-01');
+  assert.equal(semana(antes), 406.45);
+  assert.equal(semana(depois), 406.45); // hoje dá 392.90
+});
