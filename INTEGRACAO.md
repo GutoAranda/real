@@ -109,7 +109,8 @@ O Real **não escreve nada** no Manga.
 
 Existe no branch `integracao-real` dos dois vizinhos (Aranda `faacde6`, em `web/src/real.js` e `web/src/data/real.js`;
 Manga `72db7d8`, em `web/src/docs.js`, `realTrips` e `reservedFor`), ainda não no `main` deles. A tabela abaixo é o
-contrato do lado do Real: o que cada documento garante a quem lê.
+contrato do lado do Real: o que cada documento garante a quem lê. Desde a ordem C6 há **uma** gravação de vizinho em
+`real_docs`: o custo da tarefa, pelo Aranda (R5).
 
 Tabela `real_docs` (`user_id`, `id`, `data` jsonb, `updated_at`), criada por `supabase/2026-12-21-real.sql`, com
 acesso por linha só para o dono. Como a conta é a mesma, Aranda e Manga já conseguem ler sem SQL novo.
@@ -121,17 +122,37 @@ acesso por linha só para o dono. Como a conta é a mesma, Aranda e Manga já co
 | R3 | Manga | Valor reservado para uma ida ao mercado | documento `plan`: item com `src: "manga"` e `ref` igual à data (`when`, AAAA-MM-DD). `v` = valor reservado; `entry` preenchido = a compra já foi lançada no Real | `web/src/logic.js`, `reconcile`; `conferirDoc` (item `plano`) |
 | R4 | Manga (escreve no próprio documento) | Quanto custou a compra | no item comprado de `shop.items[]`, `spent`: número em reais, de 0 a 9.999.999,99. O Real soma os `spent` da mesma data. Para informar o total da ida de uma vez, grave o total em um item e deixe os outros sem o campo | lido em `web/src/app.js`, `shopItem`; somado em `web/src/logic.js`, `reconcile` |
 
+| R5 | **Aranda grava** (ordem C6, rodada "calmo"; branch `custo-na-rotina` do Aranda, ainda não publicado) | O custo que a pessoa digita na tarefa, em "Custo planejado (R$)" | documento `plan`, o mesmo item de R1. **Tarefa sem item:** nasce `{ id, src: "aranda", ref, name, d, v, u }`: `id` novo (letras e números, até 40), `ref` = id da tarefa (número), `name` = texto da tarefa (até 200), `d` = data da tarefa, `v` = custo em reais (0,01 a 9.999.999,99), sem `g` (o Real mostra em "Outros" até a pessoa escolher o grupo). **Tarefa com item em aberto:** muda só `v` (e o carimbo `u`); nunca cria outro. **Custo apagado:** o item em aberto sai de `items` e ganha marca em `del`. **Item já lançado (`entry`) ou "não gastei" (`skip`):** nunca é tocado. Nada além disso é escrito: nem outros itens, nem outros campos, nem outro documento | no Aranda: `web/src/data/real.js`, `aplicarCustos` e `enviarCustos` (testes em `web/src/data/real-custo.test.js`; roteiro `scripts/custo-na-rotina.cjs`). No Real: nenhuma linha de código mudou; o que o Real aceita e como mescla está travado em `web/src/calmo-c6.test.js` |
+
 Regras para quem lê `real_docs`:
 
-- **Só leitura.** Os documentos do Real carregam carimbos de sincronização (`u`, `del`, `fu`) e são gravados com
-  conferência de `updated_at` (`web/src/logic.js`, `stampDoc` e `mergeDoc`; `web/src/app.js`, `flush`). Quem gravar
-  sem esse cuidado apaga dado ou ressuscita o que foi excluído. Se um dia o vizinho precisar escrever, o caminho é
-  escrever no documento dele e o Real ler (como em R4).
+- **Só leitura, com uma exceção (R5).** Os documentos do Real carregam carimbos de sincronização (`u`, `del`, `fu`) e
+  são gravados com conferência de `updated_at` (`web/src/logic.js`, `stampDoc` e `mergeDoc`; `web/src/app.js`,
+  `flush`). Quem gravar sem esse cuidado apaga dado ou ressuscita o que foi excluído. Para qualquer outra coisa, o
+  caminho continua sendo o vizinho escrever no documento dele e o Real ler (como em R4).
+- **Como o Aranda grava em R5, passo a passo** (é o mesmo cuidado do `flush` do Real, sem a gravação forçada):
+  1. Lê `plan` da própria conta (`user_id` e `id` na consulta), com `updated_at`.
+  2. Aplica só os pedidos da fila sobre o que leu. Item alterado ou novo: `u = max(agora, u anterior + 1)`. Item
+     apagado: `del[id] = max(agora, u do item + 1)`. Documento: `u = max(agora, u anterior + 1)`. `fu` e os demais
+     campos ficam como estavam.
+  3. Grava só se `updated_at` ainda é o que foi lido (documento que não existe: insere; se outro inseriu antes, volta
+     ao passo 1). Alguém gravou no meio: volta ao passo 1, até 3 vezes; depois desiste e **o pedido fica na fila**.
+     O Aranda nunca grava por cima sem conferir.
+  4. Documento fora do formato (`items` que não é lista, `del` que não é mapa, linha sem `updated_at`): não grava.
+- **Fila no aparelho.** O custo digitado aparece na tela na hora e fica numa fila guardada no aparelho
+  (`<id da conta>:custos`, no mesmo armazenamento da réplica do Aranda), até chegar ao Real. Só segue quando há rede
+  **e** as tarefas já foram enviadas: o Real nunca recebe custo de tarefa que ainda não existe na conta. Sem rede, sem a
+  tabela `real_docs` no projeto ou com resposta estranha: fica na fila, sem aviso de erro, e tenta de novo a cada
+  sincronização. Fila com pedido conta como "alteração por enviar" na regra da cópia que espera a conta (seção 3).
+- **Conta em que o Real nunca foi aberto:** o Aranda cria o documento `plan` só com `items` e `u`. O Real, ao abrir
+  pela primeira vez, lê e mescla como qualquer documento vindo de outro aparelho.
 - Item excluído não aparece em `items` (a marca fica em `del`). Ignore os campos `u`, `del` e `fu`.
 - Valores são números em reais com duas casas; datas são `AAAA-MM-DD`; meses, `AAAA-MM`.
 - O documento pode não existir (conta que nunca abriu o Real): trate como lista vazia.
 
-Sem SQL novo nesta rodada: nada aqui precisa de tabela, coluna ou regra de acesso além do que já existe.
+Sem SQL novo nesta rodada: nada aqui precisa de tabela, coluna ou regra de acesso além do que já existe. A gravação
+de R5 usa a regra de acesso que `real_docs` já tem (cada pessoa só acessa os próprios documentos), com o `user_id` na
+linha e na consulta.
 
 ## 3. O que cada app guarda no aparelho
 
@@ -222,6 +243,22 @@ Nada disto foi alterado nesta rodada. São decisões para o CEO.
    Real e o Manga põem o id da conta em toda consulta, como segunda trava. Decisão da Claudia (rodada 4): não mexer
    agora; depende de alguém conferir, na conta de verdade, que as regras de acesso das tabelas do Aranda estão ativas
    (seção 5).
+9. **Custo digitado no Aranda (R5): o que ficou de fora, conhecido.**
+   - *Tarefa aberta com mais de 45 dias* (item 2 desta lista): o custo chega ao plano, mas o Real não lê a tarefa e
+     mostra o planejado como "não está mais no Aranda". Mesma correção do item 2 (`web/src/app.js`, `loadExt`).
+   - *Tarefa que se repete* (item 3): o custo vale para a ocorrência em que foi digitado; a próxima nasce sem custo.
+   - *Tarefa descartada no Aranda com custo já no Real*: o Aranda não apaga o planejado; o Real avisa que a tarefa
+     sumiu e a pessoa decide (A6). Se o custo ainda estava só na fila, o pedido é descartado junto com a tarefa.
+   - *Relógio do aparelho*: os carimbos `u` usam a hora do aparelho, como no Real. Aparelho com relógio atrasado pode
+     perder para uma alteração mais antiga feita em outro aparelho no mesmo item (nunca perde item novo nem exclusão
+     de item que o outro lado não mexeu depois).
+   - *Custo apagado no Aranda e lançado no Real sem ter visto a exclusão*: vale o lançamento (dinheiro lançado não
+     some). Travado em `web/src/calmo-c6.test.js`.
+   - *Sair pelo botão "Sair" do Aranda com custo ainda na fila*: o Aranda tenta enviar antes; se não der, o aviso de
+     "alterações ainda não enviadas" conta os custos e, se a pessoa confirmar, a fila é apagada com a réplica (a mesma
+     regra das tarefas por enviar).
+   - O campo existe na folha da tarefa (lista e agenda) e ao criar pela tela Tarefas. Criar pelo check-in da noite e
+     pela agenda continua sem o campo: o custo entra depois, tocando na tarefa.
 8. **Endereço estranho e manifesto na barra de endereço: resolvidos nos três.** `#constructor`, `#__proto__`,
    `#toString` ou um nome que não é tela caem na tela inicial (Real `inicio`, rodada 4; Manga `87af1b1`; o Aranda já
    caía em Hoje nesses quatro, e o `39dd5e5` acertou o `%` solto na biblioteca de exercícios). Abrir `manifest.webmanifest` ou um ícone pela barra de endereço não troca mais a página guardada
@@ -242,6 +279,10 @@ Não há acesso à conta nem ao banco. Tudo abaixo foi conferido só com dados f
 - Nenhum extrato de banco de verdade foi usado: só arquivos fictícios.
 - R1 a R4: no branch `integracao-real` o Aranda mostra o custo planejado (R1 e R2) e o Manga, a reserva da ida e o
   valor pago (R3 e R4); conferidos pelos roteiros de cada vizinho, com banco de mentira. Na conta de verdade, não.
+- R5 (o Aranda grava o custo no `plan`): conferido com banco de mentira (`scripts/custo-na-rotina.cjs`, no Aranda) e
+  com testes dos dois lados. Na conta de verdade, não: se a regra de acesso de `real_docs` deixa o Aranda inserir e
+  atualizar, se o `updated_at` volta no mesmo formato em que foi lido (a conferência depende disso), e o caminho
+  inteiro com o Real aberto em outro aparelho. O roteiro do conjunto (seção 6) ainda não cobre R5.
 - O conjunto dos três no endereço publicado: o roteiro da seção 6 usa um servidor local e um banco de mentira. A
   sessão dividida de verdade, as regras de acesso das tabelas dos três e a lista de sites do domínio (condição 1 do
   começo deste arquivo) ninguém da equipe viu.
