@@ -1,0 +1,38 @@
+scripts/troca-de-conta.cjs, 3 execuções por vez, 22/12/2026; Supabase de mentira, contas fictícias
+
+COM a correção (web/src/porta.js; código do commit af0f016): 20 de 20
+execução 1: saída 0 | ok: troca de conta {"contaA":[10,20
+execução 2: saída 0 | ok: troca de conta {"contaA":[10,20
+execução 3: saída 0 | ok: troca de conta {"contaA":[10,20
+execução 4: saída 0 | ok: troca de conta {"contaA":[10,20
+execução 5: saída 0 | ok: troca de conta {"contaA":[10,20
+execução 6: saída 0 | ok: troca de conta {"contaA":[10,20
+execução 7: saída 0 | ok: troca de conta {"contaA":[10,20
+execução 8: saída 0 | ok: troca de conta {"contaA":[10,20
+execução 9: saída 0 | ok: troca de conta {"contaA":[10,20
+execução 10: saída 0 | ok: troca de conta {"contaA":[10,2
+execução 11: saída 0 | ok: troca de conta {"contaA":[10,2
+execução 12: saída 0 | ok: troca de conta {"contaA":[10,2
+execução 13: saída 0 | ok: troca de conta {"contaA":[10,2
+execução 14: saída 0 | ok: troca de conta {"contaA":[10,2
+execução 15: saída 0 | ok: troca de conta {"contaA":[10,2
+execução 16: saída 0 | ok: troca de conta {"contaA":[10,2
+execução 17: saída 0 | ok: troca de conta {"contaA":[10,2
+execução 18: saída 0 | ok: troca de conta {"contaA":[10,2
+execução 19: saída 0 | ok: troca de conta {"contaA":[10,2
+execução 20: saída 0 | ok: troca de conta {"contaA":[10,2
+
+SEM a correção (mesmo código, com o supabase.js antigo): 9 de 10
+execução 1: saída 1 FALHOU AssertionError [ERR_ASSERTION]: nenhum pedido de dados saiu sem sessão: ["GET /rest/v1/real_docs"]
+execução 2: saída 0 
+execução 3: saída 0 
+execução 4: saída 0 
+execução 5: saída 0 
+execução 6: saída 0 
+execução 7: saída 0 
+execução 8: saída 0 
+execução 9: saída 0 
+execução 10: saída 0 
+
+Limite: sem a correção a falha apareceu 1 vez em 10 aqui (na OF-R5, uma execução por vez, 6 em 20). A prova que não depende
+de sorte é web/src/porta.test.js: com a biblioteca do Supabase de verdade e sem sessão, o pedido não sai.

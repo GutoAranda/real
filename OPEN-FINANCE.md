@@ -106,7 +106,7 @@ idêntica de `web/src/mascara.js`; um teste falha se as duas divergirem). Nenhum
 | Regra | Detalhe |
 |---|---|
 | Método | Só `POST` (e `OPTIONS` para o navegador). O resto: 405. |
-| Sessão | Cabeçalho `Authorization: Bearer <sessão do Supabase>`. A função confere o token com o próprio Supabase (`GET <SUPABASE_URL>/auth/v1/user`, com a chave pública `SUPABASE_ANON_KEY`; as duas variáveis a plataforma fornece sozinha **[não confirmado]**), não só na borda. Sem token ou token inválido: 401. Servidor de sessão fora do ar: 503 `sessao_fora` (nunca "deixa passar"). Se o Supabase recusar com 401 ou 403, a função confere de novo com a chave pública que o app mandou no cabeçalho `apikey` (o app usa a chave nova, `VITE_SUPABASE_PUBLISHABLE_KEY`; num projeto com as chaves antigas desligadas a `SUPABASE_ANON_KEY` do ambiente pode não servir). Quem diz se o token vale continua sendo o Supabase; a segunda chave não abre nada a quem não é o dono (teste OF-C16). Se a recusa fala da chave e não do token: 503 `chave_do_projeto`, que não manda o dono "entrar de novo". **[hipótese: o texto que o Supabase usa ao recusar uma chave não foi verificado contra um projeto real]** |
+| Sessão | Cabeçalho `Authorization: Bearer <sessão do Supabase>`. A função confere o token com o próprio Supabase (`GET <SUPABASE_URL>/auth/v1/user`, com a chave pública `SUPABASE_ANON_KEY`; as duas variáveis a plataforma fornece sozinha **[não confirmado]**), não só na borda. Sem token ou token inválido: 401. Servidor de sessão fora do ar: 503 `sessao_fora` (nunca "deixa passar"). Se o Supabase recusar **a chave do projeto** (a recusa fala de "api key"), a função confere de novo com a chave pública que o app mandou no cabeçalho `apikey` (o app usa a chave nova, `VITE_SUPABASE_PUBLISHABLE_KEY`; num projeto com as chaves antigas desligadas a `SUPABASE_ANON_KEY` do ambiente pode não servir). Quem diz se o token vale continua sendo o Supabase; a segunda chave não abre nada a quem não é o dono (teste OF-C16). Recusa do token é 401 `sem_sessao` na hora, com uma conferência só, mesmo que o pedido traga um `apikey` inventado (OF-S01). Se nenhuma chave serve: 503 `chave_do_projeto`, que não manda o dono "entrar de novo". **[hipótese: o texto que o Supabase usa ao recusar uma chave não foi verificado contra um projeto real]** |
 | Rota | Só `estado` e `lancamentos`. Outra: 404 `rota`. A ordem das conferências é: método, sessão, dono, configuração, rota, corpo. Quem não é o dono não descobre nem quais rotas existem nem o que falta configurar. |
 | Dono | O id do usuário da sessão tem de ser igual ao segredo `REAL_DONO_ID`. Diferente: 403. Segredo ausente: 503, **fecha por padrão**, e a resposta não traz nem o nome do segredo que falta (quem pergunta é só "um usuário do projeto"; o nome vai para o registro da função, campo `falta`). Motivo: as credenciais da Pluggy são de uma pessoa só; sem essa trava, qualquer conta criada no mesmo projeto Supabase (que serve três apps) leria o banco do dono. |
 | Origem | `Access-Control-Allow-Origin` só para `REAL_ORIGEM`, que tem de ser `https://…` (ou `http://localhost`, para desenvolvimento); outro valor é acusado em `formato`. Não é segurança (quem tem token chama de qualquer lugar), é superfície menor. |
@@ -204,7 +204,7 @@ Saída 200:
 | `v` | `transaction.amount` (ou `amountInAccountCurrency` quando a moeda não é BRL) | valor absoluto, arredondado no centavo | não for número; zero, negativo, infinito; acima do teto do app; mais de duas casas |
 | `t` | `transaction.type`: `DEBIT` → `out`, `CREDIT` → `in`. A Pluggy diz que normaliza (compra no cartão é sempre `DEBIT`, pagamento de fatura `CREDIT`) **[doc]** | sem `type`, vale o sinal | não for `in` nem `out` |
 | `amb` | comparação entre `type` e o sinal do valor (em conta, saída negativa **[doc, pelo exemplo]**; em cartão, compra positiva **[não confirmado]**) | `true` quando não combinam ou falta o `type` | não for booleano. Com `true`, o app **não adivinha**: fila (motivo `sinal`) |
-| `desc` | `transaction.description` | sem caracteres de controle; CPF, CNPJ, e-mail e telefone viram asteriscos (`maskDocs`) já na função; cortada em 200 | não for texto; mais de 200; quebra de linha ou caractere de controle. HTML **passa como texto** (quem põe na tela usa `esc`) |
+| `desc` | `transaction.description` | só `description`: sem ela, ou se não for texto, vai vazia, e o texto bruto do banco (`descriptionRaw`, com agência e conta) nunca sai (OF-S02). Sem caracteres de controle nem invisíveis, letras e algarismos na forma comum; CPF, CNPJ, e-mail e telefone viram asteriscos (`maskDocs`) já na função; cortada em 200 | não for texto; mais de 200; quebra de linha, caractere de controle ou invisível, algarismo de outra escrita (OF-S03). HTML **passa como texto** (quem põe na tela usa `esc`) |
 | `st` | `transaction.status`: `POSTED` → `ok`; qualquer outro → `pend` **[doc]** | | outro valor |
 | `op` | `transaction.operationType` | só passa se estiver na lista conhecida; senão `""`. Os valores de cartão vieram do OpenAPI **[doc]**; os de conta (`PIX`, `TED`, `FOLHA_PAGAMENTO`…) são da lista do Open Finance Brasil, **de memória, [não confirmado]** | fora da lista (a mesma nos dois lados; teste confere) |
 | `parc` | `creditCardMetadata.installmentNumber` e `totalInstallments` **[doc]** | `{ "n": 2, "de": 6 }` ou `null` | não inteiros, `n` < 1, `n` > `de`, `de` < 2, `de` > 420, campo a mais |
@@ -280,13 +280,14 @@ Nenhum deles entra em código, commit, `.env` versionado, log ou navegador. Os v
 
 | Onde | O quê | Por quê |
 |---|---|---|
-| lançamento (`m-AAAA-MM`) | os campos de hoje (`d`, `v`, `t`, `g`, `n`) mais `of` (id da transação na Pluggy) e `ofa` (quando entrou, para "o que entrou desde a última visita") | `of` é o que impede duplicar e o que marca "do banco" |
+| lançamento (`m-AAAA-MM`) | os campos de hoje (`d`, `v`, `t`, `g`, `n`) mais `of` (id da transação na Pluggy) `ofa` (quando entrou, para "o que entrou desde a última visita") e `ofc` (a conta de onde veio, só a referência curta de 12 letras) | `of` é o que impede duplicar e o que marca "do banco"; `ofc` deixa o estorno desfazer só compra da mesma conta (OF-R2-03) |
 | lançamento, marcas | `ofp: 1` (ainda pendente no banco), `ofm: 1` (era um lançamento feito à mão que o banco confirmou), `ofx: 1` (o dono mandou manter um valor diferente do banco: não perguntar de novo) | |
 | lançamento, campo `id` | derivado do id da Pluggy (`of-` + 32 hex), não sorteado | dois aparelhos que recebem a mesma transação geram o **mesmo** lançamento e a mescla junta, em vez de duplicar (teste) |
 | conta fixa (`fixed`) | `pv`: por mês, o valor realmente pago quando difere do cadastrado (decisão D4) | o livre do mês usa o que saiu de verdade |
 | conta fixa (`fixed`) | `pf`: por mês, o dia em que esse valor pago chegou (ordem OF-R4) | a diferença só conta da semana desse dia em diante: semana que já passou não muda sozinha |
+| conta fixa, renda e meta | `was`: o que o item valia antes de cada troca feita à mão, com o dia da troca (até 60). `x: 1`: item apagado, sem o nome, que fica só para a conta das semanas passadas (ordem C8) | semana que já terminou não muda quando o dono troca, pausa ou apaga (OF-R4-A1) |
 | meta (`goals`) | `ini`: o mês em que a meta foi criada (ordem OF-R4) | a semana que atravessa a virada do mês não supõe parcela para meta que ainda não existia |
-| documento novo `of` | `ini` (data de início), `obs` (modo "só observar"), `car` (há cartão ligado), `bus` (hora da última busca), `cur` e `cont` (carimbo e continuação por conta), `topo` (maior carimbo visto durante uma leitura em partes), `fila`, `visto` (o que não é gasto: id, data, valor, tipo, e a anotação mascarada de até 80; limpo em 400 dias; na fixa reconhecida, também o dia e o valor com que o dono a tinha marcado como paga antes, `pa` e `pv0`, para o Desfazer devolver; tipo `ap` = lançamento do banco que o dono apagou à mão), `esp` (agendamentos à espera), `rend` (descrição de empresa → renda cadastrada), `nao` (descrição de empresa → "é fatura", "é transferência minha", "ignorar"), `plc` (placar do mês: quantos o Real resolveu sozinho, quantos perguntou e, dos resolvidos, quantos viraram lançamento) | a fila, o descarte e o que foi ensinado têm de valer nos dois aparelhos |
+| documento novo `of` | `ini` (data de início), `obs` (modo "só observar"), `car` (há cartão ligado), `bus` (hora da última busca), `cur` e `cont` (carimbo e continuação por conta), `topo` (maior carimbo visto durante uma leitura em partes), `fila`, `visto` (o que não é gasto: id, data, valor, tipo, e a anotação mascarada de até 80; limpo em 400 dias; na fixa reconhecida, também o dia e o valor com que o dono a tinha marcado como paga antes, `pa` e `pv0`, para o Desfazer devolver; `e: 1` quando é crédito; tipo `ap` = lançamento do banco que o dono apagou à mão, **só com id, data e valor, sem descrição**, OF-S06), `esp` (agendamentos à espera), `rend` (descrição de empresa → renda cadastrada), `nao` (descrição de empresa → "é fatura", "é transferência minha", "ignorar"), `plc` (placar do mês: quantos o Real resolveu sozinho, quantos perguntou e, dos resolvidos, quantos viraram lançamento) | a fila, o descarte e o que foi ensinado têm de valer nos dois aparelhos |
 | item da `fila` | `id`, `d`, `v`, `t`, `n` (descrição mascarada, até 200), `m` (motivo), `ref` e `tp` (conta e tipo), e, **só enquanto a dúvida existe**, as pistas `st`, `op`, `pn`/`pd` (parcela), `meu`, `fi` (a fixa de que a pergunta fala) e `rs` (a resposta que o dono deu em "só observar" e que espera a aprovação: só o tipo e os ids escolhidos) | sem as pistas, a pergunta não pode ser refeita no outro aparelho. Respondida a dúvida, o item some e as pistas com ele |
 | `cfg.rules`, `cfg.fixAlias` | os grupos e as fixas lembrados, **os mesmos do extrato** | o que o dono já ensinou importando arquivo vale para o banco no primeiro dia |
 
@@ -313,8 +314,10 @@ Nenhuma chave, segredo ou resposta crua da Pluggy. Fica o que já ficava para os
   e não perder alteração por enviar;
 - `real:of-visto`: só o id da conta e a hora (um número) até a qual o dono já viu o cartão "Do banco".
 
-As três chaves saem do aparelho ao sair da conta pelo botão e quando a sessão termina sem cópia à espera (ordem
-OF-C05b, conferido por `scripts/troca-de-conta.cjs`).
+As três chaves saem do aparelho ao sair da conta pelo botão e quando a sessão termina sem nada por enviar (ordem
+OF-C05b, conferido por `scripts/troca-de-conta.cjs`). **Se a sessão termina por fora com alteração por enviar**, o que
+estava por enviar (o documento `of` também, com descrição e valor, se era ele) espera no aparelho a mesma conta voltar,
+por até 30 dias, e a tela de entrada avisa e deixa descartar (OF-S05).
 
 ## 5. O que NÃO é guardado (nem no servidor, nem na conta, nem no aparelho)
 
@@ -349,23 +352,23 @@ Ordem de avaliação: de cima para baixo, a primeira linha que casar decide.
 | 2c | `amb`: sinal e tipo não combinam | fila (`sinal`) | pesa como "pode não ser gasto" | |
 | 3 | Débito numa conta e crédito em **outra conta ligada**, mesmo valor, até 1 dia, um candidato só de cada lado, nenhum dos dois em cartão | **não vira gasto**: os dois vão para `visto` como transferência sua | R$ 800,00 de uma conta para a poupança: livre da semana igual antes e depois | |
 | 4 | **D3.** Lançamento feito à mão, sem `of`, mesmo sentido e mesmo valor | **casa** (o lançamento do dono fica como está e ganha o `of`) só com **um** candidato e (mesmo dia, **ou** até 3 dias com o grupo ensinado da descrição igual ao do lançamento). Um candidato em até 3 dias sem essa confirmação, ou dois candidatos: fila (`dup`) | almoço de R$ 50,00 no dia 14 (dinheiro) e posto de R$ 50,00 no dia 16: **não casa**, pergunta; respondendo "é outro", a semana mostra R$ 100,00 e não R$ 50,00 | |
-| 5 | Entrada com `op` de estorno ou a palavra "estorno/reembolso" | acha **uma** compra vinda do banco, de mesmo valor, na mesma conta, nos 60 dias antes, em semana aberta: **desfaz a compra** (os dois saem). Sem compra, duas candidatas, valor parcial ou semana fechada: fila (`estorno`). Nunca vira entrada | compra de R$ 239,90 estornada: o livre da semana volta exatamente ao que era | |
-| 6 | Crédito no cartão com `op` de pagamento; e o débito de mesmo valor na conta, até 3 dias | **não vira gasto** nenhum dos dois (as compras já entraram uma a uma) | fatura de R$ 1.830,55: nenhum lançamento | |
+| 5 | Entrada com `op` de estorno ou a palavra "estorno/reembolso" | acha **uma** compra vinda do banco, de mesmo valor, na mesma conta, nos 60 dias antes, em semana aberta: **desfaz a compra** (os dois saem). Só quando quem diz que é estorno é o banco (crédito no cartão, ou `op` de estorno ou de cartão na conta). Compra de outra conta ou guardada antes de o Real anotar a conta; "reembolso" que pode vir de pessoa (nome de gente, PIX, TED, sem `op`); sem compra, duas candidatas, valor parcial ou semana fechada: fila (`estorno`), já com as compras que servem (OF-R2-03 e OF-R2-07, ordem C8). Nunca vira entrada | compra de R$ 239,90 estornada: o livre da semana volta exatamente ao que era | |
+| 6 | Crédito no cartão com `op` de pagamento; e o débito de mesmo valor na conta, até 5 dias | **não vira gasto** nenhum dos dois (as compras já entraram uma a uma) | fatura de R$ 1.830,55: nenhum lançamento | |
 | 7 | Débito com cara de fatura sem o crédito correspondente | fila (`fatura`): "é a fatura de um cartão?" | pesa como "pode não ser gasto" | a descrição passa a valer como fatura (`of.nao`) enquanto houver cartão ligado |
 | 8 | Rendimento ou resgate de aplicação (`op`) | não vira gasto nem entrada | nenhum | |
 | 9 | `meu: true` sem a outra ponta ligada | fila (`meu`): "transferência entre contas suas?" | R$ 500,00 **não** são descontados do Livre enquanto esperam (D6) | a resposta vale para todo `meu: true` seguinte; nenhum nome é guardado |
-| 10 | **D1.** Entrada de empresa que o dono já disse ser a renda X, valor até 5% ou R$ 2 da renda cadastrada, primeira do mês | **confirma a renda, não cria entrada** | salário de R$ 7.000,00 com renda cadastrada de R$ 7.000,00: livre da semana **igual**. Se virasse entrada, o livre subiria R$ 7.000,00 (contado duas vezes) | |
-| 10b | Mesma coisa com valor fora da tolerância | fila (`renda_valor`), com a diferença: confirmar, atualizar a renda ou lançar a diferença | veio R$ 7.180,00: "R$ 180,00 acima" | "atualizar" muda a renda cadastrada |
+| 10 | **D1.** Entrada de empresa que o dono já disse ser a renda X, valor **igual no centavo** ao da renda cadastrada, primeira do mês | **confirma a renda, não cria entrada** | salário de R$ 7.000,00 com renda cadastrada de R$ 7.000,00: livre da semana **igual**. Se virasse entrada, o livre subiria R$ 7.000,00 (contado duas vezes) | |
+| 10b | Mesma coisa com qualquer outro valor (R$ 5.001,50 para renda de R$ 5.000,00 também pergunta) | fila (`renda_valor`), com a diferença: confirmar, atualizar a renda ou lançar a diferença | veio R$ 7.180,00: "R$ 180,00 acima" | "atualizar" muda a renda cadastrada |
 | 10c | Qualquer outra entrada (primeira vez, pessoa, segunda do mês) | fila (`entrada`), já com a sugestão de renda quando o valor bate | entrada na fila **não soma** ao Livre | empresa: lembra a descrição; pessoa: nunca |
 | 11 | Parcela `n de N` igual a uma parcela cadastrada (mesmo N, mesmo valor, número da parcela daquele mês) | marca a parcela do mês como paga | nenhum (parcela já sai da renda) | |
 | 11b | Parcela `n de N` desconhecida | fila (`parcelar` se n = 1, `parcela` se n ≥ 2). **Criar a compra parcelada a partir da resposta não foi construído**: a resposta hoje é só o grupo | pesa como gasto | o grupo; as outras parcelas iguais na fila se resolvem junto |
-| 12 | **D4.** Conta fixa reconhecida (`matchFixed` do extrato: nome ou apelido, valor até 5% ou R$ 2, até 5 dias do vencimento) | marca como paga **e guarda o valor pago**; não cria lançamento | aluguel de R$ 1.200,00 pago a R$ 1.260,00: o livre do **mês** cai R$ 60,00 (1.620,00 → 1.560,00 no teste). **Ver a anomalia abaixo** | |
+| 12 | **D4.** Conta fixa reconhecida (`matchFixed` do extrato: nome ou apelido, valor até 5% ou R$ 2, até 5 dias do vencimento) | marca como paga **e guarda o valor pago**; não cria lançamento | aluguel de R$ 1.200,00 pago a R$ 1.260,00: o livre do **mês** cai R$ 60,00 (1.620,00 → 1.560,00 no teste). A diferença cai só da semana aberta em diante (abaixo). Se o banco já pagou essa conta no mês e chega outro pagamento: fila (`grupo`), sem trocar o valor pago (ordem C8) | |
 | 12a | **OF-R4.** Conta fixa reconhecida com valor diferente do normal, de um mês que já não tem semana aberta (a semana de hoje começou depois do último dia dele) | fila (`fixa_fechada`): sozinho, o Real não mexe em semana que já passou | não pesa enquanto espera; confirmado, a diferença cai da semana do pagamento em diante, com o efeito dito na pergunta | o apelido |
 | 12b | **D5.** Mesma fixa (por apelido ensinado), valor fora da tolerância | fila (`fixa_valor`) com a diferença | "Luz" de R$ 180,00 e débito de R$ 236,40: "veio R$ 56,40 acima" | |
 | 12c | Duas fixas que servem | fila (`fixa_qual`) | | o apelido da escolhida |
 | 13 | Planejado ou ida ao mercado: **grupo ensinado** igual ao do plano, mesma semana, valor até 5% ou R$ 2 | fecha o plano com o valor pago | ida de R$ 400,00 paga a R$ 412,30: reservado vira gasto, o livre cai só R$ 12,30 | |
 | 13b | Mesmo caso, valor fora da tolerância mas pelo menos metade do planejado | fila (`plano_valor`); dois planos que servem: `plano_qual` | na fila pesa só o que passa do reservado (R$ 470,00 contra R$ 400,00: R$ 70,00) | |
-| 14 | Pagamento a pessoa (regra `personTransfer` do extrato) ou descrição com documento mascarado | fila (`pessoa`) **sempre** | pesa como gasto | nada: nome de pessoa nunca vira regra |
+| 14 | Pagamento a pessoa (regra `personTransfer` do extrato) ou descrição com CPF, inteiro ou já escondido pela função (OF-R2-04; CNPJ é empresa e não entra aqui) | fila (`pessoa`) **sempre** | pesa como gasto | nada: nome de pessoa nunca vira regra |
 | 15 | **D2.** Gasto com grupo **ensinado** (regra exata em `cfg.rules`, de grupo que existe) | entra no grupo, marcado "do banco" | o valor vira gasto da semana da compra | |
 | 15b | **D7.** Mesmo caso, mas a semana da compra já foi fechada | fila (`fechada`), com o grupo já preenchido | nenhum até o dono responder | |
 | 16 | Qualquer outro gasto. Palpite por palavra ("SHOW DE BOLA PNEUS" → lazer) **não entra sozinho** | fila (`grupo`), com o palpite e o plano sugerido já preenchidos | pesa como gasto | o grupo escolhido vira regra; os iguais na fila se resolvem junto |
@@ -398,7 +401,7 @@ e é o mesmo gasto que o dono lançou depois vira a pergunta "é o mesmo que voc
 (`casarFila`, depois de salvar, importar ou apagar). No arquivo de extrato, a linha que o banco já resolveu ou que
 está na fila vem desmarcada, com o motivo (`marcarDoBanco`). Editar um lançamento do banco mantém a ligação; trocar o
 grupo de um lançamento criado pelo banco ensina a descrição. Apagar à mão um lançamento do banco anota a transação
-(`ap`) e ela não volta na busca seguinte. Se a função de verdade reenvia um id já entregue, **não sabemos** (só uma
+(`ap`, sem a descrição) e ela não volta na busca seguinte. Se a função de verdade reenvia um id já entregue, **não sabemos** (só uma
 conta real diz); o app está coberto nos dois casos.
 
 **Invariantes com teste:** cada transação termina em exatamente um destino; rodar duas vezes a mesma busca não muda
@@ -428,10 +431,20 @@ a R$ 392,90). **Decisão da Claudia (22/12/2026), construída:** a diferença ca
   `pf`, também. O "Ritmo do mês" (`monthPace`) usa a mesma conta: o previsto até hoje não é refeito para trás.
 - Desfazer devolve o que havia antes (`pf0` na anotação); marcar ou desmarcar à mão tira `pv` e `pf` do mês.
 
-**O que continua aberto (mesma causa, com teste pendente em `web/src/of-fixa.test.js`):** trocar **à mão** o valor de
-uma fixa ou a renda (inclusive pelas respostas "passa a ser" da fila) refaz as semanas passadas de todos os meses; e a
-ida ao mercado ainda não lançada de uma semana que já passou acompanha a estimativa quando o banco fecha outra ida.
-Esperam decisão da Claudia.
+**Troca à mão e ida ao mercado (OF-R4-A1 e A2, ordem C8), pela mesma regra: valor de semana que já terminou não muda
+sozinho.**
+
+- Trocar o valor de uma conta, de uma renda ou de uma meta, pausar, apagar ou criar vale do começo da semana aberta em
+  diante. Conta de R$ 1.200,00 trocada para R$ 1.260,00 em 20/01/2027, renda R$ 3.000,00: as semanas de 04/01 e 11/01
+  seguem R$ 406,45, as de 18/01 e 25/01 passam a R$ 376,45, dezembro não muda, e o livre de janeiro é R$ 1.740,00.
+- O item guarda o que valia antes (`was`). Duas trocas na mesma semana contam como uma; voltar ao valor de antes apaga a
+  história. O que foi apagado fica na lista sem nome (`x`), e a tela que lista usa `alive`.
+- Quem grava passa por `setFixed`, `removeFixed`, `setIncome`, `setGoal` e `removeGoal` (`web/src/logic.js`). As respostas
+  "o valor passa a ser este" da fila já passam. **As folhas de editar em `web/src/app.js` ainda não** (ordem C5, Duda):
+  até lá, editar pela folha segue refazendo as semanas passadas.
+- Ida ao mercado ainda não lançada de semana que terminou fica com o valor que tinha (`applyMarket`); a desta semana em
+  diante acompanha a estimativa.
+- Troca feita antes desta versão não tem história: o valor de hoje segue valendo para trás, como sempre valeu.
 
 ### Medição em dois meses fictícios
 
@@ -574,7 +587,7 @@ issue ou arquivo do repositório.**
 - **Relido em 22/12/2026, na construção:** o OpenAPI público (`openapi/pluggy-api.json`). Dele saíram três correções
   ao contrato anterior: a consulta de lançamentos anda por cursor (não por página de 500); existe o erro
   `CLIENT_IP_NOT_ALLOWED`; `dateFrom` e `createdAtFrom` não podem ir juntos.
-- **Verificado por teste automático (`npm test`, 234 testes em 22/12/2026, depois da ordem OF-R4: 232 passam, 2 pendentes de propósito, a mesma causa da D4 em edição à mão e na estimativa de mercado, que esperam decisão):** a função inteira
+- **Verificado por teste automático (`npm test`, 271 testes em 22/12/2026, depois da ordem C8: todos passam, nenhum pendente):** a função inteira
   contra uma Pluggy e um Supabase **de mentira** (porta fechada sem sessão, outro usuário, falta de segredo, corpo
   hostil, resposta mínima, log sem dado, erros da Pluggy, cache da chave, cursor, conexão vencida, CORS, regra de
   data); o validador do navegador campo por campo; a tabela da seção 6 linha por linha; os invariantes de dinheiro; o

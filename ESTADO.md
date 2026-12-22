@@ -82,3 +82,9 @@ Anexo: `entregas/rodada-5/projetos/auditoria-de-fecho.md`. O que está aberto: `
 | R5-07 | **não fechada** | Léo revê a R5-07d (Manga); casos 3 e 4 dele rodados |
 
 Processos sem dono no fecho: ids 794 (porta 4741) e 9209 (porta 4742). Quem encerra: o orquestrador.
+
+## Rodada calmo (branch `calmo`)
+
+| Ordem | O quê | Dono | Situação | Último commit |
+| --- | --- | --- | --- | --- |
+| C8 | Achados do banco de regra e de servidor (S01, S02, S03, S05, S06, R2-01 a R2-04, R2-07, A1, A2, D4, R5-01) | Rafa | feita; falta a revisão (Bia: números; Léo: máscara, sessão e `was`). A1 só some da folha de editar quando a Duda ligar `setFixed`, `setIncome` e `setGoal` na C5: ver `entregas/calmo/ACHADOS-BANCO.md` | `af0f016`, `7b70c59` (testes antigos) |

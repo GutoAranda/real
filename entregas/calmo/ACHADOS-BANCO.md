@@ -1,4 +1,66 @@
-# Achados das revisões do banco, ainda por tratar
+# Achados das revisões do banco
+
+## Situação depois da ordem C8 (Rafa, 22/12/2026)
+
+Corrigido quer dizer: código e teste no `npm test`. Nenhum foi revisado ainda. Os textos originais estão abaixo, sem mudança.
+
+| Achado | Situação |
+|---|---|
+| OF-S01 | corrigido: token inválido é 401 com uma conferência só (`nucleo.js`) |
+| OF-S02 | corrigido: só `description`, e só se for texto; o texto bruto nunca sai |
+| OF-S03 | corrigido: nenhum dos 4.184 passa; algarismo de outra escrita e hífen especial também não (`mascara.js`, `of.js`) |
+| OF-S04 | **não mexi, não estava na ordem.** Aparelho sem espaço, aba fechada sem rede: perde o lançamento sem aviso. Decisão da Claudia: avisar na tela ou registrar o limite |
+| OF-S05 | texto do `OPEN-FINANCE.md`, seção 4, "No aparelho" |
+| OF-S06 | corrigido: do apagado à mão ficam só id, dia e valor. Conferido: nenhuma tela usa o texto. O que já estava gravado é limpo em `arrumar` |
+| OF-R2-01, OF-R2-02 | tabela do `OPEN-FINANCE.md` acertada pelo código (renda igual no centavo; fatura até 5 dias) |
+| OF-R2-03 | corrigido: o lançamento guarda a conta (`ofc`); outra conta vai para a fila. Compra guardada antes disso não prova a conta e também pergunta |
+| OF-R2-04 | corrigido: CPF já escondido conta como pessoa; o nome não vira regra |
+| OF-R2-07 | na dúvida, vai para a fila: reembolso de pessoa, por PIX ou TED, ou sem tipo de operação |
+| OF-R4-A1 | regra e fila corrigidas. **Na folha de editar ainda acontece**, até a Duda trocar a gravação (abaixo) |
+| OF-R4-A2 | corrigido em `applyMarket`, já vale na tela |
+| D4 | fechado: a parte do banco já estava na OF-R4; o que faltava era A1 e A2. Achado novo da mesma causa: segundo pagamento da mesma conta no mês trocava o valor pago; agora pergunta |
+| OF-R5-01 (troca de conta) | causa corrigida em `web/src/porta.js`: pedido de dados sem sessão não sai. Resultado em `backend/C8-troca-de-conta.txt` |
+| OF-D01 a D04, OF-R2-05, OF-R2-06 | da Duda, na C5 (abaixo) |
+
+Roteiro parado: `scripts/conferir-of.cjs` para na cena 14 (`#c-bancos` não aparece ao trocar de tela na mesma página), igual no
+commit `9ebffae`, de antes da C8. Causa não procurada.
+
+Achado novo, corrigido: desfazer um crédito marcado "não é gasto" devolvia o item à fila como saída. Um PIX recebido de R$ 800,00
+desfeito baixava o Livre em R$ 800,00.
+
+## Para a Duda, na C5 (tudo em `web/src/app.js`)
+
+Linhas do commit `f757ee6`. As funções são de `web/src/logic.js`, devolvem lista nova e não alteram a que recebem.
+
+**Dinheiro (OF-R4-A1), primeiro.** Gravar o campo direto refaz semana que já terminou (406,45 vira 392,90) e **apaga a história já
+guardada**, porque a linha 832 monta a conta do zero.
+
+| Onde | Usar |
+|---|---|
+| 832 a 836, salvar conta | `S.fixed.items = setFixed(ctx(), row, today())` no lugar do `findIndex`/`push`. O `was` vem da conta gravada, não precisa copiar |
+| 734 e 750, conta criada ou editada pela compra parcelada | `setFixed(ctx(), r.fixed, today())` |
+| 1353 e 1379, apagar conta | `removeFixed(ctx(), id, today())`. Desfazer: guardar a lista de antes e pôr de volta (o `putBack` de um item deixaria dois com o mesmo id) |
+| 1449, salvar renda | `S.cfg.income = setIncome(ctx(), listaDaFolha, today())`; a folha abre com `alive(C().income)` |
+| 861 a 863 e 1394, salvar, pausar e retomar meta | `S.goals.items = setGoal(ctx(), meta, today())`, com uma cópia da meta, não o objeto da lista |
+| 1395, apagar meta | `removeGoal(ctx(), id, today())`, com o mesmo cuidado no Desfazer |
+| Toda lista que mostra ou conta contas, rendas ou metas (Fixas, Metas, "Todas as fixas" na 1392, escolha da meta ao fechar a semana, na 950) | `alive(lista)`. O apagado fica na lista com `x` e sem nome. Quem **soma** usa a lista inteira |
+| 333 e 340, `applyMarket` | passar `{ today: today(), ws: C().ws }`. Sem isso vale hoje e semana na segunda |
+
+**Tela.**
+
+| Achado | O que usar |
+|---|---|
+| OF-D01 | `entrouDesde` (`of.js`) agora devolve `dir`: na linha 1114, `dir === 'in'` leva "+ " e `.val.in`. Anotação antiga de transferência não tem o sentido e vem como `out` |
+| OF-D02 | linha 1257: lançamentos = `S.of.fila.filter((f) => f.m !== 'auto').length`; perguntas = `ordemFila(S.of).length` |
+| OF-D03, OF-D04 | só texto (linha 456) e parágrafo; ver o achado |
+| OF-R2-05 | **não mexi em `aprovar`:** com o fim do "só observando" e da aprovação em lote sobra um caminho e uma contagem. Se `aprovar` continuar em uso, o placar segue contando diferente |
+| OF-R2-06 | `toqueRepetido` também no `ofpula` (linha 1316) |
+
+A fila `estorno` agora recebe mais casos, já com as compras que servem em `sug.entries`.
+
+---
+
+# Textos originais dos achados
 
 - **OF-D01** (média, dono: Duda (Rafa, se o sentido do lançamento não chegar à lista)): Cartão "Do banco", lista aberta (cena 11, 3 tamanhos e 2 temas): crédito marcado "não é gasto" sai sem sinal. "PIX RECEBIDO MESMA TITULARIDADE R$ 800,00" e "PIX ENVIADO MESMA TITULARIDADE R$ 800,00" ficam iguais, e o rendimento aparece "+ R$ 3,21" na folha (cena 04) e "R$ 3,21" no cartão. Causa: web/src/app.js linha 1114 só põe "+ " em tipo renda e estorno. Trocar para: toda linha que é crédito no banco leva "+ " e a classe .val.in. Nenhum total muda.
 - **OF-D02** (média, dono: Duda): Cartão "Bancos" diz "Para conferir 5" e a folha "O que o Real sabe do banco" diz "Na fila de conferência 7" (cenas 14 e 15): um conta perguntas, a outra lançamentos (web/src/app.js linha 1257). Trocar o valor da folha por "7 lançamentos, em 5 perguntas".
