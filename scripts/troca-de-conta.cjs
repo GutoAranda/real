@@ -8,10 +8,18 @@
 // Rodada 4: (14) "Sair mesmo assim" numa aba com pendência na outra não deixa cópia no aparelho; (15) ler e concluir tarefa
 // do Aranda e ler a lista do Manga levam o id da conta; (16) a cópia que espera a conta tem só os documentos pendentes, sem
 // nada dos vizinhos, sobe quando a mesma conta volta e some com o relógio 31 dias à frente.
+// Rodada 4, front-end: (17) a tela de entrada avisa, sem mostrar dado nenhum, que há alterações esperando a conta voltar;
+// "Descartar" pede confirmação e apaga real:v1. E os atalhos para o Aranda e o Manga: aparecem fora da demonstração quando
+// o build tem as pastas (VITE_ARANDA e VITE_MANGA, lidas aqui de web/.env ou do ambiente) e não aparecem quando não tem.
+// Para conferir um build feito sem as pastas: VITE_ARANDA= VITE_MANGA= node scripts/troca-de-conta.cjs <porta>
 // Nenhuma requisição sai para a internet: o que não é localhost é respondido aqui ou abortado.
 const { chromium } = require('playwright');
 const assert = require('assert');
-const PORT = process.argv[2] || 4871;
+const fs = require('fs'); const path = require('path');
+const PORT = process.argv[2] || 4871, SHOTS = path.join(__dirname, '..', 'shots');
+// As pastas dos irmãos com que o build servido foi feito: o ambiente vale mais que web/.env, como no Vite.
+const ENVF = Object.fromEntries(fs.readFileSync(path.join(__dirname, '..', 'web', '.env'), 'utf8').split('\n').filter((l) => /^VITE_\w+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).trim()]));
+const pasta = (k) => (process.env[k] ?? ENVF[k] ?? ''), ATALHOS = [pasta('VITE_ARANDA'), pasta('VITE_MANGA')].filter(Boolean);
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const CONTAS = { 'a@exemplo.test': 'u-a', 'b@exemplo.test': 'u-b' };
 const sessao = (uid) => ({ access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: uid, role: 'authenticated', exp: 4102444800, aud: 'authenticated' })}.x`, token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, refresh_token: `r-${uid}`, user: { id: uid, aud: 'authenticated', role: 'authenticated', email: Object.keys(CONTAS).find((e) => CONTAS[e] === uid) } });
@@ -207,8 +215,11 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   await lancar(88); await sleep(1500); assert.deepEqual(valores('u-b'), [7, 55, 88], 'depois da falha o app segue gravando na conta certa');
   await page.evaluate(() => window.__voltaStorage()); await sleep(4200); await noMes(); await page.click('[data-a=logout]'); await page.waitForSelector('#lg-e'); assert.equal(await copia(), null, 'passado o defeito, Sair funciona');
   await sleep(600); await entrar(page, 'b@exemplo.test');
-  // Atalhos para o Aranda e o Manga: sem caminho definido em irmaos.js, não aparecem na conta de verdade (só na demonstração).
-  await noMes(); assert.equal(await page.locator('#c-apps, #side .apps').count(), 0, 'sem caminho definido, nenhum atalho é desenhado');
+  // Atalhos para o Aranda e o Manga, fora da demonstração: com as pastas no build, são links de verdade no cartão Conta e na
+  // barra lateral; sem elas, nenhum atalho é desenhado.
+  await noMes(); const links = (sel) => page.locator(sel).evaluateAll((xs) => xs.map((a) => [a.tagName, a.getAttribute('href'), a.textContent.trim()]));
+  if (ATALHOS.length) { const esperado = [['A', pasta('VITE_ARANDA'), 'Abrir o Aranda'], ['A', pasta('VITE_MANGA'), 'Abrir o Manga']].filter((x) => x[1]); assert.deepEqual(await links('#c-apps > *'), esperado, 'atalhos no cartão Conta'); assert.deepEqual(await links('#side .apps > *'), esperado, 'atalhos na barra lateral'); }
+  else assert.equal(await page.locator('#c-apps, #side .apps').count(), 0, 'sem pasta no build, nenhum atalho é desenhado');
   // (d) O Real não toca no que é dos vizinhos: as chaves deles sobrevivem à saída pelo botão.
   await page.evaluate(() => localStorage.setItem('manga:v1', '{"ficticio":1}'));
   await sair(page);
@@ -254,6 +265,12 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   assert.ok(Math.abs(c.at - Date.now()) < 60000, 'a data da espera é a de agora');
   await page.reload(); await page.waitForSelector('#lg-e'); await sleep(300);
   assert.equal(await copia(), espera, 'abrir de novo sem sessão não muda a cópia nem renova a data');
+  // 17) A tela de entrada avisa que há alterações esperando, sem dizer de quem nem o quê. "Descartar" pede confirmação; "Cancelar" não mexe em nada.
+  const aviso = () => page.locator('#lg-wait');
+  assert.equal((await aviso().innerText()).replace(/\s+/g, ' ').trim(), 'Há alterações deste aparelho esperando a conta voltar. Elas são enviadas quando a mesma conta entrar. Descartar');
+  assert.ok(!/91|2\.000|exemplo\.test|u-b/.test(await page.textContent('body')), 'o aviso não mostra valor, e-mail nem id');
+  await page.click('#lg-wait [data-a=waitask]'); assert.ok((await aviso().innerText()).includes('Não dá para desfazer'), 'Descartar pede confirmação'); assert.equal(await aviso().getAttribute('role'), 'alert'); assert.equal(await copia(), espera, 'pedir a confirmação não apaga nada');
+  await page.click('#lg-wait [data-a=waitkeep]'); assert.ok((await aviso().innerText()).includes('esperando a conta voltar')); assert.equal(await copia(), espera, '"Cancelar" manteve a cópia');
   // A mesma conta volta: o 91 sobe e o que a conta já tinha continua inteiro (a cópia enxuta não apaga nada na conta).
   semRede = false; await entrar(page, 'b@exemplo.test'); await sleep(1500);
   assert.deepEqual(valores('u-b'), [7, 15, 55, 88, 91], 'a alteração que esperava foi enviada');
@@ -266,6 +283,24 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   assert.ok((await copia())?.includes('"v":92'), 'com 29 dias a cópia ainda espera');
   await page.clock.setFixedTime(new Date(t0 + 31 * DIA)); await page.reload(); await page.waitForSelector('#lg-e'); await sleep(300);
   assert.equal(await copia(), null, 'com o relógio 31 dias à frente, a cópia à espera foi apagada');
+  assert.equal(await page.locator('#lg-wait').count(), 0, 'sem cópia à espera, a entrada não tem aviso');
+  // 17, continuação) "Descartar": B deixa de novo uma alteração por enviar; na entrada, descarta. real:v1 some, o aviso some,
+  // e quando B volta o que foi descartado não aparece nem vai para a conta.
+  semRede = false; await page.clock.setFixedTime(new Date(t0)); await page.reload(); await page.waitForSelector('#lg-e'); await sleep(300); await entrar(page, 'b@exemplo.test'); await sleep(1200);
+  semRede = true; await lancar(95); await sleep(1200); await sairPorFora(); assert.ok((await copia()).includes('"v":95'), 'a cópia à espera tem o 95'); assert.equal(await page.locator('#lg-wait').count(), 1, 'o aviso aparece logo depois da saída por fora');
+  for (const [nome, w, h] of [['cel', 390, 844], ['tab', 820, 1180], ['pc', 1280, 800]]) for (const tema of ['light', 'dark']) { // capturas: 3 tamanhos, 2 temas, aviso e confirmação
+    await page.setViewportSize({ width: w, height: h }); await page.emulateMedia({ colorScheme: tema }); await sleep(150);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${nome}: sem rolagem lateral na entrada`);
+    const toque = await page.locator('#lg-wait button').evaluate((b) => { const r = b.getBoundingClientRect(), a = getComputedStyle(b, '::after'); return r.height - parseFloat(a.top) - parseFloat(a.bottom); }); assert.ok(toque >= 44, `${nome}: área de toque do Descartar (${toque})`);
+    await page.screenshot({ path: path.join(SHOTS, `r4-d6-entrada-aviso-${nome}-${tema}.png`) });
+    await page.click('#lg-wait [data-a=waitask]'); await page.screenshot({ path: path.join(SHOTS, `r4-d6-entrada-confirmar-${nome}-${tema}.png`) }); await page.click('#lg-wait [data-a=waitkeep]'); }
+  await page.setViewportSize({ width: 1280, height: 900 }); await page.emulateMedia({ colorScheme: 'light' });
+  await page.evaluate(() => localStorage.setItem('manga:v1', '{"ficticio":1}'));
+  await page.click('#lg-wait [data-a=waitask]'); await page.click('#lg-wait [data-a=waitdrop]'); await sleep(150);
+  assert.equal(await copia(), null, '"Descartar" apagou real:v1'); assert.equal(await page.locator('#lg-wait').count(), 0, 'o aviso saiu da tela'); assert.equal(await page.evaluate(() => localStorage.getItem('manga:v1')), '{"ficticio":1}', '"Descartar" não toca na chave do Manga');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'lg-e', 'o foco vai para o e-mail');
+  await page.reload(); await page.waitForSelector('#lg-e'); await sleep(300); assert.equal(await page.locator('#lg-wait').count(), 0, 'recarregar: continua sem aviso');
+  semRede = false; await entrar(page, 'b@exemplo.test'); await sleep(1500); assert.ok(!valores('u-b').includes(95), 'o que foi descartado não foi para a conta'); assert.ok(!JSON.stringify(await copia()).includes('"v":95'), 'nem voltou para o aparelho');
   semRede = false;
   assert.deepEqual(semTrava, [], 'toda consulta a real_docs, todos e manga_docs levou o id da conta');
   assert.deepEqual(semDono, [], 'nenhum pedido de dados saiu sem sessão');

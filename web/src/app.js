@@ -9,7 +9,7 @@ import {
 } from './logic.js';
 import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames } from './extrato.js';
 import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv, conferirDoc, idTarefa } from './backup.js';
-import { IRMAOS, caminhoIrmao } from './irmaos.js';
+import { IRMAOS } from './irmaos.js';
 import MARK from './assets/real-mark.svg?raw';
 import MARK_S from './assets/real-mark-small.svg?raw';
 
@@ -41,9 +41,12 @@ const rel = (k, names) => { if (!isDate(k)) return ''; const t = today(); return
 const relDate = (k) => rel(k, WDF); // "quarta, 23 dez": em frases
 const relShort = (k) => rel(k, WD); // "qua, 23 dez": na segunda linha dos itens
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
-// Linha de apoio feita de trechos ("Qua, 23 dez · Lazer"): cada trecho vai num <span> que não quebra no meio, e o "·"
-// abre o trecho seguinte. Assim a quebra de linha, quando acontece, é sempre entre dois trechos (DESIGN.md, seção 8).
-const bits = (...xs) => xs.filter(Boolean).map((x, i) => `<span>${i ? '· ' : ''}${x}</span>`).join('');
+// Linha de apoio feita de trechos ("Qua, 23 dez · Lazer"): cada trecho vai num <span> que não quebra no meio. O "·" não
+// está no texto: é desenhado pelo CSS antes de cada trecho com a classe `sep` (do segundo em diante) e some quando o
+// trecho começa uma linha. Assim a quebra é sempre entre dois trechos e nenhuma linha começa com "·" (DESIGN.md, seção 10).
+const bits = (...xs) => xs.filter(Boolean).map((x, i) => `<span${i ? ' class="sep"' : ''}>${x}</span>`).join('');
+// Em frase corrida o "·" fica no texto, preso à palavra de antes por um espaço que não quebra: a linha nunca começa com ele.
+const DOT = '&nbsp;· ';
 // Rótulo curto de valor (gráfico dos dias): inteiro com separador de milhar ("12.345"); de 100 mil para cima, que não cabe
 // na coluna de um dia em 390 px, a forma abreviada do português ("120 mil", "20 mi").
 const nfmt = (n) => { const x = int(Math.round(Number(n) || 0)); return Math.abs(x) < 100000 ? x.toLocaleString('pt-BR') : x.toLocaleString('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }); };
@@ -280,7 +283,7 @@ function setMarket(v) {
   (S.cfg || (S.cfg = newCfg())).market = v; const n = syncMarket(), i = marketInfo(allEntries(), v);
   save('cfg', 'plan'); render();
   const idas = n ? ` ${n === 1 ? '1 ida ao mercado passou' : `${n} idas ao mercado passaram`} para ${i.v ? brl(i.v) : 'sem valor'}.` : '';
-  toast(v > 0 ? `Valor salvo.${idas}` : i.src === 'historico' ? `Valor apagado. A estimativa volta a vir do seu histórico: ${brl(i.v)}.` : `Valor apagado. As idas ao mercado ficam sem estimativa.`);
+  toast(v > 0 ? `Valor salvo.${idas || ` Cada ida ao mercado prevista vale ${brl(i.v)}.`}` : i.src === 'historico' ? `Valor apagado. A estimativa volta a vir do seu histórico: ${brl(i.v)}.` : `Valor apagado. As idas ao mercado ficam sem estimativa.`);
 }
 /** Cria a tarefa no Aranda (na data escolhida) e devolve a linha criada. Precisa de internet. */
 async function createTodo(text, date) {
@@ -310,10 +313,11 @@ const IC = {
 const markSvg = (src, px, cls = '') => src.replace('<svg ', `<svg class="mark ${cls}" width="${int(px)}" height="${int(px)}" aria-hidden="true" `);
 const mark = (px) => (px >= 48 ? markSvg(MARK, px) : markSvg(MARK_S, px, 'lt') + markSvg(MARK, px, 'dk'));
 /**
- * Atalhos para os apps irmãos (mesmo endereço, cada um numa pasta). O caminho vem de irmaos.js, a única constante; sem
- * caminho definido o atalho não existe. Na demonstração aparecem os dois, mas como botão que não sai do Real.
+ * Atalhos para os apps irmãos (mesmo endereço, cada um numa pasta). O caminho vem de irmaos.js, que lê a configuração de
+ * build (VITE_ARANDA e VITE_MANGA, em web/.env); sem caminho definido o atalho não existe. Na demonstração aparecem os
+ * dois, mas como botão que não sai do Real.
  */
-const sibs = () => (DEMO ? IRMAOS.map((a) => ({ ...a, href: '' })) : IRMAOS.map((a) => ({ ...a, href: caminhoIrmao(a.base) })).filter((a) => a.href));
+const sibs = () => (DEMO ? IRMAOS.map((a) => ({ ...a, href: '' })) : IRMAOS.filter((a) => a.href));
 const sibLink = (a, cls) => (a.href ? `<a class="${cls}" href="${esc(a.href)}" data-app="${esc(a.id)}">${IC.out}Abrir o ${esc(a.nome)}</a>` : `<button class="${cls}" data-a="sibdemo" data-app="${esc(a.id)}">${IC.out}Abrir o ${esc(a.nome)}</button>`);
 const DEST = [['semana', 'Semana'], ['planos', 'Planos'], ['fixas', 'Fixas'], ['metas', 'Metas']];
 const srcTag = (p) => (p.src === 'aranda' ? '<span class="tag ar">Aranda</span>' : p.src === 'manga' ? '<span class="tag mg">Manga</span>' : '');
@@ -386,7 +390,7 @@ function vSemana() {
     <div class="hbar" role="img" aria-label="Gasto ${brl(w.spent)}, reservado ${brl(w.reserved)}, de ${brl(total)}">${w.spent > 0 ? `<i class="sp" style="width:${pct((w.spent / base) * 100)}%"></i>` : ''}${w.reserved > 0 ? `<i class="rs" style="width:${pct((w.reserved / base) * 100)}%"></i>` : ''}</div>
     <div class="trio ${trio.some((x) => x.length > 9) ? 'tight' : ''} ${trio.some((x) => x.length > 11) ? 'rows' : ''}"><div><span>Valor da semana</span><b>${trio[0]}</b></div><div><span><i class="lg sp"></i>Gasto</span><b>${trio[1]}</b></div><div><span><i class="lg rs"></i>Reservado</span><b>${trio[2]}</b></div></div></section>
   ${closeBlock(w, t, cur)}
-  ${pend.length ? `<div class="stack tight">${pend.map((p) => `<div class="banner warn"><span>${srcTag(p)} <b>${esc(p.name)}</b> · ${brl(p.v)}<br>${p.gone ? 'Não está mais no Aranda.' : p.done ? `Feito${p.src === 'manga' ? ' no Manga' : p.src === 'aranda' ? ' no Aranda' : ''}.` : `Era para ${relDate(p.d)}.`} ${paidHint(p) ? `Lá consta ${brl(paidHint(p))}. Confira e lance.` : 'Quanto custou?'}</span><span class="acts"><button class="btn sm ghost" data-a="pskip" data-id="${esc(p.id)}">Não gastei</button><button class="btn sm" data-a="pdone" data-id="${esc(p.id)}">Lançar</button></span></div>`).join('')}</div>` : ''}
+  ${pend.length ? `<div class="stack tight">${pend.map((p) => `<div class="banner warn"><span>${srcTag(p)} <b>${esc(p.name)}</b>${DOT}${brl(p.v)}<br>${p.gone ? 'Não está mais no Aranda.' : p.done ? `Feito${p.src === 'manga' ? ' no Manga' : p.src === 'aranda' ? ' no Aranda' : ''}.` : `Era para ${relDate(p.d)}.`} ${paidHint(p) ? `Lá consta ${brl(paidHint(p))}. Confira e lance.` : 'Quanto custou?'}</span><span class="acts"><button class="btn sm ghost" data-a="pskip" data-id="${esc(p.id)}">Não gastei</button><button class="btn sm" data-a="pdone" data-id="${esc(p.id)}">Lançar</button></span></div>`).join('')}</div>` : ''}
   ${dues.length ? `<section class="card"><div class="card-title"><h2>Vence nesta semana</h2><span class="val">${brl(dues.reduce((a, f) => a + f.v, 0))}</span></div><p class="lead">Marque o que já pagou. Para não esquecer, crie a tarefa de pagar na Rotina do Aranda.</p><div class="list">${dues.map(dueRow).join('')}</div></section>` : ''}
   </div><div class="stack">
   <section class="card"><h2>Gasto por dia</h2><div class="days">${w.days.map((d) => `<div class="${d === t ? 'td' : ''}"><small>${w.byDay[d] ? nfmt(w.byDay[d]) : ''}</small><div class="col"><i style="height:${pct((w.byDay[d] / maxDay) * 100)}%"></i></div><span>${WD[pkey(d).getDay()]}</span></div>`).join('')}</div></section>
@@ -413,7 +417,7 @@ function vPlanos() {
   const weeks = [...new Set(items.map((p) => weekStart(p.d, ws)))];
   const linked = new Set([...S.plan.items.filter((p) => p.src === 'aranda').map((p) => String(p.ref)), ...S.fixed.items.flatMap((f) => Object.values(f.task || {}).map(String))]);
   const loose = (S.ext.todos || []).filter((x) => !x.done && !linked.has(String(x.id))).sort((a, b) => (a.date < b.date ? -1 : 1));
-  const trips = items.filter((p) => p.src === 'manga');
+  const trips = items.filter((p) => p.src === 'manga'), mk = marketInfo(allEntries(), C().market || 0);
   // Estado vazio sem botão: o cabeçalho já tem "Planejar atividade".
   return `${head({ title: 'Planos', actions: '<button class="btn primary" data-a="newplan">Planejar atividade</button>' })}
   <p class="lead">O que você planeja fazer e custa dinheiro. O valor fica reservado na semana em que cai, e a tarefa aparece na Rotina do Aranda.</p>
@@ -422,7 +426,8 @@ function vPlanos() {
   </div><div class="stack">
   <section class="card"><h2>Tarefas do Aranda sem custo</h2>${S.ext.todos == null ? `<p class="none">Não foi possível ler as tarefas do Aranda agora. Elas voltam quando a conexão voltar.</p>` : loose.length ? `<div class="list">${loose.map((x) => `<div class="li"><span class="li-t"><span class="nm">${esc(x.text)}</span><small>${cap(relShort(x.date < t ? t : x.date))}</small></span><button class="btn sm" data-a="cost" data-id="${esc(x.id)}">Definir custo</button></div>`).join('')}</div>` : `<p class="none">Nenhuma tarefa aberta sem custo.</p>`}</section>
   <section class="card"><h2>Mercado</h2><p class="lead">${S.ext.shop == null ? 'Não foi possível ler a lista de compras do Manga agora.' : trips.length ? `${trips.length} ${trips.length > 1 ? 'idas previstas' : 'ida prevista'} na lista de compras do Manga. O valor de cada uma é uma estimativa.` : 'Quando a lista de compras do Manga tiver itens com data, cada ida ao mercado entra aqui com um valor estimado.'}</p>
-    <form class="stack tight" data-f="market" data-errbox novalidate><label class="field" for="mk">Valor típico de uma ida ao mercado</label><div class="row"><input class="inp grow" id="mk" inputmode="decimal" value="${inVal(C().market)}" placeholder="0,00" autocomplete="off"><button class="btn h48" type="submit">Salvar</button></div></form></section>
+    <form class="stack tight" data-f="market" data-errbox novalidate><label class="field" for="mk">Valor típico de uma ida ao mercado</label><div class="row"><input class="inp grow" id="mk" inputmode="decimal" value="${inVal(C().market)}" placeholder="${mk.src === 'historico' ? inVal(mk.v) : '0,00'}" autocomplete="off" aria-describedby="mk-src"><button class="btn h48" type="submit">Salvar</button></div></form>
+    ${marketSrc(mk)}</section>
   </div></div>`;
 }
 
@@ -431,7 +436,7 @@ function vFixas() {
   const total = its.reduce((a, f) => a + fixedIn(f, ym), 0), paid = its.filter((f) => f.paid?.[ym]).reduce((a, f) => a + fixedIn(f, ym), 0);
   const sec = (kind, title, emp) => { const l = its.filter((f) => f.kind === kind);
     return `<section class="card"><div class="card-title"><h2>${title}</h2><span class="val">${brl(l.reduce((a, f) => a + fixedIn(f, ym), 0))}</span></div>${l.length ? `<div class="list">${l.map((f) => { const ok = !!f.paid?.[ym]; let sm = bits(`Vence dia ${dueDay(f, ym)}`); // o dia de verdade neste mês: dia 31 em mês de 30 vence no dia 30, como na Semana
-      if (kind === 'parcela') { const x = installmentLeft(f, ym); sm = bits(`${int(installmentNo(f, ym))} de ${int(f.n)}`, `termina em ${ymTxt(x.end)}`, `faltam ${brl(x.left)}`); }
+      if (kind === 'parcela') { const x = installmentLeft(f, ym); sm = bits(`${int(installmentNo(f, ym))} de ${int(f.n)}`, `até ${ymTxt(x.end)}`, `faltam ${brl(x.left)}`); }
       return `<div class="li ${ok ? 'done' : ''}"><button class="check ${ok ? 'on' : ''}" data-a="pay" data-id="${esc(f.id)}" role="checkbox" aria-checked="${ok}" aria-label="Pago: ${esc(f.name)}">${ok ? '✓' : ''}</button><button class="li-t" data-a="editfixed" data-id="${esc(f.id)}"><span class="nm">${esc(f.name)}</span><small>${sm}</small></button><span class="val">${brl(fixedIn(f, ym))}</span></div>`; }).join('')}</div>` : `<p class="none">${emp}</p>`}</section>`; };
   const later = S.fixed.items.filter((f) => !fixedIn(f, ym)).length;
   // Até 899 px o ano sobe para o eyebrow ("Fixas · 2026") e o título fica só com o mês: setas e "Nova fixa" cabem na linha dele.
@@ -453,7 +458,6 @@ function vMetas() {
     const lead = done ? 'Meta cumprida.' : g.off ? 'Pausada: não sai da renda do mês.'
       : e.state === 'ym' ? bits(`${brl(pm)} por mês`, `chega em ${ymTxt(e.ym)}`, due && due !== e.ym ? `prazo ${ymTxt(due)}` : '')
       : e.state === 'far' ? `${brl(pm)} por mês. Nesse ritmo, a meta leva mais de ${int(e.years)} anos: aumente o valor por mês ou informe um prazo.`
-      : g.pm > 0 || due ? 'O que falta, dividido pelos meses até o prazo, dá menos de um centavo por mês. Guarde o que falta de uma vez.'
       : 'Sem valor mensal definido: informe um prazo ou quanto guardar por mês.';
     return `<section class="card"><div class="card-title"><h2>${esc(g.name)}</h2>${done ? '<span class="tag ok">✓ alcançada</span>' : g.off ? '<span class="tag">pausada</span>' : ''}</div>
       <div class="row between wrap"><span class="stat">${brl(g.saved || 0)}</span><span class="small muted">de ${brl(g.target)}</span></div><div class="bar" role="img" aria-label="${int(Math.round(f * 100))}% guardado"><i class="res" style="width:${pct(f * 100)}%"></i></div>
@@ -489,6 +493,16 @@ function vMes() {
   <p class="lead">O Real organiza o seu dinheiro; não é consultoria financeira nem de investimentos.</p>`;
 }
 
+/**
+ * De onde vem a estimativa da ida ao mercado (marketInfo, logic.js): do valor que a pessoa definiu, do histórico de idas
+ * lançadas, ou de lugar nenhum. Com valor definido, aparece o botão que o apaga (a estimativa volta a vir do histórico).
+ */
+function marketSrc(i) {
+  if (i.src === 'definido') return `<p class="small muted" id="mk-src">Cada ida prevista vale <b>${brl(i.v)}</b>: é o valor que você definiu.${i.hist > 0 ? ` Pelo seu histórico seria ${brl(i.hist)}.` : ''}</p><p><button class="link" data-a="mkclear">${i.hist > 0 ? 'Apagar o valor e usar o histórico' : 'Apagar o valor'}</button></p>`;
+  if (i.src === 'historico') return `<p class="small muted" id="mk-src">Cada ida prevista vale <b>${brl(i.v)}</b>, pelo seu histórico de idas lançadas. Um valor definido aqui passa a valer no lugar dele.</p>`;
+  return '<p class="small muted" id="mk-src">Sem estimativa ainda: defina um valor aqui, ou lance uma ida ao mercado para o Real usar o seu histórico.</p>';
+}
+
 const VIEWS = { semana: vSemana, planos: vPlanos, fixas: vFixas, metas: vMetas, mes: vMes };
 // O nome da tela vem de fora (o endereço, #semana) e VIEWS é um objeto comum: `VIEWS['constructor']` e `VIEWS['__proto__']` existem
 // por herança. Só vale o que é do próprio mapa. A mesma regra serve para ACT e FORMS (o nome vem do HTML).
@@ -513,10 +527,25 @@ function render() {
  */
 function syncHash(push = false) { if (HSKIP || location.hash.slice(1) === S.view) return; try { history[push ? 'pushState' : 'replaceState'](null, '', `${location.search}#${S.view}`); } catch (e) { /* sem histórico: a tela muda do mesmo jeito */ } }
 function go(v) { const to = viewOf(v), changed = to !== S.view; S.view = to; syncHash(changed); render(); scrollTo(0, 0); }
+// O endereço é o da tela atual? (sem nada depois do "#", é a Semana do primeiro carregamento)
+const hashIsView = () => { const h = location.hash.slice(1); return h === S.view || (h === '' && S.view === 'semana'); };
 function fromHash() {
   if (!started || HSKIP) return;
   const h = location.hash.slice(1), v = viewOf(h);
-  if (!$('#sheet').hidden) closeSheet(true); // endereço trocado com a folha aberta: a folha fecha e a tela nova aparece
+  if (!$('#sheet').hidden) {
+    if (hashIsView()) return; // o endereço já é o da tela: nada a fazer com a folha (quem fecha no "voltar" é o popstate)
+    // Endereço trocado com a folha aberta (digitado, favorito, "avançar"). A troca criou uma entrada no histórico por cima
+    // da entrada da folha.
+    if (SHDIRTY) { // há algo digitado: a folha fica, com o que foi digitado, e o endereço volta para o da tela
+      if (HIST) backSilently(); else syncHash();
+      toast('Salve ou feche esta folha antes de trocar de tela.'); return;
+    }
+    // Folha sem nada digitado: fecha e vai para a tela pedida. A entrada da folha, que ficou embaixo, passa a ser a da tela
+    // nova (um "voltar" do app até ela e o endereço é reescrito ali): o "voltar" seguinte já cai na tela anterior.
+    const hist = HIST; closeSheet(true); S.view = v; render(); scrollTo(0, 0);
+    if (hist) backSilently(true); else syncHash();
+    return;
+  }
   if (v !== S.view) { S.view = v; render(); scrollTo(0, 0); }
   if (v !== h) syncHash(); // endereço que não é tela nenhuma (#xyz): vale a Semana e o endereço é acertado
 }
@@ -538,6 +567,11 @@ let SH = null, OPENER = null;
 // Voltar do navegador com a folha aberta fecha a folha e a tela continua a mesma: abrir a folha cria uma entrada no
 // histórico (HIST); fechar pelo app desfaz essa entrada (HSKIP conta os "voltar" que o próprio app pediu).
 let HIST = false, HSKIP = 0;
+// SHDIRTY: a pessoa digitou algo na folha aberta (decide se a folha fica quando o endereço muda). HREPL: o "voltar" pedido
+// pelo app deve, ao chegar, reescrever o endereço daquela entrada com a tela atual, em vez de criar outra entrada.
+let SHDIRTY = false, HREPL = false;
+/** Um "voltar" pedido pelo próprio app (não troca a tela). Com `rewrite`, a entrada em que ele cair vira a da tela atual. */
+function backSilently(rewrite = false) { HSKIP++; if (rewrite) HREPL = true; try { history.back(); } catch (e) { HSKIP--; HREPL = false; if (rewrite) syncHash(); } }
 // Toque repetido: quem toca duas vezes em "Salvar" não pode acertar o que está embaixo da folha (a barra, o "+ Lançar").
 // LASTP é o último clique de ponteiro (onde e quando); GUARD, onde e quando um clique fechou a folha (o "Salvar" envia o
 // formulário logo depois do clique, por isso a folga de 80 ms). Fechar pelo teclado ou pelo "voltar" não arma a guarda.
@@ -546,7 +580,7 @@ addEventListener('click', (e) => { LASTP = e.detail ? { x: e.clientX, y: e.clien
 /** Abre (ou redesenha) a folha. O corpo rola; o rodapé, com o botão principal, fica sempre à vista. */
 function sheet({ title, body, foot = '', form = '', full = false, focus = '' }) {
   const s = $('#sheet'), was = !s.hidden, k = was ? fkey(document.activeElement) : null;
-  if (!was) { OPENER = fkey(document.activeElement); if (!HSKIP) pushSheet(); } // com um "voltar" do app ainda a caminho, a entrada é criada quando ele chegar (popstate)
+  if (!was) { SHDIRTY = false; OPENER = fkey(document.activeElement); if (!HSKIP) pushSheet(); } // com um "voltar" do app ainda a caminho, a entrada é criada quando ele chegar (popstate)
   const tag = form ? 'form' : 'div';
   s.innerHTML = `<div class="modal ${full ? 'full' : ''}" role="dialog" aria-modal="true" aria-labelledby="sh-t"><div class="m-head"><h2 id="sh-t">${title}</h2><button type="button" class="ico" data-a="close" aria-label="Fechar">${IC.x}</button></div><${tag} class="m-form" ${form ? `data-f="${form}" novalidate` : ''}><div class="m-body">${body}</div>${foot ? `<div class="m-foot">${foot}</div>` : ''}</${tag}></div>`;
   s.hidden = false; $('#app').inert = true; document.body.classList.add('locked'); $('#fab').hidden = true;
@@ -556,7 +590,7 @@ function sheet({ title, body, foot = '', form = '', full = false, focus = '' }) 
 }
 function closeSheet(fromBack = false, byKey = false) {
   const s = $('#sheet'); if (s.hidden) return;
-  s.hidden = true; s.innerHTML = ''; SH = null; $('#app').inert = false; document.body.classList.remove('locked');
+  s.hidden = true; s.innerHTML = ''; SH = null; SHDIRTY = false; $('#app').inert = false; document.body.classList.remove('locked');
   GUARD = !fromBack && !byKey && LASTP && performance.now() - LASTP.t < 80 ? { t: performance.now(), x: LASTP.x, y: LASTP.y } : null; // só se foi um clique que fechou
   if (HIST) { HIST = false; if (!fromBack) { HSKIP++; try { history.back(); } catch (e) { HSKIP--; } } }
   const k = OPENER; OPENER = null; render();
@@ -566,8 +600,8 @@ function pushSheet() { try { history.pushState({ sheet: 1 }, ''); HIST = true; }
 /** Entrada de folha sem folha (a página foi recarregada com a folha aberta, ou "avançar" depois de fechar): sai dela. */
 function leaveDeadEntry() { HSKIP++; try { history.back(); } catch (e) { HSKIP--; } }
 addEventListener('popstate', (ev) => {
-  if (HSKIP > 0) { HSKIP--; if (!HSKIP) { if (started) syncHash(true); if (!$('#sheet').hidden && !HIST) pushSheet(); } return; } // o "voltar" pedido pelo app chegou; quem trocou de tela ou abriu outra folha nesse meio-tempo ganha a entrada agora
-  if (!$('#sheet').hidden) { closeSheet(true); fromHash(); return; }
+  if (HSKIP > 0) { HSKIP--; if (!HSKIP) { const rw = HREPL; HREPL = false; if (started) syncHash(!rw); if (!$('#sheet').hidden && !HIST) pushSheet(); } return; } // o "voltar" pedido pelo app chegou; quem trocou de tela ou abriu outra folha nesse meio-tempo ganha a entrada agora
+  if (!$('#sheet').hidden) { if (started && !hashIsView()) fromHash(); else closeSheet(true); return; } // "voltar" com a folha aberta fecha a folha; endereço trocado é com fromHash
   if (ev.state?.sheet) { leaveDeadEntry(); return; } // "avançar" até a entrada de uma folha já fechada: não há o que mostrar
   fromHash();
 });
@@ -761,8 +795,8 @@ function drawImport() {
   const rows = SH.rows, on = rows.filter((r) => r.on && !r.invalida), dup = rows.filter((r) => r.dup).length, bad = rows.filter((r) => r.invalida).length;
   const ent = on.filter((r) => !r.fix), fix = on.filter((r) => r.fix && !r.fix.paid), sum = ent.filter((r) => r.dir === 'out').reduce((a, r) => a + r.v, 0);
   // O botão diz só o que vira lançamento; as fixas que serão marcadas vão numa linha acima dele, fora da rolagem.
-  const go = ent.length ? `Lançar ${ent.length} ${ent.length === 1 ? 'item' : 'itens'} · ${brl(sum)}` : fix.length ? `Marcar ${fix.length} ${fix.length === 1 ? 'fixa como paga' : 'fixas como pagas'}` : 'Nada marcado';
-  sheet({ title: 'Conferir extrato', full: true, focus: '#sheet [data-a="impck"]', body: `<p class="small muted">${rows.length} ${rows.length === 1 ? 'linha lida' : 'linhas lidas'}${dup ? ` · ${dup} já ${dup > 1 ? 'lançadas' : 'lançada'}` : ''}${bad ? ` · ${bad} com problema, que ${bad > 1 ? 'não entram' : 'não entra'}` : ''}. Marque o que entra e acerte o grupo; o Real lembra a escolha na próxima vez.</p>
+  const go = ent.length ? `Lançar ${ent.length} ${ent.length === 1 ? 'item' : 'itens'}${DOT}${brl(sum)}` : fix.length ? `Marcar ${fix.length} ${fix.length === 1 ? 'fixa como paga' : 'fixas como pagas'}` : 'Nada marcado';
+  sheet({ title: 'Conferir extrato', full: true, focus: '#sheet [data-a="impck"]', body: `<p class="small muted">${rows.length} ${rows.length === 1 ? 'linha lida' : 'linhas lidas'}${dup ? `${DOT}${dup} já ${dup > 1 ? 'lançadas' : 'lançada'}` : ''}${bad ? `${DOT}${bad} com problema, que ${bad > 1 ? 'não entram' : 'não entra'}` : ''}. Marque o que entra e acerte o grupo; o Real lembra a escolha na próxima vez.</p>
     <div class="list">${rows.map((r, i) => r.invalida ? `<div class="imp off bad"><button type="button" class="check" disabled role="checkbox" aria-checked="false" aria-label="Linha com problema, não entra: ${esc(r.desc || 'Sem descrição')}"></button><span class="li-t"><span class="nm">${esc(r.desc || 'Sem descrição')}</span><small class="txt"><span class="tag">não entra</span>${esc(r.invalida)}. Lance à mão, se for o caso.</small></span><span class="val">${r.v ? brl(r.v) : ''}</span></div>` : `<div class="imp ${r.on ? '' : 'off'}"><button type="button" class="check ${r.on ? 'on' : ''}" data-a="impck" data-i="${i}" role="checkbox" aria-checked="${!!r.on}" aria-label="Incluir: ${esc(r.desc || 'Sem descrição')}">${r.on ? '✓' : ''}</button><span class="li-t"><span class="nm">${esc(r.desc || 'Sem descrição')}</span><small>${bits(cap(dmy(r.d)), r.dup ? 'já lançado' : '', r.dir === 'in' ? 'entrada' : '')}</small></span><span class="val ${r.dir === 'in' ? 'in' : ''}">${r.dir === 'in' ? '+ ' : ''}${brl(r.v)}</span>
       ${r.fix ? `<div class="sec"><span class="tag ok">${r.fix.paid ? `✓ ${esc(r.fix.name)} já está paga` : `Marcar ${esc(r.fix.name)} como paga`}</span><button type="button" class="link" data-a="impnofix" data-i="${i}">Lançar mesmo assim</button></div>` : r.on && r.dir === 'out' ? `<select data-imp="${i}" aria-label="Grupo de ${esc(r.desc || 'Sem descrição')}">${groups().map((g) => `<option value="${esc(g.id)}" ${g.id === r.g ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>` : ''}</div>`).join('')}</div>`,
   foot: `${ent.length && fix.length ? `<p class="small muted" id="imp-fx">${fix.length === 1 ? '1 fixa será marcada como paga.' : `${fix.length} fixas serão marcadas como pagas.`}</p>` : ''}<button type="button" class="btn primary block" data-a="impgo" ${ent.length || fix.length ? '' : 'disabled'}>${go}</button>` });
@@ -777,7 +811,7 @@ function commitImport() {
   if (r.pay.length) S.fixed.items = payFixed(S.fixed.items, r.pay);
   save('cfg', ...(r.pay.length ? ['fixed'] : []), ...[...yms].map((y) => `m-${y}`)); closeSheet();
   const n = r.entries.length, k = r.pay.length;
-  toast([n ? `${n} ${n === 1 ? 'lançamento importado' : 'lançamentos importados'}` : '', k ? `${k} ${k === 1 ? 'fixa marcada como paga' : 'fixas marcadas como pagas'}` : ''].filter(Boolean).join(' · ') || 'Nada a lançar.');
+  toast([n ? `${n} ${n === 1 ? 'lançamento importado' : 'lançamentos importados'}` : '', k ? `${k} ${k === 1 ? 'fixa marcada como paga' : 'fixas marcadas como pagas'}` : ''].filter(Boolean).join('\u00a0· ') || 'Nada a lançar.');
 }
 
 /* grupos lembrados (cfg.rules): o que a tela "Grupos lembrados" usa. As regras estão em extrato.js. */
@@ -860,7 +894,7 @@ const ACT = {
   closewk: (d) => openClose(d.k), closeto: (d) => { SH.to = d.t; drawClose(); }, closegoal: (d) => { SH.goal = d.id; drawClose(); },
   reopenwk: (d) => { if (reopen(d.k)) { render(); toast('Semana reaberta.'); } },
   rules: () => openRules(),
-  mkclear: () => { if (C().market > 0) setMarket(0); }, // apaga o valor típico definido: a estimativa volta a vir do histórico
+  mkclear: () => { if (C().market > 0) { setMarket(0); $('#mk')?.focus({ preventScroll: true }); } }, // apaga o valor típico definido: a estimativa volta a vir do histórico
   canceldel: () => { $('#sheet .confirm').hidden = true; $('#sheet .normal').hidden = false; $('#sheet [data-a="askdel"]').focus(); },
   pick: (d) => $(`#${d.t}`)?.click(),
   wk: (d) => { const k = +d.n ? addDays(S.week, +d.n) : today(); if (k < dMin() || k > dMax()) return; S.week = k; render(); },
@@ -939,6 +973,9 @@ const ACT = {
       foot: '<button type="button" class="btn primary block" data-a="close">Ficar</button><button type="button" class="btn danger block" data-a="logoutgo">Sair mesmo assim</button>' });
   },
   logoutgo: () => { closeSheet(); return signOut(); },
+  // Tela de entrada: descartar a cópia que espera a conta voltar (só a chave do Real, real:v1).
+  waitask: () => redrawWait(true, '#lg-wait [data-a="waitkeep"]'), waitkeep: () => redrawWait(false, '#lg-wait [data-a="waitask"]'),
+  waitdrop: () => { if (started) return; try { localStorage.removeItem(LS); } catch (e) { /* sem armazenamento */ } $('#lg-wait')?.remove(); toast('Alterações descartadas deste aparelho.'); $('#lg-e')?.focus(); },
 };
 const FORMS = {
   entry: commitEntry, plan: commitPlan, fixed: commitFixed, goal: commitGoal,
@@ -974,7 +1011,7 @@ document.addEventListener('click', (ev) => {
   const fn = Object.hasOwn(ACT, el.dataset.a) ? ACT[el.dataset.a] : null; if (fn) { ev.preventDefault(); fn(el.dataset, el); }
 });
 document.addEventListener('submit', (ev) => { const f = ev.target.closest('[data-f]'); if (!f) return; ev.preventDefault(); if (Object.hasOwn(FORMS, f.dataset.f)) FORMS[f.dataset.f](); });
-document.addEventListener('input', (ev) => { if (ev.target.getAttribute?.('aria-invalid')) { ev.target.removeAttribute('aria-invalid'); ev.target.removeAttribute('aria-describedby'); ev.target.parentElement.querySelector('.ferr')?.remove(); } if (SH?.kind === 'entry' && (ev.target.id === 'e-v' || ev.target.id === 'e-q' || ev.target.id === 'e-d') && $('#e-ph')) $('#e-ph').textContent = parcHint(money($('#e-v').value), parseTimes($('#e-q').value) ?? 0, $('#e-d').value || today()); });
+document.addEventListener('input', (ev) => { if (ev.target.closest?.('#sheet')) SHDIRTY = true; if (ev.target.getAttribute?.('aria-invalid')) { ev.target.removeAttribute('aria-invalid'); ev.target.removeAttribute('aria-describedby'); ev.target.parentElement.querySelector('.ferr')?.remove(); } if (SH?.kind === 'entry' && (ev.target.id === 'e-v' || ev.target.id === 'e-q' || ev.target.id === 'e-d') && $('#e-ph')) $('#e-ph').textContent = parcHint(money($('#e-v').value), parseTimes($('#e-q').value) ?? 0, $('#e-d').value || today()); });
 const readFile = async (file) => { const buf = await file.arrayBuffer(); let text = new TextDecoder('utf-8', { fatal: false }).decode(buf); if (text.includes('\uFFFD')) text = new TextDecoder('windows-1252').decode(buf); return text; }; // bancos costumam exportar em Latin-1
 document.addEventListener('change', async (ev) => {
   const el = ev.target;
@@ -1034,11 +1071,22 @@ const shell = (inside) => { document.body.classList.toggle('out', !inside); $('#
 function showLogin(msg, email = '') {
   shell(false); themeColor();
   $('#main').innerHTML = `<div class="login-wrap"><form class="card login" data-f="login" novalidate><div class="brand">${mark(64)}<h1>Real</h1><p class="small muted">Seu dinheiro, uma semana de cada vez.</p></div>
+ ${waitNote()}
   <label class="field">E-mail<input class="inp" id="lg-e" type="email" autocomplete="username" value="${esc(email)}"></label><label class="field">Senha<input class="inp" id="lg-p" type="password" autocomplete="current-password"></label>
   ${msg ? `<p class="ferr" id="lg-err" role="alert">${esc(msg)}</p>` : ''}<button class="btn primary block" type="submit">Entrar</button><p class="small muted">É a mesma conta do Aranda e do Manga.</p></form></div>`;
   if (msg) $(email ? '#lg-p' : '#lg-e')?.focus();
   window.__hideSplash?.();
 }
+/**
+ * Aviso da tela de entrada: há, neste aparelho, alterações esperando a mesma conta voltar (copyPending). É neutro: não diz
+ * de quem são nem o que são. "Descartar" pede uma confirmação ali mesmo, porque o que não foi enviado não volta.
+ */
+function waitNote(ask = false) {
+  if (DEMO || !copyPending()) return '';
+  return ask ? `<div class="banner warn" id="lg-wait" role="alert"><span>Descartar apaga deste aparelho o que ainda não foi enviado para a conta. Não dá para desfazer.</span><span class="acts"><button type="button" class="btn sm ghost" data-a="waitkeep">Cancelar</button><button type="button" class="btn sm danger" data-a="waitdrop">Descartar</button></span></div>`
+    : `<div class="banner" id="lg-wait"><span>Há alterações deste aparelho esperando a conta voltar. Elas são enviadas quando a mesma conta entrar.</span><span class="acts"><button type="button" class="btn sm" data-a="waitask">Descartar</button></span></div>`;
+}
+function redrawWait(ask, focus) { const el = $('#lg-wait'); if (!el || started) return; el.outerHTML = waitNote(ask); if (focus) $(focus)?.focus(); }
 let logging = false;
 async function doLogin() {
   if (logging) return; // já está entrando: o segundo toque não manda outro pedido
@@ -1058,7 +1106,8 @@ function reset() {
   EPOCH++; clearTimeout(ftimer); col = null; flushing = false; dirty.clear(); Object.keys(SNAP).forEach((k) => delete SNAP[k]); REJ.length = 0; rejSeen = 0;
   Object.assign(S, blank()); SH = null; OPENER = null; TACT = null; USER = null; started = false;
   const sh = $('#sheet'); if (sh && !sh.hidden) { sh.hidden = true; sh.innerHTML = ''; $('#app').inert = false; document.body.classList.remove('locked'); }
-  HIST = false; BUSY.clear();
+  HIST = false; SHDIRTY = false; BUSY.clear();
+  const t = $('#toast'); if (t && !t.hidden) { clearTimeout(tt); t.hidden = true; t.innerHTML = ''; } // mensagem de antes ("Gasto registrado.") não fica na tela de entrada nem passa para a conta seguinte
 }
 /**
  * Há, no aparelho, uma cópia com dono e com alteração que ainda não foi para a conta, dentro do prazo de espera (30 dias)?
@@ -1103,7 +1152,7 @@ BYE?.addEventListener('message', (ev) => {
   if (ev.data?.by === 'cancelou') { BYE_AT = 0; return; } // a saída pelo botão falhou na outra aba: ninguém saiu
   if (ev.data?.by !== 'botao') return;
   if (started) BYE_AT = Number.isFinite(ev.data.t) ? Math.min(ev.data.t, Date.now()) : Date.now(); // ainda dentro: a saída vem a seguir
-  else { try { localStorage.removeItem(LS); } catch (e) { /* sem armazenamento */ } } // já saiu (e pode ter guardado a cópia à espera): apaga
+  else { try { localStorage.removeItem(LS); } catch (e) { /* sem armazenamento */ } $('#lg-wait')?.remove(); } // já saiu (e pode ter guardado a cópia à espera): apaga, e o aviso da entrada sai junto
 });
 /**
  * Encerra a sessão neste aparelho. A saída local não depende de internet. Se mesmo assim ela falhar e a sessão continuar

@@ -331,8 +331,9 @@ none`, texto à esquerda; lista com a seta do Aranda). Campo de valor grande: ce
 10 x 10, raio 3, 6 px antes do texto. Dentro de folha (fundo `--bg`) o chip continua `--surface-2`.
 
 **Seletor de duas opções (`.seg`):** trilho `--surface-2`, raio 999, `padding: 4px`; opção 14 px / 600,
-`padding: 8px 16px`, cor `--muted`; escolhida: `--surface`, `--text`, `--shadow`. No celular as opções
-dividem a largura.
+`padding: 8px 16px`, cor `--muted`; escolhida (rodada 4): fundo `--text` e rótulo `--bg`, sem sombra, o mesmo
+par do chip escolhido. No escuro dá 6,29:1 entre a opção e o trilho; antes a escolhida era `--surface` com sombra
+(1,20:1, mais escura que o trilho), mantida só por ser igual ao Aranda. No celular as opções dividem a largura.
 
 **Etiquetas (`.tag`):** raio 999, `padding: 2px 9px`, 12 px / 500. Neutra: `--surface-2` com `--muted`.
 Aranda: `--info-soft` com `--info-ink`. Manga: `--res-soft` com `--res-ink`. Alcançada, pago: `--accent-soft`
@@ -452,12 +453,26 @@ com sombra; Jost em 500; botões, chips e etiquetas em Figtree; navegação de q
   "R$" menor; barra com gasto sólido e reservado listrado; trio com números de 20 px.
 - Gráfico dos dias: ganha o título "Gasto por dia"; barra de hoje verde (hoje é dourada); os outros dias
   deixam de usar a cor do texto pura.
-- Segunda linha dos itens (rodada 3, vale para todas as listas e para as linhas de apoio feitas de trechos, como
-  "Pago R$ 1.722,00 · falta R$ 670,00"): cada trecho vai num `span` com `white-space: nowrap`; a linha é
-  `display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px`; o "·" abre o trecho seguinte. A quebra só
-  acontece entre dois trechos ("4 de 10 · termina em jun/27" / "· faltam R$ 2.170,00"), nunca no meio de um. Trecho
-  maior que a linha inteira é cortado com reticências. Frase corrida depois de etiqueta (motivo da linha do extrato)
-  continua texto normal.
+- Segunda linha dos itens (rodada 3, separador refeito na rodada 4; vale para todas as listas e para as linhas de
+  apoio feitas de trechos, como "Pago R$ 1.722,00 · falta R$ 670,00"): cada trecho vai num `span` com
+  `white-space: nowrap`; a linha é `display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px`. A quebra só
+  acontece entre dois trechos, nunca no meio de um. Trecho maior que a linha inteira é cortado com reticências.
+  Frase corrida depois de etiqueta (motivo da linha do extrato) continua texto normal.
+- Separador "·" por CSS (rodada 4): o "·" **não está no texto**. Do segundo trecho em diante o `span` leva a classe
+  `sep`, e o CSS desenha o ponto antes dele (`.sep::before { content: "·" }`), centrado num recuo de 14 px
+  (`--sep`). A linha é puxada 14 px para a esquerda (`margin-left: -14px; padding-left: 14px`) e essa faixa é cortada
+  (`clip-path: inset(-2px -2px -2px 14px)`); o trecho `sep` recua os mesmos 14 px (`margin-left: -14px;
+  padding-left: 14px`). No meio da linha o ponto aparece entre os dois trechos; quando o trecho começa uma linha, ele
+  fica rente à margem e o ponto cai na faixa cortada. Resultado: nenhuma linha começa com "·", em qualquer largura.
+  Exemplo, parcela em Fixas, em 390 px: "4 de 10 · até jun/27" na primeira linha e "faltam R$ 2.170,00" na segunda
+  (antes: "4 de 10 · termina em jun/27" / "· faltam R$ 2.170,00", e três linhas no tablet e no PC). Etiqueta
+  (Aranda, Manga, pago) e o trecho seguinte ficam a 6 px, sem ponto. No fechamento da semana a linha
+  (`.result .bits`) é centralizada, linha por linha. Em frase corrida que usa "·" (aviso de pendência, resumo do
+  extrato, botão "Lançar 2 itens · R$ 108,50") o ponto fica no texto, preso à palavra de antes por espaço que não
+  quebra.
+- Palavra maior que a linha (rodada 4): quebra dentro da caixa (`overflow-wrap: break-word` no `body`; título de
+  cartão com `overflow-wrap: anywhere; min-width: 0`). Chip com nome maior que a linha quebra em duas linhas
+  (`max-width: 100%`) em vez de sair da folha.
 - Cartão do livre com valores de oito dígitos (rodada 3): até 479 px o trio vira três linhas, rótulo à esquerda e
   valor à direita, intervalo 6. Rótulo do gráfico dos dias: inteiro com separador de milhar ("12.345"); de 100 mil
   para cima, que não cabe na coluna do dia em 390 px, a forma abreviada ("120 mil", "20 mi").
@@ -479,9 +494,16 @@ com sombra; Jost em 500; botões, chips e etiquetas em Figtree; navegação de q
 - Cada semana continua um cartão, com o total (24 px) à direita do título.
 - PC: esquerda, as semanas; direita, "Tarefas do Aranda sem custo" e "Mercado". Tablet: uma coluna.
 - "Mercado": campo e botão "Salvar" na mesma linha, os dois com 48 de altura (hoje desalinhados).
-- "Mercado" (rodada 3): campo vazio é recusado com "Informe o valor." embaixo da linha, sem mensagem rápida; zero é
-  aceito (sem estimativa). Ao salvar, as idas que ninguém ajustou à mão passam para o valor novo e a mensagem diz
-  quantas: "Valor salvo. 1 ida ao mercado passou para R$ 300,00." Ida com valor mudado na folha deixa de acompanhar.
+- "Mercado" (rodada 3, revisto na 4): campo vazio e zero são recusados com "Informe o valor." embaixo da linha, sem
+  mensagem rápida. Ao salvar, as idas que ninguém ajustou à mão passam para o valor novo e a mensagem diz o que
+  ficou: "Valor salvo. 1 ida ao mercado passou para R$ 300,00." ou, se nenhuma mudou, "Valor salvo. Cada ida ao
+  mercado prevista vale R$ 300,00." Ida com valor mudado na folha deixa de acompanhar.
+- "Mercado", de onde vem a estimativa (rodada 4), em apoio 14 `--muted` embaixo do campo, com o valor em 600:
+  "Cada ida prevista vale R$ 300,00: é o valor que você definiu. Pelo seu histórico seria R$ 180,00." e o link
+  "Apagar o valor e usar o histórico" (sem histórico: "Apagar o valor"); "Cada ida prevista vale R$ 180,00, pelo seu
+  histórico de idas lançadas. Um valor definido aqui passa a valer no lugar dele."; "Sem estimativa ainda: defina um
+  valor aqui, ou lance uma ida ao mercado para o Real usar o seu histórico." Apagar responde "Valor apagado. A
+  estimativa volta a vir do seu histórico: R$ 180,00." e o foco vai para o campo.
 
 **Fixas**
 - Cabeçalho, a partir de 900 px: eyebrow "Fixas", `h1` "Dezembro de 2026", setas à direita e o botão principal
@@ -506,8 +528,7 @@ com sombra; Jost em 500; botões, chips e etiquetas em Figtree; navegação de q
   cartões da mesma linha têm a mesma altura e a linha de botões fica embaixo (`margin-top: auto`) (rodada 3).
 - Linha de apoio do cartão (rodada 3), uma frase inteira para cada estado de `goalEta`: "R$ 500,00 por mês · chega em
   jun/27" (com "· prazo jul/27" se for diferente); "R$ 0,01 por mês. Nesse ritmo, a meta leva mais de 50 anos: aumente
-  o valor por mês ou informe um prazo."; "O que falta, dividido pelos meses até o prazo, dá menos de um centavo por mês.
-  Guarde o que falta de uma vez."; "Sem valor mensal definido: informe um prazo ou quanto guardar por mês."; "Pausada:
+  o valor por mês ou informe um prazo."; "Sem valor mensal definido: informe um prazo ou quanto guardar por mês."; "Pausada:
   não sai da renda do mês."; "Meta cumprida."
 - Guardar acima do maior valor aceito: recusa embaixo do campo, "Com esse valor o guardado passaria de
   R$ 9.999.999,99, o maior valor aceito. Cabem mais R$ 9,99."; a folha continua aberta.
@@ -531,9 +552,9 @@ com sombra; Jost em 500; botões, chips e etiquetas em Figtree; navegação de q
   é o único grupo e o Real precisa de pelo menos um. Para apagar este, crie outro antes."
 - Conta (rodada 3): abaixo do apoio, os atalhos para os apps irmãos, botões comuns com a seta de saída (↗) e o texto
   "Abrir o Aranda" e "Abrir o Manga"; depois, "Sair". No PC os mesmos atalhos ficam no pé da barra lateral, acima de
-  "Mês e ajustes", como destinos em `--muted` / 500, separados por uma linha `--border`. O endereço de cada um sai de
-  uma constante só (`web/src/irmaos.js`, que copia o `base` do `vite.config.js` de cada app). Sem caminho definido, o
-  atalho não é desenhado. Na demonstração os dois aparecem, mas o toque só avisa: "Na demonstração, o atalho não sai
+  "Mês e ajustes", como destinos em `--muted` / 500, separados por uma linha `--border`. A pasta de cada um vem da
+  configuração de build (rodada 4: `VITE_ARANDA` e `VITE_MANGA` em `web/.env`, lidas só em `web/src/irmaos.js`; hoje
+  `/treinos/` e `/manga/`, com o Real em `/real/`). Sem a variável, o atalho não é desenhado. Na demonstração os dois aparecem, mas o toque só avisa: "Na demonstração, o atalho não sai
   do Real. Na sua conta, ele abre o Manga."
 - Restaurar cópia: recusa com "Nada foi alterado" uma vez só. Cópia sem configuração: antes do aviso, "Esta cópia não
   traz a renda, os grupos nem os ajustes."; o aviso diz "Restaurar troca os lançamentos, as fixas, as metas e os
@@ -541,6 +562,9 @@ com sombra; Jost em 500; botões, chips e etiquetas em Figtree; navegação de q
   ficam como estão hoje. Para guardar o estado atual, exporte os dados antes."
 - Navegação (rodada 3): a tela segue o endereço (`#semana`, `#planos`, `#fixas`, `#metas`, `#mes`). Trocar de tela cria
   uma entrada no histórico, então o "voltar" do navegador volta para a tela anterior; com folha aberta, fecha a folha.
+- Endereço trocado com folha aberta (rodada 4): se há algo digitado na folha, ela fica como está, o endereço volta para
+  o da tela e aparece a mensagem "Salve ou feche esta folha antes de trocar de tela."; se a folha está sem nada
+  digitado, ela fecha, a tela pedida aparece e um único "voltar" leva à tela anterior.
 
 **Folhas** (Lançar, Nova atividade com custo, Nova fixa, Nova meta, Guardar, Renda do mês, grupo, extrato)
 - Título 24 px / 500 (hoje 22 px / 600); campos com fundo `--surface-2` e contorno `--field-bd` (hoje brancos
@@ -557,6 +581,12 @@ com sombra; Jost em 500; botões, chips e etiquetas em Figtree; navegação de q
 - Fundo `--bg`; cartão centralizado (`max-width: 400px`, `--shadow-lg`, padding 24) com símbolo de 64 px,
   "Real" em 32 px, a assinatura em apoio, E-mail, Senha, botão principal "Entrar" de largura total e a linha
   "É a mesma conta do Aranda e do Manga.".
+- Cópia à espera (rodada 4): quando há, no aparelho, alteração esperando a conta voltar, entre a assinatura e o E-mail
+  vai um `.banner` de informação, neutro (não diz de quem nem o quê): "Há alterações deste aparelho esperando a conta
+  voltar. Elas são enviadas quando a mesma conta entrar." com o botão pequeno "Descartar". O toque troca o aviso por
+  um `.banner` de atenção com `role="alert"`: "Descartar apaga deste aparelho o que ainda não foi enviado para a
+  conta. Não dá para desfazer.", "Cancelar" (discreto) e "Descartar" (perigo). Descartado, o aviso sai, aparece
+  "Alterações descartadas deste aparelho." e o foco vai para o E-mail.
 
 ## 11. Conferência
 

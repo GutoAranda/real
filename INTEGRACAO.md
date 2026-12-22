@@ -37,12 +37,21 @@ Confirmado pelo dono em 21/12/2026: Real, Aranda e Manga serão publicados no me
 - O service worker de cada app, ao ativar, apaga só os caches com o prefixo dele (`real-`, no Real:
   `web/public/sw.js`). Cache Storage é um só por endereço; apagar "tudo que não é meu" derrubaria os vizinhos.
 - Uma falha que permita executar código em um app alcança os dados dos três. Validação e escape de tudo que entra de fora valem com o mesmo rigor nos três.
-- Os atalhos entre os apps usam caminho no mesmo endereço, vindo de uma constante só: `IRMAOS`, em `web/src/irmaos.js`,
-  que copia o `base` do `vite.config.js` de cada app. Hoje o `base` do Aranda e o do Manga são `'./'`, que não diz em que
-  pasta cada um fica; por isso o Real **não desenha atalho nenhum** na conta de verdade (`caminhoIrmao` devolve vazio; a
-  regra está em `irmaos.test.js` e o roteiro `troca-de-conta.cjs` confere a tela). Na demonstração (`?demo`) os dois
-  atalhos aparecem, sem sair do Real. Para ligar: definir a pasta de cada app, pôr o caminho absoluto (`'/pasta/'`) no
-  `base` do `vite.config.js` dele e copiar o mesmo valor para `IRMAOS`.
+- Os atalhos entre os apps usam caminho no mesmo endereço, e a pasta de cada um vem da **configuração de build** de quem
+  desenha o atalho, nunca do código. Pastas definidas pelo dono em 22/12/2026: Aranda em `/treinos/`, Manga em `/manga/`,
+  Real em `/real/`.
+
+  | App que desenha | Arquivo de configuração | Variáveis | Onde é lido |
+  |---|---|---|---|
+  | Real | `web/.env` | `VITE_ARANDA=/treinos/`, `VITE_MANGA=/manga/` | `web/src/irmaos.js` |
+  | Aranda | `web/.env` | `VITE_REAL_BASE=/real/`, `VITE_MANGA_BASE=/manga/` | `web/src/irmaos.js` |
+  | Manga | `web/.env` | `VITE_PASTA_ARANDA=/treinos/`, `VITE_PASTA_REAL=/real/` | `web/src/irmaos.js` |
+
+  Variável vazia ou ausente: o atalho não é desenhado (`caminhoIrmao` só aceita caminho absoluto no mesmo endereço; a
+  regra está em `irmaos.test.js` nos três). No Real, o roteiro `troca-de-conta.cjs` confere a tela fora da demonstração
+  nos dois sentidos: build com as pastas mostra os dois links, build sem elas não mostra nenhum. Na demonstração
+  (`?demo`) os dois atalhos aparecem, sem sair do Real. O `base` do `vite.config.js` dos três continua `'./'` (caminho
+  relativo): cada app funciona na pasta em que for publicado; quem publica precisa pôr cada um na pasta da tabela.
 
 ## 1. O que o Real faz nos dados dos vizinhos
 

@@ -54,7 +54,8 @@
 /* ---------- base ---------- */
 * { box-sizing: border-box; min-width: 0; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/1.5 var(--body); overflow-x: hidden; }
+/* Palavra maior que a linha (nome de meta de 60 letras sem espaço) quebra dentro da caixa em que está, em qualquer cartão. */
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/1.5 var(--body); overflow-x: hidden; overflow-wrap: break-word; }
 body.locked { overflow: hidden; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; text-align: inherit; }
@@ -161,6 +162,8 @@ a.btn, a.dest { text-decoration: none; }
 .card { background: var(--surface); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 12px; }
 .card.flat { background: var(--surface-2); box-shadow: none; }
 .card-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.card-title > h2 { min-width: 0; overflow-wrap: anywhere; }
+.card-title > :not(h2) { flex: none; }
 .card .list { margin: -4px 0; }
 .card.hero { background: var(--accent); color: var(--accent-ink); padding: 22px; gap: 14px; }
 .hero .lbl { font-size: 14px; line-height: 1.45; }
@@ -228,14 +231,15 @@ label.field .inp { font-weight: 400; }
 
 /* ---------- chips, seletor, etiquetas, caixa de marcar ---------- */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { position: relative; display: inline-flex; align-items: center; justify-content: center; padding: 7px 14px; min-height: 38px; min-width: 44px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font: 500 14px/1.2 var(--body); white-space: nowrap; }
+.chip { position: relative; display: inline-flex; align-items: center; justify-content: center; padding: 7px 14px; min-height: 38px; min-width: 44px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font: 500 14px/1.2 var(--body); max-width: 100%; text-align: center; }
 .chip.on { background: var(--text); color: var(--bg); }
 .dot { width: 10px; height: 10px; border-radius: 3px; flex: none; background: var(--c); display: inline-block; }
 .chip .dot { margin-right: 6px; }
 .chip .dot.solo { margin: 0; }
 .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-2); border-radius: 999px; padding: 4px; }
 .seg button { position: relative; padding: 8px 16px; min-height: 36px; border-radius: 999px; font: 600 14px/1.2 var(--body); color: var(--muted); text-align: center; }
-.seg button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+/* Escolhida: o mesmo par do chip escolhido (texto sobre fundo invertido). Antes era um degrau de superfície, 1,2:1. */
+.seg button.on { background: var(--text); color: var(--bg); }
 @media (min-width: 900px) { .seg { display: inline-grid; align-self: flex-start; } }
 .tag { display: inline-block; border-radius: 999px; padding: 2px 9px; font: 500 12px/1.3 var(--body); background: var(--surface-2); color: var(--muted); white-space: nowrap; vertical-align: 1px; }
 .tag.ar { background: var(--info-soft); color: var(--info-ink); }
@@ -264,12 +268,19 @@ label.field .inp { font-weight: 400; }
 .li:last-child { border-bottom: 0; }
 .li-t { min-height: 44px; flex: 1; display: flex; flex-direction: column; gap: 2px; line-height: 1.3; overflow-wrap: anywhere; align-self: stretch; justify-content: center; }
 .li-t small { font-size: 14px; line-height: 1.45; color: var(--muted); }
-/* Linha de apoio em trechos (bits(), em app.js): a quebra só acontece entre dois trechos, nunca no meio de um. */
-.li-t small, .bits { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+/* Linha de apoio em trechos (bits(), em app.js): a quebra só acontece entre dois trechos, nunca no meio de um.
+   O "·" não está no texto: é desenhado antes de cada trecho `.sep`, dentro de um recuo de --sep. A linha inteira é puxada
+   --sep para a esquerda e essa faixa é cortada (clip-path): o trecho que começa uma linha fica rente à margem e o "·"
+   dele cai na faixa cortada. Assim nenhuma linha começa com "·", em qualquer largura. */
+.li-t small, .bits { --sep: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sep); margin-left: calc(-1 * var(--sep)); padding-left: var(--sep); clip-path: inset(-2px -2px -2px var(--sep)); }
 .li-t small > span, .bits > span { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.li-t small > .sep, .bits > .sep { position: relative; margin-left: calc(-1 * var(--sep)); padding-left: var(--sep); max-width: calc(100% + var(--sep)); }
+.sep::before { content: "·"; position: absolute; left: 0; width: var(--sep); text-align: center; }
+.li-t small > .tag { margin-right: calc(6px - var(--sep)); } /* etiqueta e o que vem depois: 6 de intervalo, sem "·" */
+.li-t small > .tag:last-child { margin-right: 0; }
 .result .bits { justify-content: center; }
-.li-t small.txt { display: block; } /* frase corrida depois de uma etiqueta: texto normal, que quebra onde precisar */
-.li-t small.txt .tag { margin-right: 6px; }
+.li-t small.txt { display: block; margin-left: 0; padding-left: 0; clip-path: none; } /* frase corrida depois de uma etiqueta: texto normal, que quebra onde precisar */
+.li-t small.txt > .tag { margin-right: 6px; }
 .li.done .nm { color: var(--muted); }
 .none { font-size: 14px; line-height: 1.45; color: var(--muted); padding: 12px 0; }
 .empty { background: var(--surface-2); border-radius: var(--radius); padding: 32px 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }

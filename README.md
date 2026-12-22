@@ -142,6 +142,10 @@ documento: não há mudança de tabela. As regras estão em `mergeDoc` e `stampD
 
 `web/.env` traz a URL e a chave **pública** do Supabase (as mesmas do Aranda). Nunca coloque a chave secreta no código.
 
+`web/.env` também diz em que pasta do mesmo endereço fica cada app irmão: `VITE_ARANDA=/treinos/` e `VITE_MANGA=/manga/`
+(o Real fica em `/real/`). É daí que saem os atalhos "Abrir o Aranda" e "Abrir o Manga" (cartão Conta e barra lateral);
+o caminho não está escrito no código. Variável vazia: o atalho daquele app não aparece.
+
 ## Desenvolvimento
 
 ```bash
@@ -160,12 +164,13 @@ Conferência da interface (com o site gerado e servido em outra aba do terminal)
 ```bash
 npm run build && npx vite preview web --port 4517
 node scripts/conferir-tela.cjs 4517   # texto mínimo, área de toque, foco, desfazer, extrato, parcelas, cópia
+                                      # o relógio do navegador fica fixo em 21/12/2026 (os valores conferidos dependem do dia); não aceita outro dia
 node scripts/gerar-icones.cjs         # refaz os PNG do ícone a partir de scripts/icone-app.svg
 node scripts/sync-dois-aparelhos.cjs 4517      # dois aparelhos contra um servidor de mentira
 node scripts/troca-de-conta.cjs 4517           # duas contas no mesmo navegador: nada de uma vai para a outra
 node scripts/conferir-compra-parcelada.cjs 4517 # compra parcelada: os dois lados andam juntos
 node scripts/abre-sem-rede.cjs 4517            # abre uma vez, corta a rede e recarrega
-node scripts/capturar.cjs 4517 depois          # capturas das 5 telas e das folhas, 3 tamanhos e 2 temas, em shots/
+node scripts/capturar.cjs 4517 depois          # capturas das 5 telas, das folhas e da entrada, 3 tamanhos e 2 temas, em shots/
 node scripts/csp-hash.cjs --gravar             # regrava os hashes da política de conteúdo (depois de mexer num script em linha do index.html)
 ```
 
