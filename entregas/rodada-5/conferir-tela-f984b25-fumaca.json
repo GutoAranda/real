@@ -1,0 +1,25 @@
+{
+ "roteiro": "scripts/conferir-tela.cjs",
+ "commit": "f984b25",
+ "alteracoes_fora_de_commit": false,
+ "modo": "fumaca",
+ "porta": 4801,
+ "relogio_do_navegador": "2026-12-21T12:00:00.000Z",
+ "inicio": "2026-12-22T03:44:35.417Z",
+ "segundos": 12.12,
+ "passos": 1,
+ "passaram": 1,
+ "falharam": 0,
+ "conferencias": 7,
+ "resultado": [
+  {
+   "n": 0,
+   "nome": "fumaça: as 5 telas abrem, medem certo, lançam, abrem as folhas e não dão erro",
+   "ok": true,
+   "conferencias": 7,
+   "s": 12.06,
+   "erro": "",
+   "onde": ""
+  }
+ ]
+}

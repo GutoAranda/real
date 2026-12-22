@@ -1,0 +1,49 @@
+montado  Real   em /real/    inicio 83f2de5 (limpo)
+montado  Aranda em /treinos/  pasta avulsa aranda-7159e5e (limpo)
+montado  Manga  em /manga/    pasta avulsa manga-2807c74 (limpo)
+servindo em http://localhost:38471 (3.1 s para montar); banco fictício projeto-ficticio.supabase.co
+
+ok      cel: uma entrada só (no Real) e 6 travessias pelos atalhos, todas com a sessão de pé: Real → Aranda, Aranda → Manga, Manga → Real, Real → Manga, Manga → Aranda, Aranda → Real; e o voltar do navegador
+ok      pc: uma entrada só (no Real) e 6 travessias pelos atalhos, todas com a sessão de pé: Real → Aranda, Aranda → Manga, Manga → Real, Real → Manga, Manga → Aranda, Aranda → Real; e o voltar do navegador
+ok      caches: Real: real-v3 (15); Aranda: aranda-v4 (7) e aranda-arquivos (2); Manga: manga-v1 (8); todos só com arquivos da própria pasta; versões antigas de cada um apagadas pelo dono, e nenhum apagou o que não é dele
+ok      guardiões: /manga/, /real/, /treinos/; nada na raiz (404)
+ok      Real: #constructor, #__proto__, #toString, #nada, abrindo direto e trocando com o app aberto: cai na tela inicial, sem erro
+ok      Aranda: #constructor, #__proto__, #toString, #nada, abrindo direto e trocando com o app aberto: cai na tela inicial, sem erro
+FALHOU  enderecos: Manga #constructor, abrindo direto: a tela mostra código ou valor quebrado ("[object Object]"): [object Object]
+FALHOU  enderecos: Manga #constructor, trocando com o app aberto: a tela mostra código ou valor quebrado ("[object Object]"): [object Object]
+FALHOU  enderecos: Manga #__proto__, abrindo direto: o Manga não chegou nem à tela do app nem à tela de entrada em 12 s (/manga/#__proto__). Na tela: "". Últimos pedidos ao banco: GET manga_docs → 200 | GET real_docs → 200 | GET manga_docs → 200 | GET real_docs → 200
+FALHOU  enderecos: Manga #__proto__, trocando com o app aberto: o endereço ficou em #__proto__; devia ser acertado para #hoje
+FALHOU  enderecos: Manga #toString, abrindo direto: a tela mostra código ou valor quebrado ("[object Undefined]"): [object Undefined]
+FALHOU  enderecos: Manga #toString, trocando com o app aberto: a tela mostra código ou valor quebrado ("[object Undefined]"): [object Undefined]
+FALHOU  enderecos: Manga #nada, abrindo direto: o endereço ficou em #nada; devia ser acertado para #hoje '#nada' !== '#hoje'
+FALHOU  enderecos: Manga #nada, trocando com o app aberto: o endereço ficou em #nada; devia ser acertado para #hoje '#nada' !== '#hoje'
+ok      Real: abrir o manifesto e o ícone na barra de endereço não troca a página guardada; sem rede, a tela abre
+FALHOU  manifesto: Aranda: depois de abrir manifest.webmanifest e icon.svg na barra de endereço, sem rede o Aranda não abre: no lugar da tela veio image/svg+xml (""). O guardião (web/public/sw.js) guardou o arquivo no lugar da página; a correção é a do Real: só guardar como página resposta boa E em HTML
+FALHOU  manifesto: Manga: depois de abrir manifest.webmanifest e icon.svg na barra de endereço, sem rede o Manga não abre: no lugar da tela veio image/svg+xml (""). O guardião (web/public/sw.js) guardou o arquivo no lugar da página; a correção é a do Real: só guardar como página resposta boa E em HTML
+ok      Real: depois de Sair no Manga com alteração por enviar, o aparelho guarda só a alteração pendente, com o dono; a renda que a conta já tem saiu (cópia de 628 para 253 caracteres)
+FALHOU  copia: Manga: sessão encerrada pelo Real com alteração por enviar no Manga: o peso (dado de saúde) que a conta JÁ TEM continua guardado neste aparelho (544 caracteres de cópia). A regra do Real é ficar só o que falta enviar, com dono e data, por prazo limitado
+FALHOU  copia: Aranda: sessão encerrada pelo Real com alteração por enviar no Aranda: o remédio (dado de saúde) que a conta JÁ TEM continua guardado neste aparelho (2801 caracteres de cópia). A regra do Real é ficar só o que falta enviar, com dono e data, por prazo limitado
+ok      política de conteúdo: nenhuma violação em 17 páginas abertas neste roteiro; nos três, script só do próprio site, sem script em linha fora da lista, object-src e base-uri fechados; a política barra de fato script em linha e pedido a outro endereço
+ok      terceiros: nenhum pedido saiu para endereço que não seja o site ou o banco; nenhum script nem folha de estilo de fora da pasta do app. Exceção escrita na política do Manga: https://world.openfoodfacts.org (rede, não código; não foi usada no roteiro)
+
+Resumo (Real 83f2de5, Aranda pasta avulsa aranda-7159e5e, Manga pasta avulsa manga-2807c74): 6 conferência(s), 3 passaram, 3 falharam, 136.5 s
+  PASSOU  atalhos    ida e volta pelos atalhos, nas seis direções, sem perder a sessão (celular e PC)
+  PASSOU  caches     cada app guarda só o que é dele; o guardião de cada um vale só para a pasta dele e não apaga o cache dos outros
+  FALHOU  enderecos  endereços estranhos (#constructor, #__proto__, #toString, #nada) em cada app, sem erro e sem código na tela
+            - Manga #constructor, abrindo direto: a tela mostra código ou valor quebrado ("[object Object]"): [object Object]
+            - Manga #constructor, trocando com o app aberto: a tela mostra código ou valor quebrado ("[object Object]"): [object Object]
+            - Manga #__proto__, abrindo direto: o Manga não chegou nem à tela do app nem à tela de entrada em 12 s (/manga/#__proto__). Na tela: "". Últimos pedidos ao banco: GET manga_docs → 200 | GET real_docs → 200 | GET manga_docs → 200 | GET real_docs → 200
+            - Manga #__proto__, trocando com o app aberto: o endereço ficou em #__proto__; devia ser acertado para #hoje
+            - Manga #toString, abrindo direto: a tela mostra código ou valor quebrado ("[object Undefined]"): [object Undefined]
+            - Manga #toString, trocando com o app aberto: a tela mostra código ou valor quebrado ("[object Undefined]"): [object Undefined]
+            - Manga #nada, abrindo direto: o endereço ficou em #nada; devia ser acertado para #hoje '#nada' !== '#hoje'
+            - Manga #nada, trocando com o app aberto: o endereço ficou em #nada; devia ser acertado para #hoje '#nada' !== '#hoje'
+  FALHOU  manifesto  abrir o manifesto pela barra de endereço não troca a página guardada; sem rede, o app abre
+            - Aranda: depois de abrir manifest.webmanifest e icon.svg na barra de endereço, sem rede o Aranda não abre: no lugar da tela veio image/svg+xml (""). O guardião (web/public/sw.js) guardou o arquivo no lugar da página; a correção é a do Real: só guardar como página resposta boa E em HTML
+            - Manga: depois de abrir manifest.webmanifest e icon.svg na barra de endereço, sem rede o Manga não abre: no lugar da tela veio image/svg+xml (""). O guardião (web/public/sw.js) guardou o arquivo no lugar da página; a correção é a do Real: só guardar como página resposta boa E em HTML
+  FALHOU  copia      sessão encerrada por fora com alteração por enviar: no aparelho fica só o que falta enviar, com o dono
+            - Manga: sessão encerrada pelo Real com alteração por enviar no Manga: o peso (dado de saúde) que a conta JÁ TEM continua guardado neste aparelho (544 caracteres de cópia). A regra do Real é ficar só o que falta enviar, com dono e data, por prazo limitado
+            - Aranda: sessão encerrada pelo Real com alteração por enviar no Aranda: o remédio (dado de saúde) que a conta JÁ TEM continua guardado neste aparelho (2801 caracteres de cópia). A regra do Real é ficar só o que falta enviar, com dono e data, por prazo limitado
+  PASSOU  politica   nenhuma violação da política de conteúdo, nenhum pedido a terceiros, script só do próprio site
+Resultado gravado em ../../../tmp/claude-0/s/179487659774/scratchpad/t3b/tres-apps-83f2de5.json
+saida 1 em 137 s

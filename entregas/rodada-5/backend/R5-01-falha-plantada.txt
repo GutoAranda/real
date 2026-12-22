@@ -1,0 +1,83 @@
+ok  F6: abrir "Feito" e fechar não conclui; salvar o valor conclui a tarefa no Aranda
+ok  F6: "Não gastei" numa tarefa aberta conclui a tarefa no Aranda
+PASSOU  passo 2 (Feito e Não gastei concluem a tarefa do Aranda): 2 conferência(s) em 2.39 s
+FALHOU  passo 4 (foco nas folhas) em 0.87 s: Expected values to be strictly deep-equal: + actual - expected { first: 'f-n', inert: true, modal: 'true', role: 'dialog', + title: 'Nova fixa', - title: 'FALHA PLANTADA', toast: 'status' } [conferir-tela.cjs:155]
+ok  F9a (cel): linha casada mostra "Marcar Academia como paga" no lugar do grupo, com "Lançar mesmo assim"; livre 57.93 → 39.43
+ok  F9b (cel): "Vence nesta semana" marca pago ali mesmo e cria a tarefa "Pagar X" (simulada); livre inalterado (57.93)
+ok  F9c (cel): R$ 100 em 3 vezes: 33,34 sai da semana (livre 57.93 → 24.59) e a parcela 2 de 3, de 33,33, aparece em Fixas no mês seguinte
+ok  F9d (cel): exportar baixa a cópia; restaurar pede confirmação, cancelar não muda nada, confirmar volta o livre para 57.93; arquivo estranho é recusado
+ok  F9a (pc): linha casada mostra "Marcar Academia como paga" no lugar do grupo, com "Lançar mesmo assim"; livre 57.93 → 39.43
+ok  F9b (pc): "Vence nesta semana" marca pago ali mesmo e cria a tarefa "Pagar X" (simulada); livre inalterado (57.93)
+ok  F9c (pc): R$ 100 em 3 vezes: 33,34 sai da semana (livre 57.93 → 24.59) e a parcela 2 de 3, de 33,33, aparece em Fixas no mês seguinte
+ok  F9d (pc): exportar baixa a cópia; restaurar pede confirmação, cancelar não muda nada, confirmar volta o livre para 57.93; arquivo estranho é recusado
+ok  lançar à mão uma conta que é fixa: pergunta e marca como paga sem contar duas vezes
+PASSOU  passo 5 (extrato x fixa, vence nesta semana, parcelar, exportar e restaurar): 9 conferência(s) em 15.36 s
+ok  F7: lançamento, fixa, meta e grupo: confirmação na folha, "Desfazer" visível por mais de 6 s e item de volta idêntico
+PASSOU  passo 3 (desfazer nas quatro exclusões): 1 conferência(s) em 28.71 s
+ok  cel: menor texto 12px; todos os alvos com 44 x 44 nas 5 telas e em 9 folhas; sem rolagem lateral
+ok  tab: menor texto 12px; todos os alvos com 44 x 44 nas 5 telas e em 9 folhas; sem rolagem lateral
+ok  pc: menor texto 12px; todos os alvos com 44 x 44 nas 5 telas e em 9 folhas; sem rolagem lateral
+PASSOU  passo 1 (texto mínimo de 12 px e alvo de 44 x 44 (5 telas, 9 folhas, 3 tamanhos)): 3 conferência(s) em 30.98 s
+ok  semana estourada: cartão em --danger-soft com a frase "acima do valor da semana"
+ok  primeiro uso, listas vazias, nome de 40 caracteres e valor de seis dígitos em 390 px sem quebrar nem cortar
+PASSOU  passo 6 (estados difíceis: estouro, primeiro uso, seis dígitos): 2 conferência(s) em 13.33 s
+ok  F1: cópia com HTML em id e em dia é recusada ao restaurar; posta direto na memória, as 5 telas e 10 folhas não executam nem injetam nada
+ok  F1: política de conteúdo ligada no ?demo: o app roda sem bloqueio; script em linha fora da lista, onerror e rede para outro endereço são barrados
+PASSOU  passo 8 (cópia maliciosa e política de conteúdo): 2 conferência(s) em 3.15 s
+ok  microtextos da seção 9 encontrados nas telas
+PASSOU  passo 7 (microtextos das telas): 1 conferência(s) em 7.52 s
+ok  F3: "Fixas do mês", dia abreviado e "3 itens" sem repetir o grupo, "Último depósito" acima dos botões, "Vence dia", "Cai dia", chips "Dom"…, "Parcelar a compra", vazio sem botão repetido, ordem do código = ordem da tela, botão do extrato "Lançar 2 itens · R$ 108,50"
+PASSOU  passo 10 (acabamento das telas): 1 conferência(s) em 7.24 s
+ok  F2 (cel): no fim da rolagem de Semana, Planos, Fixas e Metas nada fica embaixo do "+ Lançar"; o "Salvar" do Mercado fica inteiro acima
+ok  F2 (tab): no fim da rolagem de Semana, Planos, Fixas e Metas nada fica embaixo do "+ Lançar"; o "Salvar" do Mercado fica inteiro acima
+ok  F2: símbolo com borda creme no escuro (28 e 32 px) e pequeno no claro; "+ Lançar" da barra lateral em pílula escura, sem verde; estouro com "− R$" no prefixo (0,5em, 400, --danger)
+PASSOU  passo 9 (respiro do Lançar, símbolo no escuro, sinal no prefixo): 3 conferência(s) em 13.81 s
+ok  F5a: fechamento da semana: sobra de 87.93 levada (livre 57.93 → 145.86), guardada numa meta, não levada; reabrir e desfazer voltam tudo; estouro desconta da semana seguinte
+ok  F5b (cel): grupos lembrados: lista, esquecer um (a folha continua), esquecer todos com confirmação, desfazer nos dois; aviso de exportação com "não envie por mensagem"
+ok  F5b (pc): grupos lembrados: lista, esquecer um (a folha continua), esquecer todos com confirmação, desfazer nos dois; aviso de exportação com "não envie por mensagem"
+PASSOU  passo 12 (fechamento da semana e grupos lembrados): 3 conferência(s) em 5.53 s
+ok  sem rede depois de uma visita: a Semana abre e dá para navegar
+PASSOU  passo 14 (sem rede depois de uma visita): 1 conferência(s) em 0.38 s
+ok  F4a/d: "Quanto custou?" sem seletor de tipo; voltar do navegador fecha a folha e a tela continua a mesma
+ok  F4b: renda com valor vazio mostra "Informe o valor." e nada é apagado
+ok  F4c: 10 campos de valor e de número inteiro recusam o que não entendem, com a mensagem embaixo do campo e role="alert"
+ok  F4f: "Retirar" é ação própria (botão no cartão e seletor na folha), com valor positivo e sem passar do guardado
+ok  F4g: compra parcelada com campos travados e explicação nos dois lados; a confirmação de apagar diz o que sai em cada sentido
+ok  F4h: linhas do extrato com data inválida aparecem desmarcadas, travadas e com o motivo; não viram lançamento
+ok  F4e: "+ Tarefa" e "Salvar" do plano ficam travados (disabled e aria-busy) até o Aranda responder; toques repetidos criam uma tarefa só
+ok  F4c (Entrada): campo vazio e e-mail incompleto avisam embaixo do campo, com role="alert"; sem rede, a mensagem aparece e o e-mail fica
+PASSOU  passo 11 (defeitos do QA: validação, travas, retirar, compra parcelada, extrato com data inválida): 8 conferência(s) em 19.92 s
+ok  F6: toque duplo em "Salvar" não aciona a barra de baixo; grupo com nome repetido é recusado; data com mínimo e máximo; título da semana com o ano quando vira o ano
+ok  F6: sinal de negativo em um formato só ("− R$"): 4 valores negativos nas 5 telas, nenhum em outro formato
+ok  F6: contraste do destino ativo da barra lateral: 6.43:1 no claro e 9.68:1 no escuro; theme-color acompanha o tema
+PASSOU  passo 13 (cosméticos: toque duplo, grupo repetido, datas, sinal, contraste): 3 conferência(s) em 10.09 s
+FALHOU  passo 16 (valor típico da ida ao mercado) em 1.17 s: FALHA PLANTADA no passo 16 '260,00' !== '999,99' [conferir-tela.cjs:543]
+ok  R3 F3: endereço digitado troca a tela; Semana > Fixas > Metas > voltar = Fixas > voltar = Semana; voltar com folha aberta só fecha a folha; recarregar com folha aberta não deixa entrada morta
+PASSOU  passo 17 (a tela segue o endereço): 1 conferência(s) em 6.01 s
+ok  R3 F4: atalhos "Abrir o Aranda" e "Abrir o Manga" no cartão Conta (3 tamanhos, 2 temas) e na barra lateral do PC; na demonstração avisam e não saem do Real
+PASSOU  passo 18 (atalhos para o Aranda e o Manga): 1 conferência(s) em 6.96 s
+ok  R4 P1: #__proto__, #constructor, #valueOf e #toString, na carga e trocando o endereço com o app aberto, caem na Semana, o endereço é acertado para #semana e não há erro no console
+PASSOU  passo 20 (endereço com nome interno do JavaScript): 1 conferência(s) em 5.83 s
+ok  R3 F5 (a): parcelar em 2 diz "A outra, de R$ 50,00, entra em Fixas"; meta sem previsão mostra a frase inteira; depósito acima do teto é recusado embaixo do campo; "Outros" e o único grupo não têm "Apagar" e explicam por quê
+ok  R3 F5 (b): "Nada foi alterado" aparece uma vez só nas recusas; cópia sem configuração diz que renda, grupos e ajustes ficam (e ficam); cópia com dois grupos de mesmo nome é recusada
+ok  R3 F5 (c): extrato com 4 linhas descartadas (aspas sem fechar, valor zero, vazio e em texto): as 4 aparecem na contagem e na lista, com o motivo; total e saldo seguem fora
+ok  R3 F5 (d): valores de oito dígitos em 390 px: trio da Semana sem encostar (rótulo à esquerda, valor à direita), número grande dentro do cartão, rótulo do gráfico com separador de milhar ("12.558") e abreviado de 100 mil para cima ("20 mi")
+PASSOU  passo 19 (textos e casos de borda (parcelas, metas, cópias, extrato, oito dígitos)): 4 conferência(s) em 15.89 s
+ok  R3 F1.1: 246 trechos de segunda linha conferidos (5 telas, 3 tamanhos, 2 temas, e em 320 px): nenhum quebra no meio; o "·" é do CSS (classe sep)
+ok  R3 F1.2: caixa de marcar desativada com 45% de opacidade, contorno tracejado e cursor "não permitido"
+ok  R3 F1.3: "Mês e ajustes" com Conta do mês, Ritmo, Renda, Extrato e Grupos lembrados à esquerda; Grupos de gasto, Semana, Aparência, Cópia e Conta à direita; mesma sequência no celular e no tablet
+ok  R3 F1.4: cabeçalho de Fixas em 390 px com 56 px nos 12 meses, sem cortar o mês; setas e "Nova fixa" na linha do título
+ok  R3 F1.4: eyebrow "Fixas · ano" e título só com o mês até 899 px; no PC, "Fixas" e "Mês de ano"
+ok  R3 F1 (menores): sem barra de progresso com total zero; metas da mesma linha com a mesma altura e botões alinhados embaixo; botão de controles marcado (aria-current, cor do texto) na tela Mês
+PASSOU  passo 15 (segunda linha em trechos, Mês e ajustes, cabeçalho de Fixas): 6 conferência(s) em 35.04 s
+ok  R4 D1/D2: 84 separadores "·" desenhados pelo CSS (classe sep), 27 deles em começo de linha e escondidos; nenhuma linha começa com "·" (5 telas, 3 tamanhos, 2 temas, e 320 px); linha do fechamento centralizada; Notebook com "até jun/27" e no máximo 2 linhas de apoio nos 3 tamanhos
+ok  R4 D3: ida feita por R$ 180,00 e valor típico de R$ 300,00: a ida prevista mostra R$ 300,00, a tela diz "é o valor que você definiu" (e quanto seria pelo histórico) e a mensagem diz o valor que ficou; apagar volta para R$ 180,00 "pelo seu histórico"; zero é recusado
+ok  R4 D4: nome de 60 letras sem espaço em meta, fixa, planejado e lançamento, e grupo de 24: quebra dentro do cartão, sem rolagem lateral, em 390, 820 e 1280 px (telas, folha Lançar, Guardar e fechamento)
+ok  R4 D5: com Lançar aberto e 9,99 digitado, trocar para #metas mantém a folha e o valor e devolve o endereço; com a folha vazia, ela fecha, a tela muda e um único "voltar" volta à tela anterior
+PASSOU  passo 21 (separador por CSS, parcela em 2 linhas, origem do valor típico, nome sem espaço, folha x endereço): 4 conferência(s) em 45.39 s
+
+Resumo (completo, commit d074576 com alterações fora de commit): 21 passo(s), 19 passaram, 2 falharam, 56 conferências, 117.49 s
+  FALHOU  passo 4 (foco nas folhas): Expected values to be strictly deep-equal: + actual - expected { first: 'f-n', inert: true, modal: 'true', role: 'dialog', + title: 'Nova fixa', - title: 'FALHA PLANTADA', toast: 'status' } [conferir-tela.cjs:155]
+  FALHOU  passo 16 (valor típico da ida ao mercado): FALHA PLANTADA no passo 16 '260,00' !== '999,99' [conferir-tela.cjs:543]
+Resultado gravado em ../../../tmp/claude-0/s/179487659774/scratchpad/plant/conferir-tela-d074576-sujo-completo.json
+saida 1 em 117 s
