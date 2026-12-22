@@ -151,8 +151,21 @@ export function fixedIn(item, ym) {
   if (item.kind === 'parcela') { const i = installmentNo(item, ym); return !i || (i === 1 && item.inWeek) ? 0 : installmentValue(item, i); }
   if (item.first && ym < item.first) return 0;
   if (item.end && ym > item.end) return 0;
-  return item.v;
+  const pago = paidValue(item, ym);
+  return pago == null ? item.v : pago;
 }
+/**
+ * Quanto foi pago de verdade por esta fixa em `ym`, quando o pagamento veio com valor (banco): número, ou null se o mês
+ * não está pago ou foi marcado só com a data (dado antigo e marcação à mão). Só vale com o mês marcado como pago:
+ * desmarcar faz a conta voltar ao valor normal. Parcela não usa (o valor dela fecha o total da compra).
+ */
+export function paidValue(item, ym) {
+  if (!item || item.kind === 'parcela' || !item.paid || !Object.hasOwn(item.paid, ym) || !item.paid[ym] || !item.pv || !Object.hasOwn(item.pv, ym)) return null;
+  const v = item.pv[ym];
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_MONEY ? r2(v) : null;
+}
+/** Diferença entre o pago e o valor normal da fixa em `ym` (positivo = veio acima). 0 sem valor pago guardado. */
+export const paidOver = (item, ym) => { const p = paidValue(item, ym); return p == null ? 0 : r2(p - (Number(item.v) || 0)); };
 /** Parcelas: quanto falta pagar a partir de `ym` (inclusive, se ainda não paga) e em que mês termina. */
 export function installmentLeft(item, ym) {
   const end = addMonths(item.first, (item.n || 1) - 1);
@@ -276,11 +289,33 @@ export const dueDay = (item, ym) => Math.min(Math.max(1, Math.trunc(item.day) ||
 /** Dia em que a fixa vence em `ym` (AAAA-MM-DD). Ver dueDay. */
 export const dueDate = (item, ym) => `${ym}-${pad(dueDay(item, ym))}`;
 
-/** Marca fixas como pagas sem tocar nas demais. pay: [{ id, ym, d }]. Devolve uma lista nova. */
+/**
+ * Marca fixas como pagas sem tocar nas demais. pay: [{ id, ym, d, v? }]. Devolve uma lista nova.
+ * Com `v` (o valor pago, vindo do banco), a fixa guarda também quanto foi pago naquele mês (`pv[ym]`) e a conta do mês
+ * passa a usar esse valor (ver fixedIn e paidValue). O valor da fixa para os outros meses (`v`) não muda.
+ * Sem `v` (marcação à mão ou extrato), vale o valor normal: um `pv` antigo do mesmo mês é retirado.
+ */
 export function payFixed(fixed, pay) {
   return fixed.map((f) => {
     const mine = pay.filter((p) => p.id === f.id);
-    return mine.length ? { ...f, paid: { ...(f.paid || {}), ...Object.fromEntries(mine.map((p) => [p.ym, p.d])) } } : f;
+    if (!mine.length) return f;
+    const pv = { ...(f.pv || {}) };
+    for (const p of mine) { if (f.kind !== 'parcela' && typeof p.v === 'number' && Number.isFinite(p.v) && p.v > 0 && p.v <= MAX_MONEY) pv[p.ym] = r2(p.v); else delete pv[p.ym]; }
+    const out = { ...f, paid: { ...(f.paid || {}), ...Object.fromEntries(mine.map((p) => [p.ym, p.d])) } };
+    if (Object.keys(pv).length) out.pv = pv; else delete out.pv;
+    return out;
+  });
+}
+/** Desmarca o pagamento de fixas (o desfazer de payFixed): tira a data e o valor pago do mês. unpay: [{ id, ym }]. Devolve uma lista nova. */
+export function unpayFixed(fixed, unpay) {
+  return fixed.map((f) => {
+    const mine = unpay.filter((p) => p.id === f.id);
+    if (!mine.length) return f;
+    const paid = { ...(f.paid || {}) }, pv = { ...(f.pv || {}) };
+    for (const p of mine) { delete paid[p.ym]; delete pv[p.ym]; }
+    const out = { ...f, paid };
+    if (Object.keys(pv).length) out.pv = pv; else delete out.pv;
+    return out;
   });
 }
 
