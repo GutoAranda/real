@@ -143,7 +143,8 @@ grava no documento dele e o Real lê, como no `spent`.
     `123.456.789/00`, `123-456-789-00`, `123.456.789.00`, `123.456.789 -00`, `12345678900`); CNPJ com números, com
     pontuação ou espaço, inclusive com espaço em volta da barra e ponto no fim (`12.345.678/0001-90`,
     `12 345 678 0001 90`, `12.345.678 / 0001-90`, `12.345.678/0001.90`) ou só com hífens (`12-345-678-0001-90`); CPF e
-    CNPJ com espaço dos dois lados do último hífen (`123.456.789 - 00`), se depois não vier data ou centavos; CPF e CNPJ
+    CNPJ com espaço dos dois lados do último hífen (`123.456.789 - 00`), só depois dele (`123.456.789- 00`) ou em volta
+    de todos (`123 - 456 - 789 - 00`), se depois não vier data ou centavos; CPF e CNPJ
     com zeros à esquerda (15 dígitos começando por zero, 13 começando por dois zeros); CPF que perdeu o zero da frente (10 dígitos), só em linha de transferência (PIX, TED, DOC,
     pagamento); CNPJ com letras, com a barra ou tudo junto (`12.ABC.345/01DE-35`, `12ABC34501DE35`); o que o banco já
     escondeu pela metade (`***.456.789-**`); e-mail, em qualquer linha, também com acento ou apóstrofo, cortado pelo

@@ -214,6 +214,19 @@ test('L4: 13 dígitos com zeros à esquerda, CNPJ só com hífens e espaço em v
   const t0 = Date.now(); for (const longo of ['123 - '.repeat(50000), '12-345-678-'.repeat(20000), '00'.repeat(100000), '123456789 - '.repeat(20000)]) assert.equal(maskDocs(longo).length, longo.length);
   assert.ok(Date.now() - t0 < 5000, 'texto enorme não trava');
 });
+// Item 6 (achado do Léo): espaço só depois do último hífen e espaço em volta de todos os hífens, no CPF e no CNPJ.
+const MASCARA_ITEM6 = [
+  ['TED FULANO 123.456.789- 00', 'TED FULANO ***.***.***- **'], ['TED FULANO 123456789- 00', 'TED FULANO *********- **'], ['TED FULANO 123.456.789– 00', 'TED FULANO ***.***.***– **'],
+  ['TED FULANO 123 - 456 - 789 - 00', 'TED FULANO *** - *** - *** - **'], ['TED FULANO 123 – 456 – 789 – 00', 'TED FULANO *** – *** – *** – **'],
+  ['TED FULANO ***.456.789- **', 'TED FULANO ***.***.***- **'], ['TED FULANO *** - 456 - 789 - **', 'TED FULANO *** - *** - *** - **'], // meio escondido pelo banco
+  ['PAGTO EMPRESA 12.345.678/0001- 90', 'PAGTO EMPRESA **.***.***/****- **'], ['PAGTO EMPRESA 12 - 345 - 678 - 0001 - 90', 'PAGTO EMPRESA ** - *** - *** - **** - **'],
+];
+test('item 6: CPF e CNPJ com espaço só depois do hífen, ou em volta de todos, saem mascarados; pedido com data ou centavos, não', () => {
+  for (const [d, quer] of MASCARA_ITEM6) { assert.equal(maskDocs(d), quer, d); assert.equal(maskDocs(quer), quer, d); assert.equal(quer.length, d.length, d); }
+  for (const d of ['PEDIDO 123456789- 21/12', 'PEDIDO 123456789- 21,50', 'PEDIDO 123 - 456 - 789 - 21/12', 'LOJA 123 - 456', 'RUA EXEMPLO 123 - 456 - 789', 'COMPRA 21 - 12 - 2026 - 10:30']) assert.equal(maskDocs(d), d, d);
+  for (const d of ['LOJA EXEMPLO 123.456.789- 00', 'LOJA EXEMPLO 123 - 456 - 789 - 00']) for (const x of [d, maskDocs(d)]) assert.equal(personTransfer(x), true, `não ensina regra: ${x}`);
+  const t0 = Date.now(); for (const longo of ['123 - '.repeat(50000), '12 - 345 - 678 - '.repeat(20000), '123456789- '.repeat(20000)]) assert.equal(maskDocs(longo).length, longo.length); assert.ok(Date.now() - t0 < 5000, 'texto enorme não trava');
+});
 // Mascara a mais, de propósito, com a R5-05a.
 export const MASCARA_A_MAIS_R5_05A = [
   ['PAGTO LOJA EXEMPLO PEDIDO 1234567890', 'PAGTO LOJA EXEMPLO PEDIDO **********'], // 10 dígitos em linha de pagamento: mesma forma do CPF sem o zero
