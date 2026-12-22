@@ -459,7 +459,7 @@ export function receber(estado, conf, opts = {}) {
   e.entries = e.entries.map((x) => {
     const rv = x.of && !x.ofx && conf.revistos.find((v) => v.id === x.of);
     if (!rv) return x;
-    const igual = Math.abs(rv.v - x.v) < 0.005 && rv.d === x.d;
+    const igual = Math.abs(rv.v - x.v) < 0.005 && (rv.d === x.d || !!x.ofm); // lançamento do dono ligado ao banco: o dia é o que o dono escreveu, e o dono já disse que é o mesmo
     if (igual && rv.st === 'ok' && x.ofp) { const { ofp, ...resto } = x; return resto; } // pendente que confirmou igual: só perde a marca
     if (!igual && !fila.some((f) => f.id === rv.id)) fila.push(itemDe({ of: rv.id, d: rv.d, v: rv.v, dir: rv.t, desc: rv.desc, st: rv.st, op: '', parc: null, meu: false, amb: false, ref: rv.ref, tipo: rv.tipo }, 'mudou', { fx: 1 }));
     return x;

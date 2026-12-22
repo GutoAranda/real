@@ -72,8 +72,8 @@ test('medição da demonstração: de 35 lançamentos do mês fictício, 20 não
   assert.equal(difPago(f4, ymAc), 4.9);
   // Segunda busca ("Buscar agora"): a padaria entra sozinha, a livraria e a conta de luz com valor diferente perguntam.
   const r2 = buscar(e);
-  // A terceira pergunta ("mudou") é um defeito conhecido de of.js, descrito no teste `todo` abaixo.
-  assert.deepEqual(motivos(r2.estado), { mudou: 1, grupo: 1, fixa_valor: 1 });
+  // (Antes havia uma terceira pergunta, "mudou": defeito de of.js corrigido na OF-C04b; o teste dele está mais abaixo.)
+  assert.deepEqual(motivos(r2.estado), { grupo: 1, fixa_valor: 1 });
   assert.equal(r2.resumo.entrou, 1);
   // Terceira busca: nada novo, nada muda.
   const r3 = buscar(r2.estado);
@@ -170,7 +170,7 @@ test('mescla do documento `of`: chave apagada de um mapa não volta da conta; a 
   assert.equal(mesclaOf(null, aqui, conta), null);
 });
 
-test('defeito a corrigir em of.js (back-end): "é o mesmo que eu lancei" em outro dia não deveria virar "o banco mudou" na busca seguinte', { todo: 'of.js compara a data do lançamento casado à mão com a do banco; pedido ao back-end' }, () => {
+test('OF-C04b (era pendente, corrigido em of.js): "é o mesmo que eu lancei" em outro dia não vira "o banco mudou" na busca seguinte', () => {
   let e = buscar(demo({ obs: false, ...DEMO_ENSINADO })).estado;
   const dup = e.of.fila.find((f) => f.m === 'dup'), q = pergunta(e, dup.id, { today: HOJE });
   e = responder(e, dup.id, { tipo: 'mesmo', entry: q.sug.entries[0] }, { today: HOJE, agora: 5 }).estado;
