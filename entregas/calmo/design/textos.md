@@ -1,0 +1,115 @@
+# C2: textos de cada tela (para a Duda copiar)
+
+Theus. Texto em `{chaves}` vem da conta ou do dado. Valor sem centavos: sobra arredonda para baixo, o que passou para cima
+(`weekView`). Centavos só em "Ver a conta da semana", em Do banco e nos campos de digitar.
+
+## Semana
+
+| Onde | Texto |
+| --- | --- |
+| Sobra | "Sobram" / "R$ {big}" / "até {dia final}" |
+| Sobra R$ 1 | "Sobra" / "R$ 1" / "até {dia final}" |
+| Último dia | "Sobram" / "R$ {big}" / "até o fim de hoje" (sem dica) |
+| Dica | "Dá uns R$ {tip} por dia." |
+| De R$ 0,01 a R$ 0,99 | "Até domingo" / "Sobra menos de R$ 1." / "A semana está no fim do dinheiro, e está tudo certo: nada passou." |
+| Zero | "Até domingo" / "Não sobra nada até domingo." / "Você usou exatamente o dinheiro da semana. Nada passou." |
+| Banco | "O banco está contado até {dia}, {dd/mm}. O de hoje chega amanhã." A segunda frase só quando o banco está contado até ontem. |
+| Conta que vence | "Para depois: {conta} vence na {dia}." |
+| Fila | "e mais {N}" |
+
+**Estourada:** "Esta semana" / "O dinheiro da semana já foi usado." / "Passou R$ {big}. Acontece. Esse valor sai de algum
+lugar, e é você quem escolhe de onde." Botões "Ver como ajeitar" e "Deixar assim". Rodapé: "Se deixar assim, o mês fecha
+R$ {big} abaixo do planejado."
+
+- Escolheu tirar: "Passou R$ {big}. Você escolheu tirar da semana que vem: ela começa com R$ {after}." Botão "Trocar".
+  Rodapé: "A semana que vem já conta com isso. Dá para trocar até segunda, quando esta fechar."
+- Deixou assim: "Passou R$ {big}. Você deixou assim: as semanas não mudam e o mês fecha R$ {big} abaixo do planejado."
+  Botão "Trocar". Rodapé: "Dá para trocar até segunda, quando a semana fechar."
+
+**Ver a conta da semana:** "Dinheiro da semana", "Passou da semana passada" ou "Veio da semana passada" (só com valor),
+"Entrada extra" (só com valor), "Você já gastou", "Do banco, faltando você" (só com valor), "Separado para {n} planos",
+"Sobram" ou "Passou". Depois "Gasto por dia", "O que você gastou" ("{n} lançamentos"), "Planos desta semana", "Outras semanas".
+
+## Ver como ajeitar
+
+"Como ajeitar" / "Passou R$ {big} nesta semana. De onde ele sai?"
+
+1. "sugerido" / "Tirar da semana que vem" / "A semana que vem começa com R$ {after}, em vez de R$ {before}."
+2. "Deixar assim" / "As semanas não mudam. O mês fecha R$ {big} abaixo do planejado."
+
+Botão "Escolher". Embaixo: "Dá para trocar até segunda, quando a semana fechar. Se você não escolher, fica “Deixar assim”."
+Aberta na segunda pelo "Trocar", a opção 1 vira "Tirar desta semana" / "Esta semana fica com R$ {after}, em vez de R$ {before}."
+(essa variação não está desenhada).
+
+## Fechar a semana
+
+| Situação | Título | Frase | Botões |
+| --- | --- | --- | --- |
+| Domingo | (linha) | "A semana fecha amanhã, depois que o banco trouxer o domingo." | nenhum |
+| Esperando | "A semana passada fecha hoje" | "Esperando o banco trazer o domingo. Você não precisa fazer nada." | nenhum |
+| Sobrou | "A semana passada sobrou R$ {n}" | "O banco já trouxe o domingo. Quer levar para esta semana?" (sem banco: "Quer levar para esta semana?") | "Levar", "Fazer outra coisa" |
+| Passou | "A semana passada passou R$ {n}" | "Você escolheu tirar desta semana. O número de cima já conta com isso." ou "Você deixou assim: esta semana não muda." | "Fechar a semana", "Trocar" |
+| 24 h sem banco | "O banco ainda não trouxe o domingo" | "Dá para fechar a semana passada com o que já chegou. Por enquanto, sobrou R$ {n}." | "Fechar assim mesmo", "Esperar mais" |
+| Gasto sem resposta | "A semana passada sobrou R$ {n}" | "{n} gastos do banco dessa semana ainda esperam você. Eles não estão nessa conta." | "Ver os {n}", "Fechar assim mesmo" |
+
+Folha: "O que fazer com os R$ {n}?" / "É o que sobrou da semana de {período}." Opções: "Levar para esta semana" ("Esta semana
+fica com R$ {n} a mais."), "Guardar numa meta" ("Vai para a {meta}. Trocar a meta"), "Deixar no mês" ("As semanas não mudam. Os
+R$ {n} ficam para o fim do mês."). Botão "Fechar a semana".
+
+## Lançar
+
+"Quanto você gastou?" (entrada extra: "Quanto entrou?"). À vista: data ("Hoje, terça") e "É entrada extra". "Com o quê?" e os
+grupos. Recolhido: "Parcelar", com "Em quantas vezes?" e "Dia do vencimento". Resultado: "{n} parcelas de R$ {v}. A primeira entra
+nesta semana; as outras vão para Contas." Botão "Salvar"; enviando, "Salvando…". Erro: "Digite um valor para salvar."
+
+Entrada extra: "Entrada extra é dinheiro que não é a renda do mês: um presente, uma venda, um reembolso. Ela aumenta o que
+sobra nesta semana."
+
+## Planos
+
+"Você separou R$ {v} para {n} coisas desta semana." Vencido: "era ontem. Aconteceu?" com "Sim, gastei", "Não aconteceu", "Mudar o
+dia" e "Se não aconteceu, os R$ {v} voltam para a semana." Na fila: "O {plano} era ontem. Aconteceu?" "Novo plano", "Semana que
+vem", "{n} tarefas do Aranda ainda sem valor".
+
+## Contas
+
+"Contas do mês" / "{n} de {total} já estão pagas." "Ainda vão vencer", "Já pagas ({n}) · R$ {v}", "As {n} contas do mês somam R$ {v}.",
+"Nova conta". Toque na conta: "Lembrar no Aranda" (é o antigo "+ Tarefa"), "Editar" e "“Lembrar no Aranda” cria a tarefa “Pagar {conta}”
+para {dia}."
+
+**Nova conta:** "Nome", "Quanto por mês?" (parcelada: "Quanto por parcela?"), "Vence em que dia?", "Todo mês", "Tem número de
+parcelas", "Quantas parcelas faltam?", "A última cai em {mês}.", "Entra nas contas a partir de {mês}. O dinheiro das semanas diminui
+uns R$ {v} por semana." Erros: "Dê um nome para a conta." e "O dia vai de 1 a 31."
+
+## Metas
+
+"Você já guardou R$ {v}." Linha pequena: "de R$ {alvo} · R$ {v} por mês · previsto para {mês}". "Guardar", "Nova meta".
+
+**Nova meta:** "Para quê?", "Quanto quer juntar?", "Quanto por mês?", "Nesse ritmo você chega lá em {mês}. O dinheiro das semanas
+diminui uns R$ {v} por semana.", "Já tenho algo guardado", "Quanto já tem?", "Criar meta". Erro: "Diga quanto dá para guardar por mês.
+Pode ser pouco."
+
+## Mês e Ajustes
+
+**Mês:** "Depois das contas e das metas, ficam R$ {v} para as semanas." "Entra no mês", "Contas", "Metas", "Fica para as semanas",
+"Dá uns R$ {v} por semana." "Como o mês está indo": "Até hoje você gastou R$ {v}. São R$ {v} a menos do que o previsto para o dia {d}.
+Ainda restam R$ {v}." (acima do previsto: "São R$ {v} a mais do que o previsto para o dia {d}."). "O que entra", "Mudar o que entra".
+
+**Ajustes:** "{Banco}" ("ligado · contado até {dia}, {dd/mm}"), "Grupos de gasto", "A semana começa na", "Aparência" (Automática, Clara,
+Escura), "Conferir com um arquivo do banco", "O que o Real aprendeu", "Cópia de segurança", "Conta" ("É a mesma conta do Aranda e do
+Manga. Está tudo salvo."), "Abrir o Aranda", "Abrir o Manga", "Sair".
+
+## Do banco
+
+"O banco está contado até {dia}, {dd/mm}. O de hoje chega amanhã." "Falta você": "O Real não soube o grupo destes. Toque e escolha."
+"Entrou sozinho": "Já está na semana. Toque se o grupo ou o dia estiver errado." "Ver os outros {n}" (um só: "Ver o outro").
+Etiqueta "confira o dia". Linha aberta: os grupos, "Não é gasto", "Dia da compra" e "O Real lembra da escolha nas próximas. “Não é
+gasto” serve para dinheiro que só mudou de lugar, como transferência entre contas suas, ou para estorno." Confirmação: "{nome} ficou
+em {grupo}." ou "{nome}: não é gasto. Ficou fora da semana.", com "Desfazer". Vazio: "Tudo conferido. Nada pendente do banco."
+Dinheiro que entrou leva "+ " na frente, também quando é "Não é gasto" (OF-D01).
+
+## Primeiro uso e falhas
+
+"Vamos começar pelo começo." / "Quanto entra por mês? Pode ser um valor aproximado. Dá para mudar depois." / "Continuar" / "Com isso
+o Real já diz quanto sobra na sua semana." Falha ao salvar: "Não deu para salvar agora. O que você digitou continua aqui neste
+aparelho. O Real tenta de novo sozinho quando a internet voltar."

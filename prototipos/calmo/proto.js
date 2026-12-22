@@ -18,7 +18,10 @@ const IC = {
   leaf: S('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>', 24),
 };
 const keep = (h) => Q.get('tema') && !h.startsWith('#') ? h + (h.includes('?') ? '&' : '?') + 'tema=' + Q.get('tema') : h;
+// "R$" nunca se separa do número na quebra de linha.
+const NB = (raiz) => { const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) if (/R\$ /.test(n.data)) n.data = n.data.replace(/R\$ /g, 'R$\u00a0'); };
 function shell(on) {
+  NB(document.getElementById('app'));
   const items = [['semana', 'Semana', 'semana.html'], ['planos', 'Planos', 'planos.html'], ['mais', 'Lançar', 'lancar.html'], ['contas', 'Contas', 'contas.html'], ['metas', 'Metas', 'metas.html']];
   const nav = document.getElementById('nav');
   if (nav) nav.innerHTML = `<div class="brand">${IC.leaf} Real</div>` + items.map(([k, t, h]) => `<a href="${keep(h)}" class="${k === on ? 'on' : ''} ${k === 'mais' ? 'add' : ''}" ${k === on ? 'aria-current="page"' : ''}><span class="i">${IC[k]}</span>${t}</a>`).join('') + `<a href="${keep('mes.html')}" class="foot ${on === 'mes' ? 'on' : ''}"><span class="i">${IC.gear}</span>Mês e ajustes</a>`;

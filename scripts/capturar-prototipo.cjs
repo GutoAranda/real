@@ -27,36 +27,38 @@ const TELAS = [
   ['11-fechar-espera', 'semana.html', 'e=espera', 'Segunda: esperando o banco'],
   ['12-fechar-pronto', 'semana.html', 'e=pronto', 'Segunda: pode fechar'],
   ['13-fechar-assim-mesmo', 'semana.html', 'e=assim', 'Terça: Fechar assim mesmo'],
-  ['14-fechar-folha', 'fechar.html', '', 'Fazer outra coisa com o que sobrou', 1],
-  ['15-lancar', 'lancar.html', '', 'Lançar', 1],
-  ['16-lancar-teclado', 'lancar.html', 'teclado=1', 'Lançar com o teclado aberto', 1],
-  ['17-lancar-entrada-extra', 'lancar.html', 'extra=1&teclado=1', 'Lançar: entrada extra', 1],
-  ['18-lancar-parcelar', 'lancar.html', 'parcelar=1', 'Lançar: parcelar aberto', 1],
-  ['19-lancar-erro', 'lancar.html', 'erro=1&teclado=1', 'Lançar: erro', 1],
-  ['20-lancar-salvando', 'lancar.html', 'salvando=1', 'Lançar: salvando (desativado)', 1],
-  ['21-planos', 'planos.html', '', 'Planos'],
-  ['22-planos-vencido', 'planos.html', 'e=vencido', 'Planos: plano vencido'],
-  ['23-contas', 'contas.html', '', 'Contas'],
-  ['24-contas-toque', 'contas.html', 'toque=1', 'Contas: toque na conta (Lembrar no Aranda)'],
-  ['25-contas-pagas', 'contas.html', 'pagas=1', 'Contas: pagas abertas'],
-  ['26-nova-conta', 'nova-conta.html', '', 'Nova conta', 1],
-  ['27-nova-conta-parcelada', 'nova-conta.html', 'parcelada=1', 'Nova conta: com parcelas', 1],
-  ['28-nova-conta-erro', 'nova-conta.html', 'erro=1', 'Nova conta: erro', 1],
-  ['29-metas', 'metas.html', '', 'Metas (data prevista na linha pequena)'],
-  ['30-nova-meta', 'nova-meta.html', '', 'Nova meta', 1],
-  ['31-nova-meta-erro', 'nova-meta.html', 'erro=1', 'Nova meta: erro', 1],
-  ['32-mes', 'mes.html', '', 'Mês'],
-  ['33-ajustes', 'ajustes.html', '', 'Ajustes'],
-  ['34-do-banco', 'do-banco.html', '', 'Do banco (lista curta)'],
-  ['35-do-banco-aberto', 'do-banco.html', 'abrir=p2', 'Do banco: linha aberta'],
-  ['36-do-banco-todos', 'do-banco.html', 'mostrar=todos', 'Do banco: ver os outros'],
-  ['37-do-banco-feito', 'do-banco.html', 'feito=p2:mercado', 'Do banco: respondido, com Desfazer'],
-  ['38-do-banco-vazio', 'do-banco.html', 'e=vazio', 'Do banco: tudo conferido'],
-  ['39-estados', 'estados.html', '', 'Estados: foco, desativado, erro, texto longo, 6 dígitos'],
-  ['40-semana-6-digitos', 'semana.html', 'e=longo', 'Semana com 6 dígitos e nome de 60 letras'],
-  ['41-semana-menos-de-1', 'semana.html', 'e=menos1', 'Semana: sobra menos de R$ 1'],
-  ['42-semana-zero', 'semana.html', 'e=zero', 'Semana: não sobra nada, nada passou'],
-  ['43-primeiro-uso', 'primeiro.html', '', 'Primeiro uso'],
+  ['14-fechar-passou', 'semana.html', 'e=passou', 'Segunda: fechar uma semana que passou'],
+  ['15-estourada-fila', 'semana.html', 'e=estourada-fila', 'Estourada com outros pedidos na fila'],
+  ['16-fechar-folha', 'fechar.html', '', 'Fazer outra coisa com o que sobrou', 1],
+  ['17-lancar', 'lancar.html', '', 'Lançar', 1],
+  ['18-lancar-teclado', 'lancar.html', 'teclado=1', 'Lançar com o teclado aberto', 1],
+  ['19-lancar-entrada-extra', 'lancar.html', 'extra=1&teclado=1', 'Lançar: entrada extra', 1],
+  ['20-lancar-parcelar', 'lancar.html', 'parcelar=1', 'Lançar: parcelar aberto', 1],
+  ['21-lancar-erro', 'lancar.html', 'erro=1&teclado=1', 'Lançar: erro', 1],
+  ['22-lancar-salvando', 'lancar.html', 'salvando=1', 'Lançar: salvando (desativado)', 1],
+  ['23-planos', 'planos.html', '', 'Planos'],
+  ['24-planos-vencido', 'planos.html', 'e=vencido', 'Planos: plano vencido'],
+  ['25-contas', 'contas.html', '', 'Contas'],
+  ['26-contas-toque', 'contas.html', 'toque=1', 'Contas: toque na conta (Lembrar no Aranda)'],
+  ['27-contas-pagas', 'contas.html', 'pagas=1', 'Contas: pagas abertas'],
+  ['28-nova-conta', 'nova-conta.html', '', 'Nova conta', 1],
+  ['29-nova-conta-parcelada', 'nova-conta.html', 'parcelada=1', 'Nova conta: com parcelas', 1],
+  ['30-nova-conta-erro', 'nova-conta.html', 'erro=1', 'Nova conta: erro', 1],
+  ['31-metas', 'metas.html', '', 'Metas (data prevista na linha pequena)'],
+  ['32-nova-meta', 'nova-meta.html', '', 'Nova meta', 1],
+  ['33-nova-meta-erro', 'nova-meta.html', 'erro=1', 'Nova meta: erro', 1],
+  ['34-mes', 'mes.html', '', 'Mês'],
+  ['35-ajustes', 'ajustes.html', '', 'Ajustes'],
+  ['36-do-banco', 'do-banco.html', '', 'Do banco (lista curta)'],
+  ['37-do-banco-aberto', 'do-banco.html', 'abrir=p2', 'Do banco: linha aberta'],
+  ['38-do-banco-todos', 'do-banco.html', 'mostrar=todos', 'Do banco: ver os outros'],
+  ['39-do-banco-feito', 'do-banco.html', 'feito=p2:mercado', 'Do banco: respondido, com Desfazer'],
+  ['40-do-banco-vazio', 'do-banco.html', 'e=vazio', 'Do banco: tudo conferido'],
+  ['41-estados', 'estados.html', '', 'Estados: foco, desativado, erro, texto longo, 6 dígitos'],
+  ['42-semana-6-digitos', 'semana.html', 'e=longo', 'Semana com 6 dígitos e nome de 60 letras'],
+  ['43-semana-menos-de-1', 'semana.html', 'e=menos1', 'Semana: sobra menos de R$ 1'],
+  ['44-semana-zero', 'semana.html', 'e=zero', 'Semana: não sobra nada, nada passou'],
+  ['45-primeiro-uso', 'primeiro.html', '', 'Primeiro uso'],
 ];
 
 // ---- conferência dentro da página ----
@@ -87,6 +89,11 @@ function conferir() {
     for (let e = el; e && e !== document.body; e = e.parentElement) { const es = getComputedStyle(e); if (es.overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) { P.push(`texto cortado em ${nome(e)}`); break; }
       const er = e.getBoundingClientRect(); if (es.overflowY !== 'visible' && es.overflowY !== 'auto' && es.overflowY !== 'scroll' && (b.bottom > er.bottom + 1.5 || b.top < er.top - 1.5) && e.tagName !== 'BODY' && e.tagName !== 'HTML') { P.push(`texto cortado na altura em ${nome(e)}`); break; } }
   }
+  // campo com o texto no meio da altura, erro na cor de erro, e "R$" preso ao número
+  for (const i of [...document.querySelectorAll('.inp')].filter(vis)) { const g = document.createRange(); g.selectNodeContents(i); const a = g.getBoundingClientRect(), r = i.getBoundingClientRect(); if (Math.abs((a.top + a.bottom) / 2 - (r.top + r.bottom) / 2) > 4) P.push(`texto fora do meio do campo em ${nome(i)}`); }
+  const al = document.createElement('i'); al.style.color = 'var(--alert)'; document.body.append(al); const corErro = getComputedStyle(al).color; al.remove();
+  for (const m of [...document.querySelectorAll('.msg-err')].filter(vis)) if (getComputedStyle(m).color !== corErro) P.push(`mensagem de erro sem a cor de erro em ${nome(m)}`);
+  if (/R\$ \d/.test(document.getElementById('app').innerText)) P.push('"R$" pode se separar do número na quebra de linha');
   // alvos de toque
   const toques = [...document.querySelectorAll('a, button, summary, [role="checkbox"]')].filter(vis);
   for (const t of toques) { const r = t.getBoundingClientRect(); if (r.height < 43.5 || r.width < 43.5) P.push(`alvo de toque de ${Math.round(r.width)}×${Math.round(r.height)} em ${nome(t)}`); }

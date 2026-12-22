@@ -12,6 +12,7 @@
     <header class="top"><span class="when">Terça, 22 de dezembro</span></header>
     <section class="answer"><p class="q">Sobram</p><p class="big"><small>R$</small>80</p><p class="sub">até domingo</p><p class="hint">Dá uns R$ 13 por dia.</p></section>
   </main>
+  <nav id="nav" aria-hidden="true"></nav>
   <div class="scrim"></div>
   <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="tl">
     <div class="grip"></div>
@@ -32,7 +33,7 @@
   let o = Q.get('o') || 'levar';
   const pinta = () => ['levar', 'meta', 'mes'].forEach((k) => { const b = document.getElementById('o-' + k); b.classList.toggle('on', k === o); b.setAttribute('aria-checked', k === o); });
   document.querySelectorAll('.o').forEach((b) => { b.onclick = () => { o = b.id.slice(2); pinta(); }; });
-  shell(); pinta();
+  shell('semana'); pinta();
 </script>
 </body>
 </html>

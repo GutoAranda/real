@@ -13,6 +13,7 @@
     <header class="top"><span class="when">Terça, 22 de dezembro</span></header>
     <section class="answer"><p class="q">Sobram</p><p class="big"><small>R$</small>80</p><p class="sub">até domingo</p><p class="hint">Dá uns R$ 13 por dia.</p></section>
   </main>
+  <nav id="nav" aria-hidden="true"></nav>
   <div class="scrim"></div>
   <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="tl">
     <div class="grip"></div>
@@ -45,7 +46,7 @@
 </div>
 <script src="proto.js"></script>
 <script>
-  shell();
+  shell('semana');
   const $ = (i) => document.getElementById(i);
   if (Q.get('teclado')) teclado();
   if (Q.get('extra')) { $('tl').textContent = 'Quanto entrou?'; $('v').textContent = '150,00'; $('extra').classList.add('on'); $('extra').setAttribute('aria-checked', 'true'); $('grupos').hidden = true; $('extra-txt').hidden = false; $('parc').hidden = true; }

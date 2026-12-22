@@ -6,8 +6,8 @@
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
-<!-- Estados (?e=): normal · aberta (conta da semana aberta) · estourada · tirou · deixou · banco · fila · fila-aberta
-     · domingo · espera · pronto · assim · longo (6 dígitos e nome de 60 letras) · menos1 · zero. Tema: &tema=dark
+<!-- Estados (?e=): normal · aberta (conta da semana aberta) · estourada · estourada-fila · tirou · deixou · banco · fila · fila-aberta
+     · domingo · espera · pronto · passou · assim · longo (6 dígitos e nome de 60 letras) · menos1 · zero. Tema: &tema=dark
      Todos os números de cada estado estão na tabela E, abaixo, e a conta fecha (ver entregas/calmo/design/textos.md). -->
 <div id="app">
   <main id="main"></main>
@@ -29,12 +29,12 @@
   const sand = (sub, acts, foot) => ({ sand: 1, q: 'Esta semana', words: 'O dinheiro da semana já foi usado.', sub, acts, foot, later: LUZ, conta: EST, dias: DIAS_E, lanc: '6 lançamentos' });
   const E = {
     normal: { dia: 'Terça, 22 de dezembro', big: '80', ate: 'até domingo', hint: 'Dá uns R$ 13 por dia.', fila: [SOBRA], later: LUZ, conta: CONTA, dias: DIAS, lanc: '5 lançamentos' },
-    estourada: sand('Passou <b>R$ 242</b>. Acontece. Esse valor sai de algum lugar, e é você quem escolhe de onde.', [['Ver como ajeitar', 'ajeitar.html', 'pri'], ['Deixar assim', 'semana.html?e=deixou', 'ghost']], 'Se deixar assim, os R$ 242 saem do que ia sobrar no fim do mês.'),
-    tirou: sand('Passou <b>R$ 242</b>. Você escolheu tirar da semana que vem: ela começa com <b>R$ 517</b>.', [['Trocar', 'ajeitar.html?o=tirar', '']], 'Vale na segunda, quando a semana fechar.'),
-    deixou: sand('Passou <b>R$ 242</b>. Você deixou assim: esse valor sai do que ia sobrar no fim do mês.', [['Trocar', 'ajeitar.html?o=deixar', '']], 'As semanas que vêm não mudam.'),
+    estourada: sand('Passou <b>R$ 242</b>. Acontece. Esse valor sai de algum lugar, e é você quem escolhe de onde.', [['Ver como ajeitar', 'ajeitar.html', 'pri'], ['Deixar assim', 'semana.html?e=deixou', 'ghost']], 'Se deixar assim, o mês fecha R$ 242 abaixo do planejado.'),
+    tirou: sand('Passou <b>R$ 242</b>. Você escolheu tirar da semana que vem: ela começa com <b>R$ 517</b>.', [['Trocar', 'ajeitar.html?o=tirar', '']], 'A semana que vem já conta com isso. Dá para trocar até segunda, quando esta fechar.'),
+    deixou: sand('Passou <b>R$ 242</b>. Você deixou assim: as semanas não mudam e o mês fecha R$ 242 abaixo do planejado.', [['Trocar', 'ajeitar.html?o=deixar', '']], 'Dá para trocar até segunda, quando a semana fechar.'),
     banco: { dia: 'Terça, 22 de dezembro', big: '70', ate: 'até domingo', hint: 'Dá uns R$ 11 por dia.', foot: 'O banco está contado até segunda, 21/12. O de hoje chega amanhã.', fila: [BANCO], later: LUZ, conta: CONTA_B, dias: DIAS_B, lanc: '4 lançamentos' },
     fila: { dia: 'Terça, 22 de dezembro', big: '70', ate: 'até domingo', hint: 'Dá uns R$ 11 por dia.', foot: 'O banco está contado até segunda, 21/12. O de hoje chega amanhã.',
-      fila: [SOBRA, { t: 'O cinema com a turma era ontem. Aconteceu?', tap: 'planos.html?e=vencido' }, { t: 'Do banco: 5 faltam você', tap: 'do-banco.html' }], later: LUZ, conta: CONTA_B, dias: DIAS_B, lanc: '4 lançamentos' },
+      fila: [{ t: 'A semana passada sobrou R$ 88', d: '3 gastos do banco dessa semana ainda esperam você. Eles não estão nessa conta.', a: ['Ver os 3', 'Fechar assim mesmo'], h: 'fechar.html' }, { t: 'O cinema com a turma era ontem. Aconteceu?', tap: 'planos.html?e=vencido' }, { t: 'Do banco: 5 faltam você', tap: 'do-banco.html' }], later: LUZ, conta: CONTA_B, dias: DIAS_B, lanc: '4 lançamentos' },
     domingo: { dia: 'Domingo, 27 de dezembro', big: '12', ate: 'até o fim de hoje', foot: 'O banco está contado até sábado, 26/12.', fila: [], later: ['A semana fecha amanhã, depois que o banco trouxer o domingo.', null],
       conta: [['Dinheiro da semana', 'R$ 759,84'], ['Você já gastou', 'R$ 747,54'], ['Sobram', 'R$ 12,30']], lanc: '19 lançamentos',
       dias: [['segunda, 21', 'R$ 231,84'], ['terça, 22', 'R$ 62,50'], ['quarta, 23', 'R$ 95,00'], ['quinta, 24', 'R$ 55,00'], ['sexta, 25', 'R$ 271,20'], ['sábado, 26', 'R$ 20,00'], ['hoje, domingo', 'R$ 12,00']] },
@@ -42,6 +42,10 @@
       fila: [{ quiet: 1, t: 'A semana passada fecha hoje', d: 'Esperando o banco trazer o domingo. Você não precisa fazer nada.' }] },
     pronto: { dia: 'Segunda, 28 de dezembro', big: '579', ate: 'até domingo', hint: 'Dá uns R$ 82 por dia.', foot: 'O banco está contado até domingo, 27/12. O de hoje chega amanhã.', conta: NOVA, dias: [['hoje, segunda', 'R$ 0,00']], lanc: 'nenhum lançamento ainda',
       fila: [{ t: 'A semana passada sobrou R$ 88', d: 'O banco já trouxe o domingo. Quer levar para esta semana?', a: ['Levar', 'Fazer outra coisa'], h: 'fechar.html' }] },
+    // A escolha "tirar da semana que vem" já desconta desde o começo da segunda, antes de fechar (weekInfo): o número de cima não cai depois.
+    passou: { dia: 'Segunda, 28 de dezembro', big: '337', ate: 'até domingo', hint: 'Dá uns R$ 48 por dia.', foot: 'O banco está contado até domingo, 27/12. O de hoje chega amanhã.', dias: [['hoje, segunda', 'R$ 0,00']], lanc: 'nenhum lançamento ainda',
+      conta: [['Dinheiro da semana', 'R$ 759,84'], ['Passou da semana passada', '− R$ 241,90'], ['Você já gastou', 'R$ 0,00'], ['Separado para 2 planos', 'R$ 180,00'], ['Sobram', 'R$ 337,94']],
+      fila: [{ t: 'A semana passada passou R$ 242', d: 'Você escolheu tirar desta semana. O número de cima já conta com isso.', a: ['Fechar a semana', 'Trocar'], h: 'ajeitar.html?o=tirar' }] },
     assim: { dia: 'Terça, 29 de dezembro', big: '579', ate: 'até domingo', hint: 'Dá uns R$ 96 por dia.', foot: 'O banco está contado até sábado, 26/12.', conta: NOVA, dias: [['segunda, 28', 'R$ 0,00'], ['hoje, terça', 'R$ 0,00']], lanc: 'nenhum lançamento ainda',
       fila: [{ t: 'O banco ainda não trouxe o domingo', d: 'Dá para fechar a semana passada com o que já chegou. Por enquanto, sobrou <b>R$ 88</b>.', a: ['Fechar assim mesmo', 'Esperar mais'], h: 'fechar.html' }] },
     longo: { dia: 'Terça, 22 de dezembro', big: '123.456', ate: 'até domingo', hint: 'Dá uns R$ 20.576 por dia.', fila: [{ t: 'A semana passada sobrou R$ 123.456', d: 'Quer levar para esta semana?', a: ['Levar', 'Fazer outra coisa'], h: 'fechar.html' }],
@@ -52,6 +56,7 @@
   };
   E.zero = { ...E.menos1, words: 'Não sobra nada até domingo.', sub: 'Você usou exatamente o dinheiro da semana. Nada passou.',
     conta: [['Dinheiro da semana', 'R$ 759,84'], ['Você já gastou', 'R$ 374,84'], ['Separado para 3 planos', 'R$ 385,00'], ['Sobram', 'R$ 0,00']], dias: [['segunda, 21', 'R$ 231,84'], ['hoje, terça', 'R$ 143,00']] };
+  E['estourada-fila'] = { ...E.estourada, fila: E.fila.fila.slice(1) };
   E.aberta = E.normal; E['fila-aberta'] = E.fila;
   const s = E[e]; const dig = (s.big || '').replace(/\D/g, '').length;
   const answer = s.words
@@ -60,8 +65,8 @@
     : `<section class="answer" aria-labelledby="q"><p class="q" id="q">Sobram</p><p class="big ${dig >= 6 ? 'd6' : dig >= 4 ? 'd4' : ''}"><small>R$</small>${s.big}</p><p class="sub">${s.ate}</p>
        ${s.hint ? `<p class="hint">${s.hint}</p>` : ''}${s.foot ? `<p class="foot">${s.foot}</p>` : ''}</section>`;
   // Fila: um pedido por vez. Na semana estourada o pedido é o próprio cartão de cima, e a fila espera.
-  const fila = s.sand && e === 'estourada' ? [] : (s.fila || []);
-  const p = fila[0], resto = fila.slice(1), ab = e === 'fila-aberta';
+  const fila = s.fila || [], topoPede = e.startsWith('estourada');
+  const p = topoPede ? null : fila[0], resto = topoPede ? fila : fila.slice(1), ab = e === 'fila-aberta';
   const pedido = !p ? '' : p.tap && !p.a
     ? `<a class="card tap" data-k href="${p.tap}"><div><p class="t">${p.t}</p>${p.d ? `<p class="d">${p.d}</p>` : ''}</div><span class="chev" data-ic="chev"></span></a>`
     : `<section class="card ${p.quiet ? 'quiet' : ''}"><p class="t">${p.t}</p><p class="d">${p.d}</p>${p.a ? `<div class="acts"><button class="btn pri sm">${p.a[0]}</button><a class="btn ghost sm" data-k href="${p.h}">${p.a[1]}</a></div>` : ''}</section>`;

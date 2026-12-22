@@ -887,3 +887,90 @@ Decididos ao implementar, com os tokens já existentes. Ficam valendo até o des
 - **Datas:** campo de data de 5 anos atrás a 5 à frente (prazo de meta: até 30); fora disso, "Informe uma data
   entre AAAA e AAAA."
 - **Mercado (Planos):** rótulo em cima, campo e "Salvar" na mesma linha, os dois com 48; erro embaixo da linha.
+
+## 15. Visual calmo (rodada "calmo"): a fila "um pedido por vez"
+
+Vale acima das seções 7, 8, 10 e 12 onde houver diferença. Desenho: `prototipos/calmo/` (cada arquivo lista os seus
+estados no topo). Textos exatos: `entregas/calmo/design/textos.md`. Conferência: `node scripts/capturar-prototipo.cjs`.
+
+**A regra em uma frase:** a Semana mostra no máximo **um** pedido ao dono. O resto espera atrás de "e mais 2".
+
+### 15.1 Quem vem primeiro
+
+| Ordem | Pedido | Aparece quando | Sai da fila quando |
+| --- | --- | --- | --- |
+| 1 | Semana estourada | a semana de hoje passou (`state: 'passou'`) e ninguém escolheu (`fix.chosen` falso) | ele escolhe "Tirar da semana que vem" ou "Deixar assim" |
+| 2 | Fechar a semana passada | ela pode ser fechada (15.4) | a semana é fechada |
+| 3 | Plano vencido | um plano com valor tem data antes de hoje e não foi respondido | "Sim, gastei", "Não aconteceu" ou "Mudar o dia" para hoje ou depois |
+| 4 | Do banco | há lançamento sem resposta ("faltam você") | todos foram respondidos |
+
+- O motivo da ordem: primeiro o que muda o número grande, depois o que tem dia certo, depois o que pode esperar.
+- Dentro do mesmo tipo, o mais antigo vem primeiro. **Do banco** é sempre um pedido só, com qualquer quantidade.
+- O pedido 1 não é um cartão a mais: é o próprio cartão de cima, em areia. Enquanto ele pede, nenhum outro cartão de
+  pedido aparece; só "e mais N".
+- A ordem não muda enquanto a tela está aberta. Respondeu, o próximo entra no lugar.
+
+### 15.2 "e mais 2"
+
+- N = pedidos que esperam, sem contar o que está à vista. Com zero, a linha não existe.
+- Tocar abre, embaixo, uma lista de uma linha por pedido, sem botões; cada linha leva à tela onde se responde. Tocar de
+  novo fecha. Não fica aberta de uma visita para a outra.
+- Não contam: a conta que vence, a espera do banco e a tarefa do Aranda sem valor. São avisos, não pedidos.
+- Sem número vermelho, sem bolinha na barra de baixo, sem repetir o pedido em outra tela.
+
+**A conta que vence** tem linha própria, "Para depois: Luz e internet vence na quinta.", sempre, também com a semana
+estourada. Mais de uma: "Para depois: Luz e internet vence na quinta, e mais 1 conta."
+
+### 15.3 "Deixar assim" e "Agora não"
+
+- **"Deixar assim" (semana estourada) é uma resposta, não um adiamento.** Grava a escolha (`setWeekFix`, `'zero'`): as
+  próximas semanas não mudam e o mês fecha abaixo do planejado, no valor exato que passou. O cartão continua em areia,
+  diz o que foi escolhido e troca os botões por "Trocar". O pedido sai da fila e o próximo aparece.
+- Se depois disso ele gastar mais, a escolha continua valendo para o novo valor. O pedido **não volta**.
+- Sem resposta nenhuma, a conta é a mesma de "Deixar assim", e a tela diz isso antes. Nunca escrever que o valor some, nem
+  que ele sai "do que ia sobrar no fim do mês": pode não haver sobra (conta do Rafa, `C1-conta-a-mao.md`).
+- "Tirar da semana que vem" já desconta desde o começo da segunda, antes de fechar. O número grande não pode cair na hora
+  em que ele toca em "Fechar a semana".
+- **"Esperar mais"** (fechar sem o banco) guarda o cartão até o dia seguinte ou até o banco atualizar, o que vier antes.
+  Enquanto isso ele conta em "e mais N".
+
+### 15.4 Fechar a semana
+
+| Situação | O que a tela mostra | É pedido? |
+| --- | --- | --- |
+| Domingo | linha "A semana fecha amanhã, depois que o banco trouxer o domingo." | não |
+| Segunda, banco antes do domingo | cartão tracejado "A semana passada fecha hoje", sem botão | não |
+| Banco contado até domingo ou depois | cartão com "Levar" (sobrou) ou "Fechar a semana" (passou) | sim |
+| De terça em diante, banco ainda antes do domingo | "Fechar assim mesmo" e "Esperar mais" | sim |
+| Pode fechar, mas há gasto do banco daquela semana sem resposta | "Ver os 3" e "Fechar assim mesmo" | sim |
+| Sem banco ligado | direto o cartão com botão, sem espera e sem a linha do banco | sim |
+
+Quando há gasto daquela semana sem resposta, "Levar" não aparece: o valor que sobrou ainda pode mudar. "Ver os 3" abre
+Do banco. O pedido Do banco continua contando na fila, porque ele inclui também os gastos de outras semanas.
+
+### 15.5 Plano vencido
+
+- Vencido = data antes de hoje, com valor, sem resposta. No dia, ainda não é pedido.
+- O valor continua separado enquanto ele não responde, então o número grande não muda sozinho.
+- "Sim, gastei" abre Lançar com valor, grupo e data preenchidos. "Não aconteceu" devolve o valor para a semana do plano.
+  "Mudar o dia" abre só a data; se o dia novo cai em outra semana, o valor vai junto.
+- Tarefa já marcada como feita no Aranda ou no Manga: a pergunta vira "Quanto custou?".
+
+### 15.6 Gasto do banco sem resposta ("a conferir")
+
+- **Já está descontado** do número grande desde que chega, na semana da compra. Por isso ele é o último da fila: esperar
+  não esconde dinheiro. Responder um grupo não muda o número; "Não é gasto" devolve o valor.
+- O que pode ser transferência entre contas dele **não** é descontado e continua fora até ele responder.
+- Em "Ver a conta da semana" a linha se chama "Do banco, faltando você" e só aparece com valor.
+- Do banco mostra 3 linhas por lista e "Ver os outros N". A confirmação com "Desfazer" fica dentro do cartão, no lugar da
+  linha respondida: nada flutua por cima de valor ou botão.
+
+### 15.7 Medidas que o protótipo não deixa óbvias
+
+- Número grande: 76 px no celular e 96 px a partir de 760 px. Com 4 ou 5 dígitos, 64 e 80. Com 6 ou mais, 46 e 64.
+- "R$" nunca se separa do número: espaço que não quebra (`\u00a0`).
+- Areia não é alerta. A cor de erro (`--alert`, #8A3A1C no claro e #F4B8A0 no escuro) é só para campo errado e falha ao
+  salvar; nunca para dinheiro.
+- A dica "Dá uns R$ 13 por dia." tem 14 px na cor de apoio do cartão e nenhum outro estado.
+- Folha de digitar: título, valor, data e "É entrada extra" à vista e o botão preso embaixo, acima do teclado.
+- Alvo de toque de 44 px. Anel de foco de 3 px, afastado 2 px, em `--accent-text`.
