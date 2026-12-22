@@ -177,6 +177,9 @@ export function ensinado(desc, cfg) {
   return typeof g === 'string' && g && !isTomb(k) && grupos(cfg).includes(g) ? g : '';
 }
 const docOf = (of) => ({ ini: '', cur: {}, fila: [], visto: {}, esp: {}, rend: {}, nao: {}, plc: {}, ...(isObj(of) ? of : {}) });
+/** O valor do gasto é o do plano? É a única regra de "valor próximo": 5%, no mínimo R$ 2, do valor pago que o Manga informou ou do planejado. */
+const alvoDoPlano = (p) => paidHint(p) || p.v;
+const valorDoPlano = (v, p) => Math.abs(v - alvoDoPlano(p)) <= r2(Math.max(alvoDoPlano(p) * FIX_TOL.pct, FIX_TOL.abs));
 const idLanc = (id) => `of-${id.replace(/-/g, '')}`;
 const fechada = (cfg, d) => !!cfg?.closes?.[weekStart(d, cfg?.ws ?? 1)]?.to;
 /**
@@ -343,19 +346,19 @@ export function decidir(estado, rows, opts = {}) {
     if (g) {
       const semana = weekStart(r.d, ws);
       const cands = plan.filter((p) => holds(p) && !usadosPlano.has(p.id) && isDate(p.d) && weekStart(p.d, ws) === semana && (p.g || (p.src === 'manga' ? 'mercado' : '')) === g);
-      const alvo = (p) => paidHint(p) || p.v, dentro = (p) => Math.abs(r.v - alvo(p)) <= r2(Math.max(alvo(p) * FIX_TOL.pct, FIX_TOL.abs));
+      const alvo = alvoDoPlano, dentro = (p) => valorDoPlano(r.v, p);
       if (cands.length === 1 && dentro(cands[0])) { if (fechada(cfg, r.d)) return fila(r, 'fechada', { g }); usadosPlano.add(cands[0].id); return { linha: r, destino: 'plano', plan: cands[0].id, g }; }
       if (cands.length > 1 && cands.some(dentro)) return fila(r, 'plano_qual', { planos: cands.map((p) => p.id), g });
       if (cands.length === 1 && r.v >= alvo(cands[0]) / 2) return fila(r, 'plano_valor', { plan: cands[0].id, g, dif: r2(r.v - alvo(cands[0])) });
     }
     if (pessoa) return fila(r, 'pessoa'); // pagamento a pessoa nunca entra sozinho nem ensina regra: a chave guardaria o nome de alguém
-    const sem = weekStart(r.d, ws), pl = plan.filter((p) => holds(p) && !usadosPlano.has(p.id) && isDate(p.d) && weekStart(p.d, ws) === sem && Math.abs(r.v - (paidHint(p) || p.v)) <= r2(Math.max((paidHint(p) || p.v) * FIX_TOL.pct, FIX_TOL.abs)));
+    const sem = weekStart(r.d, ws), pl = plan.filter((p) => holds(p) && !usadosPlano.has(p.id) && isDate(p.d) && weekStart(p.d, ws) === sem && valorDoPlano(r.v, p));
     if (g) {
       if (fechada(cfg, r.d)) return fila(r, 'fechada', { g });
       // Grupo ensinado, mas há plano da semana com este valor em OUTRO grupo ou sem grupo (o custo digitado no Aranda nasce sem): entrar
       // sozinho contaria o gasto e o plano, sem ninguém perguntar (F6-B1 e F6-B2). Pergunta, com o peso de sempre.
       if (pl.length > 1) return fila(r, 'plano_qual', { planos: pl.map((p) => p.id), g });
-      return pl.length ? fila(r, 'plano_valor', { plan: pl[0].id, g, dif: r2(r.v - (paidHint(pl[0]) || pl[0].v)) }) : { linha: r, destino: 'entra', g };
+      return pl.length ? fila(r, 'plano_valor', { plan: pl[0].id, g, dif: r2(r.v - alvoDoPlano(pl[0])) }) : { linha: r, destino: 'entra', g };
     }
     // Sem grupo ensinado: fila, com o palpite por palavra já no botão (D2) e, se houver um só planejado da semana com
     // esse valor, a sugestão de fechá-lo.
@@ -654,6 +657,8 @@ export function responder(estado, id, resp, opts = {}) {
   }
   if (t === 'grupo') {
     if (r.dir !== 'out' || !grupos(e.cfg).includes(resp.g)) return null;
+    const { sug } = pergunta(estado, id, opts); // o plano que a pergunta mostrava, e o dono disse que é outro gasto: não volta como "É o que já entrou?"
+    e.plan = naoEh(e.plan, [sug.plan, ...(sug.planos || [])], id);
     e.entries.push(novoLanc(r, resp.g, agora)); ensinaGrupo(resp.g);
   } else if (t === 'mesmo') {
     const i = e.entries.findIndex((x) => x.id === resp.entry && !x.of);
@@ -712,7 +717,7 @@ export function desfazer(estado, id) {
   if (i >= 0) {
     const x = e.entries[i];
     if (x.ofm) { const { of: _o, ofa, ofm, ofp, ofc, ofd, ofv, ...resto } = x; e.entries[i] = resto; } // era do dono: fica, sem a ligação
-    else { e.entries.splice(i, 1); e.plan = e.plan.map((p) => (p.entry === x.id ? (({ entry, ...resto }) => resto)(p) : p)); }
+    else { e.entries.splice(i, 1); const era = e.plan.filter((p) => p.entry === x.id).map((p) => p.id); e.plan = naoEh(e.plan.map((p) => (p.entry === x.id ? (({ entry, ...resto }) => resto)(p) : p)), era, id); }
     naFila(x); return e;
   }
   const v = own(of.visto, id);
@@ -778,6 +783,70 @@ export function mudarDia(estado, id, d, { today } = {}) {
   }
   const x = (estado.entries || []).find((y) => y.of === id); if (!x || purchaseLocked(estado.entries, estado.fixed || [], x)) return null; // compra parcelada: o dia é o das parcelas
   return { ...estado, entries: estado.entries.map((y) => (y === x ? { ...x, ...antesDoDono(x, { d, v: x.v }), d } : y)) };
+}
+
+/* ---------- "É o que já entrou?": o plano que chegou depois do gasto ---------- */
+
+/** Anota nos planos `ids` que a transação `tx` NÃO é deles (`nb`, no próprio plano: viaja com ele para o outro aparelho). */
+const naoEh = (plan, ids, tx) => plan.map((p) => (ids.includes(p.id) && !(p.nb || []).includes(tx) ? { ...p, nb: [...(p.nb || []), tx].slice(-NB_MAX) } : p));
+/** Quantas transações um plano guarda como "é outro". */
+export const NB_MAX = 50;
+/**
+ * O plano (livre, custo do Aranda ou ida do Manga) chegou DEPOIS de um gasto do banco já lançado sozinho, sem plano ligado, na mesma
+ * semana e com o valor próximo (valorDoPlano). Pode ser o mesmo dinheiro ou outro: o app pergunta "É o que já entrou?" e, até a
+ * resposta, pesa só o gasto (bancoNaSemana). Devolve as perguntas da semana de `start` a `end`, uma por plano:
+ *   { plan: id do plano, id: transação, entry: id do lançamento, d, v, n: dia, valor e descrição do gasto, g: grupo do gasto, dif: gasto menos plano }
+ * Cada gasto explica um plano só e cada plano, um gasto só: o par de valor mais próximo, depois o de dia mais próximo. "É outro" (`nb`)
+ * passa ao par seguinte, se houver. Plano que já está numa pergunta da fila não ganha a segunda.
+ * A resposta é responderJaEntrou. Com o banco desligado não há pergunta.
+ */
+export function jaEntrouNaSemana(estado, start, end) {
+  const of = docOf(estado.of), plan = estado.plan || [], dentro = (d) => isDate(d) && d >= start && d <= end;
+  const planos = of.ini ? plan.filter((p) => holds(p) && dentro(p.d)) : [];
+  if (!planos.length) return [];
+  const usados = new Set(), dist = (v, p) => Math.round(Math.abs(v - alvoDoPlano(p)) * 100);
+  for (const f of of.fila) if (f.t === 'out' && f.p && dentro(f.d) && MOTIVOS[f.m] === 'conferir') usados.add(f.p);
+  // "Qual dos planejados?" não pesa porque um deles já separa o valor: esse um tem de continuar separado.
+  for (const f of of.fila) if (f.t === 'out' && f.m === 'plano_qual' && dentro(f.d)) { const p = planos.filter((x) => !usados.has(x.id) && valorDoPlano(f.v, x)).sort((a, b) => dist(f.v, a) - dist(f.v, b) || (a.id < b.id ? -1 : 1))[0]; if (p) usados.add(p.id); }
+  const ligados = new Set(plan.map((p) => p.entry).filter(Boolean)), pares = [];
+  for (const x of estado.entries || []) {
+    if (!x.of || x.ofm || x.plan || x.t === 'in' || !dentro(x.d) || ligados.has(x.id)) continue;
+    for (const p of planos) if (!usados.has(p.id) && valorDoPlano(x.v, p) && !(p.nb || []).includes(x.of)) pares.push({ x, p, c: dist(x.v, p), dias: Math.abs(dayDiff(x.d, p.d)) });
+  }
+  pares.sort((a, b) => a.c - b.c || a.dias - b.dias || (a.x.of !== b.x.of ? (a.x.of < b.x.of ? -1 : 1) : a.p.id < b.p.id ? -1 : 1));
+  const gastos = new Set(), out = [];
+  for (const { x, p } of pares) {
+    if (usados.has(p.id) || gastos.has(x.of)) continue;
+    usados.add(p.id); gastos.add(x.of);
+    out.push({ plan: p.id, id: x.of, entry: x.id, d: x.d, v: x.v, n: x.n || '', g: x.g || '', dif: r2(x.v - alvoDoPlano(p)) });
+  }
+  return out;
+}
+/** Todas as perguntas "É o que já entrou?", de qualquer semana, na ordem do dia do plano. Mesmo formato de jaEntrouNaSemana. */
+export function jaEntrou(estado) {
+  const plan = (estado.plan || []).filter((p) => holds(p) && isDate(p.d)).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.id < b.id ? -1 : 1));
+  const pos = new Map(plan.map((p, i) => [p.id, i]));
+  return [...new Set(plan.map((p) => weekStart(p.d, estado.cfg?.ws ?? 1)))].flatMap((s) => jaEntrouNaSemana(estado, s, addDays(s, 6))).sort((a, b) => pos.get(a.plan) - pos.get(b.plan));
+}
+/**
+ * A resposta a "É o que já entrou?". `q`: { plan, id } de jaEntrou. `resp`: 'mesmo' (o gasto fecha o plano, com o valor pago; o grupo do
+ * gasto não muda) ou 'outro' (são dois gastos, os dois pesam, e a pergunta deste par não volta).
+ * Devolve o estado novo, ou null se a pergunta já não vale (o plano fechou, o gasto saiu ou ganhou outro plano).
+ */
+export function responderJaEntrou(estado, q, resp) {
+  const plan = estado.plan || [], p = plan.find((x) => x.id === q?.plan), x = (estado.entries || []).find((y) => y.of && y.of === q?.id);
+  if (!p || !holds(p) || !x || x.ofm || x.t === 'in' || x.plan || plan.some((y) => y.entry === x.id)) return null;
+  if (resp === 'outro') return { ...estado, plan: naoEh(plan, [p.id], x.of) };
+  if (resp !== 'mesmo') return null;
+  return { ...estado, plan: plan.map((y) => (y === p ? { ...y, entry: x.id } : y)), entries: estado.entries.map((y) => (y === x ? { ...y, plan: p.src || 'livre' } : y)) };
+}
+/**
+ * O que a semana precisa saber do banco (é o `ctx.conferir` de weekInfo): o peso da fila (filaNaSemana) mais, em `planos`, os planos à
+ * espera de "É o que já entrou?". Eles não são separados até a resposta: pesa só o gasto. Vale para hoje, semana passada e fechamento.
+ */
+export function bancoNaSemana(estado, start, end) {
+  const f = filaNaSemana(estado.of, start, end, estado.plan || [], estado.fixed || []), ids = jaEntrouNaSemana(estado, start, end).map((q) => q.plan);
+  return ids.length ? { ...f, planos: [...new Set([...(f.planos || []), ...ids])] } : f;
 }
 
 /* ---------- 6. o que a tela precisa saber ---------- */

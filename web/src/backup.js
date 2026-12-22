@@ -1,7 +1,7 @@
 // Cópia de segurança do Real, sem tela e sem rede (testada em backup.test.js).
 // A cópia é um JSON com a versão do formato e todos os documentos de real_docs, exatamente como estão guardados.
 import { mkey, canon, isDate, isYm, MAX_MONEY, WAS_MAX, MAX_FILE, reservedKey, FIX_TO } from './logic.js';
-import { OPS, MOTIVOS, VISTOS, ehUuid } from './of.js';
+import { OPS, MOTIVOS, VISTOS, NB_MAX, ehUuid } from './of.js';
 
 export const FORMATO = 1;
 
@@ -71,6 +71,7 @@ const ITEM = {
     !ou(p.v, valor) && 'planejado com custo que não é número ou é negativo', !ou(p.spent, valor) && 'planejado com valor pago que não é número',
     !ou(p.g, (g) => g === '' || idValido(g)) && 'planejado com grupo fora do formato', !ou(p.n, (n) => num(n, 0, 9999)) && 'planejado com contagem fora da faixa',
     !ou(p.ref, p.src === 'manga' ? isDate : idTarefa) && 'planejado ligado a uma tarefa ou data fora do formato', !ou(p.entry, idValido) && 'planejado ligado a um lançamento fora do formato',
+    !ou(p.nb, (l) => Array.isArray(l) && l.length <= NB_MAX && l.every(ehUuid)) && 'planejado com a lista de gastos do banco fora do formato', // nb: "é outro", em "É o que já entrou?" (of.js)
     !ou(p.adj, (a) => a === 1 || a === true) && 'planejado com marca de ajuste à mão fora do formato'), // adj: ida ao mercado com valor ajustado à mão
   lancamento: (e, ym) => primeiro(
     !idValido(e.id) && 'lançamento com id fora do formato', (!isDate(e.d) || mkey(e.d) !== ym) && 'lançamento com data que não existe ou fora do mês',

@@ -9,7 +9,7 @@ import {
 } from './logic.js';
 import { semVirada } from './mascara.js';
 import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames } from './extrato.js';
-import { conferirResposta, semSemanaAberta, buscarPaginas, responder, desfazer, corrigir, trocarGrupo, proximosFicamFora, mudarDia, antesDoDono, emDiaAte, pergunta, podeBuscar, filaNaSemana, filaNoMes, entrouDesde, placar, arrumar, marcarDoBanco, casarFila, placarPartes, camposDoBanco, grupoEnsinado, apagadoPeloDono, JA_NO_BANCO, BUSCA_MS } from './of.js';
+import { conferirResposta, semSemanaAberta, buscarPaginas, responder, desfazer, corrigir, trocarGrupo, proximosFicamFora, mudarDia, antesDoDono, emDiaAte, pergunta, podeBuscar, filaNaSemana, bancoNaSemana, filaNoMes, entrouDesde, placar, arrumar, marcarDoBanco, casarFila, placarPartes, camposDoBanco, grupoEnsinado, apagadoPeloDono, JA_NO_BANCO, BUSCA_MS } from './of.js';
 import { GUIA, livreComFila, difPago, filaAoFechar, fraseAoFechar, semanaQueMuda, problemas, bancoParou, chaveVence, lerErro, fraseErro, avisoBusca, avisoRecusados, toqueRepetido, FALTA_LIGAR, mesclaOf, apagarDoBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
 import { filaDaSemana, inteiro, paraDepois, contadoAte, podeFechar } from './fila.js';
 import { custo, fechaSoma, mudaSemanas } from './calmo-telas.js';
@@ -93,8 +93,8 @@ const month = (ym) => (isYm(ym) ? S.months[ym] || (S.months[ym] = { entries: [] 
 const allEntries = () => Object.values(S.months).flatMap((m) => m.entries || []);
 const gc = (c) => (/^--g[1-8]$/.test(c) ? c : '--g8'); // a cor do grupo vem dos dados: só entra no HTML se for uma das oito variáveis
 // O gasto do banco que espera resposta sai do livre em toda conta de semana, inclusive no que passa para a seguinte (weekInfo).
-const aConferir = (ini, fim) => (ofOn() ? filaNaSemana(S.of, ini, fim, S.plan.items, S.fixed.items) : 0);
-const ctx = () => ({ cfg: C(), fixed: S.fixed.items, goals: S.goals.items, plan: S.plan.items, entries: allEntries(), conferir: aConferir, conferirMes: (ym) => (ofOn() ? filaNoMes(S.of, ym, S.fixed.items) : 0) });
+// O plano que parece o gasto que já entrou também não é separado até a resposta (bancoNaSemana, em of.js).
+const ctx = () => { const e = ofEstado(); return { cfg: e.cfg, fixed: e.fixed, goals: S.goals.items, plan: e.plan, entries: e.entries, conferir: (ini, fim) => (ofOn() ? bancoNaSemana(e, ini, fim) : 0), conferirMes: (ym) => (ofOn() ? filaNoMes(S.of, ym, S.fixed.items) : 0) }; };
 // Conta, renda ou meta apagada pode ficar na lista só para a conta das semanas passadas (marca `x`, ver alive em logic.js): quem LISTA usa
 // estas três; quem SOMA usa a lista inteira. Gravar é sempre por setFixed, setIncome, setGoal, removeFixed e removeGoal (OF-R4-A1).
 const contas = () => alive(S.fixed.items), metas = () => alive(S.goals.items), rendas = () => alive(C().income);

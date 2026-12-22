@@ -283,6 +283,7 @@ Nenhum deles entra em código, commit, `.env` versionado, log ou navegador. Os v
 | lançamento (`m-AAAA-MM`) | os campos de hoje (`d`, `v`, `t`, `g`, `n`) mais `of` (id da transação na Pluggy) `ofa` (quando entrou, para "o que entrou desde a última visita") e `ofc` (a conta de onde veio, só a referência curta de 12 letras) | `of` é o que impede duplicar e o que marca "do banco"; `ofc` deixa o estorno desfazer só compra da mesma conta (OF-R2-03) |
 | lançamento, marcas | `ofp: 1` (ainda pendente no banco), `ofm: 1` (era um lançamento feito à mão que o banco confirmou), `ofx: 1` (o dono mandou manter um valor diferente do banco: não perguntar de novo) | |
 | lançamento, campo `id` | derivado do id da Pluggy (`of-` + 32 hex), não sorteado | dois aparelhos que recebem a mesma transação geram o **mesmo** lançamento e a mescla junta, em vez de duplicar (teste) |
+| plano (`plan`) | `nb`: os ids das transações que o dono disse que NÃO são este plano ("É outro", em "É o que já entrou?", ou ao desfazer a ligação); até 50. Sai em "Apagar o que veio do banco" | a pergunta deste par não volta, em nenhum aparelho |
 | conta fixa (`fixed`) | `pv`: por mês, o valor realmente pago quando difere do cadastrado (decisão D4) | o livre do mês usa o que saiu de verdade |
 | conta fixa (`fixed`) | `pf`: por mês, o dia em que esse valor pago chegou (ordem OF-R4) | a diferença só conta da semana desse dia em diante: semana que já passou não muda sozinha |
 | conta fixa, renda e meta | `was`: o que o item valia antes de cada troca feita à mão, com o dia da troca (até 60). `x: 1`: item apagado, sem o nome, que fica só para a conta das semanas passadas (ordem C8) | semana que já terminou não muda quando o dono troca, pausa ou apaga (OF-R4-A1) |
@@ -413,6 +414,20 @@ está na fila vem desmarcada, com o motivo (`marcarDoBanco`). Editar um lançame
 grupo de um lançamento criado pelo banco ensina a descrição. Apagar à mão um lançamento do banco anota a transação
 (`ap`, sem a descrição) e ela não volta na busca seguinte. Se a função de verdade reenvia um id já entregue, **não sabemos** (só uma
 conta real diz); o app está coberto nos dois casos.
+
+**O plano que chega depois: "É o que já entrou?" (item 1 do fecho da rodada calmo).** O gasto do banco já foi lançado sozinho e chega
+um plano livre, um custo do Aranda ou uma ida do Manga, da mesma semana e com valor próximo (5%, no mínimo R$ 2,00, a mesma regra da
+fila). Até a resposta pesa só o gasto, em todo lugar (hoje, semana passada, fechamento, o que passa adiante). Funções em `web/src/of.js`:
+
+- `jaEntrou(estado)` devolve as perguntas: `[{ plan, id, entry, d, v, n, g, dif }]` = id do plano, id da transação, id do lançamento, e do
+  gasto o dia, o valor, a descrição (texto de fora: passar por `esc`), o grupo e quanto passou do plano. Uma pergunta por plano.
+- `responderJaEntrou(estado, pergunta, 'mesmo' | 'outro')` devolve o estado novo (gravar com `ofAdota`), ou `null` se a pergunta já não vale.
+  'mesmo' liga o gasto ao plano; 'outro' anota em `nb`, e os dois pesam.
+- Na tela, o plano com pergunta não pode oferecer "Sim, gastei" no lugar dela: isso lança um segundo gasto.
+
+| Semana de R$ 980,00, gasto e custo de R$ 23,70 | esperam você | "É o mesmo" | "É outro" |
+|---|---|---|---|
+| sobra | 956,30 | 956,30 | 932,60 |
 
 **Invariantes com teste:** cada transação termina em exatamente um destino; rodar duas vezes a mesma busca não muda
 nada; entrou + casou + fixas + renda + não-gasto + estornos + fila + ignorado + espera = recebido, no centavo;

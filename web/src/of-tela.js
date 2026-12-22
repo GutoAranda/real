@@ -213,7 +213,8 @@ export function apagarDoBanco(estado) {
     if (!e.ofm) { sairam.add(e.id); continue; }
     const { of, ofa, ofm, ofp, ofx, ofc, ofd, ofv, ...resto } = e; entries.push(resto);
   }
-  const plan = (estado.plan || []).map((p) => (p.entry && sairam.has(p.entry) ? (({ entry, ...resto }) => resto)(p) : p));
+  // Sai também `nb` do plano: são ids de transações do banco ("é outro", em "É o que já entrou?").
+  const plan = (estado.plan || []).map((p) => (p.nb ? (({ nb, ...resto }) => resto)(p) : p)).map((p) => (p.entry && sairam.has(p.entry) ? (({ entry, ...resto }) => resto)(p) : p));
   return { ...estado, entries, plan, of: { ...(isObj(estado.of) ? estado.of : {}), ini: '', ate: '', adi: '', fila: [], cur: {}, topo: {}, cont: {}, visto: {}, esp: {}, rend: {}, nao: {}, plc: {} } };
 }
 
