@@ -442,6 +442,15 @@ com sombra; Jost em 500; botões, chips e etiquetas em Figtree; navegação de q
   "R$" menor; barra com gasto sólido e reservado listrado; trio com números de 20 px.
 - Gráfico dos dias: ganha o título "Gasto por dia"; barra de hoje verde (hoje é dourada); os outros dias
   deixam de usar a cor do texto pura.
+- Segunda linha dos itens (rodada 3, vale para todas as listas e para as linhas de apoio feitas de trechos, como
+  "Pago R$ 1.722,00 · falta R$ 670,00"): cada trecho vai num `span` com `white-space: nowrap`; a linha é
+  `display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px`; o "·" abre o trecho seguinte. A quebra só
+  acontece entre dois trechos ("4 de 10 · termina em jun/27" / "· faltam R$ 2.170,00"), nunca no meio de um. Trecho
+  maior que a linha inteira é cortado com reticências. Frase corrida depois de etiqueta (motivo da linha do extrato)
+  continua texto normal.
+- Cartão do livre com valores de oito dígitos (rodada 3): até 479 px o trio vira três linhas, rótulo à esquerda e
+  valor à direita, intervalo 6. Rótulo do gráfico dos dias: inteiro com separador de milhar ("12.345"); de 100 mil
+  para cima, que não cabe na coluna do dia em 390 px, a forma abreviada ("120 mil", "20 mi").
 - Reservado: etiqueta Aranda/Manga desce para a segunda linha; "Feito" vira botão pequeno comum (sem
   contorno); o botão "Planejar" do título vira botão pequeno discreto.
 - Lançamentos e "Por grupo": mesmos itens de lista; a barra de cada grupo com altura 8.
@@ -460,10 +469,21 @@ com sombra; Jost em 500; botões, chips e etiquetas em Figtree; navegação de q
 - Cada semana continua um cartão, com o total (24 px) à direita do título.
 - PC: esquerda, as semanas; direita, "Tarefas do Aranda sem custo" e "Mercado". Tablet: uma coluna.
 - "Mercado": campo e botão "Salvar" na mesma linha, os dois com 48 de altura (hoje desalinhados).
+- "Mercado" (rodada 3): campo vazio é recusado com "Informe o valor." embaixo da linha, sem mensagem rápida; zero é
+  aceito (sem estimativa). Ao salvar, as idas que ninguém ajustou à mão passam para o valor novo e a mensagem diz
+  quantas: "Valor salvo. 1 ida ao mercado passou para R$ 300,00." Ida com valor mudado na folha deixa de acompanhar.
 
 **Fixas**
-- Cabeçalho: eyebrow "Fixas", `h1` "Dezembro de 2026", setas à direita e o botão principal "Nova fixa".
-- Resumo: total em 24 px (hoje 28 px / 600), frase "Pago ... · falta ...", barra verde de 8.
+- Cabeçalho, a partir de 900 px: eyebrow "Fixas", `h1` "Dezembro de 2026", setas à direita e o botão principal
+  "Nova fixa".
+- Cabeçalho, até 899 px (rodada 3): eyebrow "Fixas · 2026" e `h1` só com o mês ("Dezembro"); setas, "Nova fixa" e
+  controles na linha do título, sem quebrar (`flex-wrap: nowrap`, intervalo 8 entre título e ações, 0 entre as
+  ações). Para caber, "Nova fixa" usa as medidas do botão pequeno (altura 36, `padding: 6px 12px`, 14 px, área de
+  toque de 44) e continua verde. Em 390 px o cabeçalho mede 56 px (20 + 2 + 34) nos doze meses. Abaixo de 390 px o
+  `h1` desce para 26 px; abaixo de 360 px a linha pode quebrar.
+- Resumo: total em 24 px (hoje 28 px / 600), frase "Pago ... · falta ...", barra verde de 8. Sem nenhuma conta no mês
+  (total zero) a barra não é desenhada (rodada 3).
+- Caixa de marcar desativada, em qualquer lista (rodada 3): `opacity: .45; cursor: not-allowed; border-style: dashed`.
 - Contas, Assinaturas, Parcelas e dívidas: caixas de marcar redondas; total do grupo em `.val`.
 - Tablet e PC: os três grupos em grade (`repeat(auto-fill, minmax(300px, 1fr))`, intervalo 14); o resumo
   ocupa a largura toda.
@@ -472,26 +492,52 @@ com sombra; Jost em 500; botões, chips e etiquetas em Figtree; navegação de q
 - Cabeçalho com `h1` "Metas" e o botão principal "Nova meta"; o cartão de texto com botão escuro sai.
 - Cartão da meta: nome (`h2`), guardado em 24 px com "de R$ 12.000,00" em apoio, barra `--res` de 8, linha de
   apoio, botão pequeno principal "Guardar" (só um botão verde por cartão).
-- Tablet e PC: metas em grade de duas ou três colunas (mesma grade das Fixas).
+- Tablet e PC: metas em grade de duas ou três colunas (mesma grade das Fixas), com `align-items: stretch`: os
+  cartões da mesma linha têm a mesma altura e a linha de botões fica embaixo (`margin-top: auto`) (rodada 3).
+- Linha de apoio do cartão (rodada 3), uma frase inteira para cada estado de `goalEta`: "R$ 500,00 por mês · chega em
+  jun/27" (com "· prazo jul/27" se for diferente); "R$ 0,01 por mês. Nesse ritmo, a meta leva mais de 50 anos: aumente
+  o valor por mês ou informe um prazo."; "O que falta, dividido pelos meses até o prazo, dá menos de um centavo por mês.
+  Guarde o que falta de uma vez."; "Sem valor mensal definido: informe um prazo ou quanto guardar por mês."; "Pausada:
+  não sai da renda do mês."; "Meta cumprida."
+- Guardar acima do maior valor aceito: recusa embaixo do campo, "Com esse valor o guardado passaria de
+  R$ 9.999.999,99, o maior valor aceito. Cabem mais R$ 9,99."; a folha continua aberta.
 - Sem metas: bloco de estado vazio "Nenhuma meta ainda." / "Defina um valor e um prazo, ou quanto guardar por
   mês.", sem botão (o cabeçalho já tem "Nova meta"). O mesmo vale para Planos ("Planejar atividade").
 
 **Mês e ajustes**
 - Cabeçalho: voltar não é necessário (é destino da barra lateral no PC e botão de controles no celular);
-  eyebrow com o mês, `h1` "Mês".
+  eyebrow com o mês, `h1` "Mês". Nesta tela, até 899 px, o botão de controles leva `aria-current="page"` e a cor
+  `--text` (rodada 3): é ele o destino atual.
 - "Conta do mês": linhas com 12 de padding; a linha "Livre no mês" em 600 com linha de 2 px `--text` em cima;
   valores negativos com "− " e cor `--text` (não vermelho: é conta, não erro).
 - Grupos de gasto, Semana, Aparência: chips do sistema (`--surface-2`, escolhido em `--text`). Hoje os chips
   não escolhidos somem no cartão branco, sem fundo.
 - Extrato: botão comum "Escolher arquivo".
-- PC: duas colunas iguais. Esquerda: conta do mês, ritmo, renda. Direita: extrato, grupos, semana, aparência,
-  conta.
+- PC (rodada 3): duas colunas iguais. Esquerda, o dinheiro do mês e o extrato: Conta do mês, Ritmo, Renda, Extrato
+  do banco, Grupos lembrados. Direita, os ajustes: Grupos de gasto, Semana, Aparência, Cópia de segurança, Conta. No
+  celular e no tablet, uma coluna, na mesma sequência (esquerda inteira, depois direita): é a ordem do código.
+- Grupo de gasto (folha): "Outros" não tem "Apagar"; no rodapé, apoio 14 `--muted`: "O grupo Outros não pode ser
+  apagado: é nele que aparecem os lançamentos de grupos apagados. Dá para mudar o nome e a cor." Com um grupo só: "Este
+  é o único grupo e o Real precisa de pelo menos um. Para apagar este, crie outro antes."
+- Conta (rodada 3): abaixo do apoio, os atalhos para os apps irmãos, botões comuns com a seta de saída (↗) e o texto
+  "Abrir o Aranda" e "Abrir o Manga"; depois, "Sair". No PC os mesmos atalhos ficam no pé da barra lateral, acima de
+  "Mês e ajustes", como destinos em `--muted` / 500, separados por uma linha `--border`. O endereço de cada um sai de
+  uma constante só (`web/src/irmaos.js`, que copia o `base` do `vite.config.js` de cada app). Sem caminho definido, o
+  atalho não é desenhado. Na demonstração os dois aparecem, mas o toque só avisa: "Na demonstração, o atalho não sai
+  do Real. Na sua conta, ele abre o Manga."
+- Restaurar cópia: recusa com "Nada foi alterado" uma vez só. Cópia sem configuração: antes do aviso, "Esta cópia não
+  traz a renda, os grupos nem os ajustes."; o aviso diz "Restaurar troca os lançamentos, as fixas, as metas e os
+  planejados que estão no Real hoje, neste aparelho e na conta, pelo conteúdo da cópia. A renda, os grupos e os ajustes
+  ficam como estão hoje. Para guardar o estado atual, exporte os dados antes."
+- Navegação (rodada 3): a tela segue o endereço (`#semana`, `#planos`, `#fixas`, `#metas`, `#mes`). Trocar de tela cria
+  uma entrada no histórico, então o "voltar" do navegador volta para a tela anterior; com folha aberta, fecha a folha.
 
 **Folhas** (Lançar, Nova atividade com custo, Nova fixa, Nova meta, Guardar, Renda do mês, grupo, extrato)
 - Título 24 px / 500 (hoje 22 px / 600); campos com fundo `--surface-2` e contorno `--field-bd` (hoje brancos
   com contorno bege de 1,5 px); botão final "Salvar" principal verde de largura total, fora da rolagem.
 - Lançar: seletor Gasto / Entrada extra como `.seg`; valor em 32 px; chips de grupo; Data e Anotação lado a
-  lado.
+  lado. Parcelar em 2 vezes (rodada 3): "Desta semana sai só a 1ª parcela, de R$ 50,00. A outra, de R$ 50,00, entra em
+  Fixas a partir de jan/27." (três ou mais: "As outras 2, de R$ 33,33, entram…").
 - Renda do mês: cada renda num `.card.flat`; "Outra renda" como botão discreto.
 - Apagar: botão pequeno de perigo no fim da folha, separado 8 px do Salvar, com confirmação na própria folha
   ("Apagar este lançamento?" / "Apagar" / "Cancelar").
@@ -554,7 +600,8 @@ A conta está em `closeWeek` e `reopenWeek` (`logic.js`). A tela só mostra o re
 O que a conferência do extrato aprendeu (`cfg.rules`: descrição → grupo; `cfg.fixAlias`: descrição → fixa). A
 pessoa vê tudo o que está guardado e apaga quando quiser.
 
-**Cartão em "Mês e ajustes"**, na coluna da direita, depois de "Grupos de gasto": título "Grupos lembrados"; apoio
+**Cartão em "Mês e ajustes"**, no fim da coluna da esquerda, logo depois de "Extrato do banco" (rodada 3: é de lá
+que as descrições vêm; antes ficava na direita, depois de "Grupos de gasto"): título "Grupos lembrados"; apoio
 "Ao conferir o extrato, o Real lembra em que grupo você pôs cada descrição. Há 3 descrições lembradas." (uma: "Há 1
 descrição lembrada."); botão comum "Ver e apagar". Sem nenhuma: só o apoio "Nenhuma descrição lembrada ainda. Elas
 aparecem depois que você confere um extrato.", sem botão.
@@ -573,6 +620,13 @@ aparecem depois que você confere um extrato.", sem botão.
 - Esquecer um: o item sai da lista, a folha continua aberta e a mensagem rápida "Grupo esquecido." traz
   "Desfazer". Esquecer todos: a folha fecha, "Todos os grupos lembrados foram esquecidos." com "Desfazer".
 - Lista vazia dentro da folha: "Nenhuma descrição lembrada.", sem rodapé.
+- Segunda linha de cada item em trechos que não quebram no meio (seção 10, Semana), como nas outras listas.
+
+**Conferência do extrato** (rodada 3): a linha do topo conta tudo o que foi lido, inclusive o que não entra ("5 linhas
+lidas · 4 com problema, que não entram"). Linha com problema: caixa de marcar desativada (tracejada, 45%), etiqueta
+"não entra" e o motivo em frase corrida ("Aspas sem fechar na linha", "Linha sem valor", "Valor zero", "Valor que não
+deu para ler", "Data fora da faixa aceita (…)"), seguido de "Lance à mão, se for o caso." Linha de total e de saldo não
+são movimento e não entram na contagem.
 
 ## 14. Acréscimos da implementação (rodada 2)
 

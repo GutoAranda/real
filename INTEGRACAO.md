@@ -20,7 +20,12 @@ Confirmado pelo dono em 21/12/2026: Real, Aranda e Manga serão publicados no me
 - O service worker de cada app, ao ativar, apaga só os caches com o prefixo dele (`real-`, no Real:
   `web/public/sw.js`). Cache Storage é um só por endereço; apagar "tudo que não é meu" derrubaria os vizinhos.
 - Uma falha que permita executar código em um app alcança os dados dos três. Validação e escape de tudo que entra de fora valem com o mesmo rigor nos três.
-- Os atalhos entre os apps usam caminho relativo ao mesmo endereço, vindo de configuração.
+- Os atalhos entre os apps usam caminho no mesmo endereço, vindo de uma constante só: `IRMAOS`, em `web/src/irmaos.js`,
+  que copia o `base` do `vite.config.js` de cada app. Hoje o `base` do Aranda e o do Manga são `'./'`, que não diz em que
+  pasta cada um fica; por isso o Real **não desenha atalho nenhum** na conta de verdade (`caminhoIrmao` devolve vazio; a
+  regra está em `irmaos.test.js` e o roteiro `troca-de-conta.cjs` confere a tela). Na demonstração (`?demo`) os dois
+  atalhos aparecem, sem sair do Real. Para ligar: definir a pasta de cada app, pôr o caminho absoluto (`'/pasta/'`) no
+  `base` do `vite.config.js` dele e copiar o mesmo valor para `IRMAOS`.
 
 ## 1. O que o Real faz nos dados dos vizinhos
 

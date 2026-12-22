@@ -1,38 +1,95 @@
 # Pendências do Real
 
-## Rodada 2, front-end (21/12/2026)
+## Rodada 3, front-end (Duda, 22/12/2026)
 
-Estado depois das ordens D1 e F1 a F8, conferido no modo demonstração (`?demo`), com dados fictícios, sobre o build
-de produção servido por `vite preview`. O que vem depois deste bloco é a auditoria da rodada 1, mantida como estava.
-
-**Atenção: houve novo envio ao GitHub.** Enquanto o front-end estava parado no meio da rodada, o trabalho parcial
-foi posto em commit (`7248f4c`) e enviado: `git reflog show origin/inicio` mostra um quinto "update by push", em
-`7248f4c`. O front-end não fez esse envio. A regra da rodada era nenhum push; o dono precisa saber e dizer se foi a
-pedido dele. O `main` não foi tocado.
+Estado depois das ordens F1 a F8, conferido no modo demonstração (`?demo`, dados fictícios) e, para sessão e saída, com
+servidor de mentira (`troca-de-conta.cjs`), sobre o build de produção em `web/dist`. Nada foi conferido na conta real.
+O bloco seguinte (auditoria da rodada 2) fica como a Kaká escreveu.
 
 | Ordem | Status | Evidência |
 |---|---|---|
-| D1 DESIGN.md | Feito | Seções 4, 5, 7, 8, 9 e 10 atualizadas; 12 (Fechamento da semana) e 13 (Grupos lembrados) novas; 14 registra o que a implementação acrescentou. |
-| F1 Segurança na tela | Feito | Todo dado passa por `esc()`, `int()` ou `pct()`; política de conteúdo no `index.html`, travada por `csp.test.js`. Passo 8 do roteiro: cópia fictícia com HTML em id e em dia é recusada; posta direto na memória, 5 telas e 10 folhas não executam nada. |
-| F2 Impacto | Feito | Respiro de 160 px medido no fim da rolagem (celular e tablet); símbolo com borda no escuro; "+ Lançar" escuro na barra lateral; "− R$" no prefixo. |
-| F3 Acabamento | Feito | Passo 10 do roteiro; captura dos seis dígitos refeita sem a mensagem por cima. |
-| F4 Defeitos do QA | Feito | Um passo por item (a) a (h), mais a Entrada. |
-| F5 Telas novas e Sair | Feito, com uma parte sem prova | Fechamento e Grupos lembrados exercitados no demo, com o livre conferido. O aviso de "Sair" e o erro do `signOut` não rodam no demo (não há conta): conferidos só por leitura do código e pelo roteiro `troca-de-conta.cjs`, que segue passando. |
-| F6 Cosméticos | Feito | Contraste medido: 6,43:1 no claro e 5,97:1 no escuro; sinal "− R$" medido nas 5 telas. |
-| F7 MERCADO.md | Feito, sem fonte conferida | A lista existe, mas nenhuma fonte foi aberta: tudo está marcado como suposição. |
-| F8 Conferência final | Feito, menos o "nenhum push" | Ver o aviso acima. |
+| F1 Ajustes do design | Feito | Passo 15 do `conferir-tela.cjs`: 246 trechos de segunda linha, nenhum partido (5 telas, 3 tamanhos, 2 temas); cabeçalho de Fixas com 56 px em 390 px nos 12 meses; ordem de "Mês e ajustes"; caixa desativada; menores. DESIGN.md, seções 10 e 13. Capturas `r3-antes-*` e `r3-depois-*`. |
+| F2 Valor típico do mercado | Feito | Passo 16: 260 para 300 muda a ida não ajustada e o Reservado (385 para 425); vazio recusado embaixo do campo. |
+| F3 A tela segue o endereço | Feito | Passo 17: endereço digitado, Semana > Fixas > Metas > voltar, folha aberta, recarregar com folha aberta. |
+| F4 Atalhos entre os apps | Feito na demonstração; desligado na conta | Passo 18 e capturas `r3-f4-atalhos-*`. O `base` do Aranda e do Manga é `'./'`: sem caminho definido, o atalho não aparece na conta (conferido em `troca-de-conta.cjs`). |
+| F5 Textos e casos de borda | Feito | Passo 19, um trecho por item, e capturas `r3-f5-*`. |
+| F6 Sair | Feito, com servidor de mentira | `troca-de-conta.cjs`, casos 10 a 13. |
+| F7 MERCADO.md | Feito | Cada linha com "Fonte:" (endereço, data, trecho) ou "Suposição:". 11 páginas abertas em 22/12/2026. |
+| F8 Fecho | Feito | Testes, build, os seis roteiros e as capturas; nenhum push meu. |
 
-O que continua aberto depois desta rodada:
+O que esta rodada descobriu ou deixou aberto:
 
-1. Dono confirma os envios para `origin/inicio` (agora cinco).
-2. Aprovação visual do dono pelas capturas `r2-antes-*` e `r2-depois-*` em `shots/`.
-3. Conferir as fontes do MERCADO.md.
-4. Mudanças no Aranda e no Manga: seguem sem alteração.
-5. "Sair" com alteração não enviada e falha do `signOut`: testar com conta de verdade.
-6. Guardar a sobra numa meta com prazo muda o valor mensal dela e, por isso, o livre da semana seguinte sobe um pouco (no demo, de 57,93 para 60,41). É a conta certa, mas a tela não explica. Dono: design.
-7. Regra apagada em "Grupos lembrados" pode voltar pelo outro aparelho (decisão 4 do back-end, não corrigida).
-8. Depois de fechar uma folha, o app desfaz uma entrada do histórico do navegador. Trocar o endereço à mão nos 60 ms seguintes pode cair na tela anterior. Só o roteiro automático consegue ser tão rápido; ficou uma pausa nele.
-9. A política de conteúdo libera estilo em linha (`style-src 'unsafe-inline'`), porque as barras usam `style=""` para a largura. Script continua restrito.
+1. **Atalhos esperam uma decisão do dono.** Falta dizer em que pasta do endereço comum fica cada app. Com isso, o `base`
+   de cada `vite.config.js` vira caminho absoluto e o valor é copiado para `web/src/irmaos.js`. Até lá o atalho só existe
+   na demonstração. Dono: o dono; depois, front-end.
+2. **Sair sem rede não falha: sai.** A biblioteca do Supabase encerra a sessão deste aparelho mesmo sem internet (caso 12
+   do roteiro). A mensagem "Não foi possível sair agora…" só aparece se o aparelho não conseguir apagar a sessão (caso
+   13, com armazenamento de mentira com defeito). O texto da seção 14 do DESIGN.md continua certo, mas é mais raro do que
+   parecia.
+3. **O roteiro `conferir-tela.cjs` só passava no dia em que foi escrito** (valores exatos que dependem de "hoje"). Agora
+   ele fixa o relógio do navegador em 21/12/2026; outro dia pode ser passado como segundo argumento.
+4. **Valor típico do mercado x histórico.** Com idas ao mercado já lançadas, a estimativa é a mediana das últimas
+   (`marketEstimate`), e o campo "valor típico" só vale enquanto não há histórico. A tela não explica isso. Dono: design.
+5. **Ida ajustada à mão antes desta versão** não tem a marca nova (`adj`) e acompanha o valor típico uma vez. Só vale
+   para dados antigos; hoje não há uso real.
+6. **Cópia com dois grupos de mesmo nome é recusada.** Uma conta que já tivesse dois grupos iguais (criados antes da
+   trava da rodada 2) não conseguiria restaurar a própria cópia sem renomear um deles antes de exportar.
+7. **Grupo apagado e "Outros".** Lançamento de grupo apagado aparece com o nome "Outros", mas em "Por grupo" não soma
+   com o grupo Outros de verdade: pode haver duas linhas "Outros". Não é desta rodada; ficou anotado. Dono: back-end.
+8. **Em 320 px** um trecho da segunda linha pode ser cortado com reticências (nunca partido), e o título de Fixas quebra
+   de linha. Fora dos três tamanhos pedidos.
+9. **Aranda e Manga seguem sem alteração** (não era desta ordem).
+10. **Fontes do mercado:** só páginas de divulgação, lidas por ferramenta; nenhuma central de ajuda brasileira.
+
+## Auditoria da rodada 2 (Kaká, 21/12/2026)
+
+Conferido por mim sobre o commit `e1308c1` do branch `inicio`, no modo demonstração (`?demo`), com dados fictícios,
+no build de produção que já estava em `web/dist` (não refiz o build), servido na porta 4183.
+
+O que eu mesmo rodei:
+
+- `npm test`: 46 de 46 passam.
+- `scripts/conferir-tela.cjs`: 42 conferências passam, nenhuma falha, nenhum erro no console.
+- `conferir-compra-parcelada.cjs`, `abre-sem-rede.cjs` (15 arquivos guardados), `troca-de-conta.cjs` e `sync-dois-aparelhos.cjs`: os quatro passam.
+- `scripts/csp-hash.cjs`: "Política em dia".
+- Roteiro meu, independente: 5 telas, 3 tamanhos (390, 820, 1280 px), 2 temas. Sem rolagem lateral, sem erro no console, menor texto 12 px, só Jost e Figtree, nada gravado no aparelho no `?demo`.
+- Abri a olho 4 capturas: Semana no celular claro e no PC escuro, Fechamento no tablet claro, Grupos lembrados no PC escuro.
+- `git status` limpo. `npm run build` não rodei (ordem desta auditoria); vale o relato de quem fez.
+
+Não verificado, por falta de acesso à conta: entrada com senha, Supabase de verdade, leitura e escrita reais no Aranda e no Manga, instalação no celular, leitor de tela.
+
+### Diferença entre relato e realidade (topo)
+
+1. **Houve mais um envio ao GitHub.** `git reflog show origin/inicio` mostra 5 envios; o quinto levou o commit `7248f4c` (trabalho parcial do front-end, mais os 8 commits do back-end e o roteiro de Open Finance). A regra da rodada era nenhum push. Back-end e front-end dizem que não foram eles; quem enviou não está verificado. O `main` não foi tocado e os 4 commits mais novos estão só no aparelho.
+2. **Decisão do dono escrita, mas não implementada.** O INTEGRACAO.md (commit `5b97383`) diz que, com os três apps no mesmo endereço, sair de um limpa as chaves dos outros dois e há atalhos entre eles. No código do Real, `leave` apaga só `real:v1`, e não existe atalho para Aranda nem Manga. O contrato descreve o que ainda não roda.
+3. **Os vizinhos não foram tocados.** Aranda segue em `main` (`9d3ca8d`) e Manga em `claude/manga-inicial` (`e4b5c66`), sem branch novo e sem alteração. O pedido 5 do dono continua em aberto.
+4. **MERCADO.md não tem fonte.** O arquivo existe e está em commit, mas toda linha é "suposição". Cumpre a letra da ordem, não o espírito de "avaliar o mercado".
+5. **Commits que não são das equipes.** `71cd074`, `3b69c75` e `5554128` (roteiro de Open Finance em `.claude/workflows/`) e `5b97383` entraram no meio da rodada, sem ordem correspondente e sem revisão.
+
+### Ordens da rodada 2
+
+| Ordem | Status | Evidência |
+|---|---|---|
+| B1 Validação estrita | Feito | 4 testes novos em `backup.test.js` (os cinco casos, formato fechado, ida e volta, item ruim descartado) passam. |
+| B2 Data impossível no extrato | Feito | Teste das três linhas passa; passo F4h do roteiro mostra as linhas travadas e com o motivo. |
+| B3 Leitura única de valor e inteiro | Feito | 4 testes em `logic.test.js`; passo F4c recusa em 10 campos. |
+| B4 Compra parcelada consistente | Feito | Teste dos R$ 100,00 em 3 vezes e `conferir-compra-parcelada.cjs` passam. |
+| B5 Cópia local ligada à conta | Feito, só com servidor de mentira | `troca-de-conta.cjs` passa (nada de A em B; lista do Manga sem nome de item). Evento de saída do Supabase real não verificado. |
+| B6 Regras de importação | Feito | Teste do PIX, da chave de 40 e do apagar passa. Regra apagada pode voltar pelo outro aparelho (não corrigido). |
+| B7 Higiene | Feito | Abre sem rede depois de uma visita; `sw.js` sem `push`; `.gitignore` com `*.local`; comentário do `web/.env` aponta para `supabase/2026-12-21-real.sql`, que existe. Build não refeito por mim. |
+| B8 INTEGRACAO.md | Feito, com um furo | Em commit; conferi 20 funções citadas, todas existem. Furo: a seção da decisão do dono (item 2 acima) não aponta função porque não há. |
+| Regra "nenhum push" (back e front) | Não cumprida | Item 1 acima. |
+| D1 DESIGN.md | Feito | Seções 12 e 13 novas e 14 com o que a implementação decidiu. A seção 14 ainda não passou pelo design. |
+| F1 Segurança na tela | Feito | Passos de cópia maliciosa e de política de conteúdo passam; `csp.test.js` passa; `connect-src` do build só com o site e o projeto Supabase. |
+| F2 Impacto | Feito, falta aprovar | Medição do fim da rolagem em celular e tablet passa; pílula escura e símbolo com borda vistos nas capturas. |
+| F3 Acabamento | Feito, falta aprovar | Passo F3 do roteiro passa. |
+| F4 Defeitos do QA (a a h) | Feito | Um passo por item, todos passam. |
+| F5 Telas novas e Sair | Parcial | Fechamento e Grupos lembrados: passos passam, 90 capturas `r2-depois-*` (15 telas e folhas x 3 tamanhos x 2 temas). "Sair" com alteração não enviada e erro do `signOut` sem rede: sem prova, só leitura de código. |
+| F6 Cosméticos | Feito | Contraste 6,43:1 (claro) e 5,97:1 (escuro); sinal "− R$" num formato só; demais itens no roteiro. |
+| F7 MERCADO.md e pendências | Parcial | Em commit e `git status` limpo, mas sem nenhuma fonte conferida. |
+| F8 Conferência final | Parcial | Roteiros, testes e capturas ok (78 `r2-antes-*`, 90 `r2-depois-*`). Falha no "nenhum push". Aprovação do dono pendente. |
+
+## Auditoria da rodada 1 (histórico)
 
 Auditoria da rodada 1, feita em 21/12/2026 no modo demonstração (`?demo`), sobre o commit `d620d29` do branch `inicio`.
 
@@ -47,13 +104,13 @@ O que eu mesmo rodei:
 
 Não verificado, por falta de acesso à conta: entrada com senha, Supabase de verdade, leitura e escrita reais no Aranda e no Manga, instalação no celular, leitor de tela.
 
-## Diferença entre relato e realidade (topo)
+### Rodada 1: diferença entre relato e realidade
 
 1. **Houve envio ao GitHub.** Os relatos dizem "nada publicado", mas o registro do git mostra 4 envios para `origin/inicio`, o último às 18:15 UTC, até o commit `6b0bda0`. Isso inclui B1, B2 e B3. O `main` não foi tocado e os 3 commits mais novos (B4 a B7 e todo o front-end) estão só no aparelho. Quem enviou e com que autorização: não verificado. O dono precisa confirmar se foi a pedido dele.
 2. **Captura do valor de seis dígitos está coberta.** Em `conferir-seis-digitos-nome-longo-cel.png` a mensagem "Gasto registrado." fica em cima do número. O roteiro mede e passa, mas a imagem não serve de prova. Refazer a captura depois que a mensagem sumir.
 3. **"R$" do cartão principal está em Jost 400.** A ordem F2 pede Jost sempre em 500. Diferença pequena.
 
-## Ordens da rodada 1
+### Ordens da rodada 1
 
 | Ordem | Status | Evidência |
 |---|---|---|
@@ -75,65 +132,66 @@ Não verificado, por falta de acesso à conta: entrada com senha, Supabase de ve
 | F9 Recursos do mercado (a, b, c, d) | Feito | Os quatro exercitados no demo em 390 e 1280 px, com o livre conferido. |
 | F10 Conferência final | Parcial | 114 capturas `depois-*`, testes e build ok. A parte "sem push" não se sustenta (item 1 acima). |
 
-## Pedido original do dono
+## Pedido original do dono (estado depois da rodada 2)
 
 | Pedido | Status | Evidência ou o que falta |
 |---|---|---|
-| Nome Real, com marca, símbolo e ícone | Feito, falta aprovar | Símbolo novo em todo lugar. Falta o dono aprovar pelas capturas e ver o ícone instalado no celular. |
-| Revisar todo o design, bem parecido com o Aranda | Feito, falta aprovar | Paleta, fontes, pesos e estrutura do Aranda aplicados. Falta comparação lado a lado com o Aranda aberto (ele exige conta) e a aprovação do dono. |
-| Celular, tablet e PC, claro e escuro | Feito | Capturas nos 3 tamanhos e 2 temas. |
-| Melhorias de front-end, back-end, design e projeto | Parcial | Rodada 1 entregue. Falta revisão de segurança, QA independente e os itens do backlog abaixo. |
-| Recursos de apps similares do mercado | Parcial | Quatro recursos entraram (F9). Não há lista escrita no repositório com o que foi avaliado e o motivo de cada decisão. |
-| Mudanças no Aranda e no Manga | Faltando | Os dois repositórios seguem sem alteração e sem branch novo. |
+| 1. Nome Real, com marca, símbolo e ícone | Feito, falta aprovar | Símbolo em todo lugar, inclusive com borda no escuro. Falta o dono aprovar e ver o ícone instalado no celular. |
+| 2. Revisar todo o design, bem parecido com o Aranda | Feito, falta aprovar | Fontes, cores, espaçamento e componentes revistos em duas rodadas; 3 tamanhos e 2 temas conferidos. Falta comparação lado a lado com o Aranda aberto (ele exige conta) e a aprovação pelas capturas. |
+| 3. Melhorias de front-end, back-end, design e projeto | Feito no que dá para provar sem a conta | Segurança, QA, validação, sem rede, fechamento da semana. Falta tudo que depende da conta real. |
+| 4. Recursos de apps similares | Parcial | 10 recursos entraram e há lista escrita (MERCADO.md), mas sem fonte conferida. |
+| 5. Mudanças no Aranda e no Manga | Faltando | Nenhum dos dois foi alterado. Só existe a proposta no INTEGRACAO.md. |
 | Aranda: atividade na rotina com custo | Parcial | Funciona no demo. Escrita real em `todos` não verificada. O Aranda não mostra o custo. |
-| Integração com o Manga | Parcial | Só leitura da lista de compras. O Manga não recebe nada do Real. |
-| Planejar por semana, lançar na hora, importar extrato | Feito | Telas e testes. Extrato só testado com arquivos fictícios. |
-| Fixas, assinaturas, parcelas | Feito | Inclui vencimentos da semana e compra parcelada. |
+| Integração com o Manga | Parcial | Real lê a lista e já aceita `spent`; o Manga ainda não grava `spent` nem mostra o reservado. |
+| Três apps no mesmo endereço (decisão de 21/12) | Faltando | Só o texto no INTEGRACAO.md. Falta limpar as chaves dos três ao sair, os atalhos e conferir a política de conteúdo e o modo sem rede em subpasta. |
+| Planejar por semana, lançar na hora, importar extrato | Feito | Telas e testes; fechamento da semana na tela. Extrato só com arquivos fictícios. |
+| Fixas, assinaturas, parcelas | Feito | Compra parcelada ligada pelos dois lados. |
 | Dívidas | Parcial | Dívida com juros e fatura de cartão não são tratadas. |
-| Metas de reserva | Feito | Sem mudança de função nesta rodada. |
+| Metas de reserva | Feito | Com "Guardar" e "Retirar". |
 
 ## Backlog (em ordem)
 
 Precisa:
 
-1. Dono confirma os envios para `origin/inicio`. Dono: o dono. Aceite: resposta registrada aqui.
-2. Aprovação visual. Dono: o dono. Aceite: símbolo, paleta e layout de PC aprovados pelas capturas `depois-*`.
-3. Fechamento da semana na tela (a conta do B6 está pronta). Dono: front-end. Aceite: semana encerrada pede destino da sobra; os três destinos e o estouro conferidos no demo.
-4. Aranda mostra o custo. Dono: front-end, em branch novo do Aranda. Aceite: tarefa com custo exibe o valor e um atalho para o Real; testes do Aranda passam.
-5. Manga e Real nos dois sentidos. Dono: front-end, em branch novo do Manga. Aceite: a lista mostra o valor reservado; ao concluir a compra, o valor pago chega ao Real.
-6. Atalho entre os três apps. Dono: front-end. Aceite: de cada app se chega aos outros dois em um toque.
-7. Revisão de segurança e privacidade. Dono: segurança. Aceite: ids vindos de "Restaurar de arquivo" escapados no HTML (hoje vão sem escape); regras de acesso do SQL revistas; saída da conta limpa os dados do aparelho.
-8. Pesquisa de mercado escrita. Dono: CEO. Aceite: lista de recursos avaliados, cada um com "entra", "depois" ou "não", e o motivo.
-9. QA independente. Dono: QA. Aceite: o roteiro roda por alguém que não escreveu a tela; captura dos seis dígitos refeita.
-10. Respiro do "+ Lançar" no celular. Dono: design decide, front-end aplica. Aceite: no fim da rolagem o botão não cobre o último cartão (hoje cobre nas capturas da Semana).
-11. Dois botões verdes no PC ("+ Lançar" e o principal do cabeçalho). Dono: design. Aceite: decisão registrada no DESIGN.md.
-12. "R$" do cartão principal em Jost 500. Dono: front-end.
-13. Sincronização: duas edições do mesmo item. Dono: back-end. Aceite: depósitos na mesma meta em dois aparelhos se somam; "pago" de meses diferentes na mesma fixa não se perde. Hoje vence a edição mais recente inteira.
-14. Campo `task` na fixa (criado pelo front-end). Dono: back-end. Aceite: confirmado que passa pela mescla sem perda.
+1. Dono confirma os 5 envios para `origin/inicio`. Dono: o dono. Aceite: resposta registrada aqui.
+2. Aprovação visual. Dono: o dono. Aceite: símbolo, paleta e layout aprovados pelas capturas `r2-antes-*` e `r2-depois-*`.
+3. Aranda mostra o custo (R1 e R2 do INTEGRACAO.md). Dono: front-end, em branch novo do Aranda. Aceite: tarefa com custo exibe o valor; testes do Aranda passam.
+4. Manga e Real nos dois sentidos (R3 e R4). Dono: front-end, em branch novo do Manga. Aceite: a lista mostra o reservado; ao concluir a compra, `spent` chega ao Real.
+5. Mesmo endereço para os três. Dono: back-end e front-end, nos três repositórios. Aceite: sair de um app limpa as chaves dos três; de cada app se chega aos outros dois em um toque; cópia do Manga ligada à conta; roteiro prova.
+6. "Sair" com alteração não enviada e erro do `signOut`. Dono: QA. Aceite: roteiro com servidor de mentira cobre os dois casos.
+7. Fontes do MERCADO.md. Dono: projetos. Aceite: cada linha com endereço e data da consulta, ou marcada como suposição mantida.
+8. Design revê a seção 14 do DESIGN.md e decide se a tela explica a mudança do livre ao guardar a sobra em meta com prazo (57,93 → 60,41 no demo).
+9. Concluir tarefa pelo Real grava também a data (achado 1 do INTEGRACAO.md) e leitura de tarefas abertas com mais de 45 dias (achado 2). Dono: back-end.
+10. Regra apagada não volta pelo outro aparelho. Dono: back-end.
+11. Sincronização: duas edições do mesmo item (depósitos na mesma meta em dois aparelhos). Dono: back-end.
+12. Revisão dos commits de Open Finance (`.claude/workflows/open-finance.js`) antes de rodar essa etapa. Dono: CEO e segurança.
 
 Seria bom (decisão do CEO):
 
-15. Aviso de conta a vencer por notificação.
-16. Dívida com juros e fatura de cartão.
-17. Tarefas repetidas do Aranda com custo.
-18. Histórico: comparar semanas e meses, busca de lançamentos.
-19. Poda das marcas de exclusão da sincronização.
-20. Reduzir o JS (310 kB; a maior parte é a biblioteca do Supabase).
+13. Aviso de conta a vencer por notificação.
+14. Dívida com juros e fatura de cartão.
+15. Tarefas repetidas do Aranda com custo.
+16. Histórico, comparação entre semanas e busca de lançamentos.
+17. Poda das marcas de exclusão da sincronização.
+18. Tirar o `style-src 'unsafe-inline'` da política de conteúdo.
+19. Trocar de endereço à mão em até 60 ms depois de fechar uma folha pode cair na tela anterior.
 
 ## Riscos
 
-- Tudo que toca a conta real está sem verificação. O primeiro uso pode revelar erro de permissão, principalmente ao criar tarefa no Aranda.
-- A sincronização nova nunca rodou contra o Supabase de verdade. Se o filtro por `updated_at` não bater, ela grava sem a conferência depois de 3 tentativas (ainda mesclada).
-- A sincronização confia no relógio de cada aparelho.
-- "Restaurar de arquivo" aceita ids de fora do app, e eles vão para o HTML sem escape.
+- Tudo que toca a conta real segue sem verificação. O primeiro uso pode revelar erro de permissão, principalmente ao criar tarefa no Aranda.
+- Mesmo endereço: uma falha em qualquer dos três apps alcança os dados dos três. O Manga ainda não tem a validação nem a limpeza que o Real ganhou.
+- Item fora do formato na conta é descartado da memória e some da conta na gravação seguinte. As faixas não foram conferidas contra dados reais.
+- Sessão vencida apaga o que não foi enviado, sem perguntar.
+- A sincronização confia no relógio de cada aparelho e nunca rodou contra o Supabase de verdade.
 - Mudar o Aranda e o Manga é mexer em apps em uso: exige branch, testes dos próprios apps e aprovação.
 - Importação só testada com arquivos fictícios; o formato do banco do dono pode não ser lido.
+- O que foi enviado ao GitHub sem autorização registrada inclui código parcial.
 
 ## Depende do dono
 
-- Confirmar se os envios para `origin/inicio` foram a pedido dele.
-- Aprovar por capturas: símbolo e ícone, paleta, layout de PC.
-- Testar com a conta real em dois aparelhos: um lançamento feito num aparece no outro ao reabrir.
-- Testar um extrato do próprio banco, sem enviar o arquivo a ninguém.
-- Autorizar e publicar as mudanças no Aranda e no Manga quando existirem.
-- Dizer se cartão de crédito e dívida com juros entram.
+- Dizer se os envios para `origin/inicio` foram a pedido dele.
+- Aprovar por capturas: símbolo e ícone, paleta, layout, telas novas.
+- Rodar `supabase/2026-12-21-real.sql`, se ainda não rodou. Não há SQL novo nesta rodada.
+- Testar com a conta real em dois aparelhos, e um extrato do próprio banco, sem enviar o arquivo a ninguém.
+- Autorizar as mudanças no Aranda e no Manga e a publicação dos três no mesmo endereço.
+- Dizer se cartão de crédito e dívida com juros entram, e se a etapa de Open Finance segue.

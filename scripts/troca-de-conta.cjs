@@ -3,6 +3,8 @@
 // Prova: a cópia do aparelho é da conta que a gravou; sair limpa tudo; nada de A é gravado em B; do Manga não fica nome de item.
 // Também prova o que acontece com a cópia do aparelho quando os três apps dividem o endereço: (a) abrir sem sessão,
 // (b) sessão encerrada por fora com alteração por enviar e (c) cópia sem dono. E que toda consulta leva o id da conta.
+// Rodada 3: (10) Sair com alteração não enviada pergunta antes e "Ficar" não perde nada; (11) "Sair mesmo assim" perde só o
+// que o aviso disse; (12) sair sem rede sai deste aparelho do mesmo jeito; (13) se a saída falha de verdade, nada é apagado e a pessoa é avisada. E os atalhos para os irmãos não aparecem sem caminho definido.
 // Nenhuma requisição sai para a internet: o que não é localhost é respondido aqui ou abortado.
 const { chromium } = require('playwright');
 const assert = require('assert');
@@ -14,13 +16,14 @@ const quem = (req) => { try { return JSON.parse(Buffer.from((req.headers().autho
 const docs = { 'u-a': new Map(), 'u-b': new Map() }; // real_docs de cada conta
 // Lista de compras fictícia do Manga da conta A: tem nome de item, que o Real não pode guardar.
 const SHOP = { 'u-a': [{ data: { items: [{ id: 's1', name: 'Arroz fictício 5 kg', qty: '1', cat: 'mercearia', when: '2026-12-28', done: false }, { id: 's2', name: 'Feijão inventado', when: '2026-12-28', done: true, spent: 12.5 }] } }], 'u-b': [] };
-const semDono = [], semTrava = []; let semRede = false; // semRede: a gravação em real_docs falha como rede caída
+const semDono = [], semTrava = []; let semRede = false, semLogout = false; // semRede: a gravação em real_docs falha como rede caída
 async function handler(route) {
   const req = route.request(), url = new URL(req.url());
   if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') return route.continue();
   const json = (status, body) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
   if (url.pathname.startsWith('/auth/v1/token')) { const b = req.postDataJSON() || {}; const uid = CONTAS[b.email] || String(b.refresh_token || '').slice(2); return docs[uid] ? json(200, sessao(uid)) : json(400, { code: 'invalid_credentials', error_code: 'invalid_credentials', msg: 'x' }); }
+  if (url.pathname.startsWith('/auth/v1/logout') && semLogout) return route.abort('internetdisconnected');
   if (url.pathname.startsWith('/auth/v1/logout')) return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' }, body: '' });
   const uid = quem(req);
   if (url.pathname.startsWith('/auth/v1/')) return json(200, sessao(uid).user);
@@ -149,6 +152,50 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   c = JSON.parse(await copia());
   assert.ok(c.uid === 'u-b' && !/orfao|5555/.test(JSON.stringify(c)), '(c) a cópia sem dono foi descartada, não adotada');
   assert.ok(!/orfao|5555|"v":77/.test(JSON.stringify([...docs['u-b'].values()])), '(c) nada da cópia sem dono foi para a conta'); assert.deepEqual(valores('u-b'), [7]);
+  // 10) Botão Sair com alteração que não foi enviada: o app pergunta antes. "Ficar" não apaga nada e a alteração sobe depois.
+  const noMes = async () => { await page.click('#side [data-a=go][data-v=mes]'); };
+  semRede = true; await lancar(55); await sleep(1200); assert.deepEqual(valores('u-b'), [7], 'o 55 não subiu (rede caída)');
+  await noMes(); assert.match(await page.textContent('#c-conta'), /Há alterações ainda não enviadas/, 'o cartão Conta avisa');
+  await page.click('[data-a=logout]'); await page.waitForSelector('#sheet .modal');
+  assert.equal(await page.textContent('#sh-t'), 'Sair sem enviar?');
+  assert.match(await page.textContent('#sheet [role=alert]'), /^Há uma alteração que ainda não foi para a conta\. Sair apaga a cópia deste aparelho: o que não foi enviado se perde\.$/);
+  assert.deepEqual(await page.$$eval('#sheet .m-foot .btn', (bs) => bs.map((b) => b.textContent)), ['Ficar', 'Sair mesmo assim']);
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Ficar', 'o foco começa em "Ficar"');
+  await page.screenshot({ path: require('path').join(__dirname, '..', 'shots', 'r3-f6-sair-sem-enviar-pc.png') });
+  await page.click('#sheet .btn.primary[data-a=close]'); await sleep(200);
+  assert.ok(await page.isVisible('#side .brand'), '"Ficar": continua dentro'); c = JSON.parse(await copia());
+  assert.ok(c.uid === 'u-b' && c.pend.some((id) => id.startsWith('m-')) && JSON.stringify(c).includes('"v":55'), '"Ficar": a cópia e a pendência seguem no aparelho');
+  semRede = false; await sleep(6500); // a nova tentativa de envio acontece sozinha, 5 s depois da falha
+  assert.deepEqual(valores('u-b'), [7, 55], 'com a rede de volta, a alteração foi enviada');
+  await noMes(); assert.match(await page.textContent('#c-conta'), /Dados sincronizados/);
+  await page.click('[data-a=logout]'); await page.waitForSelector('#lg-e'); assert.equal(await page.isVisible('#sheet .modal'), false, 'sem pendência, Sair não pergunta'); assert.equal(await copia(), null);
+  // 11) "Sair mesmo assim": sai, apaga a cópia e o que não foi enviado se perde, como o aviso diz. Nada vai para a conta depois.
+  await entrar(page, 'b@exemplo.test'); semRede = true; await lancar(66); await sleep(1200);
+  await noMes(); await page.click('[data-a=logout]'); await page.waitForSelector('#sheet .modal'); await page.click('[data-a=logoutgo]'); await page.waitForSelector('#lg-e'); await sleep(200);
+  assert.equal(await copia(), null, '"Sair mesmo assim" apagou real:v1'); assert.ok(!/66,00|55,00|2\.000/.test(await page.textContent('body')), 'nada na tela de entrada');
+  await sleep(600); // a guarda contra toque duplo (meio segundo depois de a folha fechar) ignoraria um "Entrar" no mesmo ponto da tela
+  semRede = false; await entrar(page, 'b@exemplo.test'); await sleep(1500);
+  assert.deepEqual(valores('u-b'), [7, 55], 'o 66 se perdeu, como avisado; nada dele chegou à conta');
+  // 12) Sair sem rede: a saída deste aparelho não depende de internet (signOut com escopo local). O pedido ao servidor falha,
+  //     mas a sessão e a cópia saem do aparelho do mesmo jeito, e a tela de entrada não mostra nada.
+  semLogout = true; await ctx.setOffline(true);
+  await noMes(); assert.ok(await copia(), 'há cópia no aparelho antes de sair'); await page.click('[data-a=logout]'); await page.waitForSelector('#lg-e'); await sleep(300);
+  assert.equal(await copia(), null, 'sem rede: Sair apagou real:v1'); assert.ok(!(await page.evaluate(() => Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)))), 'sem rede: a sessão saiu do aparelho');
+  assert.ok(!/55,00|2\.000/.test(await page.textContent('body')), 'sem rede: nada na tela de entrada');
+  semLogout = false; await ctx.setOffline(false); await sleep(600); await entrar(page, 'b@exemplo.test'); await sleep(800);
+  // 13) A saída falha de verdade (o aparelho se recusa a apagar a sessão): a sessão continua de pé, nada é apagado e a pessoa é
+  //     avisada. Depois que o defeito passa, Sair funciona.
+  await page.evaluate(() => { const real = Storage.prototype.removeItem; window.__voltaStorage = () => { Storage.prototype.removeItem = real; }; Storage.prototype.removeItem = function (k) { if (/^sb-.*-auth-token$/.test(k)) throw new Error('armazenamento fictício com defeito'); return real.call(this, k); }; });
+  await noMes(); const antes = await copia(); await page.click('[data-a=logout]'); await page.waitForSelector('#toast:not([hidden])');
+  assert.equal(await page.textContent('#toast'), 'Não foi possível sair agora. Nada foi apagado deste aparelho. Tente de novo.');
+  await page.screenshot({ path: require('path').join(__dirname, '..', 'shots', 'r3-f6-sair-falhou-pc.png') });
+  assert.ok(await page.isVisible('#side .brand') && !(await page.isVisible('#lg-e')), 'saída falhou: continua dentro'); assert.equal(await copia(), antes, 'saída falhou: a cópia do aparelho ficou igual');
+  assert.ok(await page.evaluate(() => { const b = document.querySelector('[data-a=logout]'); return !b.disabled && !b.getAttribute('aria-busy'); }), 'o botão Sair volta a responder');
+  await lancar(88); await sleep(1500); assert.deepEqual(valores('u-b'), [7, 55, 88], 'depois da falha o app segue gravando na conta certa');
+  await page.evaluate(() => window.__voltaStorage()); await sleep(4200); await noMes(); await page.click('[data-a=logout]'); await page.waitForSelector('#lg-e'); assert.equal(await copia(), null, 'passado o defeito, Sair funciona');
+  await sleep(600); await entrar(page, 'b@exemplo.test');
+  // Atalhos para o Aranda e o Manga: sem caminho definido em irmaos.js, não aparecem na conta de verdade (só na demonstração).
+  await noMes(); assert.equal(await page.locator('#c-apps, #side .apps').count(), 0, 'sem caminho definido, nenhum atalho é desenhado');
   // (d) O Real não toca no que é dos vizinhos: as chaves deles sobrevivem à saída pelo botão.
   await page.evaluate(() => localStorage.setItem('manga:v1', '{"ficticio":1}'));
   await sair(page);

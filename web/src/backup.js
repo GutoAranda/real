@@ -176,6 +176,11 @@ export function restaurar(texto) {
     if (!DOC_ID.test(id)) return nao(`A cópia tem um documento que o Real não conhece ("${id.slice(0, 24).replace(/[^A-Za-z0-9_-]/g, '?')}"). Nada foi alterado.`);
     const c = conferirDoc(id, o.docs[id]), d = c.erro || c.fora[0]?.motivo;
     if (d) return nao(`A cópia está danificada em "${id}": ${d}. Nada foi alterado.`);
+    // Dois grupos com o mesmo nome: a tela não deixa criar (não diferencia maiúsculas nem espaços nas pontas) e a cópia também não entra.
+    if (id === 'cfg' && Array.isArray(o.docs[id].groups)) {
+      const nomes = o.docs[id].groups.map((g) => String(g.name).trim().toLocaleLowerCase('pt-BR'));
+      if (new Set(nomes).size !== nomes.length) return nao('A cópia tem dois grupos de gasto com o mesmo nome. Nada foi alterado.');
+    }
     docs[id] = o.docs[id];
   }
   if (!Object.keys(docs).length) return nao('A cópia está vazia. Nada foi alterado.');

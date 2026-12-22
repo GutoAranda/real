@@ -162,3 +162,12 @@ test('validação ao ler a conta e o aparelho: o item ruim sai, o resto fica e n
     const r = conferirDoc(id, x); assert.ok(r.erro, String(id)); assert.equal(r.doc, null);
   }
 });
+
+test('cópia: dois grupos com o mesmo nome são recusados (sem diferenciar maiúsculas nem espaços)', () => {
+  const com = (groups) => exportarTudo({ ...docs(), cfg: { ...docs().cfg, groups } }, { quando: '2026-12-21T12:00:00.000Z' });
+  const r = restaurar(com([{ id: 'mercado', name: 'Mercado', c: '--g1' }, { id: 'x1', name: ' mercado ', c: '--g2' }]));
+  assert.equal(r.ok, false); assert.match(r.erro, /dois grupos de gasto com o mesmo nome/);
+  assert.equal(restaurar(com([{ id: 'mercado', name: 'Mercado', c: '--g1' }, { id: 'x1', name: 'Mercado 2', c: '--g2' }])).ok, true);
+  // Cópia sem cfg continua valendo: a configuração atual é mantida (aplicarCopia).
+  const { cfg, ...semCfg } = docs(); assert.equal(restaurar(exportarTudo(semCfg)).ok, true);
+});
