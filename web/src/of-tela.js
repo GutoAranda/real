@@ -96,6 +96,29 @@ export function problemas(conexoes) {
   }
   return out;
 }
+const NAO_LIDO = {
+  venceu: 'a autorização venceu. Renove a conexão no Meu Pluggy; o consentimento é refeito no app do banco',
+  revogado: 'o acesso foi revogado no banco. Refaça a conexão no Meu Pluggy',
+  reconectar: 'o banco pede uma nova entrada. Refaça a conexão no Meu Pluggy',
+  sumiu: 'a conexão não existe mais na Pluggy. Confira o segredo PLUGGY_ITEM_IDS no Supabase',
+};
+/**
+ * O aviso de "Buscar agora" (achado A1): nunca diz "nada novo" quando o banco não foi lido.
+ * r: { recebidos, sozinho, fila (contagens da busca), obs (só observando), contas (quantas contas a função listou),
+ * lidas (quantas ela leu de verdade), problemas (resultado de `problemas`) }. Devolve o texto (sem nada vindo de fora).
+ */
+export function avisoBusca(r) {
+  const n = (k, um, mais) => `${r[k]} ${r[k] === 1 ? um : mais}`, prob = (r.problemas || [])[0], naoLidas = Math.max(0, (r.contas || 0) - (r.lidas || 0));
+  if (!r.lidas) {
+    const porque = prob && NAO_LIDO[prob.tipo];
+    return porque ? `O banco não foi lido: ${porque}. Enquanto isso, lance à mão ou importe o arquivo.` : 'O banco não foi lido: a Pluggy não entregou nenhuma conta agora. Veja a situação em Bancos.';
+  }
+  const resto = naoLidas ? ` ${naoLidas === 1 ? '1 conta não foi lida' : `${naoLidas} contas não foram lidas`}: veja em Bancos.` : '';
+  if (!r.recebidos) return `${naoLidas ? 'Nada novo nas contas lidas.' : 'Nada novo no banco.'}${resto}`;
+  if (r.obs) return `${n('recebidos', 'lançamento chegou', 'lançamentos chegaram')} do banco. Nada entrou: o Real está só observando.${resto}`;
+  return `${[r.sozinho ? n('sozinho', 'entrou sozinho', 'entraram sozinhos') : '', r.fila ? `${r.fila} para conferir` : ''].filter(Boolean).join('\u00a0· ') || 'Nada novo no banco.'}${resto}`;
+}
+
 /** Prazo da chave da Pluggy pela documentação (180 dias desde a geração; não confirmado para o acesso pessoal). */
 export const CHAVE_DIAS = 180;
 /** Pela mesma página (lida em 22/12/2026): segredo gerado ANTES de 24/11/2026 vence em 24/11/2027, e não em 180 dias. */

@@ -9,7 +9,7 @@ import {
 } from './logic.js';
 import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames, classify } from './extrato.js';
 import { conferirResposta, receber, responder, desfazer, aprovar, pergunta, pedido, podeBuscar, filaNaSemana, entrouDesde, placar, arrumar, marcarDoBanco, casarFila, JA_NO_BANCO, BUSCA_MS } from './of.js';
-import { livreComFila, aindaVaiCair, difPago, ordemFila, resumoAuto, cincoDatas, emDiaAte, problemas, chaveVence, lerErro, fraseErro, FALTA_LIGAR, mesclaOf, apagarDoBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
+import { livreComFila, aindaVaiCair, difPago, ordemFila, resumoAuto, cincoDatas, emDiaAte, problemas, chaveVence, lerErro, fraseErro, avisoBusca, FALTA_LIGAR, mesclaOf, apagarDoBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
 import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv, conferirDoc, idTarefa } from './backup.js';
 import { IRMAOS } from './irmaos.js';
 import MARK from './assets/real-mark.svg?raw';
@@ -1040,7 +1040,7 @@ async function ofConferir() {
  */
 async function ofBuscar(manual = false) {
   if (OF.busy || !ofOn()) return; OF.busy = true; OF.tentou = Date.now(); ofRedraw(); const ep = EPOCH;
-  const tot = { recebidos: 0, sozinho: 0, fila: 0 }; let erro = null;
+  const tot = { recebidos: 0, sozinho: 0, fila: 0 }, vistas = new Set(), lidas = new Set(); let erro = null;
   const a = arrumar(S.of, today()); if (!sameDoc(a.visto, S.of.visto || {})) { S.of = { ...S.of, visto: a.visto }; save('of'); }
   for (let i = 0; i < 8; i++) { // cada volta lê uma página por conta; o limite evita laço sem fim se o servidor insistir em "tem mais"
     const r = await ofChamar('lancamentos', pedido(ofEstado(), { today: today() })); if (ep !== EPOCH) return;
@@ -1048,6 +1048,7 @@ async function ofBuscar(manual = false) {
     const conf = conferirResposta(r.j, { today: today() });
     if (conf.erro) { erro = { erro: 'formato', falta: [], formato: [] }; break; }
     OF.con = conf.conexoes; OF.chave = conf.chaveGeradaEm; OF.est = 'ok';
+    conf.contas.forEach((c) => { vistas.add(c.ref); if (c.lida) lidas.add(c.ref); });
     conf.fora.forEach((f) => REJ.push({ doc: 'banco', de: 'banco', ...f }));
     const x = receber(ofEstado(), conf, { today: today(), agora: Date.now() }); ofAdota(x.estado);
     const s = x.resumo; if (s) { tot.recebidos += s.recebidos; tot.fila += s.fila; tot.sozinho += s.entrou + s.casou + s.fixas + s.planos + s.renda + s.naoGasto + s.estornos; }
@@ -1058,8 +1059,7 @@ async function ofBuscar(manual = false) {
   warnRejected();
   if (!manual) return;
   if (erro) toast(fraseErro(erro));
-  else if (S.of.obs) toast(tot.recebidos ? `${plural(tot.recebidos, 'lançamento chegou', 'lançamentos chegaram')} do banco. Nada entrou: o Real está só observando.` : 'Nada novo no banco.');
-  else toast(tot.recebidos ? [tot.sozinho ? plural(tot.sozinho, 'entrou sozinho', 'entraram sozinhos') : '', tot.fila ? `${int(tot.fila)} para conferir` : ''].filter(Boolean).join('\u00a0· ') || 'Nada novo no banco.' : 'Nada novo no banco.');
+  else toast(avisoBusca({ ...tot, obs: !!S.of.obs, contas: vistas.size, lidas: lidas.size, problemas: problemas(OF.con) })); // nunca "nada novo" sem o banco ter sido lido (A1)
 }
 /** Busca automática: ao abrir e ao voltar para o app, no máximo uma a cada 30 minutos (podeBuscar, em of.js), também depois de erro. */
 function ofAuto() { const t = Date.now(); if (ofOn() && !OF.busy && podeBuscar(S.of, t) && (t - OF.tentou >= BUSCA_MS || t < OF.tentou)) ofBuscar(false).catch(() => { OF.busy = false; }); }

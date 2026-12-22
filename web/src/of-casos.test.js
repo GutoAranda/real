@@ -284,3 +284,22 @@ test('OF-C09 (B5): fixa que o dono já tinha marcado como paga continua paga dep
   assert.deepEqual([resp.of.visto[uuid(3)].pa, resp.of.visto[uuid(3)].pv0], ['2027-01-04', 1210]);
   assert.deepEqual(desfazer(resp, uuid(3)).fixed[0].paid, { '2027-01': '2027-01-04' });
 });
+
+/* ---------- OF-C10 (A1): "Buscar agora" não diz "nada novo" quando o banco não foi lido ---------- */
+
+test('OF-C10 (A1): autorização vencida: o aviso diz que o banco não foi lido, por quê e o que fazer', async () => {
+  const { avisoBusca, problemas, respostaDemo } = await import('./of-tela.js');
+  const conf = conferirResposta(respostaDemo('2026-12-22', {}, { variante: 'vencido' }), { today: '2026-12-22' });
+  assert.deepEqual([conf.contas.length, conf.contas.filter((c) => c.lida).length], [3, 0], 'o banco fictício vencido não lê conta nenhuma');
+  const zero = { recebidos: 0, sozinho: 0, fila: 0, obs: false };
+  const txt = avisoBusca({ ...zero, contas: 3, lidas: 0, problemas: problemas(conf.conexoes) });
+  assert.equal(txt, 'O banco não foi lido: a autorização venceu. Renove a conexão no Meu Pluggy; o consentimento é refeito no app do banco. Enquanto isso, lance à mão ou importe o arquivo.');
+  assert.ok(!/Nada novo/.test(txt));
+  for (const tipo of ['revogado', 'reconectar', 'sumiu', 'atrasado', 'semdado']) assert.match(avisoBusca({ ...zero, contas: 2, lidas: 0, problemas: [{ tipo, banco: '<b>x</b>' }] }), /^O banco não foi lido: [^<]+$/, tipo);
+  assert.match(avisoBusca({ ...zero, contas: 0, lidas: 0, problemas: [] }), /^O banco não foi lido/, 'nenhuma conta listada também não é "nada novo"');
+  // Lido de verdade: as frases de sempre. Lido em parte: diz o que faltou.
+  assert.equal(avisoBusca({ ...zero, contas: 3, lidas: 3, problemas: [] }), 'Nada novo no banco.');
+  assert.equal(avisoBusca({ ...zero, contas: 3, lidas: 2, problemas: [] }), 'Nada novo nas contas lidas. 1 conta não foi lida: veja em Bancos.');
+  assert.equal(avisoBusca({ recebidos: 3, sozinho: 1, fila: 2, obs: false, contas: 3, lidas: 3 }), '1 entrou sozinho\u00a0· 2 para conferir');
+  assert.equal(avisoBusca({ recebidos: 35, sozinho: 0, fila: 35, obs: true, contas: 3, lidas: 3 }), '35 lançamentos chegaram do banco. Nada entrou: o Real está só observando.');
+});
