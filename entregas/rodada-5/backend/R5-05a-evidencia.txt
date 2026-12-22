@@ -1,0 +1,7 @@
+$ node entregas/rodada-5/seguranca-privacidade/R5-05-casos-leo.mjs
+24 casos, 24 passam, 0 falham
+saida 0
+$ npm test
+# tests 124
+# pass 124
+# fail 0

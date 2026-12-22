@@ -136,18 +136,26 @@ grava no documento dele e o Real lê, como no `spent`.
 - **Anotação do extrato**: ao importar, o que identifica outra pessoa ou empresa na descrição vira asteriscos antes de
   ser gravado (`maskDocs`, em `web/src/extrato.js`); a pontuação fica e o tamanho do texto não muda. A lista de casos,
   com exemplos fictícios, é o teste `web/src/extrato-mascara.test.js` (roda no `npm test`).
-  - **Cobre**: CPF com ponto, espaço, hífen ou barra (`123.456.789-00`, `123 456 789 00`, `123.456.789/00`,
-    `12345678900`); CNPJ com números, com pontuação ou espaço (`12.345.678/0001-90`, `12 345 678 0001 90`); CNPJ com
-    letras, com a barra ou tudo junto (`12.ABC.345/01DE-35`, `12ABC34501DE35`); o que o banco já escondeu pela metade
-    (`***.456.789-**`); e-mail, em qualquer linha; telefone com DDD, só depois da palavra PIX (`(11) 90000-0000`,
-    `+55 11 90000-0000`, `11900000000`).
+  - **Cobre**: CPF com ponto, espaço, hífen, travessão ou barra (`123.456.789-00`, `123 456 789 00`,
+    `123.456.789/00`, `123-456-789-00`, `123.456.789.00`, `123.456.789 -00`, `12345678900`); CNPJ com números, com
+    pontuação ou espaço, inclusive com espaço em volta da barra e ponto no fim (`12.345.678/0001-90`,
+    `12 345 678 0001 90`, `12.345.678 / 0001-90`, `12.345.678/0001.90`); CPF e CNPJ com zeros à esquerda (15 dígitos
+    começando por zero); CPF que perdeu o zero da frente (10 dígitos), só em linha de transferência (PIX, TED, DOC,
+    pagamento); CNPJ com letras, com a barra ou tudo junto (`12.ABC.345/01DE-35`, `12ABC34501DE35`); o que o banco já
+    escondeu pela metade (`***.456.789-**`); e-mail, em qualquer linha, também com acento ou apóstrofo, cortado pelo
+    banco antes do fim (`fulano.detal@exemplo`) ou com um espaço antes da arroba; telefone com DDD em linha que tem a
+    palavra PIX, antes ou depois dela (`(11) 90000-0000`, `+55 11 90000-0000`, `11900000000`, `(11) 9 0000-0000`).
   - **Não cobre**: o nome que o banco escreveu (continua na anotação); telefone sem DDD ou em linha que não é PIX;
-    chave PIX aleatória; CPF com vírgula ou com espaço dos dois lados do hífen; CNPJ com letras escrito com espaços;
+    chave PIX aleatória; CPF com vírgula, com sublinhado ou com espaço dos dois lados do hífen; CPF de 10 dígitos fora
+    de linha de transferência; CNPJ com letras escrito com espaços, ou cujos 8 primeiros caracteres são todos letras;
     e-mail por extenso; qualquer outro dado (endereço, agência e conta, placa).
-  - **Não mexe em**: valor, data, parcela (`03/10`), número de pedido que não tenha 11 ou 14 dígitos, código longo (NSU).
-  - **Mascara a mais, de propósito**: número solto de 11 ou 14 dígitos, código de 14 letras e números com 6 dígitos ou
-    mais e, depois de PIX, número de 10 a 13 dígitos têm a mesma forma de CPF, CNPJ ou telefone e são escondidos mesmo
-    que sejam um número de pedido. Na dúvida, esconde.
+  - **Não mexe em**: valor, data (com barra, hífen ou ponto, inclusive seguida de hora), mês de referência
+    (`DEZEMBRO/2026-12`), parcela (`03/10`), número de pedido que não tenha 10, 11 ou 14 dígitos, código longo (NSU).
+  - **Mascara a mais, de propósito**: número solto de 11 ou 14 dígitos, de 15 começando por zero, de 10 em linha de
+    transferência, código de 14 letras e números com 6 dígitos ou mais, `palavra@palavra` e, em linha com PIX, número
+    de 10 a 13 dígitos têm a mesma forma de CPF, CNPJ, e-mail ou telefone e são escondidos mesmo que sejam um número
+    de pedido. Na dúvida, esconde. A lista de casos da revisão de segurança está em
+    `entregas/rodada-5/seguranca-privacidade/R5-05-casos-leo.json` e roda no `npm test`.
   - Vale para o que é importado daqui em diante. Anotação gravada antes desta versão não é reescrita.
   - Linha com e-mail ou com CPF em qualquer desses formatos também não ensina grupo nem fixa reconhecida.
 - **Extrato**: data fora de 5 anos para trás ou para a frente, linha sem valor ou ilegível e arquivo acima de 10 MB

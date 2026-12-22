@@ -4,6 +4,7 @@
 // A máscara troca letras e dígitos por "*" e deixa a pontuação; o tamanho do texto não muda.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { maskDocs, personTransfer, parseCsv, prepare, importPlan, ruleKey } from './extrato.js';
 
 // [descrição que vem do banco, anotação que fica gravada]
@@ -141,5 +142,72 @@ test('R5-05, entrada hostil: tipo errado, HTML e texto enorme não quebram nem t
   assert.equal(maskDocs('<a href="mailto:fulano@exemplo.test">x</a>'), '<a href="mailto:******@*******.****">x</a>');
   const t0 = Date.now();
   for (const longo of ['a'.repeat(200000), '1 '.repeat(100000), 'a.'.repeat(100000) + '@', '@'.repeat(100000), 'PIX ' + '(11) 9'.repeat(40000), 'A1'.repeat(100000), '9'.repeat(200000)]) assert.equal(maskDocs(longo).length, longo.length);
+  assert.ok(Date.now() - t0 < 5000, `texto enorme em ${Date.now() - t0} ms`);
+});
+
+// R5-05a: os 24 casos da revisão do Léo (20 formatos que passavam sem máscara, 4 mascarados sem dever). A lista é o
+// arquivo dele, lido daqui para não haver duas cópias: entregas/rodada-5/seguranca-privacidade/R5-05-casos-leo.json.
+const LEO = JSON.parse(readFileSync(new URL('../../entregas/rodada-5/seguranca-privacidade/R5-05-casos-leo.json', import.meta.url), 'utf8')).casos;
+test('R5-05a: os 24 casos do Léo: 9 do 9 separado, telefone antes de PIX, e-mail cortado ou com acento, CPF e CNPJ com outros separadores e zeros à esquerda', () => {
+  assert.equal(LEO.length, 24);
+  for (const c of LEO) {
+    assert.equal(maskDocs(c.entrada), c.esperado, `${c.tipo}: ${c.entrada}`);
+    assert.equal(maskDocs(c.entrada).length, c.entrada.length, `o tamanho não muda: ${c.entrada}`);
+    assert.equal(maskDocs(maskDocs(c.entrada)), c.esperado, `mascarar duas vezes dá o mesmo: ${c.entrada}`);
+  }
+  // Invariante: nos 20 que mascaram, não sobra dígito do dado nem pedaço de e-mail na anotação.
+  for (const c of LEO.filter((x) => x.entrada !== x.esperado)) assert.ok(!/\d|@exemplo|fulano[.@ ]|jo[aã]o/.test(maskDocs(c.entrada).replace(/^(PIX|TED|PAGTO)[^*]*/, '')), c.entrada);
+});
+// Vizinhos dos casos do Léo, para a correção não passar do ponto nem ficar aquém.
+export const MASCARA_R5_05A = [
+  ['PIX ENVIADO 11 9.0000.0000', 'PIX ENVIADO ** *.****.****'],
+  ['11900000000 PIX RECEBIDO FULANO', '*********** PIX RECEBIDO FULANO'], // telefone antes da palavra PIX
+  ['PIX ENVIADO fulano@exemplo', 'PIX ENVIADO ******@*******'], // e-mail cortado pelo banco
+  ['TED JOSÉ josé.çãõ@exemplo.test', 'TED JOSÉ ****.***@*******.****'], // acento antes da arroba
+  ['TED FULANO 123-456-789/00', 'TED FULANO ***-***-***/**'],
+  ['TED FULANO 123.456.789—00', 'TED FULANO ***.***.***—**'], // travessão longo
+  ['BOLETO 12.345.678 /0001-90', 'BOLETO **.***.*** /****-**'],
+  ['TRANSF FULANO 1234567890', 'TRANSF FULANO **********'], // CPF de 10 dígitos em linha de transferência
+  ['PAGTO EMPRESA 12.AB3.456/01DE-35', 'PAGTO EMPRESA **.***.***/****-**'], // CNPJ com letras e dígito nos 8 primeiros: continua coberto
+];
+export const NAO_MASCARA_R5_05A = [
+  'ALUGUEL NOVEMBRO/2026-11', 'CONDOMINIO FEVEREIRO/2027-02', // mês de referência
+  'PIX ENVIADO 21-12-2026 FULANO', 'PIX ENVIADO 21.12.2026 FULANO', 'PIX RECEBIDO 01-01-2027 0830', // data com hífen ou ponto depois de PIX
+  '21-12-2026 1030 PIX ENVIADO FULANO', // data e hora antes da palavra PIX
+  'LOJA EXEMPLO PEDIDO 1234567890', // 10 dígitos fora de linha de transferência: não é tratado como CPF
+  'TED FULANO 1234567890,12', // valor
+  'LOJA EXEMPLO PEDIDO 123456789012345', // 15 dígitos que não começam por zero
+  'NSU 0123456789012345', // 16 dígitos
+  'COMPRA LOJA @EXEMPLO', 'COMPRA LOJA @ EXEMPLO', // arroba sem e-mail
+];
+test('R5-05a: vizinhos dos casos do Léo: o que passa a ser coberto e o que continua intacto', () => {
+  for (const [d, quer] of MASCARA_R5_05A) { assert.equal(maskDocs(d), quer, d); assert.equal(maskDocs(quer), quer, d); assert.equal(quer.length, d.length); }
+  for (const d of NAO_MASCARA_R5_05A) assert.equal(maskDocs(d), d, d);
+});
+// Limites declarados da R5-05a (README): ficam como vieram, de propósito ou por custo. Mudar é decisão.
+export const NAO_COBRE_R5_05A = [
+  'PAGTO EMPRESA ABCDEFGH/0001-35', // CNPJ com letras cujos 8 primeiros caracteres são todos letras (tem a forma de "DEZEMBRO/2026-12")
+  'LOJA FULANO 1234567890', // CPF de 10 dígitos fora de linha de transferência
+  'TED FULANO 123_456_789_00', // CPF com sublinhado
+  'PIX ENVIADO fulano (arroba) exemplo.test',
+];
+// Mascara a mais, de propósito, com a R5-05a.
+export const MASCARA_A_MAIS_R5_05A = [
+  ['PAGTO LOJA EXEMPLO PEDIDO 1234567890', 'PAGTO LOJA EXEMPLO PEDIDO **********'], // 10 dígitos em linha de pagamento: mesma forma do CPF sem o zero
+  ['LOJA EXEMPLO PEDIDO 012345678901234', 'LOJA EXEMPLO PEDIDO ***************'], // 15 dígitos começando por zero
+  ['COMPRA ifood@restaurante', 'COMPRA *****@***********'], // palavra@palavra tem a forma de e-mail cortado
+  ['PEDIDO 1130000000 PIX LOJA EXEMPLO', 'PEDIDO ********** PIX LOJA EXEMPLO'], // 10 dígitos em linha com PIX, agora também antes da palavra
+];
+test('R5-05a: limites declarados e o que mascara a mais', () => {
+  for (const d of NAO_COBRE_R5_05A) assert.equal(maskDocs(d), d, d);
+  for (const [d, quer] of MASCARA_A_MAIS_R5_05A) assert.equal(maskDocs(d), quer, d);
+});
+test('R5-05a: os formatos novos de CPF também contam como pagamento a pessoa (a linha não ensina regra)', () => {
+  for (const d of ['LOJA EXEMPLO 123-456-789-00', 'LOJA EXEMPLO 123.456.789.00', 'LOJA EXEMPLO 123.456.789–00', 'LOJA EXEMPLO 123.456.789 -00']) assert.equal(personTransfer(d), true, d);
+  for (const d of ['SUPERMERCADO EXEMPLO 21-12-2026', 'LOJA EXEMPLO PEDIDO 4567812']) assert.equal(personTransfer(d), false, d);
+});
+test('R5-05a, entrada hostil: os padrões novos (acento, espaço antes da arroba, 9 separado) não travam com texto enorme', () => {
+  const t0 = Date.now();
+  for (const longo of ['á'.repeat(200000), 'a @'.repeat(60000), "o'".repeat(100000) + '@', 'PIX ' + '11 9 '.repeat(40000), 'PIX ' + '9 0000-'.repeat(30000), 'TED ' + '123-'.repeat(50000), 'TED ' + '0'.repeat(200000), '12.345.678 / '.repeat(15000), 'PIX*'.repeat(50000), 'é@'.repeat(100000)]) assert.equal(maskDocs(longo).length, longo.length);
   assert.ok(Date.now() - t0 < 5000, `texto enorme em ${Date.now() - t0} ms`);
 });

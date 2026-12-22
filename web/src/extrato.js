@@ -165,44 +165,58 @@ const EMPRESA = /\b(ltda|epp|cia|comercio|comercial|servicos|pagamentos|industri
 const MOVE = /\b(pix(?!el|ar\b|ie\b)\w*|p i x|ted|doc|tev|tran[sz]?f\w*|pagamento|pagto|pgto|pag|rem|remet\w*|remessa|envio|envi[ao]d[oa]s?|resgate\w*)\b/;
 const SO_PESSOA = /\b(mei|eireli|cpf)\b/;
 // Número com formato de CPF (11 dígitos) ou CNPJ (14), inclusive já meio escondido pelo banco ("***.456.789-**").
-// Separadores aceitos: CPF com ponto ou espaço entre os blocos e hífen, barra ou espaço antes dos dois últimos
-// ("123.456.789-00", "123 456 789 00", "123.456.789/00", "12345678900"); CNPJ com ponto ou espaço, barra ou espaço e
-// hífen ou espaço ("12.345.678/0001-90", "12 345 678 0001 90"). Não pega o que está grudado em mais dígitos (NSU).
-const D = '[\\d*•]';
-const DOC_NUM = new RegExp(`(?<![\\d*•])(?:${D}{2}[. ]?${D}{3}[. ]?${D}{3}[/ ]?${D}{4}[- ]?${D}{2}|${D}{3}[. ]?${D}{3}[. ]?${D}{3}[-/ ]?${D}{2})(?![\\d*•])`, 'g');
+// Separadores aceitos: entre os blocos, ponto, espaço ou hífen; antes dos dois últimos do CPF, hífen, travessão, barra,
+// ponto ou espaço, com um espaço antes se houver ("123.456.789-00", "123 456 789 00", "123.456.789/00", "123-456-789-00",
+// "123.456.789.00", "123.456.789 -00", "12345678900"); no CNPJ, barra (com ou sem espaço em volta) ou espaço, e hífen,
+// ponto ou espaço no fim ("12.345.678/0001-90", "12 345 678 0001 90", "12.345.678 / 0001-90", "12.345.678/0001.90").
+// Não pega o que está grudado em mais dígitos (NSU), com uma exceção: 15 dígitos começando por zero (DOC_ZERO), que é
+// como alguns bancos escrevem CPF e CNPJ, com zeros à esquerda.
+const D = '[\\d*•]', TR = '\\-–—';
+const DOC_NUM = new RegExp(`(?<![\\d*•])(?:${D}{2}[. ${TR}]?${D}{3}[. ${TR}]?${D}{3}(?: ?/ ?| )?${D}{4}[.${TR} ]?${D}{2}|${D}{3}[. ${TR}]?${D}{3}[. ${TR}]?${D}{3}(?: ?[${TR}/.]| )?${D}{2})(?![\\d*•])`, 'g');
+const DOC_ZERO = /(?<![\d*•])0\d{14}(?![\d*•])/g;
+// CPF que perdeu o zero da frente (10 dígitos juntos): só é escondido em linha de transferência (MOVE), onde um número
+// solto desse tamanho quase sempre é documento ou telefone. Não pega valor ("1234567890,12").
+const DOC_DEZ = /(?<![\d*•])\d{10}(?![\d*•])(?![.,]\d)/g;
 // CNPJ com letras (formato novo: 12 letras ou números e 2 dígitos no fim). Escrito com a barra ("12.ABC.345/01DE-35",
 // pontos e hífen opcionais, sem espaço) ou tudo junto ("12ABC34501DE35"). Para não pegar palavra comum, com a barra
-// exige ao menos 4 dígitos; tudo junto exige ao menos uma letra e 6 dígitos.
+// exige ao menos 4 dígitos e ao menos um deles nos 8 primeiros caracteres ("DEZEMBRO/2026-12" é mês de referência, não
+// CNPJ); tudo junto exige ao menos uma letra e 6 dígitos.
 const A = '[A-Za-z\\d]', FORA = '[A-Za-z\\d*•]';
 const CNPJ_ALFA = new RegExp(`(?<!${FORA})${A}{2}\\.?${A}{3}\\.?${A}{3}/${A}{4}-?\\d{2}(?!${FORA})`, 'g');
 const CNPJ_ALFA_JUNTO = new RegExp(`(?<!${FORA})${A}{12}\\d{2}(?!${FORA})`, 'g');
 const nDig = (m) => m.replace(/\D/g, '').length;
-const CPF = /(?<!\d)\d{3}[. ]?\d{3}[. ]?\d{3}[-/ ]?\d{2}(?!\d)/;
+const CPF = /(?<!\d)\d{3}[. \-–—]?\d{3}[. \-–—]?\d{3}(?: ?[\-–—/.]| )?\d{2}(?!\d)/; // os mesmos separadores de DOC_NUM
 // E-mail (chave PIX ou não): tamanhos limitados para o texto longo não travar a leitura.
-const EMAIL = /[A-Za-z\d._%+*-]{1,64}@[A-Za-z\d-]{1,63}(?:\.[A-Za-z\d-]{1,63}){1,4}/g;
+// Aceita letra com acento e apóstrofo antes da arroba ("joão.detal@", "o'fulano@"), e-mail que o banco cortou antes do
+// fim ("fulano.detal@exemplo", sem ".com") e um espaço solto antes da arroba quando o domínio vem inteiro ("fulano @exemplo.test").
+const EMAIL = /[\p{L}\p{N}._%+*'-]{1,64}(?:@[\p{L}\p{N}-]{1,63}(?:\.[\p{L}\p{N}-]{1,63}){0,4}| @[\p{L}\p{N}-]{1,63}(?:\.[\p{L}\p{N}-]{1,63}){1,4})/gu;
 // Onde começa o PIX na descrição ("PIX", "PIXFULANO", "P I X"; "Pixel" e "Pixar" não são PIX).
 const PIX = /\bpix(?!el|ar\b|ie\b)|\bp i x\b/i;
-// Telefone com DDD, só depois de PIX (chave PIX): "(11) 90000-0000", "11 90000 0000", "+55 11 90000-0000",
-// "5511900000000", "1130000000". Sem DDD não é reconhecido. Não começa depois de "/" (resto de data) nem é seguido de
-// centavos (valor).
-const FONE = /(?<![\d*•/])(?:\+?55[ .-]?)?\(?0?\d{2}\)?[ .-]?9?\d{4}[ .-]?\d{4}(?![\d*•])(?![.,]\d)/g;
-const estrelas = (m) => m.replace(/[A-Za-z\d•]/g, '*');
+// Telefone com DDD, só em linha que tem a palavra PIX (chave PIX), antes ou depois dela: "(11) 90000-0000",
+// "11 90000 0000", "+55 11 90000-0000", "5511900000000", "1130000000", com o 9 separado ("(11) 9 0000-0000") e com
+// travessão. Sem DDD não é reconhecido. Não começa depois de "/" nem depois de "-" ou "." que vem de um dígito (resto de
+// data: "21-12-2026 1030"), nem no meio de uma sequência já escondida, nem é seguido de centavos (valor). Pode começar
+// logo depois de um "*" sozinho ("PIX*11 90000 0000").
+const FONE = /(?<![\d•/])(?<![\d*•]\*)(?<!\d[-.])(?:\+?55[ .-]?)?\(?0?\d{2}\)?[ .-]?(?:9[ .-]?)?\d{4}[ .\-–—]?\d{4}(?![\d*•])(?![.,]\d)/g;
+const estrelas = (m) => m.replace(/[\p{L}\p{N}•]/gu, '*');
 /**
  * Esconde, num texto de extrato, o que identifica outra pessoa ou empresa, trocando letras e dígitos por "*" e deixando
  * a pontuação ("123.456.789-00" -> "***.***.***-**"; "fulano@exemplo.test" -> "******@*******.****"):
  * - e-mail, em qualquer descrição;
- * - telefone com DDD, só no trecho depois da palavra PIX;
- * - CPF e CNPJ nos formatos de DOC_NUM, e CNPJ com letras (CNPJ_ALFA, CNPJ_ALFA_JUNTO).
+ * - telefone com DDD, só em linha que tem a palavra PIX;
+ * - CPF e CNPJ nos formatos de DOC_NUM, com zeros à esquerda (DOC_ZERO), CPF de 10 dígitos em linha de transferência
+ *   (DOC_DEZ), e CNPJ com letras (CNPJ_ALFA, CNPJ_ALFA_JUNTO).
  * É o que vai para a anotação do lançamento importado: esses dados não são guardados no aparelho nem enviados à conta.
  * O tamanho do texto não muda. Sequência sem nenhum dígito (só máscara) fica igual. O NOME que o banco escreveu fica.
  * O que cobre e o que não cobre, com exemplos: web/src/extrato-mascara.test.js e README ("Anotação do extrato").
  */
 export function maskDocs(s) {
   let t = String(s ?? '').replace(EMAIL, estrelas);
-  const px = t.match(PIX);
-  if (px) { const i = px.index + px[0].length; t = t.slice(0, i) + t.slice(i).replace(FONE, estrelas); }
+  if (PIX.test(t)) t = t.replace(FONE, estrelas);
+  if (MOVE.test(fullKey(t))) t = t.replace(DOC_DEZ, estrelas);
   return t
-    .replace(CNPJ_ALFA, (m) => (nDig(m) >= 4 ? estrelas(m) : m))
+    .replace(DOC_ZERO, estrelas)
+    .replace(CNPJ_ALFA, (m) => (nDig(m) >= 4 && /\d/.test(m.replace(/\./g, '').slice(0, 8)) ? estrelas(m) : m))
     .replace(CNPJ_ALFA_JUNTO, (m) => (nDig(m) >= 6 && /[A-Za-z]/.test(m) ? estrelas(m) : m))
     .replace(DOC_NUM, (m) => (/\d{3}/.test(m.replace(/\D/g, '')) ? m.replace(/[\d•]/g, '*') : m));
 }
