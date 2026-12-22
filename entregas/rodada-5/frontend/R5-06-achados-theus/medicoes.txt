@@ -1,0 +1,33 @@
+ok     360px light: cabeçalho da Semana em uma linha (50px), título "21 a 27 dez" inteiro
+ok     360px light: vence "Qua, 23 dez" sem reticências, nome em 1 linha(s), "+ Tarefa" na segunda linha, a 2px da direita
+ok     360px light: semana passada (com "Esta semana"): título "14 a 20 dez" inteiro (uma linha=false)
+ok     360px light: anel de foco em "Informar a renda" rgb(255, 255, 255) sobre rgb(47, 125, 79) = 5.04:1 (mínimo 3:1)
+ok     360px dark: cabeçalho da Semana em uma linha (50px), título "21 a 27 dez" inteiro
+ok     360px dark: vence "Qua, 23 dez" sem reticências, nome em 1 linha(s), "+ Tarefa" na segunda linha, a 2px da direita
+ok     360px dark: semana passada (com "Esta semana"): título "14 a 20 dez" inteiro (uma linha=false)
+ok     360px dark: anel de foco em "Informar a renda" rgb(255, 255, 255) sobre rgb(47, 125, 79) = 5.04:1 (mínimo 3:1)
+ok     390px light: cabeçalho da Semana em uma linha (56px), título "21 a 27 dez" inteiro
+ok     390px light: vence "Qua, 23 dez" sem reticências, nome em 1 linha(s), "+ Tarefa" na mesma linha
+ok     390px light: semana passada (com "Esta semana"): título "14 a 20 dez" inteiro (uma linha=false)
+ok     390px light: anel de foco em "Informar a renda" rgb(255, 255, 255) sobre rgb(47, 125, 79) = 5.04:1 (mínimo 3:1)
+ok     390px dark: cabeçalho da Semana em uma linha (56px), título "21 a 27 dez" inteiro
+ok     390px dark: vence "Qua, 23 dez" sem reticências, nome em 1 linha(s), "+ Tarefa" na mesma linha
+ok     390px dark: semana passada (com "Esta semana"): título "14 a 20 dez" inteiro (uma linha=false)
+ok     390px dark: anel de foco em "Informar a renda" rgb(255, 255, 255) sobre rgb(47, 125, 79) = 5.04:1 (mínimo 3:1)
+ok     820px light: cabeçalho da Semana em uma linha (62px), título "21 a 27 dez" inteiro
+ok     820px light: vence "Qua, 23 dez" sem reticências, nome em 1 linha(s), "+ Tarefa" na mesma linha
+ok     820px light: semana passada (com "Esta semana"): título "14 a 20 dez" inteiro (uma linha=true)
+ok     820px light: anel de foco em "Informar a renda" rgb(255, 255, 255) sobre rgb(47, 125, 79) = 5.04:1 (mínimo 3:1)
+ok     820px dark: cabeçalho da Semana em uma linha (62px), título "21 a 27 dez" inteiro
+ok     820px dark: vence "Qua, 23 dez" sem reticências, nome em 1 linha(s), "+ Tarefa" na mesma linha
+ok     820px dark: semana passada (com "Esta semana"): título "14 a 20 dez" inteiro (uma linha=true)
+ok     820px dark: anel de foco em "Informar a renda" rgb(255, 255, 255) sobre rgb(47, 125, 79) = 5.04:1 (mínimo 3:1)
+ok     1280px light: cabeçalho da Semana em uma linha (65px), título "21 a 27 dez" inteiro
+ok     1280px light: vence "Qua, 23 dez" sem reticências, nome em 1 linha(s), "+ Tarefa" na mesma linha
+ok     1280px light: semana passada (com "Esta semana"): título "14 a 20 dez" inteiro (uma linha=true)
+ok     1280px light: anel de foco em "Informar a renda" rgb(255, 255, 255) sobre rgb(47, 125, 79) = 5.04:1 (mínimo 3:1)
+ok     1280px dark: cabeçalho da Semana em uma linha (65px), título "21 a 27 dez" inteiro
+ok     1280px dark: vence "Qua, 23 dez" sem reticências, nome em 1 linha(s), "+ Tarefa" na mesma linha
+ok     1280px dark: semana passada (com "Esta semana"): título "14 a 20 dez" inteiro (uma linha=true)
+ok     1280px dark: anel de foco em "Informar a renda" rgb(255, 255, 255) sobre rgb(47, 125, 79) = 5.04:1 (mínimo 3:1)
+PASSOU
