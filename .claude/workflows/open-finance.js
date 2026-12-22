@@ -33,7 +33,7 @@ Regras que não se discutem:
   - A lógica de "entra sozinho x vai para a fila" é função pura com testes; na dúvida, fila. Meça no ?demo quantos lançamentos de um mês fictício exigem ação do dono e informe o número no relato.
 - Guarde o mínimo: do banco só data, valor, descrição e um id da transação para não duplicar. Nada de saldo, número de conta, CPF ou dados de terceiros além do que a descrição já traz.
 - Mudança visual vale para 390, 820 e 1280 px, claro e escuro, seguindo o DESIGN.md.
-- Valem os "Acordos da equipe" de /home/user/real/.claude/agents/README.md e as "Lições da retrospectiva" do seu papel: um commit por ordem com o id no título, evidência colada (comando e saída), "não verifiquei" dito sem ninguém perguntar, a linha "Além do pedido", e relato com a conclusão na primeira linha e até 10 linhas no topo. Só a Kaká escreve no PENDENCIAS.md. Encerre os processos que abrir.
+- Valem os "Acordos da equipe" de /home/user/real/.claude/agents/README.md e as "Lições da retrospectiva" do seu papel: um commit por ordem com o id no título, evidência colada (comando e saída), "não verifiquei" dito sem ninguém perguntar, a linha "Além do pedido", e relato com a conclusão na primeira linha e até 10 linhas no topo. Só o Kaká escreve no PENDENCIAS.md. Encerre os processos que abrir.
 - Padrão pedido pelo dono: "gosto de ser surpreendido com algo melhor do que eu esperava".
 `
 
@@ -71,7 +71,7 @@ const ag = (p, o) => agent('Antes de tudo, leia a definição do seu papel em /h
 /* ---------- Rodada 5: correções, no branch inicio, enquanto o projeto e o plano do Open Finance são escritos ---------- */
 const R5 = `
 Rodada 5 de correções do Real e dos vizinhos. Cópia de trabalho: /home/user/real (branch inicio). Vizinhos: /home/user/gutoaranda/treinos (Aranda) e /home/user/gutoaranda/manga (Manga), os dois no branch integracao-real. Nada de push, nada em main, nada de dado real do dono. A pasta /home/user/real-of é de outra frente (Open Finance): não mexa lá.
-Valem os "Acordos da equipe" de /home/user/real/.claude/agents/README.md e as "Lições da retrospectiva" do seu papel. Em resumo: um commit por ordem com o id no título, npm test antes de cada commit, evidência colada (comando e saída), "não verifiquei" dito sem ninguém perguntar, a linha "Além do pedido", relato com a conclusão na primeira linha e até 10 linhas no topo, anexos em entregas/rodada-5/<papel>/. Só a Kaká escreve no PENDENCIAS.md. Ao fechar cada ordem, atualize a linha dela em /home/user/real/ESTADO.md (dono, situação, commit). Encerre os processos que abrir.
+Valem os "Acordos da equipe" de /home/user/real/.claude/agents/README.md e as "Lições da retrospectiva" do seu papel. Em resumo: um commit por ordem com o id no título, npm test antes de cada commit, evidência colada (comando e saída), "não verifiquei" dito sem ninguém perguntar, a linha "Além do pedido", relato com a conclusão na primeira linha e até 10 linhas no topo, anexos em entregas/rodada-5/<papel>/. Só o Kaká escreve no PENDENCIAS.md. Ao fechar cada ordem, atualize a linha dela em /home/user/real/ESTADO.md (dono, situação, commit). Encerre os processos que abrir.
 Contexto que você precisa saber: por ordem direta do dono, o orquestrador aplicou no commit 406e56c as mudanças de design do Theus (contorno no cartão do estouro, "Lançar" no meio da barra de baixo sem botão flutuante, tema escuro próprio). O DESIGN.md ainda descreve o desenho antigo. Os envios ao GitHub (origin/inicio e integracao-real dos vizinhos) foram todos do orquestrador, como cópia de segurança, e o dono foi avisado.
 As ordens vêm da decisão da Claudia no RELATORIO-CEO.md ("O que ainda falta") e das ordens dela ao orquestrador na retrospectiva.
 `
@@ -159,7 +159,7 @@ ${JSON.stringify(pend5, null, 1)}
 Devolva uma lista: achado, corrigido ou não, evidência.`, { label: 'Correções da rodada 5', phase: P, agentType: 'backend' })
   }
   const auditoria = await ag(`${R5}
-Você é a Kaká (projetos). Auditoria de fecho da rodada 5. Faça o seu próprio build de cada repositório e registre os hashes. Rode npm test nos três, scripts/conferir-tela.cjs e scripts/tres-apps.cjs no Real. Confira ordem por ordem (R5-01 a R5-07) se o "pronto quando" foi provado e se o pedido do dono foi atendido, não só a letra. Reescreva o PENDENCIAS.md só com o que está aberto (até 60 linhas, com dono, pronto quando e evidência; o histórico vai para entregas/rodada-5/), mantendo a seção "Diretrizes do dono para as próximas etapas", e registre nele que os envios ao GitHub foram do orquestrador. Atualize o ESTADO.md. Commit. Diga com todas as letras se o bloqueio de publicar os três apps juntos pode cair (depende das ordens R5-04 e R5-07 fechadas, do roteiro dos três passando e da revisão do Léo).
+Você é o Kaká (projetos). Auditoria de fecho da rodada 5. Faça o seu próprio build de cada repositório e registre os hashes. Rode npm test nos três, scripts/conferir-tela.cjs e scripts/tres-apps.cjs no Real. Confira ordem por ordem (R5-01 a R5-07) se o "pronto quando" foi provado e se o pedido do dono foi atendido, não só a letra. Reescreva o PENDENCIAS.md só com o que está aberto (até 60 linhas, com dono, pronto quando e evidência; o histórico vai para entregas/rodada-5/), mantendo a seção "Diretrizes do dono para as próximas etapas", e registre nele que os envios ao GitHub foram do orquestrador. Atualize o ESTADO.md. Commit. Diga com todas as letras se o bloqueio de publicar os três apps juntos pode cair (depende das ordens R5-04 e R5-07 fechadas, do roteiro dos três passando e da revisão do Léo).
 
 Entregas: ${ferramentas}
 ${metas}
@@ -182,7 +182,7 @@ Devolva um resumo do contrato, do que a fonte entrega e das dúvidas em aberto.`
 
 phase('Plano')
 const ideias = (await parallel([
-  ['projetos', 'a Kaká (projetos)', 'ordem de entrega, dependências entre os itens, o que cabe nesta etapa e o que vira etapa própria, riscos de prazo'],
+  ['projetos', 'o Kaká (projetos)', 'ordem de entrega, dependências entre os itens, o que cabe nesta etapa e o que vira etapa própria, riscos de prazo'],
   ['marketing-design', 'o Theus (design)', 'como o dono vive isso na tela como copiloto: o que entra sozinho, a fila de dúvidas, o saldo previsto, o tom dos avisos do conselheiro'],
   ['frontend', 'a Duda (front-end)', 'o que o app atual já permite reaproveitar, o que é caro de construir e ideias de interação que tiram digitação'],
   ['seguranca-privacidade', 'o Léo (segurança e privacidade)', 'o que cada sugestão exige guardar, o risco de cada dado novo (saldo, fatura, investimento, humor e alimentação cruzados com dinheiro) e a condição para aceitar'],
@@ -210,7 +210,7 @@ log('Rodada 5 fechada; começa a construção do Open Finance sobre ela.')
 phase('Construção')
 const back = await ag(`${BASE}
 Você é a Rafa (back-end). Primeiro passo, antes de qualquer código: em /home/user/real-of rode git merge inicio (a rodada 5 de correções fechou no branch inicio; resolva conflito se houver e rode npm test). Use o scripts/conferir-tela.cjs novo, com o modo de fumaça.
-Fecho da rodada 5 (auditoria da Kaká):
+Fecho da rodada 5 (auditoria do Kaká):
 ${fecho5}
 
 O contrato está em OPEN-FINANCE.md. Resumo da fase anterior:

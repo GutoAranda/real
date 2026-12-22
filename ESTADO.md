@@ -2,7 +2,7 @@
 
 Uma linha por ordem: dono, situação e último commit. Quem fecha uma ordem atualiza a linha dela na hora.
 Commit ou envio ao remoto feito por quem orquestra entra na segunda tabela, com autor, hora e motivo.
-O quadro de pendências (`PENDENCIAS.md`) continua sendo só da Kaká; aqui fica só onde cada ordem está.
+O quadro de pendências (`PENDENCIAS.md`) continua sendo só do Kaká; aqui fica só onde cada ordem está.
 
 | Ordem | O quê | Dono | Situação | Último commit |
 | --- | --- | --- | --- | --- |
@@ -49,7 +49,7 @@ celular (mudança visual, pede aprovação do dono); "Guardar" como botão princ
 | 22/12/2026 02:54 | orquestrador | commit `406e56c` em `inicio`, com as mudanças de design do Theus (contorno no cartão do estouro, "Lançar" no meio da barra de baixo sem botão flutuante, tema escuro próprio) | ordem direta do dono; o `DESIGN.md` ainda descreve o desenho antigo |
 | 22/12/2026 (hora não registrada) | orquestrador | envios a `origin/inicio` (Real) e a `integracao-real` (Aranda e Manga) | cópia de segurança; o dono foi avisado |
 
-Conferência da Kaká no fecho (22/12/2026): o histórico local do Real mostra os envios a `origin/inicio` em 22/12 às 03:19:16 UTC (`406e56c`) e 03:29:58 UTC (`d074576`). No remoto, `integracao-real` está em `7159e5e` (Aranda) e `2807c74` (Manga); a hora desses dois envios não está registrada em lugar nenhum. Nenhum commit da rodada 5 foi enviado.
+Conferência do Kaká no fecho (22/12/2026): o histórico local do Real mostra os envios a `origin/inicio` em 22/12 às 03:19:16 UTC (`406e56c`) e 03:29:58 UTC (`d074576`). No remoto, `integracao-real` está em `7159e5e` (Aranda) e `2807c74` (Manga); a hora desses dois envios não está registrada em lugar nenhum. Nenhum commit da rodada 5 foi enviado.
 
 Correção do Theus (22/12/2026): as mudanças de design estão no commit `08d1f78`; o `406e56c` só altera `scripts/conferir-tela.cjs`. O `DESIGN.md` já descreve o desenho atual.
 
