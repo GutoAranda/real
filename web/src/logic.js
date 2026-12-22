@@ -728,8 +728,8 @@ const utcDay = (ms) => { try { return ms > 0 ? new Date(ms).toISOString().slice(
 
 /* ---------- a cópia do aparelho que espera a conta voltar ---------- */
 
-const DOC_IDS = ['cfg', 'fixed', 'goals', 'plan'];
-/** `id` é o id de um documento do Real em real_docs (cfg, fixed, goals, plan ou m-AAAA-MM)? */
+const DOC_IDS = ['cfg', 'fixed', 'goals', 'plan', 'of'];
+/** `id` é o id de um documento do Real em real_docs (cfg, fixed, goals, plan, of ou m-AAAA-MM)? */
 export const isDocId = (id) => typeof id === 'string' && (DOC_IDS.includes(id) || (id.startsWith('m-') && isYm(id.slice(2))));
 /** Por quantos dias a cópia com alteração por enviar espera, no aparelho, a mesma conta voltar. */
 export const COPY_WAIT_DAYS = 30;
