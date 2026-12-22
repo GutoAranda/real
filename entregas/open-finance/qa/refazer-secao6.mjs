@@ -286,7 +286,7 @@ linha('13b', 'Planejado com valor fora da tolerância e pelo menos metade: fila 
   igual('respondida: 745,16 − 380,00 = 365,16 (o mesmo número de antes da resposta)', 365.16, tela(g).free);
   igual('menos da metade (140,00): não é o plano; entra como gasto e a reserva fica: 745,16 − 300,00 − 140,00 = 305,16', ['entra', 305.16], [dec(e, [L('2027-01-20', 140, 'MERCADO EXEMPLO')])[0].destino, tela(roda(e, [L('2027-01-20', 140, 'MERCADO EXEMPLO')])).free]);
   const e2 = base({ plan: [PL(), PL({ id: 'pl2', d: '2027-01-22' })] }), f2 = roda(e2, [L('2027-01-20', 300, 'MERCADO EXEMPLO')]), t2 = tela(f2);
-  igual('dois planos que servem: fila (plano_qual), sem pesar: 745,16 − 600,00 = 145,16', ['plano_qual', 145.16, 0], [f2.of.fila[0]?.m, t2.free, t2.conferir]);
+  igual('dois planos que servem: fila (plano_qual); pesa o gasto, e um dos dois planos sai do separado: 745,16 − 300,00 − 300,00 = 145,16', ['plano_qual', 145.16, 300], [f2.of.fila[0]?.m, t2.free, t2.conferir]);
 }
 // ---- 14: pessoa
 linha('14', 'Pagamento a pessoa ou descrição com documento mascarado: fila (pessoa) sempre; pesa como gasto; não ensina');

@@ -285,6 +285,8 @@ Nenhum deles entra em código, commit, `.env` versionado, log ou navegador. Os v
 | lançamento e documento `of` | `of.apg`: a hora do último "Apagar o que veio do banco"; `ofg`, no lançamento: a mesma hora, em tudo o que o banco traz depois dela. Quem nunca apagou não tem os campos | outro aparelho que busque depois, sem saber, não traz de volta o que foi apagado: o que é de antes sai na mescla (F6-L3; `mesclar` e `limparApagados`, em `web/src/of-tela.js`). Contas que esse aparelho marcou como pagas continuam pagas, como no apagar |
 | lançamento, campo `id` | derivado do id da Pluggy (`of-` + 32 hex), não sorteado | dois aparelhos que recebem a mesma transação geram o **mesmo** lançamento e a mescla junta, em vez de duplicar (teste) |
 | plano (`plan`) | `nb`: os ids das transações que o dono disse que NÃO são este plano ("É outro", em "É o que já entrou?", ou ao desfazer a ligação); até 50. Sai em "Apagar o que veio do banco" | a pergunta deste par não volta, em nenhum aparelho |
+| lançamento do banco e item da fila | `nb`: os ids das contas e dos lançamentos à mão que o dono disse que NÃO são este gasto; até 50. `gem`, no lançamento à mão: a transação que outro lançamento à mão já tem, quando cada aparelho ligou a um | a pergunta deste par não volta; e a mesma transação fica num lançamento só, sem apagar o que o dono fez (`semGemeos`, em `of-tela.js`, BIA-6) |
+| plano e lançamento | `nbu`: a hora da última mudança de `nb` | o valor mudado no Aranda depois, sem saber da resposta, não a apaga (LEO-1b) |
 | conta fixa (`fixed`) | `pv`: por mês, o valor realmente pago quando difere do cadastrado (decisão D4) | o livre do mês usa o que saiu de verdade |
 | conta fixa (`fixed`) | `pf`: por mês, o dia em que esse valor pago chegou (ordem OF-R4) | a diferença só conta da semana desse dia em diante: semana que já passou não muda sozinha |
 | conta fixa, renda e meta | `was`: o que o item valia antes de cada troca feita à mão, com o dia da troca (até 60). `x: 1`: item apagado, sem o nome, que fica só para a conta das semanas passadas (ordem C8) | semana que já terminou não muda quando o dono troca, pausa ou apaga (OF-R4-A1) |
@@ -369,17 +371,18 @@ Ordem de avaliação: de cima para baixo, a primeira linha que casar decide.
 | 12b | **D5.** Mesma fixa (por apelido ensinado), valor fora da tolerância | fila (`fixa_valor`) com a diferença | "Luz" de R$ 180,00 e débito de R$ 236,40: "veio R$ 56,40 acima" | |
 | 12c | Duas fixas que servem | fila (`fixa_qual`) | | o apelido da escolhida |
 | 13 | Planejado ou ida ao mercado: **grupo ensinado** igual ao do plano, mesma semana, valor até 5% ou R$ 2 | fecha o plano com o valor pago | ida de R$ 400,00 paga a R$ 412,30: reservado vira gasto, o livre cai só R$ 12,30 | |
-| 13b | Mesmo caso, valor fora da tolerância mas pelo menos metade do planejado | fila (`plano_valor`); dois planos que servem: `plano_qual` | **C7-01:** até a resposta pesa só o gasto do banco, inteiro, e o plano deixa de ser separado (R$ 470,00 contra R$ 400,00: saem R$ 470,00). Vale para todo plano que o app sugere, também sem grupo ensinado (linha 16) | |
+| 13b | Mesmo caso, valor fora da tolerância mas pelo menos metade do planejado | fila (`plano_valor`); dois planos que servem: `plano_qual` | **C7-01:** até a resposta pesa só o gasto do banco, inteiro, e o plano deixa de ser separado (R$ 470,00 contra R$ 400,00: saem R$ 470,00). Vale para todo plano que o app sugere, também sem grupo ensinado (linha 16). Com dois planos que servem sai do separado um só (BIA-4) | |
 | 13c | **F6-B1 e F6-B2.** Grupo ensinado, e o plano da mesma semana com esse valor (até 5% ou R$ 2) é de **outro grupo ou não tem grupo** (o custo digitado no Aranda nasce sem) | fila (`plano_valor`, "É o plano?"); mais de um plano assim: `plano_qual`. Não entra sozinho, nem por causa da resposta dada a outro gasto igual | como na linha 13b: semana de R$ 840,00, gastos de R$ 50,00 e R$ 180,00 e plano de R$ 180,00: sobram R$ 610,00 antes e depois de responder os R$ 50,00 | o grupo escolhido |
-| 14 | Pagamento a pessoa (regra `personTransfer` do extrato) ou descrição com CPF, inteiro ou já escondido pela função (OF-R2-04; CNPJ é empresa e não entra aqui) | fila (`pessoa`) **sempre** | pesa como gasto | nada: nome de pessoa nunca vira regra |
+| 14 | Pagamento a pessoa (regra `personTransfer` do extrato) ou descrição com CPF, inteiro ou já escondido pela função (OF-R2-04; CNPJ é empresa e não entra aqui) | fila (`pessoa`) **sempre** | pesa como gasto; se há um plano da semana com esse valor, a pergunta diz qual e ele deixa de ser separado (BIA-3) | nada: nome de pessoa nunca vira regra |
 | 15 | **D2.** Gasto com grupo **ensinado** (regra exata em `cfg.rules`, de grupo que existe) | entra no grupo, marcado "do banco" | o valor vira gasto da semana da compra | |
 | 15b | **D7.** Mesmo caso, mas a semana da compra já foi fechada | fila (`fechada`), com o grupo já preenchido | nenhum até o dono responder | |
 | 16 | Qualquer outro gasto. Palpite por palavra ("SHOW DE BOLA PNEUS" → lazer) **não entra sozinho** | fila (`grupo`), com o palpite e o plano sugerido já preenchidos | pesa como gasto | o grupo escolhido vira regra; os iguais na fila se resolvem junto |
 
-**D6, quanto a fila pesa no Livre** (`filaNaSemana`): só o que é gasto na certa é descontado. Motivos que pesam como
+**D6, quanto a fila pesa no Livre** (`bancoNaSemana`): só o que é gasto na certa é descontado. Motivos que pesam como
 gasto: `grupo`, `pessoa`, `fixa_valor` (só o que passa do valor da fixa, que já está em Fixas; ordem OF-C01),
-`parcela`, `parcelar`, `plano_valor`, `desfeito`. Se o app sugere que o gasto é um plano (`p` no item), o plano sai do
-separado até a resposta (decisão C7-01): responder "É o plano" não muda o número, e responder outra coisa conta os dois. Motivos mostrados à parte, sem descontar: `dup`,
+`parcela`, `parcelar`, `plano_valor`, `plano_qual`, `desfeito`. Se o app sugere que o gasto é um plano (`p` no item), o plano sai do
+separado até a resposta (decisão C7-01): responder "É o plano" não muda o número, e responder outra coisa conta os dois. Cada plano, conta ou lançamento à mão cobre um gasto só: três gastos de R$ 30,00 e dois
+planos de R$ 30,00 pesam R$ 90,00 (BIA-5), e um `dup` que não tem mais lançamento à mão para ele pesa como gasto. Motivos mostrados à parte, sem descontar: `dup`,
 `meu`, `fatura`, `sinal`. O resto não pesa (`fixa_qual` e `fixa_fechada` inclusive: a fixa já está na conta). Exemplo do
 plano, em teste: valor da semana R$ 700,00, gasto R$ 310,00, reservado R$ 120,00, na fila R$ 84,90 e R$ 30,00 sem
 grupo e uma possível transferência sua de R$ 500,00 → Livre **R$ 155,10**, com R$ 500,00 "a conferir". Sem descontar
@@ -418,12 +421,15 @@ conta real diz); o app está coberto nos dois casos.
 
 **O plano que chega depois: "É o que já entrou?" (item 1 do fecho da rodada calmo).** O gasto do banco já foi lançado sozinho e chega
 um plano livre, um custo do Aranda ou uma ida do Manga, da mesma semana e com valor próximo (5%, no mínimo R$ 2,00, a mesma regra da
-fila). Até a resposta pesa só o gasto, em todo lugar (hoje, semana passada, fechamento, o que passa adiante). Funções em `web/src/of.js`:
+fila). Até a resposta pesa só o gasto, em todo lugar (hoje, semana passada, fechamento, o que passa adiante). Vale também para a **conta do mês** criada depois do gasto dela
+(BIA-1: nome, valor e dia pela regra de quando o gasto chega; do gasto pesa só o que passa da conta) e para o **lançamento feito à mão** do mesmo valor,
+até 3 dias (BIA-2: pesa o que o dono lançou). Funções em `web/src/of.js`:
 
-- `jaEntrou(estado)` devolve as perguntas: `[{ plan, id, entry, d, v, n, g, dif }]` = id do plano, id da transação, id do lançamento, e do
-  gasto o dia, o valor, a descrição (texto de fora: passar por `esc`), o grupo e quanto passou do plano. Uma pergunta por plano.
+- `jaEntrou(estado)` devolve as perguntas: `[{ plan | conta e ym | mao, id, entry, d, v, n, g, dif }]` = id do plano, da conta (e o mês) ou do lançamento à mão, id da transação, id do lançamento, e do
+  gasto o dia, o valor, a descrição (texto de fora: passar por `esc`), o grupo e quanto passou do plano ou da conta. Uma pergunta por gasto.
 - `responderJaEntrou(estado, pergunta, 'mesmo' | 'outro')` devolve o estado novo (gravar com `ofAdota`), ou `null` se a pergunta já não vale.
-  'mesmo' liga o gasto ao plano; 'outro' anota em `nb`, e os dois pesam.
+  'mesmo' liga o gasto ao plano, marca a conta como paga com o valor que veio, ou deixa só o lançamento do dono, ligado ao banco. 'outro' anota em `nb` (no
+  plano, os gastos; no lançamento do banco e no item da fila, as contas e os lançamentos à mão), e os dois pesam.
 - Na tela, o plano com pergunta não pode oferecer "Sim, gastei" no lugar dela: isso lança um segundo gasto.
 
 | Semana de R$ 980,00, gasto e custo de R$ 23,70 | esperam você | "É o mesmo" | "É outro" |
@@ -644,7 +650,7 @@ issue ou arquivo do repositório.**
   do Supabase. Tudo o que está marcado **[doc]** é leitura de documentação, não fato observado.
 - **Construído depois, pelo front-end (conferido só na demonstração):** a tela (Bancos e "Do banco": Esperam você, Entrou
   sozinho, desfazer; refeita na ordem C5), a busca ao abrir e ao voltar ao app, a simulação em `?demo&banco` e o uso de
-  `filaNaSemana` no Livre. Roteiro: `node scripts/conferir-of.cjs <porta>`. Quem nunca ligou o banco só vê a seção
+  `bancoNaSemana` no Livre. Roteiro: `node scripts/conferir-of.cjs <porta>`. Quem nunca ligou o banco só vê a seção
   "Ligar o banco" em Ajustes; o app não chama a função antes de a pessoa tocar em "Conferir a ligação".
 - **Correções da revisão (segurança, QA e design), ordens OF-C01 a OF-C18:** os casos estão em
   `web/src/of-casos.test.js` e no fim de `supabase/functions/pluggy/pluggy.test.js`. Na tela, conferidas só na

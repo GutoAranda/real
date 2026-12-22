@@ -264,7 +264,8 @@ Nada disto foi alterado nesta rodada. São decisões para o CEO.
    - *Item lançado no Real, ainda não enviado, e valor mudado no Aranda depois* (item 7, corrigido no Real): o item do Aranda era o mais novo e
      a ligação com o lançamento se perdia (semana de 980, custo e gasto de 23,70, custo mudado para 30: sobravam 926,30 em vez de 956,30). Agora
      o já lançado, ou "não gastei", não reabre na mescla (`fechadoFica`, em `web/src/logic.js`). Só reabre o que o dono soltou no Real, que guarda
-     em `so` do que se soltou. Os campos `so` e `nb` ("é outro gasto", ver `OPEN-FINANCE.md`) são do Real: quem grava no `plan` os deixa como estão.
+     em `so` do que se soltou e em `se` a hora em que aquela ligação foi feita (`fe`, no item fechado): religado ao mesmo lançamento, por Desfazer, a marca
+     antiga não vale mais (LEO-7b). Os campos `so`, `se`, `fe`, `nb` e `nbu` ("é outro gasto", ver `OPEN-FINANCE.md`) são do Real: quem grava no `plan` os deixa como estão.
    - *Relógio do aparelho*: os carimbos `u` usam a hora do aparelho, como no Real. Aparelho com relógio atrasado pode
      perder para uma alteração mais antiga feita em outro aparelho no mesmo item (nunca perde item novo nem exclusão
      de item que o outro lado não mexeu depois).
