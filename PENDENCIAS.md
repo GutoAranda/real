@@ -101,7 +101,8 @@ O que esta rodada descobriu ou deixou aberto:
    13, com armazenamento de mentira com defeito). O texto da seção 14 do DESIGN.md continua certo, mas é mais raro do que
    parecia.
 3. **O roteiro `conferir-tela.cjs` só passava no dia em que foi escrito** (valores exatos que dependem de "hoje"). Agora
-   ele fixa o relógio do navegador em 21/12/2026; outro dia pode ser passado como segundo argumento.
+   ele fixa o relógio do navegador em 21/12/2026. (Rodada 4: a promessa de aceitar outro dia como segundo argumento saiu;
+   os valores conferidos dependem desse dia, e o roteiro recusa o argumento dizendo isso.)
 4. **Valor típico do mercado x histórico.** Com idas ao mercado já lançadas, a estimativa é a mediana das últimas
    (`marketEstimate`), e o campo "valor típico" só vale enquanto não há histórico. A tela não explica isso. Dono: design.
 5. **Ida ajustada à mão antes desta versão** não tem a marca nova (`adj`) e acompanha o valor típico uma vez. Só vale
@@ -275,3 +276,24 @@ Resolvidos na rodada 3 (saíram do backlog): "Sair" com servidor de mentira; fon
 - Rodar `supabase/2026-12-21-real.sql`, se ainda não rodou. Não há SQL novo na rodada 3.
 - Testar com a conta real em dois aparelhos, e um extrato do próprio banco, sem enviar o arquivo a ninguém.
 - Dizer se cartão de crédito e dívida com juros entram, e se a etapa de Open Finance segue.
+
+## Rodada 4, front-end (22/12/2026)
+
+Resolvidos nesta rodada (itens da lista "Precisa" acima): 2 (pastas `/treinos/`, `/manga/` e `/real/`, vindas de
+`web/.env` nos três apps; roteiro `troca-de-conta.cjs` prova o link fora do `?demo`), 8 (`conferir-tela.cjs` não promete
+mais outro dia) e 10 (o cartão Mercado diz de onde vem a estimativa).
+
+Continua aberto:
+
+1. Aprovação visual do dono: capturas `final-real-*`, `final-aranda-*` e `final-manga-*` em `shots/`. No Aranda, os
+   atalhos saíram da barra de baixo (celular e tablet) e foram para uma linha "Outros apps" no fim das telas da Rotina e
+   dos Ajustes; a comparação é `aranda-r3-barra-com-atalhos-*` (como estava) x `final-aranda-*-atalhos` (como ficou).
+2. Publicação: cada app precisa ir para a pasta combinada no mesmo endereço. O `base` dos três continua `'./'`; os
+   atalhos só funcionam se as pastas publicadas forem exatamente as de `web/.env`. Nada disso foi conferido no endereço
+   publicado.
+3. O "CSS que o Theus testou" para o separador não foi encontrado em nenhum arquivo; o CSS do separador é do front-end e
+   está descrito na seção 10 do DESIGN.md. Design confere.
+4. Opções do seletor de duas escolhas (`.seg`) têm 36 px de altura dentro de um trilho de 44 px. Já era assim; design
+   decide se a opção deve ocupar os 44.
+5. Campo de data nas capturas aparece como mês/dia/ano: é o navegador sem tela usado nos roteiros, que ignora o idioma
+   pedido nesse campo. No aparelho do dono ele segue o idioma do aparelho. Não conferido em aparelho de verdade.
