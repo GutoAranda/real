@@ -607,3 +607,4 @@ span.when { display: flex; align-items: center; }
 #c-bancos .pede .d + .d { margin-top: 8px; }
 .of-con { display: flex; flex-direction: column; gap: 4px; }
 .of-con .nm { overflow-wrap: anywhere; }
+#c-bancos .none { padding: 0; } /* sem banco para mostrar ainda: a frase começa onde o nome dele começaria */
