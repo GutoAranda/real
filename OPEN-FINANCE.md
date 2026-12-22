@@ -284,6 +284,7 @@ Nenhum deles entra em código, commit, `.env` versionado, log ou navegador. Os v
 | lançamento, marcas | `ofp: 1` (ainda pendente no banco), `ofm: 1` (era um lançamento feito à mão que o banco confirmou), `ofx: 1` (o dono mandou manter um valor diferente do banco: não perguntar de novo) | |
 | lançamento, campo `id` | derivado do id da Pluggy (`of-` + 32 hex), não sorteado | dois aparelhos que recebem a mesma transação geram o **mesmo** lançamento e a mescla junta, em vez de duplicar (teste) |
 | conta fixa (`fixed`) | `pv`: por mês, o valor realmente pago quando difere do cadastrado (decisão D4) | o livre do mês usa o que saiu de verdade |
+| conta fixa (`fixed`) | `pf`: por mês, o dia em que esse valor pago chegou (ordem OF-R4) | a diferença só conta da semana desse dia em diante: semana que já passou não muda sozinha |
 | documento novo `of` | `ini` (data de início), `obs` (modo "só observar"), `car` (há cartão ligado), `bus` (hora da última busca), `cur` e `cont` (carimbo e continuação por conta), `topo` (maior carimbo visto durante uma leitura em partes), `fila`, `visto` (o que não é gasto: id, data, valor, tipo, e a anotação mascarada de até 80; limpo em 400 dias; na fixa reconhecida, também o dia e o valor com que o dono a tinha marcado como paga antes, `pa` e `pv0`, para o Desfazer devolver; tipo `ap` = lançamento do banco que o dono apagou à mão), `esp` (agendamentos à espera), `rend` (descrição de empresa → renda cadastrada), `nao` (descrição de empresa → "é fatura", "é transferência minha", "ignorar"), `plc` (placar do mês: quantos o Real resolveu sozinho, quantos perguntou e, dos resolvidos, quantos viraram lançamento) | a fila, o descarte e o que foi ensinado têm de valer nos dois aparelhos |
 | item da `fila` | `id`, `d`, `v`, `t`, `n` (descrição mascarada, até 200), `m` (motivo), `ref` e `tp` (conta e tipo), e, **só enquanto a dúvida existe**, as pistas `st`, `op`, `pn`/`pd` (parcela), `meu`, `fi` (a fixa de que a pergunta fala) e `rs` (a resposta que o dono deu em "só observar" e que espera a aprovação: só o tipo e os ids escolhidos) | sem as pistas, a pergunta não pode ser refeita no outro aparelho. Respondida a dúvida, o item some e as pistas com ele |
 | `cfg.rules`, `cfg.fixAlias` | os grupos e as fixas lembrados, **os mesmos do extrato** | o que o dono já ensinou importando arquivo vale para o banco no primeiro dia |
@@ -350,6 +351,7 @@ Ordem de avaliação: de cima para baixo, a primeira linha que casar decide.
 | 11 | Parcela `n de N` igual a uma parcela cadastrada (mesmo N, mesmo valor, número da parcela daquele mês) | marca a parcela do mês como paga | nenhum (parcela já sai da renda) | |
 | 11b | Parcela `n de N` desconhecida | fila (`parcelar` se n = 1, `parcela` se n ≥ 2). **Criar a compra parcelada a partir da resposta não foi construído**: a resposta hoje é só o grupo | pesa como gasto | o grupo; as outras parcelas iguais na fila se resolvem junto |
 | 12 | **D4.** Conta fixa reconhecida (`matchFixed` do extrato: nome ou apelido, valor até 5% ou R$ 2, até 5 dias do vencimento) | marca como paga **e guarda o valor pago**; não cria lançamento | aluguel de R$ 1.200,00 pago a R$ 1.260,00: o livre do **mês** cai R$ 60,00 (1.620,00 → 1.560,00 no teste). **Ver a anomalia abaixo** | |
+| 12a | **OF-R4.** Conta fixa reconhecida com valor diferente do normal, de um mês que já não tem semana aberta (a semana de hoje começou depois do último dia dele) | fila (`fixa_fechada`): sozinho, o Real não mexe em semana que já passou | não pesa enquanto espera; confirmado, a diferença cai da semana do pagamento em diante, com o efeito dito na pergunta | o apelido |
 | 12b | **D5.** Mesma fixa (por apelido ensinado), valor fora da tolerância | fila (`fixa_valor`) com a diferença | "Luz" de R$ 180,00 e débito de R$ 236,40: "veio R$ 56,40 acima" | |
 | 12c | Duas fixas que servem | fila (`fixa_qual`) | | o apelido da escolhida |
 | 13 | Planejado ou ida ao mercado: **grupo ensinado** igual ao do plano, mesma semana, valor até 5% ou R$ 2 | fecha o plano com o valor pago | ida de R$ 400,00 paga a R$ 412,30: reservado vira gasto, o livre cai só R$ 12,30 | |
@@ -362,7 +364,7 @@ Ordem de avaliação: de cima para baixo, a primeira linha que casar decide.
 **D6, quanto a fila pesa no Livre** (`filaNaSemana`): só o que é gasto na certa é descontado. Motivos que pesam como
 gasto: `grupo`, `pessoa`, `fixa_valor` (só o que passa do valor da fixa, que já está em Fixas; ordem OF-C01),
 `parcela`, `parcelar`, `plano_valor` (só o excedente), `desfeito`. Motivos mostrados à parte, sem descontar: `dup`,
-`meu`, `fatura`, `sinal`. O resto não pesa (`fixa_qual` inclusive: a fixa já está na conta). Em "só observar" nada é
+`meu`, `fatura`, `sinal`. O resto não pesa (`fixa_qual` e `fixa_fechada` inclusive: a fixa já está na conta). Em "só observar" nada é
 descontado: o que o Real lançaria aparece como "esperando você aprovar, fora da conta" (ordem OF-C02; **decisão que
 era da Claudia, tomada pela recomendação do design, reversível**). Exemplo do
 plano, em teste: valor da semana R$ 700,00, gasto R$ 310,00, reservado R$ 120,00, na fila R$ 84,90 e R$ 30,00 sem
@@ -394,15 +396,33 @@ conta real diz); o app está coberto nos dois casos.
 nada; entrou + casou + fixas + renda + não-gasto + estornos + fila + ignorado + espera = recebido, no centavo;
 transferência entre contas próprias não muda o livre da semana; `decidir` e `aplicar` não alteram o estado recebido.
 
-### Anomalia de dinheiro que espera decisão (D4)
+### Semana que já passou não muda sozinha (D4, ordem OF-R4)
 
-O valor pago da fixa entra na conta do **mês**, e o valor de cada semana é o livre do mês repartido pelos dias. Logo,
-pagar uma fixa acima do normal no dia 20 baixa também o valor das semanas que **já passaram, inclusive fechadas**.
-Números (renda R$ 3.000,00; fixa de R$ 1.200,00 paga a R$ 1.260,00 em 20/01/2027): a semana de 04/01 valia R$ 406,45
-e passa a valer R$ 392,90, R$ 13,55 a menos em cada semana cheia. O mesmo já acontece hoje quando o dono edita o
-valor de uma fixa à mão; a novidade é acontecer **sozinho**, quando o banco chega. Recomendação do back-end: jogar a
-diferença só nas semanas ainda abertas do mês (ou mandar para a fila quando houver semana fechada no mês, como em
-D7). Há um teste pendente que descreve isso e falha de propósito (`web/src/of-fixa.test.js`, marcado `todo`).
+O valor pago da fixa entra na conta do **mês**, e o valor de cada semana é o livre do mês repartido pelos dias. Sem
+cuidado, pagar uma fixa acima do normal no dia 20 baixava também o valor das semanas que **já passaram, inclusive
+fechadas** (renda R$ 3.000,00; fixa de R$ 1.200,00 paga a R$ 1.260,00 em 20/01/2027: a semana de 04/01 ia de R$ 406,45
+a R$ 392,90). **Decisão da Claudia (22/12/2026), construída:** a diferença cai só nas semanas ainda abertas do mês.
+
+- A fixa guarda, além do valor pago (`pv`), o dia em que o pagamento **chegou** (`pf`, por mês). A diferença para o
+  valor normal conta do começo da semana desse dia até o fim do mês (`paidFrom`, `weekAllow`, em `web/src/logic.js`).
+  No exemplo: as semanas de 04/01 e 11/01 seguem R$ 406,45; os R$ 60,00 caem nos 14 dias de 18 a 31/01 e as semanas de
+  18/01 e 25/01 passam a R$ 376,45. O livre do mês continua R$ 1.740,00 (17 dias x 58,0645 + 14 dias x 53,7788).
+- Vale o dia em que chegou, não o dia do pagamento: pago no domingo 24/01 e chegando na segunda 25/01, a semana de 18
+  a 24 fica em R$ 406,45 e os R$ 60,00 caem todos em 25 a 31/01 (R$ 346,45).
+- A tela diz de quanto para quanto, no cartão da semana que mudou: "Aluguel veio R$ 60,00 acima do normal. Valor da
+  semana: de R$ 406,45 para R$ 376,45." (`weekInfo().moved`).
+- **Mês sem semana aberta** (o pagamento de janeiro chega com a semana de hoje já em fevereiro): não entra sozinho. Vai
+  para a fila com o motivo `fixa_fechada`, que não pesa no Livre; a pergunta mostra o efeito antes ("Marcar como paga
+  muda o valor da semana de 25 a 31 jan: de X para Y") e, se o dono confirma, a diferença cai da semana do pagamento
+  (ou da última semana do mês) em diante. A pergunta `fixa_valor` ganhou o mesmo aviso nesse caso.
+- Pagamento que chega na semana do dia 1 (ou antes) vale para o mês inteiro, como antes. Dado antigo, com `pv` e sem
+  `pf`, também. O "Ritmo do mês" (`monthPace`) usa a mesma conta: o previsto até hoje não é refeito para trás.
+- Desfazer devolve o que havia antes (`pf0` na anotação); marcar ou desmarcar à mão tira `pv` e `pf` do mês.
+
+**O que continua aberto (mesma causa, com teste pendente em `web/src/of-fixa.test.js`):** trocar **à mão** o valor de
+uma fixa ou a renda (inclusive pelas respostas "passa a ser" da fila) refaz as semanas passadas de todos os meses; e a
+ida ao mercado ainda não lançada de uma semana que já passou acompanha a estimativa quando o banco fecha outra ida.
+Esperam decisão da Claudia.
 
 ### Medição em dois meses fictícios
 
@@ -545,7 +565,7 @@ issue ou arquivo do repositório.**
 - **Relido em 22/12/2026, na construção:** o OpenAPI público (`openapi/pluggy-api.json`). Dele saíram três correções
   ao contrato anterior: a consulta de lançamentos anda por cursor (não por página de 500); existe o erro
   `CLIENT_IP_NOT_ALLOWED`; `dateFrom` e `createdAtFrom` não podem ir juntos.
-- **Verificado por teste automático (`npm test`, 222 testes em 22/12/2026, depois das correções da revisão: 221 passam, 1 pendente de propósito, a anomalia D4, que espera decisão):** a função inteira
+- **Verificado por teste automático (`npm test`, 233 testes em 22/12/2026, depois da ordem OF-R4: 231 passam, 2 pendentes de propósito, a mesma causa da D4 em edição à mão e na estimativa de mercado, que esperam decisão):** a função inteira
   contra uma Pluggy e um Supabase **de mentira** (porta fechada sem sessão, outro usuário, falta de segredo, corpo
   hostil, resposta mínima, log sem dado, erros da Pluggy, cache da chave, cursor, conexão vencida, CORS, regra de
   data); o validador do navegador campo por campo; a tabela da seção 6 linha por linha; os invariantes de dinheiro; o

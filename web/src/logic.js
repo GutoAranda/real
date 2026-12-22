@@ -166,6 +166,20 @@ export function paidValue(item, ym) {
 }
 /** Diferença entre o pago e o valor normal da fixa em `ym` (positivo = veio acima). 0 sem valor pago guardado. */
 export const paidOver = (item, ym) => { const p = paidValue(item, ym); return p == null ? 0 : r2(p - (Number(item.v) || 0)); };
+/**
+ * Dia do mês (1 a 31) a partir do qual a diferença entre o valor pago e o valor normal conta em `ym`: o primeiro dia da
+ * semana em que o pagamento chegou do banco. `pf[ym]` (gravado por payFixed) guarda o dia em que chegou; o começo da
+ * semana sai dele e de `ws` (dia em que a semana começa, cfg.ws). 1 = o mês inteiro: dado de antes desta regra (sem
+ * `pf`), ou pagamento que chegou na semana do dia 1 ou antes. Se chegou depois que o mês acabou, conta da última
+ * semana do mês (só acontece com a confirmação do dono: sozinho, esse caso vai para a fila; ver of.js).
+ * Regra (ordem OF-R4): valor de semana que já passou não muda sozinho; a diferença cai só desse dia até o fim do mês.
+ */
+export function paidFrom(item, ym, ws = 1) {
+  const d = item?.pf && typeof item.pf === 'object' && Object.hasOwn(item.pf, ym) ? item.pf[ym] : null;
+  if (typeof d !== 'string' || !isDate(d) || !isYm(ym)) return 1;
+  const fim = `${ym}-${pad(daysInMonth(ym))}`, ini = weekStart(d > fim ? fim : d, ws);
+  return ini <= `${ym}-01` ? 1 : Number(ini.slice(8));
+}
 /** Parcelas: quanto falta pagar a partir de `ym` (inclusive, se ainda não paga) e em que mês termina. */
 export function installmentLeft(item, ym) {
   const end = addMonths(item.first, (item.n || 1) - 1);
@@ -290,31 +304,42 @@ export const dueDay = (item, ym) => Math.min(Math.max(1, Math.trunc(item.day) ||
 export const dueDate = (item, ym) => `${ym}-${pad(dueDay(item, ym))}`;
 
 /**
- * Marca fixas como pagas sem tocar nas demais. pay: [{ id, ym, d, v? }]. Devolve uma lista nova.
+ * Marca fixas como pagas sem tocar nas demais. pay: [{ id, ym, d, v?, from? }]. Devolve uma lista nova.
  * Com `v` (o valor pago, vindo do banco), a fixa guarda também quanto foi pago naquele mês (`pv[ym]`) e a conta do mês
  * passa a usar esse valor (ver fixedIn e paidValue). O valor da fixa para os outros meses (`v`) não muda.
- * Sem `v` (marcação à mão ou extrato), vale o valor normal: um `pv` antigo do mesmo mês é retirado.
+ * Com `v`, guarda também `pf[ym]`: o dia em que o pagamento chegou (`from`; sem ele, o dia do pagamento, `d`). A
+ * diferença para o valor normal só conta do começo da semana desse dia até o fim do mês, e as semanas que já passaram
+ * ficam como estavam (ver paidFrom e weekAllow).
+ * Sem `v` (marcação à mão ou extrato), vale o valor normal: `pv` e `pf` antigos do mesmo mês são retirados.
  */
 export function payFixed(fixed, pay) {
   return fixed.map((f) => {
     const mine = pay.filter((p) => p.id === f.id);
     if (!mine.length) return f;
-    const pv = { ...(f.pv || {}) };
-    for (const p of mine) { if (f.kind !== 'parcela' && typeof p.v === 'number' && Number.isFinite(p.v) && p.v > 0 && p.v <= MAX_MONEY) pv[p.ym] = r2(p.v); else delete pv[p.ym]; }
+    const pv = { ...(f.pv || {}) }, pf = { ...(f.pf || {}) };
+    for (const p of mine) {
+      delete pv[p.ym]; delete pf[p.ym];
+      if (f.kind === 'parcela' || !(typeof p.v === 'number' && Number.isFinite(p.v) && p.v > 0 && p.v <= MAX_MONEY)) continue;
+      pv[p.ym] = r2(p.v);
+      const de = typeof p.from === 'string' && isDate(p.from) ? p.from : p.d;
+      if (typeof de === 'string' && isDate(de)) pf[p.ym] = de;
+    }
     const out = { ...f, paid: { ...(f.paid || {}), ...Object.fromEntries(mine.map((p) => [p.ym, p.d])) } };
     if (Object.keys(pv).length) out.pv = pv; else delete out.pv;
+    if (Object.keys(pf).length) out.pf = pf; else delete out.pf;
     return out;
   });
 }
-/** Desmarca o pagamento de fixas (o desfazer de payFixed): tira a data e o valor pago do mês. unpay: [{ id, ym }]. Devolve uma lista nova. */
+/** Desmarca o pagamento de fixas (o desfazer de payFixed): tira a data, o valor pago e o "desde quando" do mês. unpay: [{ id, ym }]. Devolve uma lista nova. */
 export function unpayFixed(fixed, unpay) {
   return fixed.map((f) => {
     const mine = unpay.filter((p) => p.id === f.id);
     if (!mine.length) return f;
-    const paid = { ...(f.paid || {}) }, pv = { ...(f.pv || {}) };
-    for (const p of mine) { delete paid[p.ym]; delete pv[p.ym]; }
+    const paid = { ...(f.paid || {}) }, pv = { ...(f.pv || {}) }, pf = { ...(f.pf || {}) };
+    for (const p of mine) { delete paid[p.ym]; delete pv[p.ym]; delete pf[p.ym]; }
     const out = { ...f, paid };
     if (Object.keys(pv).length) out.pv = pv; else delete out.pv;
+    if (Object.keys(pf).length) out.pf = pf; else delete out.pf;
     return out;
   });
 }
@@ -467,20 +492,82 @@ export function monthPlan({ cfg, fixed = [], goals = [] }, ym, now = ym) {
   const goal = r2(goals.reduce((a, g) => a + goalMonthly(g, ym, now), 0));
   return { income, fixed: fix, goals: goal, free: r2(income - fix - goal) };
 }
-export const dayRate = (ctx, k, now) => monthPlan(ctx, mkey(k), now).free / daysInMonth(mkey(k));
+
+/**
+ * Diferenças que NÃO se espalham pelo mês inteiro: [{ c, from, id?, name? }]. `c` (centavos) é quanto o livre do mês ficou
+ * menor (positivo) ou maior (negativo) por causa de algo que chegou com o mês andando; `from` é o dia do mês (2 a 31) a
+ * partir do qual essa diferença conta. Antes de `from` cada dia vale o que valia antes; de `from` ao fim do mês a
+ * diferença é repartida por igual. O livre do mês (monthPlan) continua sendo a soma de todos os dias.
+ * Regra (ordem OF-R4, decisão 1 da Claudia): valor de semana que já passou não muda sozinho.
+ *   1. Fixa paga pelo banco com valor diferente do normal: conta do primeiro dia da semana aberta quando chegou (paidFrom).
+ *      Com `from` = 1 (mês inteiro) a diferença já está no livre do mês e não entra aqui.
+ */
+function monthShifts({ cfg, fixed = [], goals = [] }, ym, now = ym) {
+  const out = [], ws = cfg?.ws ?? 1;
+  for (const f of fixed) {
+    const from = paidFrom(f, ym, ws);
+    if (from < 2 || f.off || (f.first && ym < f.first) || (f.end && ym > f.end)) continue;
+    const pago = paidValue(f, ym);
+    const c = pago == null ? 0 : toCents(pago) - toCents(f.v);
+    if (c) out.push({ c, from, id: f.id, name: f.name });
+  }
+  return out;
+}
+/**
+ * O dinheiro de um conjunto de dias, como fração exata de centavos [num, den] (BigInt): cada dia vale o livre do mês
+ * dele dividido pelos dias do mês, com as diferenças de monthShifts caindo só nos dias a que pertencem.
+ * `semFixas`: desconsidera a diferença de fixa paga fora do normal (é o valor que a semana teria com a fixa no normal).
+ */
+function daysFrac(ctx, days, now, semFixas = false) {
+  const porMes = new Map();
+  for (const d of days) { const ym = mkey(d); if (!porMes.has(ym)) porMes.set(ym, []); porMes.get(ym).push(Number(d.slice(8))); }
+  const termos = new Map(); // denominador -> numerador (centavos x dias)
+  const soma = (den, num) => termos.set(den, (termos.get(den) || 0) + num);
+  for (const [ym, dias] of porMes) {
+    const dm = daysInMonth(ym), sh = monthShifts(ctx, ym, now);
+    let livre = toCents(monthPlan(ctx, ym, now).free);
+    for (const s of sh) livre += s.c; // o livre de antes das diferenças
+    if (semFixas) for (const f of ctx.fixed || []) { const p = paidValue(f, ym); if (p != null && !f.off && !(f.first && ym < f.first) && !(f.end && ym > f.end) && paidFrom(f, ym, ctx.cfg?.ws ?? 1) < 2) livre += toCents(p) - toCents(f.v); }
+    soma(dm, livre * dias.length);
+    for (const s of sh) { if (semFixas && s.id != null) continue; const n = dias.filter((d) => d >= s.from).length; if (n) soma(dm - s.from + 1, -s.c * n); }
+  }
+  let num = 0n, den = 1n;
+  for (const [d, n] of termos) { num = num * BigInt(d) + BigInt(n) * den; den *= BigInt(d); }
+  return [num, den];
+}
+/** Fração de centavos arredondada uma vez, com meio centavo para longe do zero; devolve reais. */
+function fracToMoney([num, den]) {
+  const neg = num < 0n, a = neg ? -num : num, c = Number((2n * a + den) / (2n * den));
+  return (neg ? -c : c) / 100;
+}
+/** Quanto vale o dia `k` (reais, sem arredondar): o livre do mês dele pelos dias do mês, com as diferenças de monthShifts. */
+export const dayRate = (ctx, k, now) => { const [n, d] = daysFrac(ctx, [k], now); return Number(n) / Number(d) / 100; };
 
 /**
  * O valor da semana: cada dia vale o livre do mês dele dividido pelos dias do mês. A soma é feita em centavos inteiros,
  * como fração exata (uma parte por mês que a semana toca), e arredondada uma vez só, com meio centavo para longe do
  * zero: 2.690,50 / 28 x 7 = 672,625 dá 672,63. Somar sete divisões em ponto flutuante dava 672,62.
+ * Diferença que chega com o mês andando (fixa paga pelo banco fora do valor normal) não
+ * mexe em semana que já passou: ver monthShifts. Exemplo: renda 3.000,00, fixa de 1.200,00 paga a 1.260,00 em
+ * 20/01/2027: as semanas de 04/01 e 11/01 seguem 406,45; os 60,00 caem nos 14 dias de 18 a 31/01 (376,45 por semana).
  */
-export function weekAllow(ctx, days, now) {
-  const n = new Map();
-  for (const d of days) n.set(mkey(d), (n.get(mkey(d)) || 0) + 1);
-  let num = 0, den = 1; // num/den centavos
-  for (const [ym, k] of n) { const dm = daysInMonth(ym); num = num * dm + toCents(monthPlan(ctx, ym, now).free) * k * den; den *= dm; }
-  const c = Math.floor((2 * Math.abs(num) + den) / (2 * den));
-  return (num < 0 ? -c : c) / 100;
+export function weekAllow(ctx, days, now) { return fracToMoney(daysFrac(ctx, days, now)); }
+/**
+ * Fixas pagas pelo banco fora do valor normal que mexem no valor desta semana: { de, para, fixas: [{ id, name, dif }] }.
+ * `de` é o valor que a semana teria com essas fixas no valor normal, `para` é o valor da semana (weekAllow), `dif` é
+ * quanto a fixa veio acima (positivo) ou abaixo do normal. Devolve null quando nenhuma mexe (ou a diferença some no
+ * centavo). É o que a tela usa para dizer "valor da semana: de X para Y".
+ */
+export function weekMoved(ctx, days, now) {
+  const de = fracToMoney(daysFrac(ctx, days, now, true)), para = weekAllow(ctx, days, now);
+  if (de === para) return null;
+  const fixas = [], visto = new Set();
+  for (const ym of new Set(days.map(mkey))) for (const f of ctx.fixed || []) {
+    const dif = f.off || (f.first && ym < f.first) || (f.end && ym > f.end) ? 0 : paidOver(f, ym), from = paidFrom(f, ym, ctx.cfg?.ws ?? 1);
+    if (!dif || visto.has(f.id) || !days.some((d) => mkey(d) === ym && Number(d.slice(8)) >= from)) continue;
+    visto.add(f.id); fixas.push({ id: f.id, name: f.name, dif });
+  }
+  return fixas.length ? { de, para, fixas } : null;
 }
 
 /** Planejado que ainda segura dinheiro: sem lançamento ligado e não descartado. */
@@ -520,7 +607,7 @@ export function weekInfo(ctx, k, today, depth = 0) {
   // Dias que ainda contam para "por dia": de hoje ao fim da semana (semana futura: todos; passada: nenhum).
   const daysLeft = today > end ? 0 : today < start ? 7 : dayDiff(today, end) + 1;
   return {
-    start, end, days, allow, extra: r2(extra), spent: r2(spent), reserved: r2(reserved), free, daysLeft, carry, closed: closes[start]?.to ? closes[start] : null,
+    start, end, days, allow, moved: weekMoved(ctx, days, now), extra: r2(extra), spent: r2(spent), reserved: r2(reserved), free, daysLeft, carry, closed: closes[start]?.to ? closes[start] : null,
     perDay: daysLeft ? r2(free / daysLeft) : 0, byDay, byGroup, held,
   };
 }
@@ -565,7 +652,10 @@ export function monthPace(ctx, ym, today) {
   const passed = mkey(today) > ym ? n : mkey(today) < ym ? 0 : pkey(today).getDate();
   let spent = 0;
   for (const e of ctx.entries || []) if (mkey(e.d) === ym) spent += e.t === 'in' ? -e.v : e.v;
-  const expected = r2((plan.free / n) * passed);
+  // O previsto até hoje é a soma do que cada dia vale (não mais livre/dias x dias passados): assim a fixa que o banco
+  // trouxe acima do normal no dia 20 não refaz, para trás, o previsto dos dias 1 a 17 (mesma regra de weekAllow).
+  const now = isDate(today) ? mkey(today) : undefined;
+  const expected = passed ? fracToMoney(daysFrac(ctx, Array.from({ length: passed }, (_, i) => `${ym}-${pad(i + 1)}`), now)) : 0;
   return { ...plan, spent: r2(spent), expected, ahead: r2(expected - spent), left: r2(plan.free - spent) };
 }
 

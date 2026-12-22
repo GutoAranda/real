@@ -1,7 +1,7 @@
 // Open Finance na tela: o que a tela mostra e é conta, ordem ou escolha de texto, em função pura (testado em
 // of-tela.test.js). A regra de "entra sozinho x fila" continua em of.js; aqui só se lê o resultado dela.
 // Também mora aqui o banco FICTÍCIO da demonstração (?demo&banco): nomes, lojas, valores e ids inventados.
-import { r2, mkey, addDays, addMonths, dayDiff, isDate, weekStart, fixedIn, holds, dueDate, installmentNo } from './logic.js';
+import { r2, mkey, addDays, addMonths, dayDiff, isDate, weekStart, weekDays, weekAllow, payFixed, paidFrom, pad, fixedIn, holds, dueDate, installmentNo } from './logic.js';
 import { ruleKey, personTransfer } from './extrato.js';
 
 const isObj = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
@@ -35,6 +35,20 @@ export function aindaVaiCair({ fixed = [], plan = [] }, today) {
 export function difPago(f, ym) {
   const pv = isObj(f?.pv) && Object.hasOwn(f.pv, ym) ? f.pv[ym] : null;
   return typeof pv === 'number' && Number.isFinite(pv) && f.kind !== 'parcela' && Math.abs(pv - f.v) >= 0.005 ? r2(pv - f.v) : 0;
+}
+
+/**
+ * O efeito, no valor da semana, de marcar a fixa `id` como paga em `ym` com o valor `v` do banco (pagamento do dia `d`),
+ * quando o mês já não tem semana aberta e o dono é quem decide (pergunta `fixa_fechada`): { k, de, para }, onde `k` é o
+ * começo da primeira semana que muda. A conta é a mesma de `responder` (of.js): a diferença cai da semana do pagamento
+ * (ou da última semana do mês, se ele foi pago depois) até o fim do mês. Devolve null se nada muda. Não altera nada.
+ */
+export function semanaQueMuda(ctx, { id, ym, v, d }, today) {
+  const ws = ctx?.cfg?.ws ?? 1, depois = payFixed(ctx.fixed || [], [{ id, ym, d, v, from: d }]), f = depois.find((x) => x.id === id);
+  if (!f || !isDate(d)) return null;
+  const k = weekStart(`${ym}-${pad(paidFrom(f, ym, ws))}`, ws), dias = weekDays(k, ws), now = isDate(today) ? mkey(today) : undefined;
+  const de = weekAllow(ctx, dias, now), para = weekAllow({ ...ctx, fixed: depois }, dias, now);
+  return de === para ? null : { k, de, para };
 }
 
 /* ---------- a fila ---------- */

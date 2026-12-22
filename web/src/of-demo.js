@@ -127,7 +127,7 @@ export function respostaDoDono(q) {
   if (m === 'dup') return f.n.startsWith('POSTO') ? { tipo: 'outro' } : { tipo: 'mesmo', entry: sug.entries[0] }; // o posto de R$ 50 não é o almoço de R$ 50
   if (m === 'meu') return { tipo: 'nao', k: 'tr' };
   if (m === 'fatura') return { tipo: 'nao', k: 'fa' };
-  if (m === 'fixa_valor') return { tipo: 'fixa', id: sug.id, ym: sug.ym };
+  if (m === 'fixa_valor' || m === 'fixa_fechada') return { tipo: 'fixa', id: sug.id, ym: sug.ym };
   if (m === 'fixa_qual') return { tipo: 'fixa', id: sug.fixas[0].id, ym: sug.fixas[0].ym };
   if (m === 'plano_valor') return { tipo: 'plano', plan: sug.plan, g: sug.g };
   if (m === 'plano_qual') return { tipo: 'plano', plan: sug.planos[0], g: sug.g };
