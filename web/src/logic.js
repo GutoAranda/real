@@ -434,6 +434,20 @@ export function monthPlan({ cfg, fixed = [], goals = [] }, ym, now = ym) {
 }
 export const dayRate = (ctx, k, now) => monthPlan(ctx, mkey(k), now).free / daysInMonth(mkey(k));
 
+/**
+ * O valor da semana: cada dia vale o livre do mês dele dividido pelos dias do mês. A soma é feita em centavos inteiros,
+ * como fração exata (uma parte por mês que a semana toca), e arredondada uma vez só, com meio centavo para longe do
+ * zero: 2.690,50 / 28 x 7 = 672,625 dá 672,63. Somar sete divisões em ponto flutuante dava 672,62.
+ */
+export function weekAllow(ctx, days, now) {
+  const n = new Map();
+  for (const d of days) n.set(mkey(d), (n.get(mkey(d)) || 0) + 1);
+  let num = 0, den = 1; // num/den centavos
+  for (const [ym, k] of n) { const dm = daysInMonth(ym); num = num * dm + toCents(monthPlan(ctx, ym, now).free) * k * den; den *= dm; }
+  const c = Math.floor((2 * Math.abs(num) + den) / (2 * den));
+  return (num < 0 ? -c : c) / 100;
+}
+
 /** Planejado que ainda segura dinheiro: sem lançamento ligado e não descartado. */
 export const holds = (p) => !p.entry && !p.skip && p.v > 0;
 
@@ -451,7 +465,7 @@ export function weekInfo(ctx, k, today, depth = 0) {
   const days = weekDays(k, ws);
   const [start, end] = [days[0], days[6]];
   const now = isDate(today) ? mkey(today) : undefined; // o mês de hoje fixa a parcela das metas (ver goalMonthly)
-  const allow = r2(days.reduce((a, d) => a + dayRate(ctx, d, now), 0));
+  const allow = weekAllow(ctx, days, now);
   const byDay = Object.fromEntries(days.map((d) => [d, 0]));
   // O id do grupo vem dos dados: a soma é feita num Map, que não tem chave herdada ("constructor", "__proto__").
   const groupSum = new Map();

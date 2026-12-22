@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { goalMonthly, goalMonthRest, goalSavedAt, goalEta, goalDeposit, goalSetSaved, goalMonthDeposits, monthPlan, weekInfo, closeWeek, reopenWeek, addMonths, r2, pendingElsewhere } from './logic.js';
+import { goalMonthly, goalMonthRest, goalSavedAt, goalEta, goalDeposit, goalSetSaved, goalMonthDeposits, monthPlan, weekInfo, closeWeek, reopenWeek, addMonths, r2, pendingElsewhere, weekAllow, weekDays, dayRate } from './logic.js';
 
 const guardar = (ctx, id, v, dia) => ({ ...ctx, goals: ctx.goals.map((g) => (g.id === id ? goalDeposit(g, v, dia).goal : g)) });
 
@@ -273,6 +273,27 @@ test('R5-03c: reabrir em janeiro a semana de dezembro cuja sobra foi para a meta
   assert.equal(monthPlan(fechado, '2026-12', '2027-01').free, 2175); assert.equal(monthPlan(reaberto, '2026-12', '2027-01').free, 2175);
   // Reaberta ainda em dezembro (mesmo mês do fechamento): nem dezembro nem a semana mudam (já tinha teste; aqui com estes números).
   assert.equal(monthPlan(fechado, '2026-12', '2026-12').free, 2175); assert.equal(monthPlan(reaberto, '2026-12', '2026-12').free, 2175);
+});
+
+// R5-03d (achado da Bia): meio centavo exato no valor da semana.
+test('R5-03d: a semana é somada em centavos inteiros (2.690,50 de livre em fevereiro dá 672,63, não 672,62)', () => {
+  const B = { cfg: { income: [{ v: 2690.5 }], ws: 1 }, fixed: [], goals: [], plan: [], entries: [] };
+  assert.equal(weekInfo(B, '2027-02-08', '2027-02-08').allow, 672.63); // 2.690,50 / 28 x 7 = 672,625
+  assert.equal(r2(weekDays('2027-02-08').reduce((a, d) => a + dayRate(B, d, '2027-02'), 0)), 672.62, 'a soma antiga, em ponto flutuante');
+  // Livre negativo (fixas maiores que a renda): o meio centavo também vai para longe do zero.
+  assert.equal(weekInfo({ ...B, fixed: [{ id: 'f', v: 5381, day: 5 }] }, '2027-02-08', '2027-02-08').allow, -672.63);
+  // As quatro semanas inteiras de fevereiro de 2027 (1 a 28, de segunda a domingo) somam o livre do mês, sem perder centavo... 4 x 672,63 = 2.690,52:
+  // o arredondamento por semana pode passar 2 centavos do mês; o que o teste trava é cada semana, que é o que a tela mostra.
+  // Invariante: em qualquer semana, a conta nova difere da antiga em no máximo 1 centavo, e só quando a antiga caiu em meio centavo.
+  for (const inc of [3000, 2690.5, 1234.56, 0.01, 9999999.99, 0]) for (const k of ['2026-12-21', '2026-12-28', '2027-02-08', '2027-02-26', '2028-02-28', '2027-06-30']) {
+    const c = { ...B, cfg: { income: [{ v: inc }], ws: 1 } }, dias = weekDays(k);
+    const novo = weekAllow(c, dias, '2026-12'), velho = r2(dias.reduce((a, d) => a + dayRate(c, d, '2026-12'), 0));
+    assert.ok(Math.abs(novo - velho) < 0.0101, `${inc} em ${k}: ${novo} e ${velho}`);
+    assert.equal(novo, Math.round(novo * 100) / 100);
+  }
+  // Semana toda num mês de 7 x N dias: o livre do mês dividido certinho. Lista de dias vazia: zero.
+  assert.equal(weekAllow(B, [], '2027-02'), 0);
+  assert.equal(weekInfo({ ...B, cfg: { income: [{ v: 2800 }], ws: 1 } }, '2027-02-08', '2027-02-08').allow, 700);
 });
 
 // R5-04: antes de sair pelo botão, a aba pergunta às outras e olha a cópia do aparelho. A tabela de casos está em
