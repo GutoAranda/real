@@ -53,7 +53,7 @@ Confirmado pelo dono em 21/12/2026: Real, Aranda e Manga serão publicados no me
     é descartada e, em saída vinda de fora, fica só o que falta enviar (seção 3). Conferência `copia`.
 
 - Os três compartilham o armazenamento do navegador e a sessão: sair de um encerra a sessão dos outros dois.
-- **Cada app limpa só o que é dele.** O Real mexe apenas em `localStorage["real:v1"]` e nos caches `real-*`. Ele
+- **Cada app limpa só o que é dele.** O Real mexe apenas em `localStorage["real:v1"]`, nas chaves `real:pend:<aba>` e `real:saiu` (seção 3) e nos caches `real-*`. Ele
   **não apaga** `manga:v1` nem o IndexedDB `treinos` do Aranda: cada um desses tem dado que pode não ter sido enviado,
   e só o dono sabe dizer. O que o Real faz com a própria cópia em cada caso está na seção 3.
 - O service worker de cada app, ao ativar, apaga só os caches com o prefixo dele (`real-`, no Real:
@@ -137,7 +137,9 @@ Sem SQL novo nesta rodada: nada aqui precisa de tabela, coluna ou regra de acess
 |---|---|---|---|---|
 | Real | `localStorage["real:v1"]`, com sessão (em uso) | cópia dos documentos (`cfg`, `fixed`, `goals`, `plan`, meses), o **id da conta** dona da cópia (`uid`), a lista do que falta enviar (`pend`) e, dos vizinhos, tarefas (`id, date, text, done`) e compras (`when, done, spent`) | depende de como saiu e se há algo por enviar: ver a lista logo abaixo da tabela | `web/src/app.js`: `cacheLocal`, `loadLocal`, `leave`, `dropIdleCopy`, `copyPending`, `signOut` |
 | Real | `localStorage["real:v1"]`, sem sessão (à espera) | **só o que falta enviar**: `uid`, `pend`, os documentos listados em `pend`, a marca `wait` e a data em que a espera começou (`at`). Nada do que a conta já tem, nenhuma tarefa do Aranda, nenhuma compra do Manga | fica por até **30 dias**; depois é apagada na próxima vez que o Real for aberto | `web/src/logic.js`, `waitingCopy`; `web/src/app.js`, `dropIdleCopy`, `loadLocal` |
-| Real | canal entre abas `real:saida` (BroadcastChannel; nada é guardado) | o aviso "a saída foi pelo botão Sair" (`{ by, t }`), sem dado da conta | não se aplica | `web/src/app.js`, `byeSay`, `signOut` |
+| Real | `localStorage["real:pend:<aba>"]`, uma por aba com alteração por enviar (R5-04a) | a fila daquela aba: `uid`, a data em que a fila começou a esperar (`at`), `pend` e **só os documentos de `pend`**. `<aba>` é um código sorteado a cada abertura, sem dado da pessoa | some quando a aba envia tudo. Botão Sair (de qualquer aba): **todas apagadas**. Saída por fora: ficam, até 30 dias, esperando a mesma conta. Outra conta entrando, prazo vencido ou conteúdo torto: apagada sem ser lida. Outra aba do Real que abrir ou voltar ao foco **adota** a fila (mescla, envia) e apaga a chave | `web/src/logic.js`, `tabCopy`, `tabCopies`; `web/src/app.js`, `tabCache`, `adoptTabs`, `wipeLocal` |
+| Real | `localStorage["real:saiu"]` (R5-04a) | a marca da última saída pelo botão: id da conta e hora (`{ uid, t }`). Nenhum dado financeiro | fica até a próxima saída pelo botão (que a regrava). Serve para a aba que acorda depois saber que a saída foi pelo botão e não guardar nada | `web/src/logic.js`, `leftByButton`; `web/src/app.js`, `signOut`, `byButtonMark` |
+| Real | canal entre abas `real:saida` (BroadcastChannel; nada é guardado) | a pergunta "alguém tem algo por enviar?" e as respostas (um número, com teto), e o aviso "a saída foi pelo botão Sair" (`{ by, t }`), sem dado da conta | não se aplica | `web/src/app.js`, `byeSay`, `pendingInOtherTabs`, `signOut` |
 | Real | `localStorage["real.theme"]` | tema claro ou escuro | fica (não é dado da conta) | `web/src/app.js`, ação `theme`; `web/index.html` |
 | Real | Cache Storage `real-vN` | arquivos do site (página, JS, CSS, fontes, ícones); nenhum dado | fica | `web/public/sw.js` |
 | Real | `localStorage["sb-…-auth-token"]` | sessão do Supabase | removida pela biblioteca ao sair | `web/src/app.js`, `signOut` |
@@ -158,7 +160,9 @@ ficam só os documentos de `pend`, com `wait` e `at`. Em `web/src/app.js`:
 | Botão Sair do Real | Tenta enviar antes. Se sobrar algo, pergunta ("Sair sem enviar?"). Saindo, a cópia é **apagada** | ação `logout`, `signOut`, `leave(msg, true)` |
 | Sessão encerrada por fora (outra aba, Aranda ou Manga no mesmo endereço, sessão vencida), **sem** nada por enviar | **apagada** | `leave` → `dropIdleCopy` |
 | Sessão encerrada por fora, **com** alteração por enviar | **fica só o que falta enviar**: os documentos pendentes, `uid`, `pend`, `wait` e a data (`at`). O resto da cópia (o que a conta já tem, tarefas do Aranda, compras do Manga) é apagado. A memória é zerada e a tela de entrada não mostra dado nenhum | `leave` (chama `cacheLocal` antes de `reset`) → `dropIdleCopy` → `waitingCopy` |
-| Outra aba do Real saiu pelo botão Sair (inclusive "Sair mesmo assim") e esta aba tinha alteração por enviar | **apagada**: a pessoa já foi avisada, na aba do botão, de que o que não foi enviado se perde. A aba do botão avisa as outras pelo canal `real:saida`; se o aviso chegar depois de esta aba já ter guardado a cópia à espera, a cópia é apagada na hora | `signOut` → `byeSay`; ouvinte de `BYE`; `onAuthStateChange` (`SIGNED_OUT`) |
+| Outra aba do Real saiu pelo botão Sair (inclusive "Sair mesmo assim") e esta aba tinha alteração por enviar | **apagada** (cópia e filas `real:pend:*`): a pessoa já foi avisada, na aba do botão, de que o que não foi enviado se perde. A aba do botão grava a marca `real:saiu` antes de encerrar a sessão; a aba que recebe a saída, na hora ou ao acordar muito depois, lê a marca e apaga em vez de guardar (antes era uma janela de 15 s) | `signOut`; `leftByButton`; `onAuthStateChange` (`SIGNED_OUT`) |
+| Duas abas do Real na mesma conta, uma com alteração por enviar | cada aba guarda a própria fila em `real:pend:<aba>`; a outra aba regravar `real:v1` não apaga essa fila. O botão Sair conta as filas das outras abas e as respostas delas antes de sair; "Sair mesmo assim" pergunta de novo e refaz o aviso se apareceu mais coisa | `tabCache`; `pendingInOtherTabs`; ações `logout` e `logoutgo` |
+| Aba fechada sem enviar | a fila dela fica no aparelho; a próxima aba do Real que abrir ou voltar ao foco, na mesma conta, adota e envia | `start` e `visibilitychange` → `adoptTabs` |
 | Cópia à espera há mais de 30 dias | **apagada** na próxima vez que o Real for aberto, com ou sem sessão. A alteração que não foi enviada se perde | `dropIdleCopy`, `loadLocal`, `copyPending` → `waitingCopy` |
 | A mesma conta entra de novo (em até 30 dias) | a cópia é carregada, `pend` volta para a fila e o que faltava é enviado (mescla por item com o que está na conta; os documentos que não estavam na cópia vêm da conta) | `start` → `loadLocal`; `initRemote` → `pull` e `flush` |
 | Outra conta entra | a cópia é **descartada** sem ser lida para a tela nem enviada. O que a primeira conta não tinha enviado se perde | `loadLocal` |
@@ -166,10 +170,13 @@ ficam só os documentos de `pend`, com `wait` e `at`. Em `web/src/app.js`:
 | Abrir o Real sem sessão, cópia com algo por enviar | **fica só o que falta enviar** (como na saída por fora), esperando a mesma conta por até 30 dias. A data não é renovada a cada abertura | o mesmo |
 | Cópia sem `uid` (de versão antiga) | **descartada**, com ou sem `pend`: sem dono não dá para saber em que conta gravar | `loadLocal`, `copyPending` |
 
-Limites conhecidos: com o Real aberto em duas abas da mesma conta, a última aba que gravar a cópia define `pend`. O prazo
+Limites conhecidos: com o Real aberto em duas abas da mesma conta, a última aba que gravar `real:v1` define o `pend` dela;
+por isso o que decide é a fila por aba (`real:pend:<aba>`), não esse campo. Sem espaço no aparelho para gravar a fila, a
+pendência da aba segue só na memória dela (o botão Sair ainda a enxerga pela resposta da aba, se ela estiver acordada). O prazo
 de 30 dias só é conferido quando o Real é aberto: se ninguém abrir o Real nesse navegador, a cópia à espera continua lá
 (o Aranda e o Manga não mexem nela). O relógio é o do aparelho. O aviso entre abas depende de `BroadcastChannel`; em
-navegador sem ele, a outra aba trata a saída como vinda de fora e guarda o que falta enviar.
+navegador sem ele vale só o que está gravado no aparelho (as filas e a marca `real:saiu`). Conferido com abas de verdade
+e servidor de mentira (`scripts/abas-saida.cjs`); a "aba congelada" é simulada, não verificada em celular de verdade.
 
 A sessão do Supabase é uma só por navegador e por endereço. Publicados no mesmo domínio do GitHub Pages, os três
 apps compartilham a sessão: sair de um encerra a sessão dos outros. Conferido só com servidor de mentira

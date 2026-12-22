@@ -124,7 +124,9 @@ grava no documento dele e o Real lê, como no `spent`.
 - **A cópia do aparelho é da conta que a gravou.** Sair pelo botão apaga a cópia e a memória; outra conta que entrar
   no mesmo navegador não herda nada. Se a sessão for encerrada por fora (outra aba, Aranda ou Manga no mesmo endereço)
   com algo ainda por enviar, fica no aparelho só o que falta enviar, sem nada do Aranda nem do Manga, esperando a mesma
-  conta voltar por até 30 dias, sem aparecer na tela de entrada (INTEGRACAO.md, seção 3). Com sessão, do Manga ficam
+  conta voltar por até 30 dias, sem aparecer na tela de entrada (INTEGRACAO.md, seção 3). Com o Real aberto em mais
+  de uma aba, cada aba guarda a própria fila de envio (`real:pend:<aba>`): a aba que fecha sem enviar não perde o
+  lançamento, a próxima que abrir adota e envia; sair pelo botão apaga todas. Com sessão, do Manga ficam
   só a data da ida, se foi comprado e quanto custou.
 - **Grupos lembrados do extrato** guardam uma chave curta (até 40 caracteres) e não aprendem com PIX (inclusive por
   QR Code), TED, transferência, envio, resgate ou "Pagamento Fulano" sem sinal claro de empresa, nem com descrição que

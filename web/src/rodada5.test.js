@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { goalMonthly, goalMonthRest, goalSavedAt, goalEta, goalDeposit, goalSetSaved, goalMonthDeposits, monthPlan, weekInfo, closeWeek, reopenWeek, addMonths, r2, pendingElsewhere, weekAllow, weekDays, dayRate } from './logic.js';
+import { goalMonthly, goalMonthRest, goalSavedAt, goalEta, goalDeposit, goalSetSaved, goalMonthDeposits, monthPlan, weekInfo, closeWeek, reopenWeek, addMonths, r2, pendingElsewhere, weekAllow, weekDays, dayRate, TAB_COPY, tabCopy, tabCopies, leftByButton, mergeDoc } from './logic.js';
 
 const guardar = (ctx, id, v, dia) => ({ ...ctx, goals: ctx.goals.map((g) => (g.id === id ? goalDeposit(g, v, dia).goal : g)) });
 
@@ -320,4 +320,68 @@ test('R5-04, entrada hostil: cópia de outra conta, sem dono ou torta e resposta
   assert.equal(pendingElsewhere(null, 'u-b', [], ['2', 1]), 1, 'a resposta boa no meio das ruins conta');
   assert.equal(pendingElsewhere({ uid: 'u-b', pend: ['cfg'] }, '', [], []), 0, 'sem conta nesta aba');
   assert.equal(pendingElsewhere({ uid: 'u-b', pend: ['cfg'] }, 'u-b', 'cfg', 'x'), 1, 'mine e replies que não são lista não quebram');
+});
+
+// R5-04a (achados do Léo): cada aba guarda a própria fila numa chave só dela (real:pend:<aba>); a aba que abre ou volta
+// ao foco adota as filas deixadas no aparelho; a saída pelo botão deixa uma marca (conta e hora) em vez da janela de 15 s.
+// De ponta a ponta, com abas de verdade: scripts/abas-saida.cjs (S2, S8, S9 e S10 do roteiro do Léo, com assert).
+test('R5-04a: a fila de uma aba (tabCopy) leva só o que falta enviar, e some quando não há nada', () => {
+  const mem = { cfg: { ws: 1 }, 'm-2026-12': { entries: [{ id: 'e', d: '2026-12-21', v: 97 }] }, fixed: { items: [] } };
+  const get = (id) => mem[id];
+  assert.deepEqual(tabCopy('u-b', ['m-2026-12'], get, 5), { uid: 'u-b', at: 5, pend: ['m-2026-12'], docs: { 'm-2026-12': mem['m-2026-12'] } });
+  assert.deepEqual(Object.keys(tabCopy('u-b', new Set(['m-2026-12', 'cfg']), get, 5).docs), ['m-2026-12', 'cfg'], 'documento sincronizado (fixed) não entra');
+  assert.equal(tabCopy('u-b', [], get, 5), null); assert.equal(tabCopy('u-b', ['goals'], get, 5), null, 'pendência sem conteúdo');
+  assert.equal(tabCopy('', ['cfg'], get, 5), null); assert.equal(tabCopy(null, ['cfg'], get, 5), null);
+  assert.equal(tabCopy('u-b', ['__proto__', 'm-2026-13', '<img>', 7, null], get, 5), null, 'id que não é de documento');
+});
+test('R5-04a: filas deixadas no aparelho (tabCopies): a da mesma conta é adotada; a de outra conta, vencida ou torta é apagada', () => {
+  const now = 1e12, dia = 864e5, doc = { entries: [{ id: 'e', d: '2026-12-21', v: 97 }] };
+  const boa = { uid: 'u-b', at: now - dia, pend: ['m-2026-12'], docs: { 'm-2026-12': doc } };
+  const r = tabCopies([[`${TAB_COPY}b`, boa], [`${TAB_COPY}c`, { ...boa, uid: 'u-a' }], [`${TAB_COPY}d`, { ...boa, at: now - 31 * dia }], [`${TAB_COPY}e`, { ...boa, at: now - 30 * dia }]], 'u-b', now);
+  assert.deepEqual(r.keep.map((c) => c.key), [`${TAB_COPY}b`, `${TAB_COPY}e`], '30 dias ainda vale; 31 não');
+  assert.deepEqual(r.drop, [`${TAB_COPY}c`, `${TAB_COPY}d`]);
+  assert.deepEqual(r.keep[0], { key: `${TAB_COPY}b`, uid: 'u-b', at: now - dia, pend: ['m-2026-12'], docs: { 'm-2026-12': doc } });
+  // Sem ninguém dentro (tela de entrada): não há "outra conta"; só o prazo e a forma decidem.
+  assert.deepEqual(tabCopies([[`${TAB_COPY}c`, { ...boa, uid: 'u-a' }], [`${TAB_COPY}d`, { ...boa, at: now - 31 * dia }]], '', now), { keep: [{ key: `${TAB_COPY}c`, uid: 'u-a', at: now - dia, pend: ['m-2026-12'], docs: { 'm-2026-12': doc } }], drop: [`${TAB_COPY}d`] });
+  // Relógio do aparelho atrasado (data no futuro) ou data torta: a espera conta de agora, sem quebrar.
+  for (const at of [now + dia, -1, 0, NaN, '5', null, undefined]) assert.equal(tabCopies([[`${TAB_COPY}x`, { ...boa, at }]], 'u-b', now).keep[0].at, now, String(at));
+  // Entrada hostil, campo a campo: tudo vai para o descarte, nada é adotado.
+  const tortas = [null, 7, 'x', [], {}, { ...boa, uid: 7 }, { ...boa, uid: '' }, { ...boa, uid: undefined }, { ...boa, pend: 'm-2026-12' }, { ...boa, pend: null }, { ...boa, docs: [] }, { ...boa, docs: null }, { ...boa, docs: 'x' },
+    { ...boa, pend: ['<img src=x onerror=alert(1)>', '__proto__', 'constructor', 'm-2026-13', 7, null] }, { ...boa, pend: ['cfg'] }, { ...boa, docs: { 'm-2026-12': 'texto' } }, { ...boa, docs: { 'm-2026-12': [1] } }, { ...boa, pend: [] }];
+  tortas.forEach((t, i) => assert.deepEqual(tabCopies([[`${TAB_COPY}t${i}`, t]], 'u-b', now), { keep: [], drop: [`${TAB_COPY}t${i}`] }, JSON.stringify(t)));
+  // Documento herdado do protótipo não é lido; id repetido conta uma vez; chave que não é do Real nem é olhada.
+  assert.deepEqual(tabCopies([[`${TAB_COPY}p`, { ...boa, pend: ['cfg'], docs: Object.create({ cfg: { ws: 1 } }) }]], 'u-b', now).keep, []);
+  assert.deepEqual(tabCopies([[`${TAB_COPY}r`, { ...boa, pend: ['m-2026-12', 'm-2026-12'] }]], 'u-b', now).keep[0].pend, ['m-2026-12']);
+  assert.deepEqual(tabCopies([['manga:v1', boa], ['real:v1', boa], [7, boa], null, 'x'], 'u-b', now), { keep: [], drop: [] });
+  for (const lixo of [null, undefined, 'x', 7, {}]) assert.deepEqual(tabCopies(lixo, 'u-b', now), { keep: [], drop: [] });
+});
+test('R5-04a invariante: adotar a fila de outra aba nunca perde lançamento, em qualquer ordem, e adotar duas vezes não duplica', () => {
+  const e = (id, v, u) => ({ id, d: '2026-12-21', v, g: 'x', t: 'out', u });
+  const naConta = { entries: [e('a', 10, 1)] }, abaA = { entries: [e('a', 10, 1), e('b', 96, 2)] }, abaB = { entries: [e('a', 10, 1), e('c', 97, 3)] };
+  const vals = (d) => d.entries.filter((x) => !x.del).map((x) => x.v).sort((x, y) => x - y);
+  // S10: a aba A (sem o 97) adota a fila da aba B fechada. S8: A tem o 96 e B o 97, no mesmo documento.
+  assert.deepEqual(vals(mergeDoc(structuredClone(naConta), abaB)), [10, 97]);
+  const ab = mergeDoc(structuredClone(abaA), abaB), ba = mergeDoc(structuredClone(abaB), abaA);
+  assert.deepEqual(vals(ab), [10, 96, 97]); assert.deepEqual(vals(ba), [10, 96, 97]);
+  assert.deepEqual(vals(mergeDoc(structuredClone(ab), abaB)), [10, 96, 97], 'adotar de novo a mesma fila não muda nada');
+  assert.deepEqual(vals(mergeDoc(null, abaB)), [10, 97], 'aba que abriu sem o mês na memória');
+});
+test('R5-04a: a marca da saída pelo botão (leftByButton) vale para a aba que já estava dentro, acorde quando acordar', () => {
+  const now = 1e12, m = { uid: 'u-b', t: now - 17000 };
+  assert.equal(leftByButton(m, 'u-b', now - 60000, now), true, 'S9: a aba entrou antes da marca e acorda 17 s depois');
+  assert.equal(leftByButton({ uid: 'u-b', t: now - 5 * 864e5 }, 'u-b', now - 6 * 864e5, now), true, 'acorda 5 dias depois: continua valendo');
+  assert.equal(leftByButton(m, 'u-b', now - 1000, now), false, 'sessão aberta depois da marca: a saída dela não foi pelo botão');
+  assert.equal(leftByButton(m, 'u-a', now - 60000, now), false, 'marca de outra conta');
+  assert.equal(leftByButton({ uid: 'u-b', t: now + 1 }, 'u-b', now - 60000, now), false, 'hora no futuro não vale');
+  for (const lixo of [null, undefined, 7, 'x', [], {}, { uid: 'u-b' }, { uid: 'u-b', t: '5' }, { uid: 'u-b', t: NaN }, { uid: 7, t: now }, { t: now }]) assert.equal(leftByButton(lixo, 'u-b', 0, now), false, JSON.stringify(lixo));
+  assert.equal(leftByButton(m, '', now - 60000, now), false); assert.equal(leftByButton(m, null, now - 60000, now), false); assert.equal(leftByButton(m, 'u-b', NaN, now), false);
+});
+test('R5-04a: o app (app.js) grava a fila por aba, adota ao abrir e ao voltar ao foco, e a saída pelo botão apaga todas', () => {
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  assert.match(app, /return tabCache\(\); \}/, 'toda gravação da cópia grava também a fila da aba');
+  assert.match(app, /loadLocal\(\); adoptTabs\(\);/, 'adota ao abrir');
+  assert.match(app, /visibilitychange[^\n]*adoptTabs\(\)/, 'adota ao voltar ao foco');
+  assert.match(app, /if \(byButton\) wipeLocal\(\); else dropIdleCopy\(\);/);
+  assert.doesNotMatch(app, /byeRecent|BYE_AT|15000/, 'a janela de 15 s saiu');
+  assert.match(app, /if \(n > shown\.n \|\| fora > shown\.fora\) return askLeave\(n, fora, true\);/, '"Sair mesmo assim" refaz a pergunta');
 });

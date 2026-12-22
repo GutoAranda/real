@@ -722,6 +722,54 @@ export function waitingCopy(o, now) {
   }
   return out.pend.length ? out : null;
 }
+/** Começo do nome das chaves em que cada aba guarda, no aparelho, o que ela tem por enviar (real:pend:<aba>). */
+export const TAB_COPY = 'real:pend:';
+/**
+ * O que UMA aba guarda no aparelho sobre a própria fila de envio, numa chave só dela (TAB_COPY + id da aba). Existe
+ * porque a cópia inteira (real:v1) é uma só para todas as abas e a última que grava vence: a aba que voltava ao foco
+ * regravava a cópia sem a pendência da outra, e o lançamento não enviado da outra sumia (R5-04, achados do Léo).
+ * - `uid`: a conta; `ids`: os documentos na fila desta aba; `get(id)`: o documento como está na memória;
+ * - `at`: desde quando esta fila espera (ms). Mantém a data mais antiga: adotar a fila de outra aba não renova o prazo.
+ * Devolve { uid, at, pend, docs } só com o que falta enviar, ou null quando não há nada (aí quem chama apaga a chave).
+ */
+export function tabCopy(uid, ids, get, at) {
+  if (typeof uid !== 'string' || !uid) return null;
+  const out = { uid, at, pend: [], docs: {} };
+  for (const id of new Set([...(ids || [])].filter(isDocId))) { const b = get(id); if (isObj(b)) { out.pend.push(id); out.docs[id] = b; } }
+  return out.pend.length ? out : null;
+}
+/**
+ * Lê as filas que as abas deixaram no aparelho. `items` é a lista [chave, valor já lido do JSON] das chaves TAB_COPY;
+ * `uid` é a conta de quem pergunta ('' ou null = ninguém entrou: nada é de ninguém, só se olha o prazo); `now`, o relógio.
+ * Devolve { keep: [{ key, at, pend, docs }], drop: [chave] }:
+ * - `drop`: valor torto, sem dono, de outra conta (quando há conta), vencido (mais de COPY_WAIT_DAYS dias) ou sem
+ *   documento que sirva. Quem chama apaga essas chaves: nada disso é adotado, nunca.
+ * - `keep`: filas da mesma conta dentro do prazo, só com ids de documento do Real e corpo que é objeto (o conteúdo ainda
+ *   passa pelo conferente de quem chama). Data no futuro vale `now`, como em waitingCopy. Não altera nada.
+ */
+export function tabCopies(items, uid, now) {
+  const keep = [], drop = [];
+  for (const it of Array.isArray(items) ? items : []) {
+    const key = Array.isArray(it) ? it[0] : null, o = Array.isArray(it) ? it[1] : null;
+    if (typeof key !== 'string' || !key.startsWith(TAB_COPY)) continue;
+    const at = isObj(o) && Number.isFinite(o.at) && o.at > 0 && o.at <= now ? o.at : now;
+    if (!isObj(o) || typeof o.uid !== 'string' || !o.uid || (uid && o.uid !== uid) || !Array.isArray(o.pend) || !isObj(o.docs) || now - at > COPY_WAIT_DAYS * 864e5) { drop.push(key); continue; }
+    const docs = {}, pend = [];
+    for (const id of new Set(o.pend.filter(isDocId))) { const b = own(o.docs, id); if (isObj(b)) { pend.push(id); docs[id] = b; } }
+    if (pend.length) keep.push({ key, uid: o.uid, at, pend, docs }); else drop.push(key);
+  }
+  return { keep, drop };
+}
+/**
+ * A sessão em que esta aba estava foi encerrada pelo botão Sair (de qualquer aba)? `mark` é a marca que o botão grava
+ * no aparelho antes de sair ({ uid, t }: id da conta e hora, sem dado nenhum); `uid` e `since` são a conta desta aba e
+ * quando ela entrou. Vale para qualquer aba que já estava dentro na hora da marca, acorde ela quando acordar (antes era
+ * uma janela de 15 s: a aba que acordava depois guardava de novo o que a pessoa tinha mandado apagar). Sessão aberta
+ * DEPOIS da marca não é dela. Marca torta, de outra conta ou com hora no futuro não vale.
+ */
+export function leftByButton(mark, uid, since, now) {
+  return isObj(mark) && typeof uid === 'string' && !!uid && mark.uid === uid && Number.isFinite(mark.t) && Number.isFinite(since) && mark.t >= since && mark.t <= now;
+}
 /**
  * Antes de sair pelo botão: quantas alterações ainda não enviadas existem FORA desta aba (outra aba do Real aberta na
  * mesma conta, ou uma aba que já fechou e deixou a pendência na cópia do aparelho). Sair apaga a cópia do aparelho e a
