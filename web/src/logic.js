@@ -406,6 +406,22 @@ export function goalDeposit(goal, v, today) {
   }
   return { err: '', goal: { ...goal, saved: r2(have + v), log: [...(goal.log || []), { d: today, v }].slice(-60) } };
 }
+/**
+ * Troca o guardado de uma meta para `saved` (o campo "Já guardado" da folha Editar meta) deixando no histórico a
+ * diferença, como um Guardar (para mais) ou um Retirar (para menos) feito em `today`. Sem a linha no histórico a conta
+ * entendia que o valor novo já estava guardado no começo do mês, refazia a parcela e mudava o livre do mês e o valor
+ * da semana (renda 3.000, meta de 1.000 até fev/27: trocar de 0,00 para 333,34 levava o livre de 2.666,66 a 2.777,78).
+ * Meta nova (sem `prev`) não ganha linha: o que ela já traz guardado é o ponto de partida, de antes do mês.
+ * Não altera `prev`: devolve { saved, log } para pôr na meta. `saved` que não é número de dinheiro vale zero.
+ */
+export function goalSetSaved(prev, saved, today) {
+  const to = Number.isFinite(saved) && saved > 0 ? Math.min(MAX_MONEY, r2(saved)) : 0;
+  const log = Array.isArray(prev?.log) ? prev.log : [];
+  if (!prev) return { saved: to, log: [] };
+  const diff = r2(to - r2(Number(prev.saved) || 0));
+  if (diff === 0 || !isDate(today)) return { saved: to, log };
+  return { saved: to, log: [...log, { d: today, v: diff }].slice(-60) };
+}
 
 /* ---------- mês e semana ---------- */
 

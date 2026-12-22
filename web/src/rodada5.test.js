@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { goalMonthly, goalMonthRest, goalSavedAt, goalEta, goalDeposit, monthPlan, weekInfo, closeWeek, reopenWeek, addMonths, r2, pendingElsewhere } from './logic.js';
+import { goalMonthly, goalMonthRest, goalSavedAt, goalEta, goalDeposit, goalSetSaved, goalMonthDeposits, monthPlan, weekInfo, closeWeek, reopenWeek, addMonths, r2, pendingElsewhere } from './logic.js';
 
 const guardar = (ctx, id, v, dia) => ({ ...ctx, goals: ctx.goals.map((g) => (g.id === id ? goalDeposit(g, v, dia).goal : g)) });
 
@@ -161,6 +161,70 @@ test('R5-03 pendente: trocar o "Já guardado" na folha Editar meta não deveria 
   const ym = '2026-12', ctx = { cfg: { income: [{ v: 3000 }] }, fixed: [], goals: [{ id: 'm', target: 1000, saved: 0, due: '2027-02-28' }] };
   const editado = { ...ctx, goals: [{ ...ctx.goals[0], saved: 333.34 }] }; // o que saveGoal (app.js) grava hoje: sem linha no histórico
   assert.equal(monthPlan(editado, ym, ym).free, monthPlan(ctx, ym, ym).free);
+});
+
+// R5-03a (achado da Bia, bloqueio): a folha "Editar meta" grava a diferença do "Já guardado" no histórico (goalSetSaved).
+const editar = (g, saved, dia) => ({ ...g, ...goalSetSaved(g, saved, dia) });
+test('R5-03a: trocar o "Já guardado" (para mais ou para menos) não muda o livre de mês nenhum nem semana nenhuma', () => {
+  const hoje = '2026-12-21', now = '2026-12';
+  // Cenário A da Bia, refeito pelos números do achado: sobram 3.349,60 depois das fixas; meta de 2.500,00 com 350,00
+  // guardados até mai/27. Faltam 2.150,00 em 6 meses = 358,333... -> 358,34. Livre 2.991,26; semana 2.991,26/31x7 = 675,45.
+  const A = { cfg: { income: [{ v: 3349.6 }], ws: 1 }, fixed: [], goals: [{ id: 'm', target: 2500, saved: 350, due: '2027-05-31' }], plan: [], entries: [] };
+  assert.deepEqual(monthPlan(A, now, now), { income: 3349.6, fixed: 0, goals: 358.34, free: 2991.26 });
+  assert.equal(weekInfo(A, hoje, hoje).allow, 675.45);
+  // Antes: 350,00 -> 708,34 pela folha Editar dava reserva 298,61, livre 3.050,99 e semana 688,93.
+  const sem = { ...A, goals: [{ ...A.goals[0], saved: 708.34 }] };
+  assert.equal(monthPlan(sem, now, now).free, 3050.99, 'sem a linha no histórico o livre sobe (o defeito)');
+  const ed = { ...A, goals: [editar(A.goals[0], 708.34, hoje)] };
+  assert.deepEqual(ed.goals[0].log, [{ d: hoje, v: 358.34 }]);
+  assert.deepEqual(monthPlan(ed, now, now), monthPlan(A, now, now));
+  assert.equal(weekInfo(ed, hoje, hoje).allow, 675.45);
+  assert.equal(goalMonthRest(ed.goals[0], now), 0, 'a diferença conta como a parcela do mês: a folha Guardar não sugere outra');
+  // Variante da Bia: guardar 358,34 pela folha Guardar e depois editar para 1.000,00 (antes: livre 3.039,87).
+  const v = { ...A, goals: [editar(goalDeposit(A.goals[0], 358.34, hoje).goal, 1000, hoje)] };
+  assert.equal(v.goals[0].saved, 1000); assert.equal(monthPlan(v, now, now).free, 2991.26);
+  // Invariante: qualquer valor novo, em metas de todo tipo, deixa meses e semanas como estavam.
+  const meses = ['2026-11', '2026-12', '2027-01', '2027-02'], semanas = ['2026-11-30', '2026-12-21', '2026-12-28', '2027-01-20'];
+  for (const g0 of [A.goals[0], { id: 'm', target: 3000, saved: 600, pm: 300 }, { id: 'm', target: 12000, saved: 3400, pm: 500, log: [{ d: '2026-12-02', v: 500 }] }, { id: 'm', target: 300, saved: 300, pm: 50 }, { id: 'm', target: 800, saved: 100, due: '2026-10-01' }]) {
+    const c0 = { ...A, goals: [g0] }, foto = (c) => JSON.stringify([meses.map((m) => monthPlan(c, m, now)), semanas.map((k) => weekInfo(c, k, hoje).allow)]);
+    for (const novo of [0, 0.01, 350, 900, g0.target, g0.target + 10, 9999999.99]) {
+      const g = editar(g0, novo, hoje);
+      assert.equal(g.saved, novo); assert.equal(foto({ ...A, goals: [g] }), foto(c0), `${JSON.stringify(g0)} para ${novo}`);
+      assert.equal(goalSavedAt(g, now), goalSavedAt(g0, now), 'o guardado do começo do mês é o mesmo');
+      assert.equal(foto({ ...A, goals: [editar(g, g0.saved, hoje)] }), foto(c0), 'ida e volta');
+    }
+  }
+  // Editar em janeiro não refaz a parcela de dezembro (antes refazia): dezembro continua 358,34.
+  const jan = editar(A.goals[0], 900, '2027-01-10');
+  assert.equal(goalMonthly(jan, '2026-12', '2027-01'), 358.34); assert.equal(goalMonthly(jan, '2027-01', '2027-01'), 430);
+});
+test('R5-03a bordas: mesmo valor não cria linha, meta nova não cria linha, entrada torta vale zero, histórico fica em 60', () => {
+  const g = { id: 'm', target: 1000, saved: 200, due: '2027-02-28', log: [{ d: '2026-12-01', v: 200 }] };
+  assert.deepEqual(goalSetSaved(g, 200, '2026-12-21'), { saved: 200, log: g.log }, 'salvar a folha sem mexer no campo não deixa rastro');
+  assert.deepEqual(goalSetSaved(null, 500, '2026-12-21'), { saved: 500, log: [] }, 'meta nova já com valor: ponto de partida, sem linha');
+  assert.deepEqual(goalSetSaved(undefined, NaN, '2026-12-21'), { saved: 0, log: [] });
+  for (const lixo of [NaN, Infinity, -5, '900', null, undefined, {}, '<b>']) assert.equal(goalSetSaved(g, lixo, '2026-12-21').saved, 0, String(lixo));
+  assert.equal(goalSetSaved(g, 1e12, '2026-12-21').saved, 9999999.99, 'nunca passa do maior valor aceito');
+  assert.deepEqual(goalSetSaved(g, 900, '2026-12-99'), { saved: 900, log: g.log }, 'data impossível não vira linha');
+  assert.deepEqual(goalSetSaved({ saved: 100, log: 'x' }, 150, '2026-12-21').log, [{ d: '2026-12-21', v: 50 }], 'histórico que não é lista');
+  assert.deepEqual(goalSetSaved({ saved: 0.1 }, 0.3, '2026-12-21').log, [{ d: '2026-12-21', v: 0.2 }], 'diferença em centavos exatos');
+  const cheio = { saved: 60, log: Array.from({ length: 60 }, () => ({ d: '2026-12-01', v: 1 })) };
+  assert.equal(goalSetSaved(cheio, 70, '2026-12-21').log.length, 60);
+  assert.equal(g.log.length, 1, 'não altera a meta recebida');
+});
+test('R5-03a (achado 6): guardar pela folha e depois zerar o "Já guardado" devolve a sugestão da folha Guardar', () => {
+  const now = '2026-12', g = { id: 'm', target: 1000, saved: 0, due: '2027-02-28' };
+  const dep = goalDeposit(g, 333.34, '2026-12-05').goal; assert.equal(goalMonthRest(dep, now), 0);
+  const semLinha = { ...dep, saved: 0 }; assert.equal(goalMonthRest(semLinha, now), 0, 'o defeito: nada guardado e a folha vazia');
+  const zerado = editar(dep, 0, '2026-12-21');
+  assert.equal(goalMonthDeposits(zerado, now), 0); assert.equal(goalMonthRest(zerado, now), 333.34); assert.equal(goalMonthly(zerado, now), 333.34);
+});
+test('R5-03a: a folha Editar meta (app.js) grava o guardado por goalSetSaved, a partir da meta que está gravada', () => {
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  const corpo = app.slice(app.indexOf('function commitGoal('), app.indexOf('function openDeposit('));
+  assert.match(corpo, /if \(was\) Object\.assign\(row, goalSetSaved\(was, row\.saved, today\(\)\)\)/);
+  // Nenhum outro lugar do app escreve `saved` de meta fora de goalDeposit, goalSetSaved, closeWeek e reopenWeek.
+  assert.equal((app.match(/saved: (?!0[,}]|r\.goal\.saved|sv\.v|\d)/g) || []).length, 0);
 });
 
 // R5-04: antes de sair pelo botão, a aba pergunta às outras e olha a cópia do aparelho. A tabela de casos está em

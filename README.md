@@ -37,8 +37,10 @@ com o **Supabase** (mesmo projeto e mesma conta do Aranda e do Manga), na tabela
   parcela dele não foi guardada: se você já guardou a parcela deste mês, a contagem do que falta começa no mês que
   vem. A parcela do mês é decidida com o que havia guardado no começo dele e não muda mais dentro do mês: guardar,
   retirar ou mandar a sobra de uma semana para a meta não mexe no livre do mês nem no valor da semana, e a folha
-  "Guardar" sugere só o que ainda falta da parcela (vazia quando ela já foi guardada). Quando o mês vira, a parcela
-  é refeita com o guardado de verdade (`goalMonthly`, `goalMonthRest` e `goalEta`, em `web/src/logic.js`; prova em
+  "Guardar" sugere só o que ainda falta da parcela (vazia quando ela já foi guardada). Trocar o "Já guardado" na
+  folha "Editar meta" vale como um Guardar ou Retirar da diferença, feito no dia: fica no histórico da meta e também
+  não mexe no livre (`goalSetSaved`). Meta nova criada já com valor guardado não deixa linha: é o ponto de partida.
+  Quando o mês vira, a parcela é refeita com o guardado de verdade (`goalMonthly`, `goalMonthRest` e `goalEta`, em `web/src/logic.js`; prova em
   `web/src/rodada5.test.js`).
 
 ## Integração

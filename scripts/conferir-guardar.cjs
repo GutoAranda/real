@@ -29,6 +29,21 @@ const T = (s) => s.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
   assert(ct.includes('R$ 900,00'), 'guardado foi de 600 para 900'); assert(ct.includes('R$ 300,00 por mês'), 'o "por mês" continua 300,00 (antes caía para 262,50)');
   const s2 = await sugestao('Viagem de julho'); console.log(`Guardar em Viagem de novo, no mesmo mês: campo "${s2}"`); assert.strictEqual(s2, '', 'sem segunda parcela'); await fechar();
   await ir('semana'); const depois = await livre(); console.log(`Semana, livre depois de guardar: ${depois}`); assert.strictEqual(depois, antes, 'guardar a parcela não muda o livre da semana');
+  // R5-03a: trocar o "Já guardado" na folha Editar meta também não muda o livre (antes: 57,93 -> 66,39 e 300,00 -> 262,50 por mês).
+  await p.reload(); await p.waitForSelector('#main h1'); await p.waitForTimeout(400); // a demonstração volta ao começo: Viagem com 600,00
+  const a2 = await livre(); assert.strictEqual(a2, antes);
+  await ir('metas'); await cartao('Viagem de julho').locator('[data-a="editgoal"]').click(); await p.waitForSelector('#sheet #g-s');
+  assert.strictEqual(await p.inputValue('#g-s'), '600,00'); await p.fill('#g-s', '900,00');
+  await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' }); await p.waitForTimeout(300);
+  const ce = T(await cartao('Viagem de julho').innerText()); console.log(`Cartão da Viagem depois de editar o "Já guardado" para 900,00: ${ce.slice(0, 140)}`);
+  assert(ce.includes('R$ 900,00') && ce.includes('R$ 300,00 por mês'), 'o "por mês" continua 300,00');
+  const s3 = await sugestao('Viagem de julho'); console.log(`Guardar em Viagem depois da edição: campo "${s3}"`); assert.strictEqual(s3, '', 'a diferença contou como a parcela do mês'); await fechar();
+  await ir('semana'); const d2 = await livre(); console.log(`Semana, livre depois de editar o "Já guardado": ${d2}`); assert.strictEqual(d2, antes, 'editar o guardado não muda o livre da semana');
+  // Achado 6: zerar o "Já guardado" devolve a sugestão da folha Guardar... aqui volta a 600,00 e a folha sugere os 300,00 de novo.
+  await ir('metas'); await cartao('Viagem de julho').locator('[data-a="editgoal"]').click(); await p.waitForSelector('#sheet #g-s'); await p.fill('#g-s', '600,00');
+  await p.click('#sheet button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' }); await p.waitForTimeout(300);
+  const s4 = await sugestao('Viagem de julho'); console.log(`Guardar em Viagem depois de voltar o "Já guardado" a 600,00: campo "${s4}"`); assert.strictEqual(s4, '300,00'); await fechar();
+  await ir('semana'); assert.strictEqual(await livre(), antes);
   assert.deepStrictEqual(errs, [], 'sem erro no console');
-  await b.close(); console.log('PASSOU: conferir-guardar (5 conferências)');
+  await b.close(); console.log('PASSOU: conferir-guardar (10 conferências)');
 })().catch((e) => { console.error('FALHOU:', e.message); process.exit(1); });
