@@ -1573,8 +1573,9 @@ function copyPending() { try { return !!waitingCopy(JSON.parse(localStorage.getI
  * a conta já tem, tarefas do Aranda, compras do Manga) é apagado. Sem nada por enviar, ou vencido o prazo, some inteira.
  */
 function dropIdleCopy() {
-  try { const w = waitingCopy(JSON.parse(localStorage.getItem(LS) || 'null'), Date.now()); if (w) localStorage.setItem(LS, JSON.stringify(w)); else localStorage.removeItem(LS); }
-  catch (e) { try { localStorage.removeItem(LS); } catch (e2) { /* sem armazenamento */ } } // cópia ilegível ou sem espaço para regravar: não fica nada
+  // Sem cópia à espera da conta, o carimbo da última visita ao cartão do banco (id da conta e hora) também sai do aparelho.
+  try { const w = waitingCopy(JSON.parse(localStorage.getItem(LS) || 'null'), Date.now()); if (w) localStorage.setItem(LS, JSON.stringify(w)); else dropKeys([LS, 'real:of-visto']); }
+  catch (e) { dropKeys([LS, 'real:of-visto']); } // cópia ilegível ou sem espaço para regravar: não fica nada
   dropKeys(tabCopies(tabKeys(true), '', Date.now()).drop); // fila de aba vencida ou torta sai; a que está no prazo já é enxuta (só o que falta enviar)
 }
 /**

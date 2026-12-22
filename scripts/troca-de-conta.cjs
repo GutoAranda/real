@@ -91,8 +91,11 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   assert.ok(!/Arroz|Feij|mercearia|qty/.test(deA), 'nenhum nome de item do Manga no aparelho');
 
   // 2) Sair pelo botão: limpa a chave, volta para a entrada, sem recarregar a página.
+  // (OF-C05, achado da segurança) o carimbo da última visita ao cartão do banco guarda o id da conta: sai junto.
+  const visto = () => page.evaluate(() => localStorage.getItem('real:of-visto')), poeVisto = (uid) => page.evaluate((u) => localStorage.setItem('real:of-visto', JSON.stringify({ uid: u, t: 1 })), uid);
+  await poeVisto('u-a');
   await sair(page);
-  assert.equal(await copia(), null, 'sair apagou real:v1');
+  assert.equal(await copia(), null, 'sair apagou real:v1'); assert.equal(await visto(), null, 'sair apagou real:of-visto');
   assert.equal(await page.evaluate(() => window.__mesmaAba), true, 'a página não foi recarregada');
 
   // 3) Pior caso: uma cópia de A ficou no aparelho (com um lançamento que nunca subiu). B entra na mesma aba.
@@ -116,8 +119,9 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
 
   // 4) SIGNED_OUT que não veio do botão desta aba (a sessão foi encerrada em outra aba): limpa a chave e a memória aqui também.
   const outra = await ctx.newPage(); await outra.goto(`http://localhost:${PORT}/`); await outra.waitForSelector('#side .brand'); await sleep(500);
+  await poeVisto('u-b');
   await sair(outra); await page.waitForSelector('#lg-e'); await sleep(300);
-  assert.equal(await copia(), null, 'SIGNED_OUT apagou real:v1');
+  assert.equal(await copia(), null, 'SIGNED_OUT apagou real:v1'); assert.equal(await visto(), null, 'SIGNED_OUT apagou real:of-visto');
   assert.ok(!(await page.textContent('body')).includes('2.000'), 'nada da conta ficou na tela');
   await outra.close();
   // 5) Entrar de novo na mesma aba, sem recarregar: B recebe os dados da conta; A, ao voltar, recebe os dela.
@@ -163,8 +167,9 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   await sair(page);
   const parada = { uid: 'u-b', pend: [], cfg: { income: [{ id: 'i', name: 'Renda fictícia', v: 5555, day: 5 }], ws: 1, groups: [], rules: {}, market: 0 }, fixed: { items: [] }, goals: { items: [] }, plan: { items: [] }, months: {}, ext: {} };
   await page.evaluate((t) => localStorage.setItem('real:v1', t), JSON.stringify(parada));
+  await poeVisto('u-b');
   await page.reload(); await page.waitForSelector('#lg-e'); await sleep(300);
-  assert.equal(await copia(), null, '(a) abriu sem sessão e sem pendência: real:v1 apagada');
+  assert.equal(await copia(), null, '(a) abriu sem sessão e sem pendência: real:v1 apagada'); assert.equal(await visto(), null, '(a) real:of-visto apagada');
   // 9) Caso (c): cópia sem dono (sem uid), mesmo dizendo que tem pendência, é descartada e não adotada por quem entra.
   const semUid = { ...parada, pend: ['cfg', 'm-2026-12'], months: { '2026-12': { entries: [{ id: 'orfao', d: '2026-12-10', v: 77, g: 'outros', n: 'sem dono', t: 'out', u: Date.now() + 5000 }] } } }; delete semUid.uid;
   await page.evaluate((t) => localStorage.setItem('real:v1', t), JSON.stringify(semUid));
