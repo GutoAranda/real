@@ -48,9 +48,11 @@ o que ela passa a mostrar. Vale também para "A semana que vem começa com".
 | --- | --- | --- | --- |
 | Domingo | (linha) | "A semana fecha amanhã, depois que o banco trouxer o domingo." | nenhum |
 | Esperando | "A semana passada fecha hoje" | "Esperando o banco trazer o domingo. Você não precisa fazer nada." | nenhum |
+| Esperando, com a ligação do banco vencida ou cancelada (C5-T1) | "A semana passada ainda não fechou" | "O banco parou de enviar. Renove a ligação para o domingo chegar, ou feche amanhã com o que já tem." Linha pequena, quando há outro pedido na frente: "A semana passada espera o banco voltar." | "Ver o banco" |
 | Sobrou | "A semana passada sobrou R$ {n}" | "O banco já trouxe o domingo. Quer levar para esta semana?" (sem banco: "Quer levar para esta semana?") | "Levar", "Fazer outra coisa" |
 | Passou | "A semana passada passou R$ {n}" | "Você escolheu tirar desta semana. O número de cima já conta com isso." ou "Você deixou assim: esta semana não muda." | "Fechar a semana", "Trocar" |
 | 24 h sem banco | "O banco ainda não trouxe o domingo" | "Dá para fechar a semana passada com o que já chegou. Por enquanto, sobrou R$ {n}." | "Fechar assim mesmo", "Esperar mais" |
+| 24 h sem banco, e a semana passou (C5-T2) | "O banco ainda não trouxe o domingo" | "Por enquanto, passou R$ {n}. Se fechar assim, esta semana não muda." Com gasto sem resposta: "{n} gastos ainda esperam você." | "Fechar assim mesmo", "Esperar mais"; link embaixo: "Escolher de onde sai" ("Trocar", se já escolheu) |
 | Gasto sem resposta | "A semana passada sobrou R$ {n}" | "{n} gastos do banco dessa semana ainda esperam você. O valor pode mudar quando você responder." | "Ver os {n}", "Fechar assim mesmo" |
 
 Folha: "O que fazer com os R$ {n}?" / "É o que sobrou da semana de {período}." Opções: "Levar para esta semana" ("Esta semana
@@ -103,11 +105,12 @@ Manga. Está tudo salvo."), "Abrir o Aranda", "Abrir o Manga", "Sair".
 ## Do banco
 
 "O banco está contado até {dia}, {dd/mm}. O de hoje chega amanhã." "Falta você": "O Real não soube o grupo destes. Toque e escolha."
-"Entrou sozinho": "Já está na semana. Toque se o grupo ou o dia estiver errado." "Ver os outros {n}" (um só: "Ver o outro").
+"Entrou sozinho": "O Real já cuidou destes. Toque se o grupo ou o dia estiver errado." "Ver os outros {n}" (um só: "Ver o outro").
 Etiqueta "confira o dia". Linha aberta: os grupos, "Não é gasto", "Dia da compra" e "O Real lembra da escolha nas próximas. “Não é
 gasto” serve para dinheiro que só mudou de lugar, como transferência entre contas suas, ou para estorno." Confirmação: "{nome} ficou
 em {grupo}." ou "{nome}: não é gasto. Ficou fora da semana.", com "Desfazer". Vazio: "Tudo conferido. Nada pendente do banco."
-Dinheiro que entrou leva "+ " na frente, também quando é "Não é gasto" (OF-D01).
+Dinheiro que entrou leva "+ " na frente, também quando "não entra na conta" (OF-D01). Na linha, saída que não conta é "não é gasto".
+Ligação vencida: "A ligação com o {banco} venceu em {dia}. Renove no Meu Pluggy e confirme no app do banco. Até lá, lance os gastos à mão."
 
 ## Primeiro uso e falhas
 

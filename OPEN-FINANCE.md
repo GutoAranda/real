@@ -393,7 +393,8 @@ tinha posto à mão; ordem OF-C09), o plano reabre, a compra estornada volta; o 
 nunca mais entra sozinho. O dono também corrige sem desfazer:
 `trocarGrupo` (ensina quando foi o banco que criou o lançamento), `corrigir` ("Não é gasto", entrada extra, outra
 resposta; esquece o que levou ao engano) e `mudarDia`. O dia e o valor que o banco deu ficam em `ofd` e `ofv` (`bd` na
-fila), para a busca seguinte não achar que "o banco mudou". O modo "só observar", o "Ensine o Real" e a aprovação em
+fila), para a busca seguinte não achar que "o banco mudou". Trocar o dia de um item da fila refaz a dúvida e o peso dele na
+semana (C5-B2), e o início da busca não tira da fila o que já está nela (C5-B1). O modo "só observar", o "Ensine o Real" e a aprovação em
 lote saíram na ordem C5: o que o Real reconhece entra sozinho desde a primeira busca.
 
 **Até quando está contado, e fechar a semana (ordem C5, decisão D3).** O banco entrega com um dia de atraso: a tela diz

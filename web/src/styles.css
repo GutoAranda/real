@@ -392,6 +392,9 @@ body.out #main { max-width: 720px; }
 .pede .btn.sm, .answer .btn.sm { min-height: 44px; padding: 0 16px; }
 .pede .btn.sm::after { content: none; }
 .pede .btn.ghost { color: var(--muted); font-weight: 500; padding: 0 12px; }
+/* a saída menos usada do pedido: link embaixo, alinhado à frase, com 44 px de toque */
+.pede .link.solo { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; margin: 8px 0 -10px; }
+.pede .link.solo::after { content: none; }
 .pede.tap { width: 100%; flex-direction: row; align-items: center; gap: 12px; text-align: left; }
 .pede.tap > span:first-child { flex: 1; }
 .chev { color: var(--muted); flex: none; }

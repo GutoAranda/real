@@ -1,7 +1,7 @@
 conferir-of: passou
-código conferido: 6158c69
+código conferido: d098765 + alterações ainda não registradas
 relógio fixo: 22/12/2026 10:00, e 20 e 21/12 nas cenas de fechar (America/Sao_Paulo); banco fictício de web/src/of-tela.js; nenhuma rede além do próprio site
-capturas: 150 em shots/open-finance/ (3 tamanhos x 2 temas x 25 cenas); folhas de contato em entregas/open-finance/frontend/contato-{cel,tab,pc}.jpg
+capturas: 156 em shots/open-finance/ (3 tamanhos x 2 temas x 26 cenas); folhas de contato em entregas/open-finance/frontend/contato-{cel,tab,pc}.jpg
 em cada cena: console sem erro, nenhum pedido para fora, sem aviso sobre o conteúdo, nada fixo cobrindo valor ou botão (topo e fim da rolagem), contraste >= 4,5:1, alvo de toque, letra >= 12 px, descrição com HTML como texto
 menor contraste medido por cena:
   01-bancos-desligado: 5.30:1
@@ -22,6 +22,7 @@ menor contraste medido por cena:
   16-contas-acima-do-normal: 5.79:1
   23-domingo: 5.79:1
   24-segunda-esperando: 5.79:1
+  28-segunda-banco-vencido: 5.79:1
   25-24h-sem-atualizar: 5.79:1
   27-sem-banco: 5.79:1
   17-do-banco-consentimento-vencido: 5.79:1
@@ -31,6 +32,6 @@ menor contraste medido por cena:
   21-d6-conta-da-semana: 5.79:1
 Respostas para zerar "Falta você" depois das duas primeiras: 8
 Conta da semana no exemplo D6: Dinheiro da semana R$ 700,00 Você já gastou R$ 310,00 Do banco, faltando você R$ 114,90 Separado para 1 plano R$ 120,00 Sobram R$ 155,10 R$ 500,00 que podem não ser gasto esperam sua resposta, fora da conta. Gasto por dia segunda, 21 R$ 310,00 hoje, terça R$ 0,00 O que você gastou 1 lançamento Planos desta semana Do banco Outras
-24 h sem atualização: O banco ainda não trouxe o domingo Dá para fechar a semana passada com o que já chegou. Por enquanto, passou R$ 160. Você não escolheu de onde sai, então fica “Deixar assim”: esta semana não muda. 2 gastos do banco dessa semana ainda esperam você. Fechar assim mesmo Esperar mais Trocar
+24 h sem atualização: O banco ainda não trouxe o domingo Por enquanto, passou R$ 160. Se fechar assim, esta semana não muda. 1 gasto ainda espera você. Fechar assim mesmo Esperar mais Escolher de onde sai
 Banco em dia, com gasto esperando: A semana passada passou R$ 160 2 gastos do banco dessa semana ainda esperam você. O valor pode mudar quando você responder. Ver os 2 Fechar assim mesmo
 não conferido por este roteiro: Pluggy, Supabase e sessão de verdade; celular de verdade; leitor de tela.

@@ -213,7 +213,7 @@ export function decidir(estado, rows, opts = {}) {
   const fila = (linha, m, sug = {}) => ({ linha, destino: 'fila', m, sug });
 
   // Transferência entre contas ligadas: saída numa conta e entrada em outra, mesmo valor, até 1 dia, par único.
-  const vivas = rows.filter((r) => !conhecidos.has(r.of) && !r.amb && r.tipo === 'conta' && (!of.ini || r.d >= of.ini));
+  const vivas = rows.filter((r) => !conhecidos.has(r.of) && !r.amb && r.tipo === 'conta' && (opts.daFila || !of.ini || r.d >= of.ini));
   const outras = opts.daFila ? [] : of.fila.filter((f) => f.tp === 'conta' && !f.fx).map(linhaDe); // a outra ponta pode ter chegado antes e estar na fila
   // As pontas são indexadas por valor em centavos e dia (OF-C06): cada saída olha só as de mesmo valor na véspera, no dia
   // e no dia seguinte, e para de procurar assim que deixa de ser "par único". Antes cada saída varria a lista inteira duas
@@ -243,7 +243,8 @@ export function decidir(estado, rows, opts = {}) {
   function decidirUma(r) {
     if (conhecidos.has(r.of) || vistoNoLote.has(r.of)) return { linha: r, destino: 'ignora', porque: 'visto' };
     vistoNoLote.add(r.of);
-    if (of.ini && r.d < of.ini) return { linha: r, destino: 'ignora', porque: 'antes' };
+    // O início da busca só vale para o que chega: quem já está na fila espera a resposta do dono, mesmo com o dia trocado para antes dele (C5-B1).
+    if (!opts.daFila && of.ini && r.d < of.ini) return { linha: r, destino: 'ignora', porque: 'antes' };
     if (r.st === 'pend' && today && r.d > today) return { linha: r, destino: 'espera' };
     if (r.amb) return fila(r, 'sinal');
     if (par.has(r.of)) return { linha: r, destino: 'visto', k: 'tr', par: par.get(r.of) };
@@ -459,6 +460,23 @@ export function reexaminar(estado, opts = {}) {
 }
 
 /**
+ * A dúvida { m, sug } de um item que já está na fila, a partir do destino que `decidir` daria a ele. Quem está na fila não entra
+ * sozinho enquanto o dono olha: o destino certo vira a pergunta equivalente, com o mesmo peso na semana (a conta que já saiu do
+ * mês e o plano que já separou o dinheiro não descontam de novo). Item sem dúvida nova fica com o motivo que tinha.
+ */
+function duvida(d, item) {
+  if (d.destino === 'fila') return { m: d.m, sug: d.sug };
+  if (d.destino === 'casa') return { m: 'dup', sug: { entries: [d.entry] } }; // lançamento igual feito pelo dono DEPOIS de o item chegar (achado B3): "é o mesmo?"
+  if (d.destino === 'entra') return { m: 'grupo', sug: { g: d.g } };
+  if (d.destino === 'plano') return { m: 'plano_valor', sug: { plan: d.plan, g: d.g, dif: 0 } };
+  if (d.destino === 'fixa') return d.dif ? { m: 'fixa_valor', sug: { id: d.fix.id, ym: d.fix.ym, dif: d.dif } } : { m: 'fixa_qual', sug: { fixas: [{ id: d.fix.id, ym: d.fix.ym }] } };
+  const m = item.m !== 'dup' ? item.m : item.t === 'in' ? 'entrada' : d.k === 'fa' ? 'fatura' : 'meu';
+  return { m, sug: { destino: d.destino } };
+}
+/** O item da fila com a dúvida `q`, guardando o plano ou a conta de que o peso dele depende. */
+const comDuvida = ({ p, fi, ...f }, { m, sug }) => ({ ...f, m, ...(m === 'plano_valor' && sug?.plan ? { p: sug.plan } : {}), ...(m === 'fixa_valor' && sug?.id ? { fi: sug.id } : {}) });
+
+/**
  * A pergunta de um item da fila, com a resposta sugerida: { item, m, sug } ou null. `sug` é recalculado na hora com o
  * que o app sabe agora (candidatos a duplicado, fixa provável, palpite de grupo), e por isso não fica guardado.
  */
@@ -467,9 +485,7 @@ export function pergunta(estado, id, opts = {}) {
   if (!item) return null;
   if (item.fx) return { item, m: item.m, sug: {} };
   const d = decidir({ ...estado, of: { ...of, fila: [item] } }, [linhaDe(item)], { today: opts.today, daFila: true })[0];
-  // Lançamento igual feito pelo dono DEPOIS de o item chegar (achado B3): quem já está na fila não é casado em silêncio; vira a pergunta "é o mesmo?".
-  if (d.destino === 'casa') return { item, m: 'dup', sug: { entries: [d.entry] } };
-  return { item, m: d.destino === 'fila' ? d.m : item.m, sug: d.destino === 'fila' ? d.sug : { destino: d.destino } };
+  return { item, ...duvida(d, item) };
 }
 
 /**
@@ -485,10 +501,9 @@ export function casarFila(estado, opts = {}) {
   if (!soltos.length) return estado;
   const novo = new Map(), porId = new Map(soltos.map((f) => [f.id, f]));
   for (const d of decidir({ ...estado, of }, soltos.map(linhaDe).sort(ordem), { today: opts.today, daFila: true })) {
-    const f = porId.get(d.linha.of), m = d.destino === 'casa' ? 'dup' : d.destino === 'fila' ? d.m : f.m === 'dup' ? 'grupo' : f.m;
-    if (m === f.m || (m !== 'dup' && f.m !== 'dup')) continue; // só entra e sai de "possível duplicado"; as outras dúvidas ficam como estão
-    const { p, fi, ...resto } = f;
-    novo.set(f.id, { ...resto, m, ...(m === 'plano_valor' && d.sug?.plan ? { p: d.sug.plan } : {}), ...(m === 'fixa_valor' && d.sug?.id ? { fi: d.sug.id } : {}) });
+    const f = porId.get(d.linha.of), q = duvida(d, f);
+    if (q.m === f.m || (q.m !== 'dup' && f.m !== 'dup')) continue; // só entra e sai de "possível duplicado"; as outras dúvidas ficam como estão
+    novo.set(f.id, comDuvida(f, q));
   }
   return novo.size ? { ...estado, of: { ...of, fila: of.fila.map((f) => novo.get(f.id) || f) } } : estado;
 }
@@ -690,11 +705,17 @@ export const antesDoDono = (antes, depois) => (!isObj(antes) || !antes.of || ant
 /**
  * O dono corrige o dia de um lançamento do banco, já lançado ou ainda esperando resposta. O dia que o banco deu fica guardado
  * (`ofd` no lançamento, `bd` no item da fila), para a busca seguinte não achar que "o banco mudou". null se não dá para mudar.
+ * No item da fila, a dúvida é refeita com o dia novo: possível duplicado, plano, conta e semana fechada dependem do dia, e o
+ * peso na semana tem de ser o da pergunta que o painel mostra (C5-B2).
  */
 export function mudarDia(estado, id, d, { today } = {}) {
   const of = docOf(estado.of), f = of.fila.find((x) => x.id === id);
   if (!isDate(d) || (isDate(today) && d > today)) return null;
-  if (f) return f.m === 'mudou' || f.m === 'sumiu' ? null : { ...estado, of: { ...of, fila: of.fila.map((x) => (x === f ? { ...f, d, bd: f.bd || f.d } : x)) } };
+  if (f) {
+    if (f.m === 'mudou' || f.m === 'sumiu') return null;
+    const troca = (y) => ({ ...estado, of: { ...of, fila: of.fila.map((x) => (x === f ? y : x)) } }), y = { ...f, d, bd: f.bd || f.d };
+    return troca(f.fx ? y : comDuvida(y, pergunta(troca(y), id, { today })));
+  }
   const x = (estado.entries || []).find((y) => y.of === id); if (!x || purchaseLocked(estado.entries, estado.fixed || [], x)) return null; // compra parcelada: o dia é o das parcelas
   return { ...estado, entries: estado.entries.map((y) => (y === x ? { ...x, ...antesDoDono(x, { d, v: x.v }), d } : y)) };
 }

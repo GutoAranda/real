@@ -224,7 +224,7 @@ test('OF-C10 (A1): autorização vencida: o aviso diz que o banco não foi lido,
   assert.deepEqual([conf.contas.length, conf.contas.filter((c) => c.lida).length], [3, 0], 'o banco fictício vencido não lê conta nenhuma');
   const zero = { recebidos: 0, sozinho: 0, fila: 0 };
   const txt = avisoBusca({ ...zero, contas: 3, lidas: 0, problemas: problemas(conf.conexoes) });
-  assert.equal(txt, 'O banco não foi lido: a autorização venceu. Renove a conexão no Meu Pluggy; o consentimento é refeito no app do banco. Enquanto isso, lance à mão ou importe o arquivo.');
+  assert.equal(txt, 'O banco não foi lido: a ligação venceu. Renove no Meu Pluggy e confirme no app do banco. Até lá, lance os gastos à mão.');
   assert.ok(!/Nada novo/.test(txt));
   for (const tipo of ['revogado', 'reconectar', 'sumiu', 'atrasado', 'semdado']) assert.match(avisoBusca({ ...zero, contas: 2, lidas: 0, problemas: [{ tipo, banco: '<b>x</b>' }] }), /^O banco não foi lido: [^<]+$/, tipo);
   assert.match(avisoBusca({ ...zero, contas: 0, lidas: 0, problemas: [] }), /^O banco não foi lido/, 'nenhuma conta listada também não é "nada novo"');
@@ -461,4 +461,46 @@ test('C5: o dia mudado enquanto falta o grupo vale na semana certa e no lançame
   assert.equal(filaNaSemana(e1.of, ...SEM).conferir, 0); assert.equal(filaNaSemana(e1.of, '2027-01-11', '2027-01-17').conferir, 64);
   const e2 = responder(e1, linha.of, { tipo: 'grupo', g: 'compras' }, O5).estado;
   assert.deepEqual([e2.entries[0].d, e2.entries[0].ofd], ['2027-01-17', '2027-01-18']); assert.equal(denovo(e2, [linha]).of.fila.length, 0);
+});
+
+/* ---------- C5, revisão da Bia: o dia trocado não some com o gasto (B1) e refaz o peso da dúvida (B2) ---------- */
+
+test('C5-B1: gasto com o dia trocado para antes do início da busca fica em "Falta você": responder outra linha e a busca seguinte não o apagam', () => {
+  const a = L('2027-01-11', 50, 'LOJA A EXEMPLO'), b = L('2027-01-12', 30, 'LOJA B EXEMPLO'), ini = { ...base().of, ini: '2027-01-11' };
+  const e0 = roda(base({ of: ini }), [a, b]).estado, e1 = mudarDia(e0, a.of, '2027-01-10', { today: HOJE });
+  const depois = responder(e1, b.of, { tipo: 'grupo', g: 'compras' }, O5).estado;
+  assert.deepEqual(depois.of.fila.map((f) => [f.id, f.d, f.v]), [[a.of, '2027-01-10', 50]]);
+  const vazia = { contas: [], revistos: [], sumiram: [], completo: true, conexoes: [], chaveGeradaEm: null, fora: [] };
+  const busca = receber(depois, vazia, { today: HOJE, agora: 9000 }).estado;
+  assert.deepEqual(busca.of.fila.map((f) => f.id), [a.of]);
+  assert.deepEqual(responder(busca, a.of, { tipo: 'grupo', g: 'compras' }, O5).estado.entries.map((x) => x.v).sort(), [30, 50], 'a resposta vira lançamento');
+  assert.equal(roda(base({ of: ini }), [L('2027-01-10', 9, 'LOJA A EXEMPLO')]).estado.of.fila.length, 0, 'o que CHEGA de antes do início segue de fora');
+});
+
+test('C5-B2: trocar o dia refaz a dúvida e o peso: sai de possível duplicado, entra em possível duplicado', () => {
+  const meu = { id: 'm1', d: '2027-01-14', v: 50, g: 'compras', n: 'Loja', t: 'out' }, x = L('2027-01-17', 50, 'LOJA D EXEMPLO');
+  const e0 = roda(base({ entries: [meu] }), [x]).estado; assert.equal(e0.of.fila[0].m, 'dup');
+  const e1 = mudarDia(e0, x.of, '2027-01-18', { today: HOJE });
+  assert.equal(e1.of.fila[0].m, 'grupo'); assert.deepEqual(filaNaSemana(e1.of, ...SEM), { conferir: 50, fora: 0, n: 1 });
+  const e2 = mudarDia(e1, x.of, '2027-01-14', { today: HOJE });
+  assert.equal(e2.of.fila[0].m, 'dup', 'no mesmo dia do lançamento do dono: pergunta, não casa em silêncio'); assert.deepEqual(filaNaSemana(e2.of, '2027-01-11', '2027-01-17'), { conferir: 0, fora: 50, n: 1 });
+  for (const e of [e1, e2]) assert.equal(conferirDoc('of', e.of).fora.length, 0);
+});
+
+test('C5-B2, a mesma causa: plano, conta e semana fechada também dependem do dia', async () => {
+  const { pergunta } = await import('./of.js'), igual = (e, id) => assert.equal(e.of.fila[0].m, pergunta(e, id, { today: HOJE }).m, 'o peso guardado é o da pergunta do painel');
+  // Plano de R$ 100,00 nesta semana, gasto de R$ 130,00: pesa 30,00. No domingo anterior não há plano: pesa inteiro.
+  const p = L('2027-01-18', 130, 'MERCADO EXEMPLO LTDA'), eP = roda(base({ plan: [{ id: 'p1', src: 'livre', name: 'Mercado', d: '2027-01-19', v: 100, g: 'mercado' }] }), [p]).estado;
+  assert.equal(filaNaSemana(eP.of, ...SEM, eP.plan).conferir, 30);
+  const eP1 = mudarDia(eP, p.of, '2027-01-17', { today: HOJE }); igual(eP1, p.of); assert.equal(filaNaSemana(eP1.of, '2027-01-11', '2027-01-17', eP1.plan).conferir, 130);
+  const eP2 = mudarDia(eP1, p.of, '2027-01-18', { today: HOJE }); igual(eP2, p.of); assert.equal(filaNaSemana(eP2.of, ...SEM, eP2.plan).conferir, 30, 'voltou o dia, voltou o peso');
+  // Conta de R$ 240,00 que vence dia 22: longe do vencimento é gasto comum; perto, só pesa o que passa dela.
+  for (const [v, peso] of [[296.4, 56.4], [240, 0], [245, 5]]) {
+    const f = L('2027-01-15', v, 'CONTA LUZ E INTERNET EXEMPLO'), eF = roda(base(), [f]).estado; assert.equal(filaNaSemana(eF.of, '2027-01-11', '2027-01-17', [], eF.fixed).conferir, v);
+    const eF1 = mudarDia(eF, f.of, '2027-01-20', { today: HOJE }); igual(eF1, f.of); assert.equal(filaNaSemana(eF1.of, ...SEM, [], eF1.fixed).conferir, peso); assert.equal(conferirDoc('of', eF1.of).fora.length, 0);
+  }
+  // Semana fechada: com o dia numa semana aberta, o gasto de grupo já ensinado volta a pesar.
+  const c = base(); c.cfg.closes = { '2027-01-11': { to: 'zero', at: '2027-01-18', v: 0 } };
+  const g = L('2027-01-17', 40, 'PADARIA EXEMPLO'), eG = roda(c, [g]).estado; assert.equal(eG.of.fila[0].m, 'fechada');
+  const eG1 = mudarDia(eG, g.of, '2027-01-18', { today: HOJE }); igual(eG1, g.of); assert.equal(filaNaSemana(eG1.of, ...SEM).conferir, 40);
 });

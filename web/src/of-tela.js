@@ -73,6 +73,8 @@ export function problemas(conexoes) {
   }
   return out;
 }
+/** O banco parou de enviar e só volta se o dono refizer a ligação: esperar não resolve, e a tela não pode prometer que o dia chega (C5-T1). */
+export const bancoParou = (conexoes) => problemas(conexoes).some((p) => ['venceu', 'revogado', 'reconectar', 'sumiu'].includes(p.tipo));
 /**
  * O segundo toque de um toque duplo (achado A3): a tela mudou debaixo do dedo (a linha respondida saiu da lista) e o
  * segundo toque cairia no botão que apareceu no mesmo lugar, respondendo o que o dono não leu.
@@ -94,9 +96,9 @@ export function avisoRecusados(lista, fmt) {
 }
 
 const NAO_LIDO = {
-  venceu: 'a autorização venceu. Renove a conexão no Meu Pluggy; o consentimento é refeito no app do banco',
-  revogado: 'o acesso foi revogado no banco. Refaça a conexão no Meu Pluggy',
-  reconectar: 'o banco pede uma nova entrada. Refaça a conexão no Meu Pluggy',
+  venceu: 'a ligação venceu. Renove no Meu Pluggy e confirme no app do banco',
+  revogado: 'a ligação foi cancelada no banco. Refaça no Meu Pluggy',
+  reconectar: 'ele pede que você entre de novo. Refaça a ligação no Meu Pluggy',
   sumiu: 'a conexão não existe mais na Pluggy. Confira o segredo PLUGGY_ITEM_IDS no Supabase',
 };
 /**
@@ -108,7 +110,7 @@ export function avisoBusca(r) {
   const n = (k, um, mais) => `${r[k]} ${r[k] === 1 ? um : mais}`, prob = (r.problemas || [])[0], naoLidas = Math.max(0, (r.contas || 0) - (r.lidas || 0));
   if (!r.lidas) {
     const porque = prob && NAO_LIDO[prob.tipo];
-    return porque ? `O banco não foi lido: ${porque}. Enquanto isso, lance à mão ou importe o arquivo.` : 'O banco não foi lido: a Pluggy não entregou nenhuma conta agora. Veja a situação em Bancos.';
+    return porque ? `O banco não foi lido: ${porque}. Até lá, lance os gastos à mão.` : 'O banco não foi lido: a Pluggy não entregou nenhuma conta agora. Veja a situação em Bancos.';
   }
   const resto = naoLidas ? ` ${naoLidas === 1 ? '1 conta não foi lida' : `${naoLidas} contas não foram lidas`}: veja em Bancos.` : '';
   if (!r.recebidos) return `${naoLidas ? 'Nada novo nas contas lidas.' : 'Nada novo no banco.'}${resto}`;
@@ -271,10 +273,13 @@ const carimbo = (today, lote) => `${today}T${lote === 1 ? '06' : '12'}:00:00.000
 /**
  * A resposta que a função `pluggy` daria, no formato do contrato, para o pedido `ped` ({ desde, rever }).
  * Primeira busca (sem carimbo): o lote 1. Com o carimbo do lote 1: o lote 2. Depois disso, nada novo.
- * `variante`: 'vencido' = a autorização do banco venceu (a conta não é lida e nada chega).
+ * `variante`: 'vencido' = a autorização do banco venceu há 9 dias (a conta não é lida e nada chega); 'antes' = o mesmo banco
+ * na última vez que atualizou, só com o que ele já tinha; 'espera' = banco são que atualizou pela última vez no domingo passado
+ * e por isso está contado até sábado (falta o último dia da semana).
  */
 export function respostaDemo(today, ped = {}, opts = {}) {
-  const txs = demoTransacoes(today, opts), vencido = opts.variante === 'vencido';
+  const vencido = opts.variante === 'vencido', atualizou = vencido || opts.variante === 'antes' ? addDays(today, -9) : opts.variante === 'espera' ? addDays(weekStart(today, opts.ws ?? 1), -1) : today;
+  const txs = demoTransacoes(today, opts).filter((t) => atualizou === today || t.d < atualizou); // o que o banco atualizou num dia vale até a véspera
   const item = (t) => ({ id: t.id, d: t.d, v: t.v, t: t.t, desc: t.desc, st: t.st, op: t.op, parc: t.parc, meu: t.meu, amb: t.amb });
   const refs = [DEMO_CONTA, DEMO_POUP, DEMO_CARTAO];
   const contas = refs.map((ref) => {
@@ -285,7 +290,7 @@ export function respostaDemo(today, ped = {}, opts = {}) {
   const rever = Array.isArray(ped.rever) ? ped.rever : [];
   return {
     contas, revistos: vencido ? [] : txs.filter((t) => rever.includes(t.id)).map((t) => ({ ...item(t), ref: t.ref })), sumiram: [], reverCompleto: !vencido, chaveGeradaEm: opts.variante === 'chave' ? addDays(today, -160) : addDays(today, -20),
-    conexoes: [{ con: DEMO_CON, banco: 'Banco Exemplo', situacao: vencido ? 'reconectar' : 'ok', motivo: vencido ? 'venceu' : '', bancoAtualizouEm: `${addDays(today, vencido ? -9 : 0)}T09:00:00.000Z`, consentimentoVence: vencido ? `${addDays(today, -9)}T12:00:00.000Z` : null, contas: refs.map((ref) => ({ ref, tipo: tipoDe(ref) })) }],
+    conexoes: [{ con: DEMO_CON, banco: 'Banco Exemplo', situacao: vencido ? 'reconectar' : 'ok', motivo: vencido ? 'venceu' : '', bancoAtualizouEm: `${atualizou}T09:00:00.000Z`, consentimentoVence: vencido ? `${addDays(today, -9)}T12:00:00.000Z` : null, contas: refs.map((ref) => ({ ref, tipo: tipoDe(ref) })) }],
   };
 }
 

@@ -937,6 +937,7 @@ estourada. Mais de uma: "Para depois: Luz e internet vence na quinta, e mais 1 c
 | --- | --- | --- |
 | Domingo | linha "A semana fecha amanhã, depois que o banco trouxer o domingo." | não |
 | Segunda, banco antes do domingo | cartão tracejado "A semana passada fecha hoje", sem botão | não |
+| Segunda, com a ligação do banco vencida ou cancelada (C5-T1) | cartão "A semana passada ainda não fechou", com "Ver o banco" | não |
 | Banco contado até domingo ou depois | cartão com "Levar" (sobrou) ou "Fechar a semana" (passou) | sim |
 | De terça em diante, banco ainda antes do domingo | "Fechar assim mesmo" e "Esperar mais" | sim |
 | Pode fechar, mas há gasto do banco daquela semana sem resposta | "Ver os 3" e "Fechar assim mesmo" | sim |

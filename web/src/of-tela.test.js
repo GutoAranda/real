@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { weekInfo, addDays, addMonths, mergeDoc, stampDoc, DEFAULT_GROUPS, payFixed } from './logic.js';
 import { conferirResposta, receber, pedido, pergunta, responder, desfazer, filaNaSemana, entrouDesde, placar, emDiaAte } from './of.js';
 import { conferirDoc } from './backup.js';
-import { livreComFila, difPago, filaAoFechar, fraseAoFechar, problemas, chaveVence, lerErro, fraseErro, ERROS, SEGREDOS, mesclaOf, apagarDoBanco, demoTransacoes, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
+import { livreComFila, difPago, filaAoFechar, fraseAoFechar, problemas, bancoParou, chaveVence, lerErro, fraseErro, ERROS, SEGREDOS, mesclaOf, apagarDoBanco, demoTransacoes, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
 
 const HOJE = '2026-12-22', YM = '2026-12', SEG = '2026-12-21';
 /** A demonstração de sempre (buildDemo, em app.js) no dia 22/12/2026, com o banco ainda sem nada. */
@@ -190,4 +190,16 @@ test('OF-R6: o aviso de antes de fechar conta só a fila da semana e soma saída
   for (const of of [null, {}, { fila: null }, { fila: [null, { d: 'x', v: 1 }, { d: '2026-12-15', v: NaN }, { d: '2026-12-15' }] }, { fila: [fila[2]] }]) {
     const z = filaAoFechar(of, '2026-12-14', '2026-12-20'); assert.equal(z.n, 0); assert.equal(fraseAoFechar(z, brl), '');
   }
+});
+
+test('C5-T1 e T4: banco que parou não é o mesmo que banco esperando; a demonstração não lista gasto depois do dia contado', () => {
+  for (const [variante, dia, parou] of [['vencido', '2026-12-12', true], ['espera', '2026-12-19', false]]) {
+    const e = demo(), pede = (v) => conferirResposta(respostaDemo(HOJE, pedido(e, { today: HOJE }), { ws: 1, variante: v }), { today: HOJE });
+    const lote = pede(variante === 'vencido' ? 'antes' : variante), itens = lote.contas.flatMap((c) => c.itens);
+    assert.ok(itens.length > 5); assert.ok(itens.every((t) => t.d <= dia), `${variante}: tudo até ${dia}`);
+    const c = pede(variante).conexoes; assert.equal(bancoParou(c), parou); assert.equal(emDiaAte(c).slice(0, 10), addDays(dia, 1));
+  }
+  const con = (situacao, motivo = '') => [{ con: 'x', banco: 'X', situacao, motivo }];
+  for (const s of ['atrasado', 'semdado', 'ok', 'atualizando']) assert.equal(bancoParou(con(s)), false, s);
+  assert.equal(bancoParou(con('reconectar', 'revogado')), true); assert.equal(bancoParou(null), false);
 });
