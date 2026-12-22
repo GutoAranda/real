@@ -1,0 +1,147 @@
+bate  linha 1: Id já conhecido ou repetido no lote: ignora
+    ok  livre antes = 745,16 − 30,00 = 715,16  → 715.16
+    ok  destino  → "ignora"
+    ok  livre depois, igual  → 715.16
+    ok  repetido no mesmo lote: um entra, o outro é ignorado  → ["entra","ignora"]
+    ok  livre com o repetido: 745,16 − 30,00 (uma vez só)  → 715.16
+bate  linha 2: Data antes de ini: ignora e nem guarda o id
+    ok  destino  → "ignora"
+    ok  id não fica em lugar nenhum  → false
+    ok  no dia de ini entra (borda)  → "entra"
+bate  linha 2b: Pendente com data no futuro: espera; se sumir, sai sem pergunta
+    ok  destino  → "espera"
+    ok  guardado em esp com a data  → "2027-01-25"
+    ok  nenhum lançamento, fila vazia  → [0,0]
+    ok  livre da semana de 25/01 não muda (745,16)  → 745.16
+    ok  sumiu: sai de esp e não vira pergunta  → [0,0]
+    ok  pendente de HOJE não é agendamento: entra  → "entra"
+bate  linha 2c: amb: fila (sinal), pesa como "pode não ser gasto"
+    ok  motivo  → "sinal"
+    ok  livre não desconta (745,16); 77,30 à parte  → [745.16,0,77.3]
+bate  linha 3: Débito numa conta e crédito em outra ligada, mesmo valor, até 1 dia: não vira gasto
+    ok  os dois anotados como transferência  → ["tr","tr"]
+    ok  livre antes e depois: 745,16 e 745,16  → [745.16,745.16]
+    ok  nenhum lançamento, nada na fila  → [0,0]
+    ok  2 dias de distância: não casa (nenhum dos dois vira "visto")  → false
+    ok  outra ponta em cartão: não casa como transferência  → false
+    ok  dois candidatos do outro lado: não casa  → false
+bate  linha 4: D3: casa com lançamento à mão só com um candidato e (mesmo dia, ou até 3 dias com o mesmo grupo ensinado)
+    ok  livre antes: 745,16 − 42,00 = 703,16  → 703.16
+    ok  almoço de 42,00 no dia 18 e posto de 42,00 no dia 20 (grupos diferentes): fila, possível duplicado  → "dup"
+    ok  enquanto espera, a semana mostra 42,00 de gasto e 42,00 à parte; livre 703,16  → [42,703.16,42]
+    ok  respondendo "é outro": gasto 84,00, não 42,00; livre 745,16 − 84,00 = 661,16  → [84,661.16]
+    ok  mesmo dia: casa; continua um lançamento só, do dono, agora ligado; livre 703,16  → [1,"m1",true,703.16]
+    ok  2 dias, grupo ensinado igual ao do lançamento: casa  → [1,703.16]
+    ok  dois candidatos, mesmo no mesmo dia: fila  → "dup"
+    ok  4 dias: nem casa nem pergunta duplicado (entra pelo grupo ensinado)  → "entra"
+bate, com divergência no texto  linha 5: Estorno: desfaz UMA compra do banco de mesmo valor, até 60 dias antes, em semana aberta; nunca vira entrada
+    ok  com a compra: 745,16 − 199,90 = 545,26  → 545.26
+    ok  estornada: livre volta a 745,16; nenhum lançamento, nenhuma entrada  → [745.16,0,0]
+    ok  valor parcial: fila; a compra fica (545,26) e os 100,00 não somam  → ["estorno",545.26,0]
+    ok  duas compras candidatas: fila; livre 745,16 − 399,80 = 345,36  → ["estorno",345.36]
+    ok  compra em semana fechada: fila  → "estorno"
+    ok  compra 61 dias antes (20/11 a 20/01): fila  → "estorno"
+    OF-R2-03  compra no CARTÃO e estorno na CONTA: a tabela diz "na mesma conta" (iria para a fila)  | a tabela (ou a minha conta): "fila" | o código: "desfez sozinho"
+bate, com divergência no texto  linha 6: Crédito no cartão com op de pagamento e o débito de mesmo valor na conta: nenhum dos dois vira gasto
+    ok  os dois anotados como fatura; nenhum lançamento; livre 745,16  → ["fa","fa",0,745.16]
+    ok  3 dias de distância (borda da tabela): não vira gasto  → 0
+    OF-R2-02  débito 5 dias antes do crédito: a tabela diz "até 3 dias" (iria para a fila)  | a tabela (ou a minha conta): "fila" | o código: "não gasto, sozinho"
+bate  linha 7: Débito com cara de fatura sem o crédito: fila (fatura), pesa como "pode não ser gasto"; a resposta ensina
+    ok  motivo  → "fatura"
+    ok  livre 745,16; 980,00 à parte  → [745.16,0,980]
+    ok  resposta "é fatura": nenhum lançamento; livre 745,16  → [0,745.16]
+    ok  a mesma descrição, SEM cartão ligado: pergunta de novo  → "fila"
+    ok  a mesma descrição, COM cartão ligado: não pergunta  → "visto"
+bate  linha 8: Rendimento ou resgate de aplicação: nem gasto nem entrada
+    ok  anotados; nenhum lançamento; entrada extra 0; livre 745,16  → ["rd","rd",0,0,745.16]
+bate  linha 9: meu: true sem a outra ponta: fila (meu); não desconta do Livre; a resposta vale para os seguintes
+    ok  motivo  → "meu"
+    ok  livre 745,16 (os 500,00 não são descontados); 500,00 à parte  → [745.16,0,500]
+    ok  o seguinte com meu: true não pergunta  → "visto"
+    ok  o que ficou ensinado não tem nome: só "#meu"  → ["#meu"]
+bate, com divergência no texto  linha 10: D1: entrada de empresa já ensinada como a renda X, primeira do mês: confirma a renda, não cria entrada
+    ok  destino  → "renda"
+    ok  semana de 04/01: 745,16 antes e depois; nenhum lançamento (se virasse entrada seria 5.745,16)  → [745.16,745.16,0]
+    OF-R2-01  veio 5.001,50 (R$ 1,50 acima): a tabela diz que até 5% ou R$ 2 confirma a renda  | a tabela (ou a minha conta): "renda" | o código: "fila (renda_valor)"
+    OF-R2-01  veio 5.200,00 (4% acima): a tabela diz que até 5% ou R$ 2 confirma a renda  | a tabela (ou a minha conta): "renda" | o código: "fila (renda_valor)"
+bate  linha 10b: Mesma entrada com valor fora da tolerância: fila (renda_valor) com a diferença; "atualizar" muda a renda
+    ok  motivo e diferença: 5.300,00 − 5.000,00 = 300,00 acima  → ["renda_valor",300]
+    ok  enquanto espera, livre 745,16  → 745.16
+    ok  "atualizar": renda 5.300,00; livre do mês 3.600,00; semana 3.600 × 7 / 31 = 812,90  → [5300,3600,812.9]
+    ok  "confirmar": renda segue 5.000,00; semana 745,16; nenhum lançamento  → [5000,745.16,0]
+bate  linha 10c: Qualquer outra entrada: fila (entrada); não soma ao Livre; empresa ensina, pessoa nunca
+    ok  primeira vez: fila, com a sugestão da renda (o valor bate)  → ["entrada","i1"]
+    ok  na fila não soma: livre 745,16, entrada extra 0  → [745.16,0]
+    ok  segunda do mês, mesma empresa e mesmo valor: fila, não confirma duas vezes  → "entrada"
+    ok  pessoa: fila; a resposta não guarda a descrição  → ["entrada",0]
+    ok  respondida como entrada extra: 745,16 + 150,00 = 895,16  → 895.16
+bate  linha 11: Parcela n de N igual a uma cadastrada (mesmo N, mesmo valor, número do mês): marca como paga
+    ok  parcela 3 de 10 em janeiro (começou em nov/2026): marcada como paga no dia  → "2027-01-15"
+    ok  efeito: nenhum. Semana 711,29 antes e depois; nenhum lançamento  → [711.29,711.29,0]
+    ok  número errado (4 de 10 em janeiro): não marca, pergunta  → "fila"
+    ok  N diferente (3 de 12): pergunta  → "fila"
+    ok  valor diferente (151,00): pergunta  → "fila"
+bate  linha 11b: Parcela n de N desconhecida: fila (parcelar se n = 1, parcela se n ≥ 2); pesa como gasto
+    ok  motivos  → ["parcelar","parcela"]
+    ok  pesa como gasto: 745,16 − 89,90 − 60,00 = 595,26  → [595.26,149.9]
+    ok  respondida com o grupo: vira gasto; a tela segue em 595,26  → 595.26
+bate  linha 12: D4: conta fixa reconhecida: marca como paga e guarda o valor pago; não cria lançamento
+    ok  destino (1.560,00 está a 60,00 de 1.500,00; tolerância 5% = 75,00)  → "fixa"
+    ok  paga no dia, valor pago guardado, nenhum lançamento  → ["2027-01-05",1560,0]
+    ok  livre do MÊS cai 60,00: 3.300,00 → 3.240,00  → [3300,3240]
+    ok  semana (ver a anomalia D4): 745,16 → 3.240 × 7 / 31 = 731,61  → [745.16,731.61]
+    ok  fevereiro não muda: 3.300,00  → 3300
+    ok  76,00 acima (fora dos 5%): não marca sozinho  → "fila"
+    ok  6 dias depois do vencimento: não marca como fixa  → false
+bate  linha 12b: D5: mesma fixa com valor fora da tolerância: fila (fixa_valor) com a diferença
+    ok  "Luz" de 200,00 e débito de 260,00: fila, "veio 60,00 acima"  → ["fixa_valor",60]
+    ok  enquanto espera pesa só o que passa da fixa: 745,16 − 60,00 = 685,16  → [685.16,60]
+    ok  "é, só neste mês": livre do mês 3.300,00 − 60,00 = 3.240,00; semana 731,61; nenhum lançamento  → [3240,731.61,0]
+bate  linha 12c: Duas fixas que servem: fila (fixa_qual); a resposta ensina o apelido
+    ok  motivo  → "fixa_qual"
+    ok  não pesa: semana de 04/01 segue 1.083,87  → [1083.87,0,0]
+    ok  escolhida a segunda: paga; apelido aprendido  → ["2027-01-10","f2"]
+bate  linha 13: Planejado: grupo ensinado igual ao do plano, mesma semana, valor até 5% ou R$ 2: fecha o plano com o valor pago
+    ok  antes: 745,16 − 300,00 reservados = 445,16  → 445.16
+    ok  ida de 300,00 paga a 309,90 (tolerância 15,00): plano fechado  → "plano"
+    ok  depois: 745,16 − 309,90 = 435,26 (caiu só 9,90); reservado 0  → [435.26,0,309.9]
+    ok  outra semana (27/01): não fecha o plano, entra como gasto comum  → "entra"
+    ok  grupo ensinado diferente do plano (posto = transporte): não fecha  → "entra"
+bate  linha 13b: Planejado com valor fora da tolerância e pelo menos metade: fila (plano_valor); dois planos: plano_qual
+    ok  380,00 contra 300,00: fila, 80,00 acima  → ["plano_valor",80]
+    ok  na fila pesa só o que passa do reservado: 445,16 − 80,00 = 365,16  → [365.16,80]
+    ok  respondida: 745,16 − 380,00 = 365,16 (o mesmo número de antes da resposta)  → 365.16
+    ok  menos da metade (140,00): não é o plano; entra como gasto e a reserva fica: 745,16 − 300,00 − 140,00 = 305,16  → ["entra",305.16]
+    ok  dois planos que servem: fila (plano_qual), sem pesar: 745,16 − 600,00 = 145,16  → ["plano_qual",145.16,0]
+bate, com divergência no texto  linha 14: Pagamento a pessoa ou descrição com documento mascarado: fila (pessoa) sempre; pesa como gasto; não ensina
+    ok  mesmo com regra antiga para a descrição: fila  → "pessoa"
+    ok  pesa como gasto: 745,16 − 70,00 = 675,16  → [675.16,70]
+    ok  respondida: vira gasto (675,16) e nenhuma regra nova  → [675.16,3]
+    ok  descrição com CPF à vista (documento que escapou da máscara do servidor): fila (pessoa)  → "pessoa"
+    OF-R2-04  a mesma descrição como a função a entrega ("FULANO DE TAL ***.***.***-**"): a tabela diz fila (pessoa) sempre  | a tabela (ou a minha conta): "fila (pessoa)" | o código: "fila (grupo)"
+    OF-R2-04  respondida "Lazer": a tabela diz que nome de pessoa nunca vira regra  | a tabela (ou a minha conta): "nenhuma regra nova" | o código: "regra \"fulano de tal\" = lazer"
+    OF-R2-04  o pagamento seguinte à mesma pessoa, de 250,00: a tabela diz fila (pessoa)  | a tabela (ou a minha conta): "fila (pessoa)" | o código: "entra sozinho em lazer"
+    OF-R2-04  loja já ensinada com documento mascarado na descrição: a tabela diz fila (pessoa) sempre  | a tabela (ou a minha conta): "fila (pessoa)" | o código: "entra sozinho em mercado"
+bate  linha 15: D2: gasto com grupo ensinado: entra no grupo, marcado "do banco", na semana da compra
+    ok  lançamento com o grupo e o id do banco  → ["mercado","11111111-1111-4111-8111-000000000074"]
+    ok  cai na semana da compra (11 a 17/01): 745,16 − 64,20 = 680,96; a semana de hoje segue 745,16  → [680.96,745.16]
+    ok  regra para grupo que não existe mais: não entra sozinho  → "fila"
+bate  linha 15b: D7: mesmo caso com a semana da compra fechada: fila (fechada) com o grupo; nenhum efeito até responder
+    ok  motivo e grupo já preenchido  → ["fechada","mercado"]
+    ok  semana fechada segue 745,16; nada descontado  → [745.16,0,0]
+bate  linha 16: Qualquer outro gasto: fila (grupo) com o palpite; pesa como gasto; a resposta vira regra e resolve os iguais
+    ok  palpite por palavra não entra sozinho: fila, com "lazer" sugerido  → ["fila","grupo","lazer"]
+    ok  pesa como gasto: 745,16 − 84,90 − 30,00 = 630,26  → [630.26,114.9]
+    ok  uma resposta resolve os dois; regra aprendida; a tela segue em 630,26  → [0,2,"transporte",630.26]
+    ok  o seguinte igual entra sozinho  → "entra"
+bate  linha D6: Exemplo do parágrafo D6: valor da semana 700,00, gasto 310,00, reservado 120,00, fila 84,90 + 30,00 + 500,00 (conta minha)
+    ok  valor da semana  → 700
+    ok  Livre: 700 − 310 − 120 − 84,90 − 30,00 = 155,10, com 500,00 a conferir à parte  → [155.1,500]
+    ok  sem descontar nada: 270,00 (114,90 otimista)  → [270,114.9]
+    ok  descontando tudo: 270,00 − 614,90 = −344,90  → -344.9
+bate  linha D4: Anomalia: renda 3.000,00, fixa 1.200,00 paga a 1.260,00 em 20/01: a semana de 04/01 muda de 406,45 para 392,90
+    ok  antes: 1.800 × 7 / 31 = 406,45; depois: 1.740 × 7 / 31 = 392,90 (13,55 a menos), na semana de 04/01, já passada  → [406.45,392.9,13.55]
+    ok  com a semana de 04/01 FECHADA o banco ainda marca sozinho e ela muda para 392,90 (defeito aberto, decisão 1 da Claudia, ordem OF-R4)  → ["fixa",392.9]
+
+refiz 25 de 25 linhas da tabela, mais o exemplo do D6 e a anomalia D4; 117 conferências
+contas que não bateram com a minha: 0; trechos em que a tabela diz uma coisa e o código faz outra: OF-R2-03, OF-R2-02, OF-R2-01, OF-R2-04

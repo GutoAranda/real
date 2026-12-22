@@ -1,0 +1,67 @@
+passou  OF-C02 sem banco: Livre e gasto do mês
+          esperado: R$ 80,43 | R$ 805,10
+          a tela:   R$ 80,43 | R$ 805,10
+passou  OF-C02 só observando: Livre igual ao de sem banco, gasto do mês igual
+          esperado: R$ 80,43 | R$ 805,10
+          a tela:   R$ 80,43 | R$ 805,10
+passou  OF-C02 só observando: o que o Real lançaria nesta semana aparece fora da conta
+          esperado: /R\$ 8,90 do banco esperando você aprovar, fora da conta/
+          a tela:   R$ 8,90 do banco esperando você aprovar, fora da conta.
+passou  OF-C02 depois de "Aprovar os 20 e ligar a automação", sem responder pergunta nenhuma: Livre e gasto do mês
+          esperado: R$ 70,42 | R$ 1.034,20
+          a tela:   R$ 70,42 | R$ 1.034,20
+passou  OF-C08 aviso da resposta "Transporte" (4 iguais)
+          esperado: Anotado: Transporte. 4 esperam a sua aprovação; nada entrou ainda.
+          a tela:   Anotado: Transporte. 4 esperam a sua aprovação; nada entrou ainda.
+passou  OF-C08 Desfazer do aviso: volta à mesma pergunta, com o mesmo número
+          esperado: Pergunta 1 de 9 | APP TRANSPORTE
+          a tela:   Pergunta 1 de 9 | APP TRANSPORTE
+passou  OF-C08 três respostas dadas (9 lançamentos), nada aprovado: Livre e gasto do mês não mudam
+          esperado: R$ 80,43 | R$ 805,10
+          a tela:   R$ 80,43 | R$ 805,10
+passou  OF-C08 aprovado: Livre, gasto do mês (igual ao do banco já ensinado)
+          esperado: R$ 70,42 | R$ 1.608,35
+          a tela:   R$ 70,42 | R$ 1.608,35
+passou  OF-C08 aprovado: a semana passada (14 a 20/12) estoura 160,48
+          esperado: /160,48/
+          a tela:   Sobrou na semana − R$160,48
+passou  OF-C13 depois de ensinar e aprovar: resolveu sozinho + perguntou = os 35 que chegaram; 6 seguem para conferir
+          esperado: 35 | 6
+          a tela:   35 | 6
+informação (achado OF-R2-05, cosmético): o placar diz "Neste mês o Real resolveu 26 sozinho (15 viraram lançamento, 11 foram só anotados: fixa paga, renda, transferência sua, estorno) e perguntou 9.". Os mesmos 35 com a automação já ligada dariam 20 sozinho e 15 perguntados: pelo caminho de "só observar", os 6 que a resposta a um igual resolveu contam como "sozinho".
+passou  OF-C09 desfazer a Academia (paga só pelo banco): Fixas e Livre
+          esperado: Pago R$ 2.156,90 falta R$ 240,00 -> Pago R$ 2.032,00 falta R$ 360,00 | R$ 71,53
+          a tela:   Pago R$ 2.156,90 falta R$ 240,00 -> Pago R$ 2.032,00 falta R$ 360,00 | R$ 71,53
+passou  OF-C11 apagar a padaria de 8,90 e buscar de novo: Livre antes, depois de apagar, depois de buscar
+          esperado: R$ 70,42 -> R$ 79,32 -> − R$ 81,28
+          a tela:   R$ 70,42 -> R$ 79,32 -> − R$ 81,28
+passou  OF-C11 a padaria de 8,90 não voltou para a lista da semana
+          esperado: false
+          a tela:   false
+passou  OF-C03 a linha do arquivo que já está na fila do banco vem desmarcada, com o motivo
+          esperado: false | motivo dito
+          a tela:   false | motivo dito
+passou  OF-C04 lançado à mão depois de o item chegar: gasto do mês e a pergunta do item
+          esperado: R$ 1.928,35 | É o mesmo que você lançou em 8 dez?
+          a tela:   R$ 1.928,35 | É o mesmo que você lançou em 8 dez?
+passou  OF-C04 apagado o lançamento à mão: gasto do mês volta, a pergunta volta a ser a do grupo, e respondida "Lazer" entra uma vez
+          esperado: R$ 1.608,35 | pergunta de grupo | R$ 1.928,35
+          a tela:   R$ 1.608,35 | pergunta de grupo | R$ 1.928,35
+passou  OF-C13 contador depois de "Deixar para depois"
+          esperado: Pergunta 1 de 5 -> Pergunta 2 de 5
+          a tela:   Pergunta 1 de 5 -> Pergunta 2 de 5
+passou  OF-C13 cartão e placar contam o mesmo
+          esperado: 30 | 30 (18 + 12) e perguntou 5
+          a tela:   30 | 30 (18 + 12) e perguntou 5
+DEFEITO OF-C12 toque duplo em "Deixar para depois"
+          esperado: avança uma
+          a tela:   Pergunta 1 de 5 -> Pergunta 3 de 5
+passou  OF-C05 Bancos diz que a Pluggy é empresa de fora e guarda saldo e dados da conta
+          esperado: true
+          a tela:   true
+passou  OF-C05 "O que o Real sabe do banco" diz que apagar aqui não apaga lá e que o nome do Pix fica guardado
+          esperado: apagar: sim | nome do Pix: sim
+          a tela:   apagar: sim | nome do Pix: sim
+informação OF-C05, o texto da folha: "O que o Real sabe do banco De cada lançamento do banco o Real guarda quatro coisas: a data, o valor, a descrição e o identificador da transação. CPF, CNPJ e e-mail que apareçam na descrição são mascarados antes de guardar; telefone, quando é chave de Pix. Não guarda saldo, limite, número de conta ou de agência. O nome de quem recebeu ou pagou um Pix fica guardado quando o banco o escreve na descrição. Isso vale para o Real. A Pluggy, que faz a ponte com o banco, recebe e guarda do lado dela o que o banco entrega, saldo e dados da conta inclusive (pela documentação dela). Apagar aqui não apaga lá: isso é no Meu Pluggy. Para o banco parar de enviar, pela documentação da Pluggy: revogue o conse"
+erros ou avisos de console durante os casos: nenhum
+conferir-r2: 1 conferências com defeito; código conferido: c53b9e5; build servido na porta 4991
