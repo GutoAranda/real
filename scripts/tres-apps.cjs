@@ -314,7 +314,7 @@ conferencia('copia', 'sessão encerrada por fora com alteração por enviar: no 
   };
   const CASOS = {
     real: { saiPor: 'manga', pendente: 'Gasto pendente ficticio do Real', jaNaConta: 'Salário fictício', oQue: 'a renda',
-      altera: async (p, v) => { await v.abrir('real', '#semana'); await p.waitForTimeout(600); await p.locator('[data-a="add"]:visible').first().click(); await p.fill('#e-v', '12,34'); await p.fill('#e-n', 'Gasto pendente ficticio do Real'); await p.click('#sheet button[type=submit]'); await p.waitForTimeout(1300); },
+      altera: async (p, v) => { await v.abrir('real', '#semana'); await p.waitForTimeout(600); await p.locator('[data-a="add"]:visible').first().click(); await p.fill('#e-v', '12,34'); await p.click('[data-a="enota"]'); await p.fill('#e-n', 'Gasto pendente ficticio do Real'); await p.click('#sheet button[type=submit]'); await p.waitForTimeout(1300); },
       copia: (g) => Object.entries(g.ls).filter(([k]) => k.startsWith('real:')).map(([k, x]) => `${k}=${x}`).join('\n') },
     manga: { saiPor: 'real', pendente: 'Item pendente ficticio do Manga', jaNaConta: String(PESO_NA_CONTA), oQue: 'o peso (dado de saúde)',
       altera: async (p, v) => { await v.abrir('manga', '#compras'); await p.fill('#shop-new', 'Item pendente ficticio do Manga'); await p.click('form[data-f=shopadd] button[type=submit]'); await p.waitForTimeout(1000); },

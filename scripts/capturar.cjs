@@ -5,10 +5,10 @@ const { chromium } = require('playwright');
 const fs = require('fs'); const path = require('path');
 const PORT = process.argv[2] || 4517, PRE = process.argv[3] || 'depois', shots = path.join(__dirname, '..', 'shots'); fs.mkdirSync(shots, { recursive: true });
 const SIZES = { cel: [390, 844], tab: [820, 1180], pc: [1280, 800] };
-const VIEWS = ['semana', 'planos', 'fixas', 'metas', 'mes'];
+const VIEWS = ['semana', 'gastos', 'separado', 'vencem', 'semanas', 'planos', 'fixas', 'metas', 'mes'];
 const SHEETS = [['lancar', 'semana', '[data-a="add"]'], ['plano', 'planos', '[data-a="newplan"]'], ['fixa', 'fixas', '[data-a="newfixed"]'], ['meta', 'metas', '[data-a="newgoal"]'], ['guardar', 'metas', '[data-a="deposit"]'],
   ['renda', 'mes', '[data-a="income"]'], ['grupo', 'mes', '[data-a="editgroup"]'], ['fechamento', 'semana', '[data-a="closewk"]'], ['lembrados', 'mes', '[data-a="rules"]'],
-  ['lancamento', 'semana', '[data-a="editentry"]'], ['custou', 'semana', '[data-a="pdone"]'], ['planejado', 'planos', '[data-a="editplan"]'], ['custo-tarefa', 'planos', '[data-a="cost"]'], ['fixa-editar', 'fixas', '[data-a="editfixed"]'], ['retirar', 'metas', '[data-a="withdraw"]']];
+  ['lancamento', 'gastos', '[data-a="editentry"]'], ['custou', 'separado', '[data-a="pdone"]'], ['planejado', 'planos', '[data-a="editplan"]'], ['custo-tarefa', 'planos', '[data-a="cost"]'], ['fixa-editar', 'fixas', '[data-a="editfixed"]'], ['retirar', 'metas', '[data-a="withdraw"]']];
 (async () => {
   const b = await chromium.launch(); const errs = []; let n = 0;
   for (const [size, [w, h]] of Object.entries(SIZES)) for (const th of ['light', 'dark']) {

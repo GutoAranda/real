@@ -13,7 +13,7 @@ const T = (s) => s.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
   await p.clock.install({ time: new Date('2026-12-21T12:00:00') });
   await p.goto(`http://localhost:${PORT}/?demo#semana`); await p.waitForSelector('#main h1'); await p.waitForTimeout(400);
   const ir = async (v) => { await p.locator(`#nav [data-v="${v}"]`).click(); await p.waitForTimeout(300); };
-  const livre = async () => T(await p.locator('.hero .big').innerText());
+  const livre = async () => { if (!(await p.locator('#conta').count())) await p.locator('[data-a="conta"]').click(); return T(await p.locator('#ct-livre').innerText()); };
   const cartao = (nome) => p.locator('#main .card', { hasText: nome });
   const sugestao = async (nome) => { await cartao(nome).locator('[data-a="deposit"]').click(); await p.waitForSelector('#sheet #d-v'); return p.inputValue('#d-v'); };
   const fechar = async () => { await p.keyboard.press('Escape'); await p.waitForSelector('#sheet', { state: 'hidden' }); };

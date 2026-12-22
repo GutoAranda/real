@@ -127,7 +127,7 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   // 5) Entrar de novo na mesma aba, sem recarregar: B recebe os dados da conta; A, ao voltar, recebe os dela.
   await entrar(page, 'b@exemplo.test'); await sleep(800);
   assert.equal(await page.evaluate(() => window.__mesmaAba), true);
-  await page.click('#side [data-a=go][data-v=semana]');
+  await page.click('#side [data-a=go][data-v=semana]'); await page.click('[data-a=conta]');
   assert.ok((await page.textContent('#main')).includes('7,00'), 'B reencontrou o lançamento dela');
   await sair(page); await entrar(page, 'a@exemplo.test'); await sleep(800);
   const fim = JSON.parse(await copia());
@@ -254,7 +254,7 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
 
   // 15) Dados dos vizinhos com o id da conta: definir o custo de uma tarefa do Aranda, lançar ("Feito") e a tarefa é concluída lá.
   await page.click('#side [data-a=go][data-v=planos]'); await page.click('[data-a=cost]'); await page.fill('#p-v', '15'); await page.click('form[data-f=plan] button[type=submit]'); await sleep(400);
-  await page.click('#side [data-a=go][data-v=semana]'); await page.click('#c-res [data-a=pdone]'); await page.waitForSelector('#e-v'); assert.equal(await page.inputValue('#e-v'), '15,00');
+  await page.click('#side [data-a=go][data-v=semana]'); await page.click('[data-a=conta]'); await page.click('#conta [data-v=separado]'); await page.click('#c-res [data-a=pdone]'); await page.waitForSelector('#e-v'); assert.equal(await page.inputValue('#e-v'), '15,00');
   await page.click('form[data-f=entry] button[type=submit]'); await sleep(1500);
   assert.equal(TODOS['u-b'][0].done, true, 'a tarefa foi concluída no Aranda de mentira');
   assert.ok(pedidosTodos.some((r) => r.startsWith('PATCH') && r.includes('user_id=eq.u-b') && r.includes('id=eq.5')), `concluir a tarefa levou o id da conta: ${pedidosTodos.filter((r) => r.startsWith('PATCH'))}`);
@@ -275,7 +275,7 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   // 17) A tela de entrada avisa que há alterações esperando, sem dizer de quem nem o quê. "Descartar" pede confirmação; "Cancelar" não mexe em nada.
   const aviso = () => page.locator('#lg-wait');
   assert.equal((await aviso().innerText()).replace(/\s+/g, ' ').trim(), 'Há alterações deste aparelho esperando a conta voltar. Elas são enviadas quando a mesma conta entrar. Se outra conta entrar neste aparelho, elas são descartadas. Descartar');
-  assert.ok(!/91|2\.000|exemplo\.test|u-b/.test(await page.textContent('body')), 'o aviso não mostra valor, e-mail nem id');
+  assert.ok(!/91|2\.000|exemplo\.test|u-b/.test(await page.evaluate(() => { const c = document.body.cloneNode(true); c.querySelectorAll('script, style').forEach((x) => x.remove()); return c.textContent; })) /* sem script e style: a cor #191C1A tem "91" */, 'o aviso não mostra valor, e-mail nem id');
   await page.click('#lg-wait [data-a=waitask]'); assert.ok((await aviso().innerText()).includes('Não dá para desfazer'), 'Descartar pede confirmação'); assert.equal(await aviso().getAttribute('role'), 'alert'); assert.equal(await copia(), espera, 'pedir a confirmação não apaga nada');
   await page.click('#lg-wait [data-a=waitkeep]'); assert.ok((await aviso().innerText()).includes('esperando a conta voltar')); assert.equal(await copia(), espera, '"Cancelar" manteve a cópia');
   // A mesma conta volta: o 91 sobe e o que a conta já tinha continua inteiro (a cópia enxuta não apaga nada na conta).

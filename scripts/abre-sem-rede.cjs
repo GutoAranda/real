@@ -37,7 +37,7 @@ const PORT = process.argv[2] || 4517, BASE = process.argv[3] || '/', SITE = `htt
   await ctx.setOffline(true);
   const falhas = []; page.on('requestfailed', (r) => falhas.push(r.url()));
   await page.reload(); await page.waitForSelector('#nav button', { timeout: 8000 });
-  assert.match(await page.textContent('#main'), /Livre nesta semana/, 'a Semana aparece sem rede');
+  assert.match(await page.textContent('#main'), /Ver a conta da semana/, 'a Semana aparece sem rede');
   assert.equal(await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check('500 20px "Jost Variable"') && document.fonts.check('16px "Figtree Variable"'); }), true, 'as fontes vieram do que foi guardado');
   await page.click('#nav [data-v=fixas]'); assert.match(await page.textContent('#main h1'), /de \d{4}/, 'navegar sem rede funciona');
   assert.deepEqual(falhas.filter((u) => u.startsWith(`http://localhost:${PORT}`)), [], 'nenhum arquivo do site faltou sem rede');

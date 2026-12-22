@@ -87,4 +87,5 @@ Processos sem dono no fecho: ids 794 (porta 4741) e 9209 (porta 4742). Quem ence
 
 | Ordem | O quê | Dono | Situação | Último commit |
 | --- | --- | --- | --- | --- |
+| C3 | Semana (sobra, estourada, "Ver a conta da semana", fila "um pedido por vez", "Como ajeitar", fechar a semana) e Lançar no visual calmo; roteiros de tela atualizados | Duda | feita; falta a revisão (Theus: tela; Bia: números). Provisório até a C5: tela "Do banco" (cartão antigo dentro da nova moldura), espera do banco na segunda (D3) e `conferir-of.cjs`, que ainda procura a Semana antiga. Até a C4 a barra diz "Fixas" e Lançar já diz "Contas". Teclado do celular conferido só por imitação | ver `git log --grep '^C3'` |
 | C8 | Achados do banco de regra e de servidor (S01, S02, S03, S05, S06, R2-01 a R2-04, R2-07, A1, A2, D4, R5-01) | Rafa | feita; falta a revisão (Bia: números; Léo: máscara, sessão e `was`). A1 só some da folha de editar quando a Duda ligar `setFixed`, `setIncome` e `setGoal` na C5: ver `entregas/calmo/ACHADOS-BANCO.md` | `af0f016`, `7b70c59` (testes antigos) |
