@@ -176,7 +176,9 @@ Limites conhecidos: com o Real aberto em duas abas da mesma conta, a última aba
 por isso o que decide é a fila por aba (`real:pend:<aba>`), não esse campo. Sem espaço no aparelho para gravar a fila, a
 pendência da aba segue só na memória dela (o botão Sair ainda a enxerga pela resposta da aba, se ela estiver acordada). O prazo
 de 30 dias só é conferido quando o Real é aberto: se ninguém abrir o Real nesse navegador, a cópia à espera continua lá
-(o Aranda e o Manga não mexem nela). O relógio é o do aparelho. O aviso entre abas depende de `BroadcastChannel`; em
+(o Aranda e o Manga não mexem nela). O relógio é o do aparelho. Se ele for atrasado para antes da data gravada, a espera
+recomeça de "agora" e o prazo de 30 dias é renovado, na cópia e na fila por aba (limite aceito, igual no Manga e no
+Aranda: tratar data no futuro como vencida apagaria alteração não enviada de quem só acertou o relógio). O aviso entre abas depende de `BroadcastChannel`; em
 navegador sem ele vale só o que está gravado no aparelho (as filas e a marca `real:saiu`). Conferido com abas de verdade
 e servidor de mentira (`scripts/abas-saida.cjs`); a "aba congelada" é simulada, não verificada em celular de verdade.
 
