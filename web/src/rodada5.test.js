@@ -152,3 +152,13 @@ test('R5-03: a folha Guardar (app.js) sugere o que falta da parcela do mês, nã
   assert.match(linha, /inVal\(goalMonthRest\(g, mkey\(today\(\)\)\)\)/);
   assert.doesNotMatch(linha, /goalMonthly\(/);
 });
+
+// PENDENTE (decisão da Claudia): a folha "Editar meta" tem o campo "Já guardado", que troca o guardado sem passar pelo
+// histórico. Quem registra o depósito por ali ainda vê o livre subir: no exemplo 1, de 2.666,66 para 2.777,78.
+// Recomendação do Rafa: a folha gravar a diferença no histórico (como um Guardar ou Retirar). Este teste passa quando
+// a edição do guardado deixar rastro; até lá fica marcado como pendente e não derruba o npm test.
+test('R5-03 pendente: trocar o "Já guardado" na folha Editar meta não deveria mudar o livre do mês', { todo: 'aguarda decisão: a folha Editar meta grava a diferença no histórico?' }, () => {
+  const ym = '2026-12', ctx = { cfg: { income: [{ v: 3000 }] }, fixed: [], goals: [{ id: 'm', target: 1000, saved: 0, due: '2027-02-28' }] };
+  const editado = { ...ctx, goals: [{ ...ctx.goals[0], saved: 333.34 }] }; // o que saveGoal (app.js) grava hoje: sem linha no histórico
+  assert.equal(monthPlan(editado, ym, ym).free, monthPlan(ctx, ym, ym).free);
+});
