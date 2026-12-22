@@ -46,9 +46,15 @@ const caso = (id, nome, ok, veio, devia) => { if (!ok) falhas++; diz(`${ok ? 'pa
   await s.c.close();
 
   // B3. Item na fila; o dono lança o mesmo gasto (à mão ou por arquivo); ao responder a fila, entra de novo.
-  s = await abrir('demo&banco=ligado', 'mes'); await s.arquivo(['08/12/2026;SHOW DE BOLA PNEUS;-320,00']); await s.p.click('#sheet [data-a=impgo]'); await s.tick(300);
+  // (Alterado pelo Rafa na OF-C04: depois da correção do B2 a linha do arquivo que já está na fila do banco vem DESMARCADA, com o
+  // motivo; para reproduzir o B3 pelo arquivo é preciso marcar a linha à mão antes de "Lançar". O critério do caso não mudou.)
+  s = await abrir('demo&banco=ligado', 'mes'); await s.arquivo(['08/12/2026;SHOW DE BOLA PNEUS;-320,00']);
+  if ((await s.p.locator('#sheet [data-a=impck]').first().getAttribute('aria-checked')) !== 'true') { await s.p.locator('#sheet [data-a=impck]').first().click(); await s.tick(50); }
+  await s.p.click('#sheet [data-a=impgo]'); await s.tick(300);
   const b3antes = await s.gastoMes(); await s.fila(/SHOW DE BOLA PNEUS/); const b3q = await s.txt('#of-q');
-  await s.p.click('#sheet [data-a="ofg"][data-id="lazer"]'); await s.tick(100); await s.fecha(); const b3depois = await s.gastoMes();
+  // (Alterado pelo Rafa na OF-C04: com a pergunta "É o mesmo que você lançou?" não há mais o grupo Lazer para tocar; o roteiro responde "É o mesmo".)
+  if (await s.p.locator('#sheet [data-a="ofg"][data-id="lazer"]').count()) await s.p.click('#sheet [data-a="ofg"][data-id="lazer"]'); else await s.p.locator('#sheet .m-foot .btn.primary').first().click();
+  await s.tick(100); await s.fecha(); const b3depois = await s.gastoMes();
   caso('B3', 'a fila não reexamina o que foi lançado depois que o item chegou', b3antes === b3depois || /mesmo que você lançou/.test(b3q), `pergunta "${b3q}"; gasto do mês ${b3antes} -> ${b3depois} (R$ 320,00 duas vezes)`,
     'a pergunta vira "É o mesmo que você lançou em 8 dez?" e, sendo o mesmo, o gasto do mês fica em R$ 1.928,35');
   await s.c.close();
