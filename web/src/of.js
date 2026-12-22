@@ -349,10 +349,16 @@ export function decidir(estado, rows, opts = {}) {
       if (cands.length === 1 && r.v >= alvo(cands[0]) / 2) return fila(r, 'plano_valor', { plan: cands[0].id, g, dif: r2(r.v - alvo(cands[0])) });
     }
     if (pessoa) return fila(r, 'pessoa'); // pagamento a pessoa nunca entra sozinho nem ensina regra: a chave guardaria o nome de alguém
-    if (g) return fechada(cfg, r.d) ? fila(r, 'fechada', { g }) : { linha: r, destino: 'entra', g };
+    const sem = weekStart(r.d, ws), pl = plan.filter((p) => holds(p) && !usadosPlano.has(p.id) && isDate(p.d) && weekStart(p.d, ws) === sem && Math.abs(r.v - (paidHint(p) || p.v)) <= r2(Math.max((paidHint(p) || p.v) * FIX_TOL.pct, FIX_TOL.abs)));
+    if (g) {
+      if (fechada(cfg, r.d)) return fila(r, 'fechada', { g });
+      // Grupo ensinado, mas há plano da semana com este valor em OUTRO grupo ou sem grupo (o custo digitado no Aranda nasce sem): entrar
+      // sozinho contaria o gasto e o plano, sem ninguém perguntar (F6-B1 e F6-B2). Pergunta, com o peso de sempre.
+      if (pl.length > 1) return fila(r, 'plano_qual', { planos: pl.map((p) => p.id), g });
+      return pl.length ? fila(r, 'plano_valor', { plan: pl[0].id, g, dif: r2(r.v - (paidHint(pl[0]) || pl[0].v)) }) : { linha: r, destino: 'entra', g };
+    }
     // Sem grupo ensinado: fila, com o palpite por palavra já no botão (D2) e, se houver um só planejado da semana com
     // esse valor, a sugestão de fechá-lo.
-    const sem = weekStart(r.d, ws), pl = plan.filter((p) => holds(p) && !usadosPlano.has(p.id) && isDate(p.d) && weekStart(p.d, ws) === sem && Math.abs(r.v - (paidHint(p) || p.v)) <= r2(Math.max((paidHint(p) || p.v) * FIX_TOL.pct, FIX_TOL.abs)));
     return fila(r, 'grupo', { g: classify(r.desc, cfg.rules), ...(pl.length === 1 ? { plan: pl[0].id } : {}) });
   }
 

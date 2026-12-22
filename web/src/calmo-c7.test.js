@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { weekInfo, weekView, weekFix, closeWeek, setFixed, removeFixed } from './logic.js';
-import { casarFila, filaNaSemana, filaNoMes, pergunta, responder, receber, conferirResposta, buscarPaginas, respostaAtrasada, mudarDia } from './of.js';
+import { aplicar, decidir, casarFila, filaNaSemana, filaNoMes, pergunta, responder, receber, conferirResposta, buscarPaginas, respostaAtrasada, mudarDia } from './of.js';
 import { apagarDoBanco, respostaDemo } from './of-tela.js';
 import { conferirDoc } from './backup.js';
 
@@ -141,4 +141,27 @@ test('L3: erro que chega depois de apagar não vira aviso, e troca de conta não
 test('L3: na tela, a busca atrasada solta a trava, e não há outro caminho para gravar a resposta', () => {
   const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
   assert.match(app, /if \(fim === 'atrasada'\) \{ OF\.busy = false;/); assert.doesNotMatch(app, /\breceber\(/);
+});
+
+// F6-B1 e F6-B2: grupo ensinado e plano de OUTRO grupo ou sem grupo. O gasto não entra sozinho: vira "É o plano?", e o valor não conta duas vezes.
+const semG = (p) => { const { g, ...r } = p; return r; }, OUTRO = { ...DENT, g: 'lazer' };
+test('F6-B1: responder um gasto não faz o outro, que parecia o plano, contar duas vezes: 610 antes e depois', () => {
+  for (const [nome, plano] of [['outro grupo', OUTRO], ['sem grupo', semG(DENT)], ['mesmo grupo', DENT]]) {
+    const e = cen([50, 180], { plan: [plano], n: 'CLINICA EXEMPLO' }); assert.equal(sobra(e), 610, nome);
+    const r = responder(e, ID, { tipo: 'grupo', g: 'saude' }, R).estado; assert.equal(sobra(r), 610, `${nome}: depois de responder os 50`);
+    if (nome === 'mesmo grupo') { assert.equal(r.of.fila.length, 0); continue; } // aqui fecha o plano sozinho, como sempre
+    assert.deepEqual(duv(r), ['plano_valor', undefined, 'd'], nome); assert.deepEqual(pergunta(r, ID2, { today: H }).sug, { plan: 'd', g: 'saude', dif: 0 });
+    assert.equal(sobra(responder(r, ID2, { tipo: 'plano', plan: 'd', g: 'saude' }, R).estado), 610, `${nome}: é o plano`);
+    assert.equal(sobra(responder(r, ID2, { tipo: 'grupo', g: 'saude' }, R).estado), 430, `${nome}: é outra coisa, por escolha do dono`);
+  }
+});
+test('F6-B2: gasto que chega da busca com o grupo já ensinado e plano sem grupo (custo do Aranda) pergunta em vez de contar os dois', () => {
+  const linha = (v) => ({ of: ID, d: '2027-01-12', v, dir: 'out', desc: 'PADARIA EXEMPLO', st: 'ok', op: '', parc: null, meu: false, amb: false, ref: 'aaaaaaaaaaa1', tipo: 'conta' });
+  const chega = (v, plan) => { const e = base([], { plan }); e.cfg.income[0].v = 3720; e.cfg.rules = { 'padaria exemplo': 'comida' }; return aplicar(e, decidir(e, [linha(v)], { today: H }), R).estado; };
+  const tarefa = (v, x = {}) => ({ id: 'ar-103', src: 'aranda', ref: 103, name: 'Pão', d: '2027-01-14', v, ...x });
+  const a = chega(8.9, [tarefa(8.9)]); assert.deepEqual([sobra(a), a.entries.length, duv(a)], [831.1, 0, ['plano_valor', undefined, 'ar-103']]);
+  assert.equal(sobra(chega(60, [tarefa(60)])), 780); assert.equal(sobra(chega(60, [tarefa(60, { g: 'lazer' })])), 780, 'plano de outro grupo');
+  const longe = chega(60, [tarefa(100)]); assert.deepEqual([sobra(longe), longe.entries.length], [680, 1], 'valor diferente: são dois gastos, e o ensinado entra sozinho');
+  const fora = chega(60, [tarefa(60, { d: '2027-01-20' })]); assert.deepEqual([sobra(fora), fora.entries.length], [780, 1], 'plano de outra semana não segura o gasto');
+  const dois = chega(60, [tarefa(60), tarefa(61, { id: 'ar-104', ref: 104 })]); assert.deepEqual([sobra(dois), dois.of.fila[0].m], [719, 'plano_qual'], 'dois planos servem: os 60 estão num deles');
 });
