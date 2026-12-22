@@ -1,0 +1,170 @@
+Auditoria final da rodada calmo (Kaká, 22/12/2026). Builds próprios, em clones: Real 19a7234, Aranda eba55f5, Manga 47779a7; antes da correção: Real 2d24760.
+
+npm test: Real 366 de 366, 0 pendentes; Aranda 179 de 179. Build: os dois saem com 0.
+
+ROTEIROS (saída, tempo, última linha). O 'sujo' do conferir-tela são os roteiros desta auditoria, ainda sem commit no clone; o código é o do commit.
+a-custo saida=0 47s :: 30 capturas em <rascunho>/logs/custo (commit eba55f5)
+achados360 saida=0 93s :: PASSOU
+a-integracao saida=0 48s :: 17 conferências passaram. Capturas em <rascunho>/logs/int
+dois-lados saida=0 47s :: PASSOU
+apagar saida=0 25s :: PASSOU
+sync2 saida=0 23s :: ok: dois aparelhos {"gravações":13,"recusasPorUpdatedAt":1,"documentos":["fixed","goals","plan","cfg","m-2026-12"]}
+abas saida=0 104s :: PASSOU: abas-saida (8 cenários)
+troca saida=0 113s :: ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg","m-2026-12"],"pedidosTodos":["GET ?select=id%2Cd
+uma-vez-so saida=0 426s :: 345 conferências, PASSOU
+tres saida=0 127s :: Resultado gravado em ../logs/tres/tres-apps-19a7234.json
+design saida=0 554s :: PASSOU: todas as cenas montaram, sem erro no console
+mensagem saida=0 12s :: PASSOU
+guardar saida=0 6s :: PASSOU: conferir-guardar (10 conferências)
+ajeitar saida=0 4s :: ok     6. D6: levado para esta semana: a frase diz 155, o número da semana é 155
+parcelada saida=0 4s :: ok: compra parcelada consistente (travas, edição dos dois lados, apagar por qualquer lado, desfazer)
+editar saida=0 18s :: PASSOU
+frase saida=0 23s :: PASSOU
+ja-entrou saida=0 374s :: 396 conferências, PASSOU
+sorteio saida=0 99s :: PASSOU
+calmo saida=0 166s :: 
+sorteio2 saida=0 126s :: PASSOU
+secao6 saida=0 0s :: contas que não bateram com a minha: 0; trechos em que a tabela diz uma coisa e o código faz outra: nenhum
+sonda-porta saida=0 1s :: sonda-porta: 0 caso(s) fora do esperado
+tela saida=0 183s :: Resultado gravado em entregas/calmo/conferir-tela-19a7234-sujo-completo.json
+of saida=0 47s :: não conferido por este roteiro: Pluggy, Supabase e sessão de verdade; celular de verdade; leitor de tela.
+plano-banco saida=0 157s :: PASSOU
+conta-depois saida=0 19s ::   depois de criar: Sobram R$460 até domingo Dá uns R$ 92 por dia. O banco está 
+c4 saida=0 71s :: PASSOU
+c5 saida=0 24s :: PASSOU
+atrasada saida=0 14s :: PASSOU
+sorteio: 20.000 semanas na semente 2027 e 20.000 na 4242, sem lista de abertos: 0 erros nas duas.
+
+MINHAS CONTAS: node entregas/calmo/projetos/G-fecho-sonda.mjs
+ok     item 1, gasto 31,90 e depois custo do Aranda 31,90: esperando | esperado 1158.1 | obtido 1158.1
+ok     item 1, gasto 31,90 e depois custo do Aranda 31,90: é o mesmo | esperado 1158.1 | obtido 1158.1
+ok     item 1, gasto 31,90 e depois custo do Aranda 31,90: é outro | esperado 1126.2 | obtido 1126.2
+ok     item 1, gasto 52,40 e depois plano livre 50: esperando | esperado 1137.6 | obtido 1137.6
+ok     item 1, gasto 52,40 e depois plano livre 50: é o mesmo | esperado 1137.6 | obtido 1137.6
+ok     item 1, gasto 52,40 e depois plano livre 50: é outro | esperado 1087.6 | obtido 1087.6
+ok     BIA-1, conta de 189 depois do gasto: esperando | esperado 987 | obtido 987
+ok     BIA-1, conta de 189 depois do gasto: é o mesmo | esperado 987 | obtido 987
+ok     BIA-1, conta de 189 depois do gasto: é outro | esperado 798 | obtido 798
+ok     BIA-2, 64,30 à mão depois do banco: esperando | esperado 1125.7 | obtido 1125.7
+ok     BIA-2, 64,30 à mão depois do banco: é o mesmo | esperado 1125.7 | obtido 1125.7
+ok     BIA-2, 64,30 à mão depois do banco: é outro | esperado 1061.4 | obtido 1061.4
+ok     BIA-3, pix e plano de 145: esperando | esperado 1045 | obtido 1045
+ok     BIA-3: é o plano | esperado 1045 | obtido 1045
+ok     BIA-3: é outro gasto | esperado 900 | obtido 900
+ok     BIA-4, planos de 75 e 75, um gasto de 75 | esperado 1040 | obtido 1040
+ok     BIA-5, dois planos de 42 e 1 gasto(s) de 42 | esperado 1106 | obtido 1106
+ok     BIA-5, dois planos de 42 e 2 gasto(s) de 42 | esperado 1106 | obtido 1106
+ok     BIA-5, dois planos de 42 e 3 gasto(s) de 42 | esperado 1064 | obtido 1064
+ok     BIA-5, dois planos de 42 e 4 gasto(s) de 42 | esperado 1022 | obtido 1022
+ok     BIA-6, mesma transação em dois aparelhos (5,6) | esperado 1096.6 | obtido 1096.6
+ok     BIA-6, ordem trocada (5,6) | esperado 1096.6 | obtido 1096.6
+ok     BIA-6, mesma transação em dois aparelhos (6,5) | esperado 1096.6 | obtido 1096.6
+ok     BIA-6, ordem trocada (6,5) | esperado 1096.6 | obtido 1096.6
+ok     BIA-7, plano 271,80 e gasto 285,39 (diferença 13,59, no limite) | esperado 904.61 | obtido 904.61
+ok     BIA-7, 285,40 (passa do limite) | esperado 632.8 | obtido 632.8
+ok     LEO-7b, religado ao mesmo lançamento, ordem 1 | esperado 1153.8 | obtido 1153.8
+ok     LEO-7b, religado ao mesmo lançamento, ordem 2 | esperado 1153.8 | obtido 1153.8
+ok     LEO-7b, "não gastei" de novo, ordem 1 | esperado 1190 | obtido 1190
+ok     LEO-7b, "não gastei" de novo, ordem 2 | esperado 1190 | obtido 1190
+ok     LEO-1b, "é outro" e custo muda para 37, ordem 1 | esperado 1116.8 | obtido 1116.8
+ok     LEO-1b, "é outro" e custo muda para 37, ordem 2 | esperado 1116.8 | obtido 1116.8
+ok     caso F, planos de 210 e 206, gasto de 210 | esperado 774 | obtido 774
+ok     casos G e H, grupo ensinado, plano de 210 e gasto de 203 | esperado 987 | obtido 987
+ok     casos G e H, grupo ensinado, plano de 210 e gasto de 120 | esperado 1070 | obtido 1070
+ok     gasto sem resposta sai da semana passada | esperado 1101.85 | obtido 1101.85
+ok     e do fechamento dela | esperado 1101.85 | obtido 1101.85
+LIMITE limite: Luz 189 só à mão e a conta criada depois | esperado 987 | obtido 798
+ok     limite: Luz 189 à mão, confirmada pelo banco, e a conta criada depois | esperado 987 | obtido 987
+ok     controle: conta já existe, Luz 189 à mão e depois o banco | esperado 987 | obtido 987
+nenhum ERRADO; o LIMITE é o item 1 do quadro (KK-1)
+
+AS MESMAS, no código de antes da correção (2d24760), só o que dá errado
+ERRADO BIA-1, conta de 189 depois do gasto: esperando | esperado 987 | obtido 798
+ERRADO BIA-1, conta de 189 depois do gasto: é o mesmo | esperado 987 | obtido sem pergunta
+ERRADO BIA-1, conta de 189 depois do gasto: é outro | esperado 798 | obtido sem pergunta
+ERRADO BIA-2, 64,30 à mão depois do banco: esperando | esperado 1125.7 | obtido 1061.4
+ERRADO BIA-2, 64,30 à mão depois do banco: é o mesmo | esperado 1125.7 | obtido sem pergunta
+ERRADO BIA-2, 64,30 à mão depois do banco: é outro | esperado 1061.4 | obtido sem pergunta
+ERRADO BIA-3, pix e plano de 145: esperando | esperado 1045 | obtido 900
+ERRADO BIA-3: é outro gasto | esperado 900 | obtido 1045
+ERRADO BIA-4, planos de 75 e 75, um gasto de 75 | esperado 1040 | obtido 965
+ERRADO BIA-5, dois planos de 42 e 3 gasto(s) de 42 | esperado 1064 | obtido 1106
+ERRADO BIA-5, dois planos de 42 e 4 gasto(s) de 42 | esperado 1022 | obtido 1106
+ERRADO BIA-6, mesma transação em dois aparelhos (5,6) | esperado 1096.6 | obtido 1003.2
+ERRADO BIA-6, ordem trocada (5,6) | esperado 1096.6 | obtido 1003.2
+ERRADO BIA-6, mesma transação em dois aparelhos (6,5) | esperado 1096.6 | obtido 1003.2
+ERRADO BIA-6, ordem trocada (6,5) | esperado 1096.6 | obtido 1003.2
+ERRADO LEO-7b, religado ao mesmo lançamento, ordem 1 | esperado 1153.8 | obtido 1112.8
+ERRADO LEO-7b, religado ao mesmo lançamento, ordem 2 | esperado 1153.8 | obtido 1112.8
+ERRADO LEO-7b, "não gastei" de novo, ordem 1 | esperado 1190 | obtido 1149
+ERRADO LEO-7b, "não gastei" de novo, ordem 2 | esperado 1190 | obtido 1149
+ERRADO LEO-1b, "é outro" e custo muda para 37, ordem 1 | esperado 1116.8 | obtido 1153.8
+ERRADO LEO-1b, "é outro" e custo muda para 37, ordem 2 | esperado 1116.8 | obtido 1153.8
+ERRADO caso F, planos de 210 e 206, gasto de 210 | esperado 774 | obtido 564
+LIMITE limite: Luz 189 só à mão e a conta criada depois | esperado 987 | obtido 798
+LIMITE limite: Luz 189 à mão, confirmada pelo banco, e a conta criada depois | esperado 987 | obtido 798
+LIMITE controle: conta já existe, Luz 189 à mão e depois o banco | esperado 987 | obtido 798
+22 ERRADO
+
+DOIS NAVEGADORES (BIA-6 e BIA-2): G-fecho-dois-aparelhos.cjs
+ok BIA-6: B recebeu o gasto do banco sozinho: ["banco"]
+ok BIA-6: semana em B: "1.306,60"
+ok BIA-6: A ligou o banco ao que foi feito à mão: ["banco+mão"]
+ok BIA-6: semana em A: "1.306,60"
+ok BIA-6: juntos, lançamentos em A: ["banco+mão"]
+ok BIA-6: juntos, semana em A: "1.306,60"
+ok BIA-6: juntos, sem pergunta em A: false
+ok BIA-6: juntos, lançamentos em B: ["banco+mão"]
+ok BIA-6: juntos, semana em B: "1.306,60"
+ok BIA-6: juntos, sem pergunta em B: false
+ok BIA-2: B recebeu o gasto do banco sozinho: ["banco"]
+ok BIA-2: semana em B: "1.306,60"
+ok BIA-2: A só tem o feito à mão: ["mão"]
+ok BIA-2: semana em A: "1.306,60"
+ok BIA-2: juntos, lançamentos em A: ["banco","mão"]
+ok BIA-2: juntos, semana em A: "1.306,60"
+ok BIA-2: juntos, com pergunta em A: true
+ok BIA-2: juntos, lançamentos em B: ["banco","mão"]
+ok BIA-2: juntos, semana em B: "1.306,60"
+ok BIA-2: juntos, com pergunta em B: true
+ok BIA-2: depois de "É o mesmo" em A, semana em A: "1.306,60"
+ok BIA-2: um lançamento só em A: ["banco+mão"]
+ok BIA-2: depois de "É o mesmo" em A, semana em B: "1.306,60"
+ok BIA-2: um lançamento só em B: ["banco+mão"]
+PASSOU
+-- antes da correção:
+FALHOU BIA-6: juntos, lançamentos em A: ["banco","banco+mão"], certo ["banco+mão"]
+FALHOU BIA-6: juntos, semana em A: "1.213,20", certo "1.306,60"
+FALHOU BIA-6: juntos, lançamentos em B: ["banco","banco+mão"], certo ["banco+mão"]
+FALHOU BIA-6: juntos, semana em B: "1.213,20", certo "1.306,60"
+FALHOU BIA-2: juntos, semana em A: "1.213,20", certo "1.306,60"
+FALHOU BIA-2: juntos, com pergunta em A: false, certo true
+FALHOU BIA-2: juntos, semana em B: "1.213,20", certo "1.306,60"
+FALHOU BIA-2: juntos, com pergunta em B: false, certo true
+FALHOU locator.click: Timeout 30000ms exceeded.
+
+LEO-7b, OS DOIS APPS: G-fecho-religado.cjs
+fic-real, defeito: semana 539.67 certo 539.67 PASSOU 
+fic-real, controle: semana 539.67 certo 539.67 PASSOU 
+fic-antes, defeito: semana 509.67 certo 539.67 FALHOU 
+fic-antes, controle: semana 539.67 certo 539.67 PASSOU 
+
+ABERTO (KK-1): G-fecho-conta-e-mao.cjs
+controle: só o banco (LUZ EXEMPLO) | antes da conta 861,00 | depois 987,00 (certo 987,00) | pergunta: sim
+à mão "Luz", confirmado pelo banco | antes da conta 861,00 | depois 987,00 (certo 987,00) | pergunta: sim
+à mão sem anotação, confirmado pelo banco | antes da conta 861,00 | depois 798,00 (certo 987,00) | pergunta: NÃO
+só à mão, "Luz" | antes da conta 861,00 | depois 798,00 (certo 987,00) | pergunta: NÃO
+
+ENVIOS (histórico de envios de origin, Real; no Aranda nenhum registro local)
+8da743d refs/remotes/origin/open-finance@{2026-12-22 10:15:58 +0000}: update by push
+864c4e3 refs/remotes/origin/open-finance@{2026-12-22 09:08:09 +0000}: update by push
+dba8772 refs/remotes/origin/inicio@{2026-12-22 09:08:05 +0000}: update by push
+d074576 refs/remotes/origin/inicio@{2026-12-22 03:29:58 +0000}: update by push
+406e56c refs/remotes/origin/inicio@{2026-12-22 03:19:16 +0000}: update by push
+31e80a8 refs/remotes/origin/inicio@{2026-12-22 01:02:31 +0000}: update by push
+7248f4c refs/remotes/origin/inicio@{2026-12-21 22:56:22 +0000}: update by push
+6b0bda0 refs/remotes/origin/inicio@{2026-12-21 18:15:36 +0000}: update by push
+bdbef84 refs/remotes/origin/inicio@{2026-12-21 18:10:12 +0000}: update by push
+21487f6 refs/remotes/origin/inicio@{2026-12-21 18:05:56 +0000}: update by push
+570e09a refs/remotes/origin/inicio@{2026-12-21 17:58:05 +0000}: update by push
+ls-remote: Real tem só inicio (dba8772) e open-finance (8da743d). calmo e custo-na-rotina no remoto: 0

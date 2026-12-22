@@ -102,3 +102,40 @@ Processos sem dono no fecho: ids 794 (porta 4741) e 9209 (porta 4742). Quem ence
 | F5 | `medir-achados-360.cjs` volta a sair com 0, medindo a linha de "Vence nesta semana" (demonstração e nome de 39 letras) e o anel de foco nos 3 controles do primeiro uso; item 18: valor e data presos no alto de Lançar, medidos com "Parcelar" preenchido pelo teclado, sem e com teclado aberto | Duda | feita; falta o Theus | ver `git log --grep '^F5'` |
 
 **Pendência 23, resposta do Rafa (22/12/2026): a regra está certa, fica como está.** Conta nova já nasce com "Vale a partir de" no mês de hoje e não aparece antes dele. Só com o campo vazio ela vale em todos os meses, inclusive nos de antes de a pessoa usar o app: vazio quer dizer "sempre existiu". Conferido nas funções (conta de R$ 240,00, hoje em janeiro de 2027): com 2027-01, novembro e dezembro ficam em R$ 0,00; vazio, R$ 240,00 em todos. O Real não sabe quando a pessoa começou a usar, e inventar uma data mudaria o valor de meses e semanas que já passaram. "Nada foi marcado neste mês." continua verdade. Quem não quer a conta no passado preenche o campo.
+
+## Auditoria final da rodada calmo (Kaká, 22/12/2026)
+
+Build próprio, em clones: Real `19a7234` (`calmo`), Aranda `eba55f5` (`custo-na-rotina`), Manga `47779a7`. Contas minhas, com números que ninguém tinha usado, e todas as saídas: `entregas/calmo/projetos/G-fecho-roteiros.txt`.
+
+**A rodada não fecha ainda: sobrou um caso de dinheiro (KK-1, item 1 do quadro).** Os 9 bloqueios das releituras (BIA-1 a BIA-6, D-1, D-2 e LEO-7b) estão corrigidos.
+D-1 é a BIA-2 e D-2 é a BIA-1. A Bia, o Léo e o Theus revisaram o Real em `3fd45e7`, antes da correção; ninguém além de mim revisou `758e5cd` a `19a7234`.
+
+| Id | Veredito de quem revisou | Commit da correção | Minha conferência em `19a7234` (esperado = obtido) |
+| --- | --- | --- | --- |
+| B1, B2 | Bia: fechados | `3e024c4` | refeitos no sorteio dela |
+| B3 | Bia: **sem veredito**, a descrição do achado não está no repositório (BIA-8) | `c9c83bb` | não verificado |
+| B4 | Bia: fechado | `c9c83bb` | `medir-achados-360` passa |
+| Item 1 | Bia: certo; Theus: aprovado | `6b8e195` | gasto e custo de 31,90: 1.158,10 esperando; 1.158,10 em "É o mesmo"; 1.126,20 em "É outro" |
+| L1, L2 | Léo: aprovados | Aranda `9c8194d`, `2b17510` | testes da suíte |
+| F6-L1, F6-L2 | Léo: aprovados | Real `84e62a2`, Aranda `e8a2771` | `conferir-custo-dois-lados` passa |
+| F6-L3 (item 4) | Léo: aprovado | `7ba8caa`, `2dd2783` | `apagar-dois-aparelhos` passa |
+| CPF, dois formatos (item 6) | Léo: aprovado; sobram outras escritas (LEO-6b) | `ca0385d` | 4 das escritas da LEO-6b ainda passam sem máscara |
+| D4, R5 (item 2) | Léo: acesso aprovado, preso à LEO-7b | `1d4e945` | texto da D4 trocado; LEO-7b corrigida |
+| T-1 a T-8 | Theus: aprovados. A lista original não está no repositório: ele a refez pelos commits | `c9c83bb`, Aranda `8c2e95e` | abri as 6 montagens novas, 6 de 6, com 3 tamanhos e 2 temas |
+| BIA-1 (D-2) | Bia: bloqueava | `5500e2c` | conta de 189: 987; 987; 798 em "É outro" |
+| BIA-2 (D-1) | Bia e Theus: bloqueava | `5500e2c` | 64,30: 1.125,70; 1.125,70; 1.061,40. Também com dois navegadores |
+| BIA-3 | Bia: bloqueava | `5500e2c`, `1e62e9e` | pix e plano de 145: 1.045 antes e depois de "É o plano" |
+| BIA-4 | Bia: bloqueava | `5500e2c`, `aeb65ba` | dois planos e um gasto de 75: 1.040 |
+| BIA-5 | Bia: bloqueava | `5500e2c` | dois planos de 42 e três gastos: 1.064 |
+| BIA-6 | Bia: bloqueava | `5500e2c` | 93,40 em dois navegadores: 1.306,60 nos dois (antes, 1.213,20) |
+| BIA-7 | Bia: menor | `5500e2c` | no limite de 5%, 285,39 e plano de 271,80: 904,61; com 285,40: 632,80 |
+| LEO-7b | Léo: bloqueava | `758e5cd` | com os dois apps no navegador: 539,67 (antes, 509,67); "não gastei": 1.190 |
+| LEO-1b | Léo: menor | `758e5cd` | 1.116,80 nas duas ordens |
+| **KK-1** | **Kaká: bloqueia** | aberto | conta criada depois de um gasto lançado à mão sem anotação, já confirmado pelo banco: a tela diz 798, o certo é 987, sem pergunta |
+
+O commit `5500e2c` sozinho não passa nos testes, segundo o Rafa; só com o seguinte, `0ffd10a`.
+
+**Decisões da Claudia nesta rodada:** (1) plano ou custo que combina com um gasto do banco já lançado pergunta "É o que já entrou?", e até a resposta pesa só o gasto. (2) Gasto sem resposta sai também da semana passada e do fechamento. (3) Casos G e H, 667 e 740: confirmados. (4) "Ver todas as contas" fica como está. (5) D4 com o texto do Léo. (6) No Aranda, "+ Quanto custa?".
+Conferi (2) com 88,15 na semana passada, 1.101,85 na semana e no fechamento; e (3) com outros valores, 987 e 1.070.
+
+**Falta o aval dela** para a mesma regra em conta, lançamento à mão e pix, e para o caso F, que muda de 302 para 482 (item 2 do quadro).
