@@ -33,6 +33,8 @@ const meta = async (p) => { await p.fill('#g-n', 'Bicicleta nova'); await p.fill
 const F = (id, name, v, day, x = {}) => ({ id, kind: 'conta', name, v, day, first: '', paid: {}, ...x }), M = (id, name, target, saved, x = {}) => ({ id, name, target, saved, pm: 0, due: '', log: [], ...x });
 const CONTAS = { ...docs(3100, []), fixed: { items: [F('a', L60, 123456.78, 15), F('b', 'Internet', 99.9, 21), F('c', 'Luz', 80.4, 22), F('d', 'Celular', 45.5, 23, { task: { '2026-12': 7 } }), F('e', 'Geladeira', 150.33, 31, { kind: 'parcela', n: 10, first: '2026-10' }), F('g', 'Aluguel', 1200, 5, { paid: { '2026-12': '2026-12-05' }, pv: { '2026-12': 1255.4 } })] } };
 const METAS = [M('a', L60, 999999, 123456.78, { pm: 350.5 }), M('b', 'Fone novo', 300, 300, { log: [{ d: '2026-12-03', v: 50 }] }), M('c', 'Curso', 2000, 0, { off: true, pm: 100 }), M('d', 'Casa', 9000000, 10, { pm: 10 }), M('e', 'Presente', 200, 20), M('f', 'Viagem', 2500, 1250, { due: '2027-06-30', pm: 100 })];
+const TX = '00000000-0000-4000-8000-000000000001', JA = (nome = 'Pão da festa', v = 23.7) => ({ ...docs(4340, [{ ...E(21, v, 'PADARIA EXEMPLO'), of: TX, ofa: 1, ofc: 'aaaaaaaaaaa1' }], {}, [{ id: 'ar-7', src: 'aranda', ref: 7, name: nome, d: '2026-12-24', v }, { id: 'p9', src: 'livre', name: 'Cinema', d: '2026-12-26', v: 60, g: 'lazer' }]),
+  of: { ini: '2026-12-01', avi: 1, ate: '2026-12-22T12:00:00.000Z', bus: Date.parse('2026-12-22T12:00:00Z'), cur: {}, fila: [], visto: {}, esp: {}, rend: {}, nao: {}, plc: {} } });
 // [nome, endereço, passos, legenda, opções { folha, so (tamanhos), hora, antes }]
 const TELAS = [
   ['01-semana', 'demo#semana', null, 'Semana (demonstração)', { antes: 1 }],
@@ -117,6 +119,15 @@ const TELAS = [
   ['83-bancos-erro', 'demo&banco=erro#bancos', null, 'Bancos: erro'],
   ['84-bancos-comecar', 'demo&banco=ligado#bancos', seq(toca('[data-a="ofsabe"]', '#sheet [data-a="askdel"]', '#sheet [data-a="ofapaga"]'), (p) => p.waitForTimeout(9000)), 'Bancos: desde quando buscar'],
   ['85-banco-sabe', 'demo&banco=ligado#bancos', toca('[data-a="ofsabe"]'), 'O que o Real sabe do banco', { folha: 1 }],
+  // ---- fecho, item 1: "É o que já entrou?" ----
+  ['86-ja-semana', 'demo#semana', cru(JA()), 'Semana: É o que já entrou?'],
+  ['87-ja-pergunta', 'demo#semana', seq(cru(JA()), toca('#pd-banco')), 'Do banco: a pergunta aberta'],
+  ['88-ja-mesmo', 'demo#semana', seq(cru(JA()), toca('#pd-banco', '.pn [data-a="ofr"][data-i="0"]')), 'Respondeu "É o mesmo"'],
+  ['89-ja-outro', 'demo#semana', seq(cru(JA()), toca('#pd-banco', '.pn [data-a="ofr"][data-i="1"]')), 'Respondeu "É outro"'],
+  ['90-ja-planos', 'demo#planos', cru(JA()), 'Planos com um em dúvida'],
+  ['91-ja-separado', 'demo#separado', cru(JA()), 'Planos desta semana com um em dúvida'],
+  ['93-ja-misto', 'demo#semana', seq(cru({ ...JA(), of: { ...JA().of, fila: [{ id: TX.replace(/1$/, '2'), d: '2026-12-21', v: 50, t: 'out', n: 'LOJA EXEMPLO', m: 'grupo', ref: 'aaaaaaaaaaa1', tp: 'conta', st: 'ok' }] } }), toca('#pd-banco')), 'Duas dúvidas de tipos diferentes'],
+  ['92-ja-longo', 'demo#semana', seq(cru(JA(L60, 123456.78)), toca('#pd-banco')), 'A pergunta com 60 letras e seis dígitos'],
 ].filter(([n]) => (SO ? SO.includes(n.slice(0, 2)) : C4 === n >= '40'));
 
 // ---- conferência dentro da página ----

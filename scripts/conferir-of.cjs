@@ -103,7 +103,7 @@ function medir([raiz, topo]) {
     // 2. primeira busca: aviso de uma frase, as duas listas, e a mesma contagem na Semana, em Do banco, em Bancos e em "O que o Real sabe"
     await abre('demo&banco', 'semana'); await confere('03-semana-primeira-busca'); await espera(`${onde0} 03`, '#of-ate', /^O banco está contado até segunda, 21\/12\. O de hoje chega amanhã\.$/);
     await abre('demo&banco', 'banco'); await confere('04-do-banco-primeira-busca');
-    await espera(`${onde0} 04`, '#main .headline', /^Do banco O banco está contado até segunda, 21\/12\./); await espera(`${onde0} 04`, '#of-aviso', /^Passe o olho no que entrou sozinho e escolha o grupo dos 15 que faltam\. Entendi$/);
+    await espera(`${onde0} 04`, '#main .headline', /^Do banco O banco está contado até segunda, 21\/12\./); await espera(`${onde0} 04`, '#of-aviso', /^Passe o olho no que entrou sozinho e responda os 15 que faltam\. Entendi$/);
     await espera(`${onde0} 04`, '#main', /Esperam você 15 .*Ver os outros 12 Entrou sozinho 20 .*Ver os outros 17/);
     if (/só observando|ensine|aprovar|pergunta \d/i.test(await texto('#main'))) falha(`${onde0} 04`, 'sobrou texto do fluxo antigo');
     if ((await p.locator('#main .rows > li').count()) !== 6) falha(`${onde0} 04`, 'as listas fechadas não têm 3 linhas cada');
