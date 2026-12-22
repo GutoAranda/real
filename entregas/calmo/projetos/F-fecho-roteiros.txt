@@ -1,0 +1,85 @@
+Fecho da rodada calmo (Kaká, 22/12/2026). Builds próprios, em clones: Real e5d7c09, Aranda 97727a6, Manga 47779a7; antes: 8da743d.
+
+npm test: Real 315 de 315; Aranda 178 de 178. Build: os dois saem com 0.
+
+ROTEIROS (saída, tempo, última linha)
+a-integracao saida=0 44s :: 17 conferências passaram. Capturas em /tmp/claude-0/s/179487659774/scratchpad/kaka/logs/int
+a-custo saida=0 43s :: 30 capturas em /tmp/claude-0/s/179487659774/scratchpad/kaka/logs/custo (commit 97727a6)
+a-abas saida=0 59s :: todos os cenários passaram
+plano-banco saida=0 156s :: PASSOU
+conta-depois saida=0 18s ::   depois de criar: Sobram R$460 até domingo Dá uns R$ 92 por dia. O banco está
+atrasada saida=0 14s :: PASSOU
+of saida=0 45s :: não conferido por este roteiro: Pluggy, Supabase e sessão de verdade; celular de verdade; leitor de tela.
+c5 saida=0 23s :: PASSOU
+c4 saida=0 72s :: PASSOU
+abas saida=0 103s :: PASSOU: abas-saida (8 cenários)
+achados360 saida=0 86s :: PASSOU
+mensagem saida=0 11s :: PASSOU
+sync2 saida=0 22s :: ok: dois aparelhos {"gravações":13,"recusasPorUpdatedAt":1,"documentos":["fixed","goals","plan","cfg","m-2026-12"]}
+dois-lados saida=0 48s :: PASSOU
+tela saida=0 166s :: Resultado gravado em entregas/calmo/conferir-tela-e5d7c09-completo.json
+calmo saida=0 142s ::
+cap3 saida=0 71s :: escuro | É entrada extra: 8.4 / 7.83
+cap4 saida=0 131s :: escuro | grupo escolhido: 8.4 / 7.83
+tres saida=0 116s :: Resultado gravado em ../logs/tres/tres-apps-e5d7c09.json
+meu-plano (conferir-plano-e-banco com renda 4.340, gastos 37,65 e 312,40) saida=0 :: 60 ok, 0 FALHOU, PASSOU
+
+SONDA, commit atual
+ok     B1 outro grupo antes | esperado 629.95 | obtido 629.95
+ok     B1 outro grupo depois de responder 37,65 | esperado 629.95 | obtido 629.95
+ok     B1 outro grupo "e o plano" | esperado 629.95 | obtido 629.95
+ok     B1 outro grupo "e outra coisa" | esperado 317.55 | obtido 317.55
+ok     B1 sem grupo antes | esperado 629.95 | obtido 629.95
+ok     B1 sem grupo depois de responder 37,65 | esperado 629.95 | obtido 629.95
+ok     B1 sem grupo "e o plano" | esperado 629.95 | obtido 629.95
+ok     B1 sem grupo "e outra coisa" | esperado 317.55 | obtido 317.55
+ok     B2 custo 23,70 e gasto 23,70 ensinado | esperado 956.3 | obtido 956.3
+ok     B2 custo 100, gasto 104 (dentro de 5%) | esperado 876 | obtido 876
+ok     B2 custo 100, gasto 94 (fora de 5%: dois gastos) | esperado 786 | obtido 786
+ERRADO ORDEM INVERSA: gasto entrou sozinho, depois chega custo do Aranda sem grupo | esperado 956.3 | obtido 932.6
+   fila 0 lancamentos 1
+   depois de nova busca: 932.6 fila 0
+ERRADO ORDEM INVERSA: gasto entrou sozinho, depois chega plano livre MESMO grupo | esperado 956.3 | obtido 932.6
+   fila 0 lancamentos 1
+   depois de nova busca: 932.6 fila 0
+L1 Aranda 82,30 depois Real 118,90: [["ar-55",118.9]] [["ar-55",118.9]] (esperado 118.9)
+L1 Real 118,90 depois Aranda 82,30: [["ar-55",82.3]] [["ar-55",82.3]] (esperado 82.3)
+L2 tirado no Real, reenvio do pedido antigo: [] (esperado [])
+L2 posto de novo depois: [["ar-55",64.15]] (esperado 64.15)
+
+SONDA, código anterior (Real 8636eed, Aranda 426b706; sem umPorRef, que não existia)
+ok     B1 outro grupo antes | esperado 629.95 | obtido 629.95
+ERRADO B1 outro grupo depois de responder 37,65 | esperado 629.95 | obtido 317.55
+ok     B1 sem grupo antes | esperado 629.95 | obtido 629.95
+ERRADO B1 sem grupo depois de responder 37,65 | esperado 629.95 | obtido 317.55
+ERRADO B2 custo 23,70 e gasto 23,70 ensinado | esperado 956.3 | obtido 932.6
+ERRADO B2 custo 100, gasto 104 (dentro de 5%) | esperado 876 | obtido 776
+ok     B2 custo 100, gasto 94 (fora de 5%: dois gastos) | esperado 786 | obtido 786
+ERRADO ORDEM INVERSA: gasto entrou sozinho, depois chega custo do Aranda sem grupo | esperado 956.3 | obtido 932.6
+   fila 0 lancamentos 1
+   depois de nova busca: 932.6 fila 0
+ERRADO ORDEM INVERSA: gasto entrou sozinho, depois chega plano livre MESMO grupo | esperado 956.3 | obtido 932.6
+   fila 0 lancamentos 1
+   depois de nova busca: 932.6 fila 0
+L1 Aranda 82,30 depois Real 118,90: [["ar-55",118.9],["sorteado",82.3]] [["ar-55",118.9],["sorteado",82.3]] (esperado 118.9)
+L1 Real 118,90 depois Aranda 82,30: [["sorteado",82.3],["ar-55",118.9]] [["sorteado",82.3],["ar-55",118.9]] (esperado 82.3)
+L2 tirado no Real, reenvio do pedido antigo: [["sorteado",82.3]] (esperado [])
+L2 posto de novo depois: [["sorteado",64.15]] (esperado 64.15)
+
+ENVIOS (reflog de origin, Real)
+8da743d refs/remotes/origin/open-finance@{2026-12-22 10:15:58 +0000}: update by push
+864c4e3 refs/remotes/origin/open-finance@{2026-12-22 09:08:09 +0000}: update by push
+dba8772 refs/remotes/origin/inicio@{2026-12-22 09:08:05 +0000}: update by push
+d074576 refs/remotes/origin/inicio@{2026-12-22 03:29:58 +0000}: update by push
+406e56c refs/remotes/origin/inicio@{2026-12-22 03:19:16 +0000}: update by push
+ls-remote: nenhum repositório tem calmo nem custo-na-rotina no remoto.
+
+PARECER DO LÉO SOBRE A C7-02 (22/12/2026, sobre Real 8636eed e Aranda 426b706), copiado do relato dele por o Kaká
+Veredito: aprovada com condição. Aceita a gravação direta no documento `plan`, no lugar do que dizia a D4.
+- Escrita mínima: só o item da própria tarefa, a marca em `del` e os carimbos. Não toca em item já lançado, em "não gastei", em outra origem, no `fixed` nem em outro documento.
+- Acesso: as consultas levam o id da conta; a regra por linha escrita no SQL limita cada pessoa aos próprios documentos. Não há SQL novo.
+- Disputa: a gravação confere `updated_at`, tenta até 3 vezes e nunca força.
+- Entrada: o Real valida cada item que chega e recusa os tortos.
+- No aparelho: a fila guarda nome da tarefa, data, valor, hora e o item que a pessoa via. O plano lido fica só na memória.
+Condição: F6-L1 e F6-L2 corrigidas, com teste nos dois repositórios. (Corrigidas em Real 84e62a2 e Aranda e8a2771; o Léo ainda não releu.)
+Texto que ele sugere para a D4: "O Aranda grava o custo da tarefa no documento `plan` do Real, só no item daquela tarefa (R5), e o Real lê. Vale o custo mexido por último, de qualquer lado, inclusive quando a última mexida foi tirar o custo. Uma tarefa tem no máximo um custo em aberto. Tarefa já lançada ou 'não gastei' não muda. Parecer do Léo: aprovado, com F6-L1 e F6-L2 corrigidas antes de publicar."
