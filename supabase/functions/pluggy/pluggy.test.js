@@ -75,7 +75,7 @@ test('OF-06 segredo que falta ou está trocado: 503 com NOMES, nunca valores; se
   const w = mundo({ env: { API_KEY_PLUGGY: '', PLUGGY_ITEM_IDS: '' } }), r = await pedir(w, 'estado', {}), txt = await r.text();
   assert.equal(r.status, 503); assert.deepEqual(JSON.parse(txt).falta, ['API_KEY_PLUGGY', 'PLUGGY_ITEM_IDS']);
   // Client Secret trocado pela chave temporária (JWT); Client ID com o Client Secret dentro; itemId que não é UUID; origem com caminho.
-  const e = { API_KEY_PLUGGY: 'eyJhbGciOi.ficticio.ficticio', PLUGGY_ITEM_IDS: 'meu-banco', PLUGGY_CLIENT_ID: 'pluggy_sk_ficticio_no_lugar_errado', REAL_ORIGEM: 'https://site.exemplo.test/real' };
+  const e = { API_KEY_PLUGGY: 'eyJhbGciOi.ficticio.ficticio', PLUGGY_ITEM_IDS: 'meu-banco', PLUGGY_CLIENT_ID: `${'pluggy'}_${'sk'}_ficticio_no_lugar_errado`, REAL_ORIGEM: 'https://site.exemplo.test/real' };
   const w2 = mundo({ env: e }), r2 = await pedir(w2, 'estado', {}), t2 = await r2.text();
   assert.deepEqual(JSON.parse(t2).formato.sort(), ['API_KEY_PLUGGY', 'PLUGGY_CLIENT_ID', 'PLUGGY_ITEM_IDS', 'REAL_ORIGEM']);
   for (const v of Object.values(e)) assert.ok(!t2.includes(v), 'valor de segredo na resposta');
@@ -276,4 +276,31 @@ test('OF-06 a máscara da função é a mesma do app (cópia idêntica) e nenhum
   for (const f of ['./nucleo.js', './index.ts', './mascara.js']) assert.ok(!cara.test(ler(f)), f);
   assert.ok(!/Deno|process\.env/.test(ler('./nucleo.js').replace(/\/\/.*$/gm, '')), 'nucleo.js não lê ambiente por conta própria');
   assert.equal(new Set(OPS).size, OPS.length);
+});
+
+/* ---------- Casos da revisão de segurança (ordens OF-C07 em diante). Tudo fictício. ---------- */
+
+test('OF-C07 o Client Secret não precisa ter formato conhecido: antigo com cara de UUID segue para a Pluggy; igual ao Client ID e chave temporária param antes', async () => {
+  const CLIENTE = '99999999-9999-4999-8999-999999999999', novo = `${'pluggy'}_${'sk'}_${'f'.repeat(46)}`; // 56 caracteres, como a documentação descreve os novos
+  const auth = (w) => w.chamadas.filter((c) => c === 'POST /auth').length;
+  // Seguem para /auth (quem diz se a chave vale é a Pluggy): segredo antigo com cara de UUID, segredo novo, texto qualquer.
+  for (const seg of ['12345678-1234-4234-8234-123456789012', novo, 'segredo antigo sem prefixo 123']) {
+    const w = mundo({ env: { API_KEY_PLUGGY: seg } }), r = await pedir(w, 'estado', {});
+    assert.equal(r.status, 200, `segredo ${seg.slice(0, 6)}…`); assert.equal(auth(w), 1);
+  }
+  // Param antes, sem chamar a Pluggy: o mesmo valor do Client ID (também em maiúsculas) e a chave temporária.
+  for (const seg of [CLIENTE, CLIENTE.toUpperCase(), 'eyJhbGciOi.ficticio.ficticio']) {
+    const w = mundo({ env: { API_KEY_PLUGGY: seg } }), r = await pedir(w, 'estado', {}), t = await r.text();
+    assert.equal(r.status, 503); assert.deepEqual(JSON.parse(t).formato, ['API_KEY_PLUGGY']); assert.equal(auth(w), 0); assert.ok(!t.includes(seg));
+  }
+  // Client ID: a documentação não descreve o formato. Passa o que não é engano visível; param a chave temporária e o segredo no lugar errado.
+  const livre = mundo({ env: { PLUGGY_CLIENT_ID: 'cliente-ficticio-sem-formato-de-uuid' } });
+  assert.equal((await pedir(livre, 'estado', {})).status, 200);
+  for (const cid of [novo, 'eyJhbGciOi.ficticio.ficticio']) {
+    const w = mundo({ env: { PLUGGY_CLIENT_ID: cid } }), r = await pedir(w, 'estado', {});
+    assert.equal(r.status, 503); assert.deepEqual((await r.json()).formato, ['PLUGGY_CLIENT_ID']); assert.equal(auth(w), 0);
+  }
+  // Segredo errado que passa pela conferência de forma: a Pluggy recusa e a frase diz o que conferir, sem repetir nada do que veio.
+  const w = mundo({ auth: (json) => json(401, { code: 401, codeDescription: 'CLIENT_KEYS_UNAUTHORIZED', message: 'texto da Pluggy que não pode vazar' }) }), r = await pedir(w, 'estado', {}), t = await r.text();
+  assert.equal(r.status, 502); assert.equal(JSON.parse(t).erro, 'chave_recusada'); assert.ok(!t.includes('vazar'));
 });

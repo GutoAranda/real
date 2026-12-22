@@ -98,11 +98,17 @@ export function problemas(conexoes) {
 }
 /** Prazo da chave da Pluggy pela documentação (180 dias desde a geração; não confirmado para o acesso pessoal). */
 export const CHAVE_DIAS = 180;
-/** Quando a chave vence e quantos dias faltam: { em, dias, avisar } (avisar: faltam 30 dias ou menos), ou null sem a data. */
-export function chaveVence(geradaEm, today) {
+/** Pela mesma página (lida em 22/12/2026): segredo gerado ANTES de 24/11/2026 vence em 24/11/2027, e não em 180 dias. */
+export const CHAVE_CORTE = '2026-11-24', CHAVE_ANTIGA_VENCE = '2027-11-24';
+/**
+ * Quando a chave vence e quantos dias faltam: { em, dias, avisar, antiga } (avisar: faltam 30 dias ou menos; antiga: vale
+ * a regra das chaves geradas antes de 24/11/2026), ou null sem a data.
+ */
+export function chaveVence(geradaEm, today, opts = {}) {
   if (!isDate(geradaEm) || !isDate(today)) return null;
-  const em = addDays(geradaEm, CHAVE_DIAS), dias = dayDiff(today, em);
-  return { em, dias, avisar: dias <= 30 };
+  // semCorte: só a demonstração usa (as datas dela são fictícias e andam com o dia de hoje).
+  const antiga = geradaEm < CHAVE_CORTE && !opts.semCorte, em = antiga ? CHAVE_ANTIGA_VENCE : addDays(geradaEm, CHAVE_DIAS), dias = dayDiff(today, em);
+  return { em, dias, avisar: dias <= 30, antiga };
 }
 
 /* ---------- erros da função: só código nosso e nome de segredo conhecido chegam à tela ---------- */
@@ -118,7 +124,7 @@ export const ERROS = {
   rota: 'O servidor recusou o pedido do Real. É um defeito do app, não seu: avise a equipe. Nada foi alterado.',
   sessao_fora: 'Não foi possível confirmar a sua sessão agora. O Real tenta de novo depois.',
   nao_configurado: `Falta configurar o servidor. ${DOC}`,
-  chave_recusada: 'A Pluggy recusou a chave. Confira no Supabase se API_KEY_PLUGGY tem o Client Secret e PLUGGY_CLIENT_ID o Client ID.',
+  chave_recusada: 'A Pluggy recusou a chave. Confira no Supabase se API_KEY_PLUGGY tem o Client Secret e PLUGGY_CLIENT_ID o Client ID, os dois do mesmo acesso.',
   chave_vencida: 'A chave da Pluggy venceu. Gere outra no Pluggy Passport e troque o segredo API_KEY_PLUGGY no Supabase.',
   acesso_desligado: 'O acesso via API está desligado no Pluggy Passport. O Real segue com o lançamento à mão e o arquivo do banco.',
   ip_recusado: 'A Pluggy recusou o endereço do servidor. Tire a restrição de IP no Pluggy Passport.',

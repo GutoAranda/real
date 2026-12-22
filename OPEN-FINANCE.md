@@ -25,7 +25,8 @@ Três coisas que a documentação de hoje diz e que mudam o plano:
    da Pluggy, não cria *connect token* e não recebe senha de banco em momento nenhum. Menos código, menos risco.
 2. **A Pluggy não lista as conexões do acesso pessoal.** `GET /v2/items` devolve lista vazia nesse modo; o `itemId`
    tem de ser copiado da tela do Passport. **[doc]** Por isso o `itemId` entra como configuração do servidor (seção 4).
-3. **A chave secreta vence.** Um *client secret* vale 180 dias a partir de quando foi gerado. **[doc]** (a página
+3. **A chave secreta vence.** Um *client secret* vale 180 dias a partir de quando foi gerado; os gerados antes de
+   24/11/2026 vencem em 24/11/2027. **[doc]** (a página
    fala das aplicações em geral; se o prazo é o mesmo para a credencial criada pelo Passport é **[não confirmado]**).
    De seis em seis meses, no pior caso, o dono gera outra e troca o segredo no Supabase. O app avisa (seção 7).
 
@@ -235,7 +236,7 @@ Pluggy nunca é repassado.
 | 405 | `metodo` | não é POST | |
 | 404 | `rota` | rota que não existe (só o dono chega a ver) | |
 | 503 | `sessao_fora` | o servidor de sessão do Supabase não respondeu | "não consegui confirmar a sua sessão agora" |
-| 503 | `nao_configurado` | falta segredo ou o valor tem a forma errada. `falta: ["PLUGGY_CLIENT_ID"]` e `formato: ["API_KEY_PLUGGY"]` trazem só **nomes**. `formato` acusa: `API_KEY_PLUGGY` com cara de chave temporária ou de Client ID (o engano previsto na dúvida 9), `PLUGGY_CLIENT_ID` ou `PLUGGY_ITEM_IDS` que não são UUID, `REAL_ORIGEM` com caminho ou barra no fim, `PLUGGY_CHAVE_DESDE` que não é data | "falta configurar: …" ou "confira o valor de: …", com link para o passo a passo |
+| 503 | `nao_configurado` | falta segredo ou o valor tem a forma errada. `falta: ["PLUGGY_CLIENT_ID"]` e `formato: ["API_KEY_PLUGGY"]` trazem só **nomes**. `formato` acusa: `API_KEY_PLUGGY` com cara de chave temporária (`eyJ…`) ou igual ao `PLUGGY_CLIENT_ID` (o engano previsto na dúvida 9; segredo com cara de UUID **não** é mais recusado, ordem OF-C07), `PLUGGY_CLIENT_ID` que é chave temporária ou começa com o prefixo dos segredos, `PLUGGY_ITEM_IDS` que não são UUID, `REAL_ORIGEM` com caminho ou barra no fim, `PLUGGY_CHAVE_DESDE` que não é data | "falta configurar: …" ou "confira o valor de: …", com link para o passo a passo |
 | 502 | `chave_recusada` | Pluggy respondeu `CLIENT_KEYS_UNAUTHORIZED` **[doc]** | "confira se `API_KEY_PLUGGY` tem o Client Secret e `PLUGGY_CLIENT_ID` o Client ID" |
 | 502 | `chave_vencida` | `CLIENT_SECRET_EXPIRED` **[doc]** | "a chave da Pluggy venceu: gere outra no Passport e troque o segredo" |
 | 502 | `acesso_desligado` | `CLIENT_DISABLED` **[doc]** | "o acesso via API foi desligado no Passport" |
@@ -265,12 +266,12 @@ pendente e como primeira conferência do dono no dia em que ligar (seção 9, d�
 
 | Segredo | O que deve conter | Quem cria | Sai do servidor? |
 |---|---|---|---|
-| `API_KEY_PLUGGY` | O **Client Secret** do acesso pessoal. Atenção ao nome: na Pluggy, "API key" é outra coisa (a chave temporária de 2 h que a função pede sozinha). Aqui vai o segredo que o Passport mostra **uma única vez** na criação do acesso. A documentação descreve um prefixo e um tamanho fixos para os segredos novos **[doc]**; a função não confere isso, só acusa em `formato` quando o valor tem cara de outra coisa (UUID ou chave temporária) | o dono (já criou) | nunca |
-| `PLUGGY_CLIENT_ID` | O **Client ID** do mesmo acesso. Aparece no Passport junto com o segredo. Não é segredo sozinho, mas só serve junto com ele **[doc]** | o dono (**falta criar**) | nunca |
+| `API_KEY_PLUGGY` | O **Client Secret** do acesso pessoal. Atenção ao nome: na Pluggy, "API key" é outra coisa (a chave temporária de 2 h que a função pede sozinha). Aqui vai o segredo que o Passport mostra **uma única vez** na criação do acesso. Pela documentação (página "Authentication", lida em 22/12/2026), os segredos novos começam com `pluggy_sk_` e têm 56 caracteres; os criados antes dessa mudança não têm o prefixo e continuam valendo até vencer **[doc]**. A página não diz como eram os antigos, então a função **não confere o formato**: só acusa em `formato` quando o valor é uma chave temporária (começa com `eyJ`) ou é igual ao `PLUGGY_CLIENT_ID`. Se o valor estiver errado de outro jeito, quem responde é a Pluggy (`chave_recusada`) | o dono (já criou) | nunca |
+| `PLUGGY_CLIENT_ID` | O **Client ID** do mesmo acesso. Aparece no Passport junto com o segredo. Não é segredo sozinho, mas só serve junto com ele **[doc]**. A documentação não descreve o formato dele; a função só recusa quando ele é uma chave temporária ou começa com o prefixo dos segredos (o Client Secret colado no lugar errado) | o dono (**falta criar**) | nunca |
 | `PLUGGY_ITEM_IDS` | Os `itemId` das conexões liberadas, separados por vírgula. Copiados de Passport → Acesso via API → "Conexões na API", embaixo de cada banco com "Disponível na API" **[doc]**. Não servem os ids da Carteira nem os do MCP **[doc]** | o dono (**falta criar**) | nunca |
 | `REAL_DONO_ID` | O id (UUID) do usuário do dono no Supabase (Authentication → Users) | o dono (**falta criar**) | nunca |
 | `REAL_ORIGEM` | A origem do site, sem barra no fim (ex.: `https://usuario.github.io`) | o dono (**falta criar**) | é pública |
-| `PLUGGY_CHAVE_DESDE` | Opcional: o dia em que o Client Secret foi gerado (`AAAA-MM-DD`). Com ele o app avisa 30 dias antes dos 180 | o dono | vai na rota `estado` |
+| `PLUGGY_CHAVE_DESDE` | Opcional: o dia em que o Client Secret foi gerado (`AAAA-MM-DD`). Com ele o app avisa 30 dias antes do vencimento (180 dias, ou 24/11/2027 se a data for anterior a 24/11/2026) | o dono | vai na rota `estado` |
 
 Nenhum deles entra em código, commit, `.env` versionado, log ou navegador. Os valores são desconhecidos da equipe.
 
@@ -414,7 +415,7 @@ São três prazos diferentes, um em cima do outro:
 
 | Camada | Prazo | Como o Real fica sabendo | Como renova |
 |---|---|---|---|
-| **Client Secret** (segredo `API_KEY_PLUGGY`) | 180 dias desde a geração **[doc]** (para a credencial do Passport: **[não confirmado]**) | `POST /auth` responde 401 `CLIENT_SECRET_EXPIRED` **[doc]** → erro `chave_vencida`. Com `PLUGGY_CHAVE_DESDE`, o app avisa 30 dias antes | Passport → Acesso via API → gerar novo secret **[doc]**; trocar o segredo no Supabase. Não precisa publicar a função de novo (**não verifiquei** no Supabase) |
+| **Client Secret** (segredo `API_KEY_PLUGGY`) | 180 dias desde a geração **[doc]**. Exceção da mesma página: segredo gerado **antes de 24/11/2026 vence em 24/11/2027**, às 00:00 UTC **[doc]** (o app usa essa regra quando `PLUGGY_CHAVE_DESDE` é anterior a 24/11/2026). Para a credencial do Passport: **[não confirmado]** | `POST /auth` responde 401 `CLIENT_SECRET_EXPIRED` **[doc]** → erro `chave_vencida`. Com `PLUGGY_CHAVE_DESDE`, o app avisa 30 dias antes | Passport → Acesso via API → gerar novo secret **[doc]**; trocar o segredo no Supabase. Não precisa publicar a função de novo (**não verifiquei** no Supabase) |
 | **Liberação das conexões para a API** | **[não confirmado]**. A documentação fala em **1 ano** para o caminho antigo (aplicação do Dashboard com o conector MeuPluggy) **[doc]**; para o "Acesso via API" do Passport não diz prazo | `item.consentExpiresAt` e `situacao: reconectar`, `motivo: venceu`. A leitura para: as listas voltam vazias **[doc]**, por isso a função olha a situação antes e nunca confunde "venceu" com "não houve gasto" | Refazer a liberação no Passport. **O `itemId` pode mudar** **[doc: "não presuma o mesmo itemId"]**: conferir e trocar `PLUGGY_ITEM_IDS`. Os lançamentos já gravados não duplicam se o id da transação se mantiver; se a conexão for recriada, os ids mudam **[doc]** e o app casa por data, valor e descrição (caso 8 da tabela) |
 | **Consentimento de cada banco** (dado no app do banco, dentro do Passport) | Por padrão **sem vencimento**; alguns bancos, 1 ano; o dono pode revogar no app do banco quando quiser **[doc]** | A revogação só aparece na atualização seguinte: `motivo: revogado` **[doc]** | No Passport, reconectar o banco |
 
@@ -463,10 +464,10 @@ investimento e conta, e é o item que mais amplia o que se guarda.
 | 3 | Sinal e `type` em cartão; `type` e sinal em conta | gasto vira entrada, ou o contrário. Por isso: sinal e tipo que não combinam vão para a fila (`amb`, caso 2c). Se a suposição de sinal do cartão estiver errada, **toda** compra de cartão vai para a fila (muitos toques, nenhum erro de dinheiro) | primeiras transações |
 | 4 | `GET /items/{id}`, `/bills`, `/investments` respondem no acesso do Passport? | sem `/items/{id}` o app não sabe a situação nem o vencimento; a função cai para "lista vazia = suspeita" | primeira chamada |
 | 5 | Prazo da liberação pelo Passport (1 ano? sem prazo?) | só muda a data do aviso | campo `consentExpiresAt` |
-| 6 | O Client Secret do Passport vence em 180 dias? | aviso antecipado erra a data; o erro `chave_vencida` funciona do mesmo jeito | tela do Passport |
+| 6 | O Client Secret do Passport vence em 180 dias (ou em 24/11/2027, se foi gerado antes de 24/11/2026)? | aviso antecipado erra a data; o erro `chave_vencida` funciona do mesmo jeito | tela do Passport |
 | 7 | `paymentData` vem preenchido? | `meu` é sempre falso e a transferência para conta não conectada vai para a fila (mais toques, nenhum erro de dinheiro) | primeiras transferências |
 | 8 | Id apagado some da consulta por `ids`? | compra cancelada fica no app até o dono apagar | caso real |
-| 9 | O segredo `API_KEY_PLUGGY` que o dono já criou contém o Client Secret (e não o Client ID nem uma chave temporária)? | `chave_recusada` na primeira chamada, com a mensagem que diz o que conferir | primeira chamada |
+| 9 | O segredo `API_KEY_PLUGGY` que o dono já criou contém o Client Secret (e não o Client ID nem uma chave temporária)? Pergunta ao dono, sem dizer o valor: ele começa com `pluggy_sk_`? Se não começa, pode ser um segredo do formato antigo (vale até 24/11/2027 **[doc]**) ou outra coisa colada no lugar | `chave_recusada` na primeira chamada, com a mensagem que diz o que conferir. A função não barra mais segredo "com cara de UUID" (OF-C07) | primeira chamada |
 | 10 | Supabase: função no mesmo endereço do projeto, troca de segredo sem publicar de novo, `SUPABASE_URL` e `SUPABASE_ANON_KEY` fornecidas sozinhas, o `index.ts` e os dois `.js` empacotam no `deploy` | a função responde 503 (fecha, não abre) | o dono publica e roda o roteiro de verificação |
 | 11 | `createdAtFrom` traz mesmo "o que foi registrado depois" (inclusive compra antiga entregue atrasada)? E o cursor `next`/`after` funciona como o OpenAPI descreve? | lançamento atrasado não chega; ou a leitura em partes para na primeira página | comparar uma semana com o app do banco |
 | 12 | A lista de `operationType` de conta (PIX, TED, folha…) é a que a Pluggy manda? | `op` vem vazio: estorno e rendimento passam a depender só da descrição; mais perguntas, nenhum erro de dinheiro | primeiras transações |
@@ -500,7 +501,7 @@ issue ou arquivo do repositório.**
    | `PLUGGY_ITEM_IDS` | os `itemId`, separados por vírgula, sem espaço |
    | `REAL_DONO_ID` | o seu id de usuário (Authentication → Users → copiar o UID) |
    | `REAL_ORIGEM` | o endereço do site, só até o domínio |
-   | `PLUGGY_CHAVE_DESDE` | a data de hoje, `AAAA-MM-DD` (opcional; liga o aviso de vencimento) |
+   | `PLUGGY_CHAVE_DESDE` | o dia em que o Client Secret foi gerado no Passport, `AAAA-MM-DD` (opcional; liga o aviso de vencimento). Se o segredo já existia antes de hoje, é a data de criação dele, não a de hoje: com data anterior a 24/11/2026 o aviso usa o vencimento de 24/11/2027 **[doc]** |
 
    Pelo painel, o valor não passa pelo histórico do terminal. Se preferir a linha de comando, use
    `supabase secrets set --env-file <arquivo fora do repositório>` e apague o arquivo depois.

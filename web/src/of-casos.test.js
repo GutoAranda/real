@@ -195,3 +195,15 @@ test('OF-C06: conjunto misturado (valores repetidos, véspera e dia seguinte, tr
   const r = receber(e, conf, { today: HOJE, agora: 1 });
   for (const [k, v] of antes) { assert.equal(r.estado.of.visto[k]?.k, 'tr'); assert.equal(r.estado.of.visto[v]?.k, 'tr'); assert.ok(!r.estado.of.fila.some((f) => f.id === k)); }
 });
+
+/* ---------- OF-C07 (bloqueio 2 da segurança): o aviso de vencimento da chave ---------- */
+
+test('OF-C07: chave gerada antes de 24/11/2026 vence em 24/11/2027 [doc], não em 180 dias; de 24/11/2026 em diante, 180 dias', async () => {
+  const { chaveVence } = await import('./of-tela.js');
+  // Gerada em 01/07/2026: pela conta antiga o app avisaria "vence em 28 dez" em 22/12/2026. Pela documentação, vale até 24/11/2027.
+  assert.deepEqual(chaveVence('2026-07-01', '2026-12-22'), { em: '2027-11-24', dias: 337, avisar: false, antiga: true });
+  assert.deepEqual(chaveVence('2026-11-23', '2027-10-25'), { em: '2027-11-24', dias: 30, avisar: true, antiga: true }, 'avisa 30 dias antes');
+  assert.deepEqual(chaveVence('2026-11-23', '2027-11-25'), { em: '2027-11-24', dias: -1, avisar: true, antiga: true }, 'depois de vencer continua avisando');
+  assert.deepEqual(chaveVence('2026-11-24', '2026-12-22'), { em: '2027-05-23', dias: 152, avisar: false, antiga: false }, 'no dia do corte já vale a regra nova');
+  assert.equal(chaveVence('2026-02-30', '2026-12-22'), null); assert.equal(chaveVence('2026-07-01', 'hoje'), null);
+});

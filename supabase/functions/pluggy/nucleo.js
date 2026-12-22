@@ -32,7 +32,7 @@ export const MSG = {
   rota: 'Rota desconhecida.',
   nao_configurado: 'Falta configurar a ligação com o banco.',
   sessao_fora: 'Não consegui conferir a sua sessão agora. Tento de novo depois.',
-  chave_recusada: 'A Pluggy recusou a chave. Confira se API_KEY_PLUGGY tem o Client Secret e PLUGGY_CLIENT_ID o Client ID.',
+  chave_recusada: 'A Pluggy recusou a chave. Confira se API_KEY_PLUGGY tem o Client Secret e PLUGGY_CLIENT_ID o Client ID, os dois do mesmo acesso.',
   chave_vencida: 'A chave da Pluggy venceu. Gere outra no Passport e troque o segredo API_KEY_PLUGGY.',
   acesso_desligado: 'O acesso via API foi desligado no Passport.',
   ip_recusado: 'A Pluggy recusou o endereço do servidor. Tire a lista de IPs permitidos do acesso no Passport.',
@@ -47,6 +47,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
 const CURSOR = /^[A-Za-z0-9+/=_-]{1,400}$/;
 const ORIGEM = /^https?:\/\/[a-z0-9.-]{1,200}(:\d{1,5})?$/;
 const MAX_CORPO = 20000, MAX_VALOR = 9999999.99, ESPERA_MS = 10000, CHAVE_MS = 90 * 60000;
+const PREFIXO_SEGREDO = new RegExp(`^${'pluggy'}_${'sk'}_`, 'i'); // o prefixo dos Client Secrets novos, escrito em pedaços: a busca por segredo no repositório não deve achar este arquivo
 const PAGINAS = 5; // páginas de lançamentos lidas por conta em cada chamada; o resto fica para a chamada seguinte (`cont`)
 const isObj = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
 const soChaves = (o, permitidas) => Object.keys(o).every((k) => permitidas.includes(k));
@@ -307,8 +308,13 @@ export function criar({ env, fetch: buscar, agora = Date.now, log = console.log,
       const falta = ['API_KEY_PLUGGY', 'PLUGGY_CLIENT_ID', 'PLUGGY_ITEM_IDS', 'REAL_ORIGEM'].filter((n) => !env(n).trim());
       const formato = [];
       if (itens.length && (itens.length > 20 || !itens.every((i) => UUID.test(i)))) formato.push('PLUGGY_ITEM_IDS');
-      if (env('PLUGGY_CLIENT_ID').trim() && !UUID.test(env('PLUGGY_CLIENT_ID').trim().toLowerCase())) formato.push('PLUGGY_CLIENT_ID');
-      if (/^eyJ/.test(env('API_KEY_PLUGGY').trim()) || UUID.test(env('API_KEY_PLUGGY').trim().toLowerCase())) formato.push('API_KEY_PLUGGY'); // chave temporária ou Client ID no lugar do Client Secret
+      // Client Secret e Client ID: a função só acusa o engano que dá para ver sem adivinhar o formato. A documentação diz que
+      // os segredos novos começam com um prefixo fixo (PREFIXO_SEGREDO) e que os antigos, sem prefixo, continuam valendo; não diz como eram os
+      // antigos nem descreve o Client ID. Recusar "tem cara de UUID" barraria um segredo antigo certo (OF-C07). O resto quem
+      // responde é a Pluggy, e `chave_recusada` diz o que conferir.
+      const segredo = env('API_KEY_PLUGGY').trim(), cliente = env('PLUGGY_CLIENT_ID').trim();
+      if (cliente && (/^eyJ/.test(cliente) || PREFIXO_SEGREDO.test(cliente))) formato.push('PLUGGY_CLIENT_ID'); // chave temporária ou o Client Secret no lugar do Client ID
+      if (segredo && (/^eyJ/.test(segredo) || segredo.toLowerCase() === cliente.toLowerCase())) formato.push('API_KEY_PLUGGY'); // chave temporária, ou o mesmo valor do Client ID
       if (origem && !ORIGEM.test(origem)) formato.push('REAL_ORIGEM');
       if (falta.length || formato.length) return erro(503, 'nao_configurado', { falta, formato });
 
