@@ -157,7 +157,7 @@ function medir([raiz, topo]) {
     const fechar = async () => { await p.click('#wk-close [data-a="closewk"]'); await p.clock.runFor(100); };
     await abre('demo&banco=ligado', 'semana'); await fechar(); await confere('23-fechar-semana-com-fila', { folha: true });
     await espera(`${onde0} 23`, '#sh-t', /^Fechamento da semana$/);
-    const av23 = await espera(`${onde0} 23`, '#cl-fila', /^Há 2 lançamentos do banco desta semana para conferir, somando R\$ 630,00\. Eles não estão na conta abaixo\. Se você fechar agora, a resposta que der depois ainda pode mudar o resultado desta semana\. Conferir antes$/);
+    const av23 = await espera(`${onde0} 23`, '#cl-fila', /^Há 2 lançamentos do banco desta semana para conferir, somando R\$ 630,00\. O valor pode mudar quando você responder\. Conferir antes$/);
     if (await p.evaluate(() => { const a = document.querySelector('#cl-fila'), v = document.querySelector('#cl-v'); return !a || !v || !(a.compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING); })) falha(`${onde0} 23`, 'o aviso da fila não vem antes do valor do fechamento');
     // "Conferir antes" sai do fechamento sem fechar nada e abre a fila; Esc devolve o foco ao botão "Fechar a semana"
     await p.click('[data-a="closefila"]'); await p.clock.runFor(700); await espera(`${onde0} 23`, '#sh-t', /^Conferir o banco$/);

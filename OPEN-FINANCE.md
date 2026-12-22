@@ -381,7 +381,8 @@ descontado: o que o Real lançaria aparece como "esperando você aprovar, fora d
 era da Claudia, tomada pela recomendação do design, reversível**). Exemplo do
 plano, em teste: valor da semana R$ 700,00, gasto R$ 310,00, reservado R$ 120,00, na fila R$ 84,90 e R$ 30,00 sem
 grupo e uma possível transferência sua de R$ 500,00 → Livre **R$ 155,10**, com R$ 500,00 "a conferir". Sem descontar
-nada daria R$ 270,00 (otimista em R$ 114,90); descontando tudo, R$ 344,90 negativos (estouro falso). A tela usa essa função no cartão do Livre.
+nada daria R$ 270,00 (otimista em R$ 114,90); descontando tudo, R$ 344,90 negativos (estouro falso). O valor vale igual em toda conta de semana (`ctx.conferir`,
+em `weekInfo`): cartão do Livre, semana passada, fechamento e o que passa para a semana seguinte.
 
 **Pendente, mudança e sumiço.** Pendente de hoje ou do passado é decidido como qualquer outro e, se entrar, leva a
 marca `ofp`. Quando confirma com o mesmo valor e a mesma data, perde a marca sem pergunta. Se o valor ou a data

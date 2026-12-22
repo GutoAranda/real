@@ -39,7 +39,8 @@ R$ {big} abaixo do planejado."
 
 Botão "Escolher". Embaixo: "Dá para trocar até segunda, quando a semana fechar. Se você não escolher, fica “Deixar assim”."
 Aberta na segunda pelo "Trocar", a opção 1 vira "Tirar desta semana" / "Esta semana fica com R$ {after}, em vez de R$ {before}."
-(essa variação não está desenhada).
+(essa variação não está desenhada). {before} é o que a Semana mostra hoje sem esse desconto, já sem o que foi gasto e separado; {after} é
+o que ela passa a mostrar. Vale também para "A semana que vem começa com".
 
 ## Fechar a semana
 
@@ -50,10 +51,10 @@ Aberta na segunda pelo "Trocar", a opção 1 vira "Tirar desta semana" / "Esta s
 | Sobrou | "A semana passada sobrou R$ {n}" | "O banco já trouxe o domingo. Quer levar para esta semana?" (sem banco: "Quer levar para esta semana?") | "Levar", "Fazer outra coisa" |
 | Passou | "A semana passada passou R$ {n}" | "Você escolheu tirar desta semana. O número de cima já conta com isso." ou "Você deixou assim: esta semana não muda." | "Fechar a semana", "Trocar" |
 | 24 h sem banco | "O banco ainda não trouxe o domingo" | "Dá para fechar a semana passada com o que já chegou. Por enquanto, sobrou R$ {n}." | "Fechar assim mesmo", "Esperar mais" |
-| Gasto sem resposta | "A semana passada sobrou R$ {n}" | "{n} gastos do banco dessa semana ainda esperam você. Eles não estão nessa conta." | "Ver os {n}", "Fechar assim mesmo" |
+| Gasto sem resposta | "A semana passada sobrou R$ {n}" | "{n} gastos do banco dessa semana ainda esperam você. O valor pode mudar quando você responder." | "Ver os {n}", "Fechar assim mesmo" |
 
 Folha: "O que fazer com os R$ {n}?" / "É o que sobrou da semana de {período}." Opções: "Levar para esta semana" ("Esta semana
-fica com R$ {n} a mais."), "Guardar numa meta" ("Vai para a {meta}. Trocar a meta"), "Deixar no mês" ("As semanas não mudam. Os
+fica com R$ {n} a mais."), "Guardar numa meta" ("Vai para a meta {meta}." Com a opção marcada e mais de uma meta, aparecem os nomes para escolher), "Deixar no mês" ("As semanas não mudam. Os
 R$ {n} ficam para o fim do mês."). Botão "Fechar a semana".
 
 ## Lançar

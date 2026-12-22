@@ -707,6 +707,10 @@ export const holds = (p) => !p.entry && !p.skip && p.v > 0;
  * próxima" (cfg.closes[início da semana] = { to: 'next' }). Aí a sobra soma e o estouro desconta. Com destino
  * "guardar numa meta" ('goal') ou "zerar" ('zero'), ou sem fechamento registrado, nada passa adiante: cada semana
  * começa do seu valor, como sempre foi. Ver closeWeek.
+ *
+ * ctx.conferir (opcional): (início, fim) -> gasto do banco daquela semana que ainda espera resposta (filaNaSemana, em of.js).
+ * É gasto certo: sai do que sobra em TODO lugar (semana de hoje, passada, o que passa para a seguinte e o fechamento). Aqui ele
+ * volta em `conferir`, e `sobra` = free - conferir é o que a tela mostra; `free` segue sendo só o que já foi lançado.
  */
 export function weekInfo(ctx, k, today, depth = 0) {
   const ws = ctx.cfg?.ws ?? 1;
@@ -731,12 +735,12 @@ export function weekInfo(ctx, k, today, depth = 0) {
   // Semana anterior ainda aberta em que a pessoa escolheu "tirar da semana que vem" (cfg.over, ver setWeekFix): o que
   // passou já desconta daqui, para a tela não prometer um valor que o fechamento vai diminuir. Sobra não passa sem fechar.
   const prev = addDays(start, -7), levar = closes[prev]?.to === 'next', tirar = !closes[prev]?.to && overChoice(ctx.cfg, prev) === 'next';
-  const carry = (levar || tirar) && depth < 520 ? ((f) => (levar ? f : Math.min(0, f)))(weekInfo(ctx, prev, today, depth + 1).free) : 0;
-  const free = r2(allow + extra + carry - spent - reserved);
+  const carry = (levar || tirar) && depth < 520 ? ((f) => (levar ? f : Math.min(0, f)))(weekInfo(ctx, prev, today, depth + 1).sobra) : 0;
+  const free = r2(allow + extra + carry - spent - reserved), conferir = fila({ conferir: ctx.conferir?.(start, end) });
   // Dias que ainda contam para "por dia": de hoje ao fim da semana (semana futura: todos; passada: nenhum).
   const daysLeft = today > end ? 0 : today < start ? 7 : dayDiff(today, end) + 1;
   return {
-    start, end, days, allow, moved: weekMoved(ctx, days, now), extra: r2(extra), spent: r2(spent), reserved: r2(reserved), free, daysLeft, carry, closed: closes[start]?.to ? closes[start] : null,
+    start, end, days, allow, moved: weekMoved(ctx, days, now), extra: r2(extra), spent: r2(spent), reserved: r2(reserved), free, conferir, sobra: r2(free - conferir), daysLeft, carry, closed: closes[start]?.to ? closes[start] : null,
     perDay: daysLeft ? r2(free / daysLeft) : 0, byDay, byGroup, held,
   };
 }
@@ -751,7 +755,7 @@ const fila = (o) => { const c = Number(o?.conferir); return Number.isFinite(c) &
 
 /**
  * O que a tela Semana mostra, no visual calmo. É a única conta da tela: ela não soma, não divide e não arredonda.
- * `opt.conferir`: gasto do banco que espera resposta e já sai do livre (o `conferir` de livreComFila, em of-tela.js); 0 sem banco.
+ * O gasto do banco que espera resposta (ctx.conferir, ver weekInfo) já sai do livre. `opt.conferir` põe outro valor no lugar dele.
  *
  * Devolve:
  *   start, end, endDow (dia da semana em que ela acaba, 0 = domingo: a tela escreve "até domingo")
@@ -771,7 +775,7 @@ const fila = (o) => { const c = Number(o?.conferir); return Number.isFinite(c) &
  *             byDay: [{ d, v }] (os 7 dias, em ordem) }. total = allow + carry + extra; free = total - spent - reserved - conferir.
  */
 export function weekView(ctx, k, today, opt) {
-  const w = weekInfo(ctx, k, today), conferir = fila(opt);
+  const w = weekInfo(ctx, k, today), conferir = opt ? fila(opt) : w.conferir;
   const freeC = toCents(w.free) - toCents(conferir), free = freeC / 100;
   const when = today > w.end ? 'past' : today < w.start ? 'future' : 'cur';
   const state = freeC < 0 ? 'passou' : freeC === 0 ? 'zero' : freeC < 100 ? 'pouco' : 'sobra';
@@ -797,16 +801,16 @@ export function weekView(ctx, k, today, opt) {
  *     { to: 'next', week: { before, after }, month: 0 }      "Tirar da semana que vem": ela vale `before` e começa com `after`
  *     { to: 'zero', week: { before, after }, month: -over }  "Deixar assim": a semana que vem não muda (after = before) e
  *   ] }                                                       o mês termina `over` abaixo do planejado
- * `week.before` é o valor da semana que vem sem este furo (com as entradas extras já lançadas nela); before - after = over
- * na primeira opção. `month` é quanto o fim do mês muda se cada semana seguinte gastar exatamente o que a tela mostra.
- * Com `opt.conferir` (gasto do banco esperando resposta), a conta já trata esse gasto como confirmado.
+ * `week.before` é o que a tela mostra para a semana que vem sem este furo: já sem o que ela gastou, separou ou espera do banco.
+ * `after` é o que ela passa a mostrar com a primeira opção; before - after = over. `month` é quanto o fim do mês muda se cada semana seguinte gastar exatamente o que a tela mostra.
+ * O gasto do banco esperando resposta (ctx.conferir, ou `opt.conferir` no lugar dele) já conta como confirmado.
  */
 export function weekFix(ctx, k, today, opt) {
-  const w = weekInfo(ctx, k, today), overC = toCents(fila(opt)) - toCents(w.free);
+  const w = weekInfo(ctx, k, today), overC = toCents(opt ? fila(opt) : w.conferir) - toCents(w.free);
   if (!(overC > 0)) return null;
   const over = overC / 100, chosen = w.closed ? null : overChoice(ctx.cfg, w.start);
   const n = weekInfo({ ...ctx, cfg: { ...ctx.cfg, closes: { ...(ctx.cfg?.closes || {}), [w.start]: null }, over: { ...(ctx.cfg?.over || {}), [w.start]: null } } }, addDays(w.start, 7), today);
-  const before = r2(n.allow + n.extra);
+  const before = n.sobra;
   return {
     start: w.start, end: w.end, over, big: Math.ceil(overC / 100), chosen, to: w.closed ? (w.closed.to === 'next' ? 'next' : 'zero') : chosen || 'zero', suggested: 'next', open: !w.closed,
     next: { start: n.start, end: n.end },
@@ -831,22 +835,22 @@ export function setWeekFix(ctx, k, to, today, opt) {
  *   'goal' guarda a sobra na meta `goal` (id): entra em `saved` e no histórico da meta; nada passa adiante;
  *   'zero' não leva nada: a sobra fica na conta e o estouro é absorvido (o comportamento de quem não fecha).
  * Não altera nada: devolve { closes, goals, v } para gravar (closes vai em cfg.closes; goals só muda no destino 'goal'),
- * onde v é o livre da semana no fechamento. Devolve null se a semana ainda não acabou, se já está fechada, se o
+ * onde v é o que sobrou (ou faltou) na semana, já sem o gasto do banco que espera resposta (`sobra`, em weekInfo). Devolve null se a semana ainda não acabou, se já está fechada, se o
  * destino é inválido, ou se pedirem para guardar em meta um estouro, uma meta que não existe ou uma sobra que faria
  * o guardado da meta passar do maior valor aceito (ver goalDeposit).
  */
 export function closeWeek(ctx, k, { to, goal, today }) {
   const w = weekInfo(ctx, k, today);
   if (!(today > w.end) || w.closed || !['next', 'goal', 'zero'].includes(to)) return null;
-  const rec = { to, v: w.free, at: today };
+  const v = w.sobra, rec = { to, v, at: today };
   let goals = ctx.goals || [];
   if (to === 'goal') {
     const alvo = goals.find((g) => g.id === goal);
-    if (!(w.free > 0) || !alvo || r2((alvo.saved || 0) + w.free) > MAX_MONEY) return null; // passaria do teto: não guarda (nem corta)
+    if (!(v > 0) || !alvo || r2((alvo.saved || 0) + v) > MAX_MONEY) return null; // passaria do teto: não guarda (nem corta)
     rec.goal = goal;
-    goals = goals.map((g) => (g.id === goal ? { ...g, saved: r2((g.saved || 0) + w.free), log: [...(g.log || []), { d: today, v: w.free, wk: w.start }].slice(-60) } : g));
+    goals = goals.map((g) => (g.id === goal ? { ...g, saved: r2((g.saved || 0) + v), log: [...(g.log || []), { d: today, v, wk: w.start }].slice(-60) } : g));
   }
-  return { closes: { ...(ctx.cfg?.closes || {}), [w.start]: rec }, goals, v: w.free };
+  return { closes: { ...(ctx.cfg?.closes || {}), [w.start]: rec }, goals, v };
 }
 
 /** Desfaz o fechamento da semana que contém `k`. Se a sobra tinha ido para uma meta, sai de lá (sem ficar negativa). */

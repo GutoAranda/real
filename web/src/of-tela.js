@@ -33,8 +33,8 @@ export function aindaVaiCair({ fixed = [], plan = [] }, today) {
 
 /**
  * O aviso de antes de fechar a semana (decisão 7 da Claudia, ordem OF-R6): o que veio do banco com data dentro da
- * semana e ainda espera o dono (pergunta, ou aprovação do primeiro lote em "só observar"). O fechamento usa a conta
- * SEM esses itens. Devolve { n, nSai, sai, nEntra, entra }: quantos são e quanto somam as saídas e as entradas (em
+ * semana e ainda espera o dono (pergunta, ou aprovação do primeiro lote em "só observar"). O valor do
+ * fechamento já desconta o que é gasto certo (ctx.conferir); a resposta ainda pode mudá-lo. Devolve { n, nSai, sai, nEntra, entra }: quantos são e quanto somam as saídas e as entradas (em
  * centavos inteiros na soma, para não sobrar meio centavo). Não altera nada.
  */
 export function filaAoFechar(of, start, end) {

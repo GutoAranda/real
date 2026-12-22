@@ -293,7 +293,7 @@ no `body` (hoje rola dentro de `#scroll` com `body { overflow: hidden }`); a nav
 - No tablet (820), o conteúdo fica em uma coluna de 720 px; as grades `.grid` (ver telas) já dão duas colunas.
 
 **A partir de 900 px (PC):**
-- Barra lateral fixa à esquerda, 248 px (`--side`), `background: var(--surface)`, linha à direita de 1 px
+- Barra lateral fixa à esquerda, 248 px (`--side`), `background: var(--bg)`, "Lançar" depois de Metas (C3-T5), linha à direita de 1 px
   `--border`, `padding: 26px 16px 20px`, em coluna.
 - De cima para baixo: marca (símbolo 32 + "Real" 23 px, `padding: 0 12px 22px`); botão "+ Lançar" em largura
   total (altura 44), como **pílula escura** (`background: var(--text); color: var(--bg)`, sem sombra; ao passar o
@@ -421,15 +421,12 @@ até `min(82vh, 760px)`, largura 560. Fecha no botão, no fundo e com Esc; o foc
 volta ao botão que abriu. A folha é `position: fixed` sobre a página inteira (hoje é `absolute` dentro da
 coluna).
 
-**Mensagem rápida (`.toast`):** em cima, como no Aranda: `top: calc(14px + safe-top)`, centralizada,
+**Mensagem rápida (`.toast`):** centralizada, com a posição descrita abaixo,
 `background: var(--text); color: var(--bg)`, raio 999, `padding: 12px 18px`, 16 px / 600, `max-width: 90vw`
 com quebra de linha permitida, `--shadow-lg`, `role="status"`, `z-index: 60`. Fica 8 s quando traz "Desfazer".
 Sai na hora quando o passo seguinte dá erro num campo (R5-06): sucesso antigo e erro novo não ficam juntos na tela.
-**Posição até 899 px (achado da rodada 5, ainda não está no código; mudança visual, pede aprovação do dono):** em
-cima, numa conta de verdade (sem a faixa de demonstração), a mensagem ocupa de 14 a 59 px e fica por 8 s sobre o
-título e sobre as setas, o "Nova fixa" e o botão de ajustes em 390 px; em 820 px encosta no título. Proposta: até
-899 px a mensagem vai para baixo, acima da barra (`top: auto; bottom: calc(73px + safe-bottom)`), onde só cobre
-conteúdo que rola; a partir de 900 px continua em cima (medido: não cobre nada). Não foi renderizada.
+**Posição (C3-T3):** até 899 px, 12 px acima da barra de baixo (`bottom: calc(73px + safe-bottom)`); a partir de 900 px, no pé da
+coluna de conteúdo (`bottom: 24px`). Com folha aberta continua em cima, para não cobrir o botão da folha.
 
 **Estado vazio (`.empty`):** bloco centralizado, `background: var(--surface-2)`, raio 20,
 `padding: 32px 16px`; uma frase em 16 px `--text`, uma de apoio em 14 px `--muted` e, quando há o que fazer,
@@ -959,7 +956,7 @@ Do banco. O pedido Do banco continua contando na fila, porque ele inclui também
 ### 15.6 Gasto do banco sem resposta ("a conferir")
 
 - **Já está descontado** do número grande desde que chega, na semana da compra. Por isso ele é o último da fila: esperar
-  não esconde dinheiro. Responder um grupo não muda o número; "Não é gasto" devolve o valor.
+  não esconde dinheiro. Responder um grupo não muda o número; "Não é gasto" devolve o valor. Vale também para a semana passada, até ela ser fechada, e para o que passa dela para a seguinte.
 - O que pode ser transferência entre contas dele **não** é descontado e continua fora até ele responder.
 - Em "Ver a conta da semana" a linha se chama "Do banco, faltando você" e só aparece com valor.
 - Do banco mostra 3 linhas por lista e "Ver os outros N". A confirmação com "Desfazer" fica dentro do cartão, no lugar da

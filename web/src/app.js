@@ -88,7 +88,9 @@ const grp = (id) => groups().find((g) => g.id === id) || { id, name: 'Outros', c
 const month = (ym) => (isYm(ym) ? S.months[ym] || (S.months[ym] = { entries: [] }) : { entries: [] });
 const allEntries = () => Object.values(S.months).flatMap((m) => m.entries || []);
 const gc = (c) => (/^--g[1-8]$/.test(c) ? c : '--g8'); // a cor do grupo vem dos dados: só entra no HTML se for uma das oito variáveis
-const ctx = () => ({ cfg: C(), fixed: S.fixed.items, goals: S.goals.items, plan: S.plan.items, entries: allEntries() });
+// O gasto do banco que espera resposta sai do livre em toda conta de semana, inclusive no que passa para a seguinte (weekInfo).
+const aConferir = (ini, fim) => (ofOn() ? filaNaSemana(S.of, ini, fim, S.plan.items, S.fixed.items).conferir : 0);
+const ctx = () => ({ cfg: C(), fixed: S.fixed.items, goals: S.goals.items, plan: S.plan.items, entries: allEntries(), conferir: aConferir });
 const ready = () => (C().income || []).length > 0;
 
 /* ---------- guardar: cópia no aparelho + conta (um documento por assunto em real_docs) ---------- */
@@ -413,7 +415,7 @@ const BUSY = new Set(); // ações esperando a rede (ex.: criar tarefa no Aranda
 const busyAttr = (k) => (BUSY.has(k) ? 'disabled aria-busy="true"' : '');
 /** O que foi feito com a sobra (ou com o que passou) de uma semana fechada, em uma frase. */
 function closedTxt(w) {
-  const c = w.closed, v = c.to === 'goal' ? Number(c.v) || 0 : w.free;
+  const c = w.closed, v = c.to === 'goal' ? Number(c.v) || 0 : w.sobra;
   if (c.to === 'goal') return `${rs(v)} guardados em ${esc(S.goals.items.find((g) => g.id === c.goal)?.name || 'uma meta')}.`;
   if (c.to === 'next' && v > 0) return `${rs(v)} levados para a semana seguinte.`;
   if (c.to === 'next' && v < 0) return `${brl0(-inteiro(v))} tirados da semana seguinte.`;
@@ -429,11 +431,9 @@ const diaLongo = (k) => `${cap(WDF[pkey(k).getDay()])}, ${pkey(k).getDate()} de 
 const ddmm = (k) => `${k.slice(8)}/${k.slice(5, 7)}`;
 /** O que o banco trouxe e espera resposta, na semana de `k` (decisão D6: `conferir` já sai do livre; `fora` e `aprovar`, não). */
 const doBancoEm = (k) => { const w = weekInfo(ctx(), k, today()); return livreComFila(w, ofOn() ? filaNaSemana(S.of, w.start, w.end, S.plan.items, S.fixed.items) : null); };
-const vistaDe = (k) => weekView(ctx(), k, today(), { conferir: doBancoEm(k).conferir });
-// Semana encerrada: quem fecha (closeWeek) não desconta o que espera resposta do banco, então a escolha também não.
-const optFix = (k) => { const w = weekInfo(ctx(), k, today()); return today() > w.end ? {} : { conferir: doBancoEm(k).conferir }; };
-const ajeite = (k) => weekFix(ctx(), k, today(), optFix(k));
-function salvaAjeite(k, to) { const r = setWeekFix(ctx(), k, to, today(), optFix(k)); if (!r) return false; (S.cfg || (S.cfg = newCfg())).over = r.over; save('cfg'); return true; }
+const vistaDe = (k) => weekView(ctx(), k, today());
+const ajeite = (k) => weekFix(ctx(), k, today());
+function salvaAjeite(k, to) { const r = setWeekFix(ctx(), k, to, today()); if (!r) return false; (S.cfg || (S.cfg = newCfg())).over = r.over; save('cfg'); return true; }
 /** Quantos lançamentos do banco faltam: na automação ligada, as perguntas; em "só observando", tudo o que chegou. */
 const faltamBanco = () => (!ofOn() ? 0 : S.of.obs ? (S.of.fila || []).length : ordemFila(S.of).reduce((a, o) => a + o.ids.length, 0));
 /** "começa com R$ 517": quando o que passou é maior que a semana seguinte inteira, ela começa abaixo de zero, e a frase diz. */
@@ -464,12 +464,12 @@ const pedidoCard = (t, d, acts, id = '') => `<section class="card pede" ${id ? `
 const nomeSemana = (v) => (v.start === addDays(weekStart(today(), C().ws), -7) ? 'A semana passada' : `A semana de ${esc(range(v.start, v.end))}`);
 /** "A semana passada sobrou R$ 87": título do pedido de fechar, na Semana e em "e mais N". */
 const fechaTit = (v) => `${nomeSemana(v)} ${v.state === 'sobra' ? `sobrou ${brl0(v.big)}` : v.state === 'pouco' ? `sobrou menos de ${brl0(1)}` : v.state === 'zero' ? 'fechou sem sobra' : `passou ${brl0(v.big)}`}`;
-/** Fechar a semana (15.4). O valor é o mesmo que closeWeek move; o gasto do banco ainda sem resposta fica fora e a frase diz. */
+/** Fechar a semana (15.4). O valor é o mesmo do cartão de cima e o que closeWeek move: o gasto do banco sem resposta já saiu dele (15.6). */
 function fechaCard(k) {
-  const t = today(), v = weekView(ctx(), k, t), prox = addDays(v.start, 7) === weekStart(t, C().ws), naTela = prox && weekStart(S.week, C().ws) === weekStart(t, C().ws), dest = naTela ? 'esta semana' : prox ? 'a semana atual' : 'a semana seguinte', K = `data-k="${esc(v.start)}"`;
+  const t = today(), v = vistaDe(k), prox = addDays(v.start, 7) === weekStart(t, C().ws), naTela = prox && weekStart(S.week, C().ws) === weekStart(t, C().ws), dest = naTela ? 'esta semana' : prox ? 'a semana atual' : 'a semana seguinte', K = `data-k="${esc(v.start)}"`;
   const fq = ofOn() ? filaAoFechar(S.of, v.start, v.end) : null, passou = v.state === 'passou', sem = passou || v.state === 'zero';
   const b = (a, txt, cls) => `<button class="btn sm ${cls}" data-a="${a}" ${K}>${txt}</button>`;
-  if (fq?.n) return pedidoCard(fechaTit(v), `${plural(fq.n, fq.nEntra ? 'lançamento' : 'gasto', fq.nEntra ? 'lançamentos' : 'gastos')} do banco dessa semana ainda ${fq.n === 1 ? 'espera você. Ele não está' : 'esperam você. Eles não estão'} nessa conta.`, `<button class="btn sm primary" data-a="${S.of.obs ? 'ofensina' : 'offila'}">${fq.n === 1 ? 'Ver' : `Ver os ${int(fq.n)}`}</button>${b(sem ? 'fechawk' : 'closewk', 'Fechar assim mesmo', 'ghost')}`, 'wk-close');
+  if (fq?.n) return pedidoCard(fechaTit(v), `${plural(fq.n, fq.nEntra ? 'lançamento' : 'gasto', fq.nEntra ? 'lançamentos' : 'gastos')} do banco dessa semana ainda ${fq.n === 1 ? 'espera' : 'esperam'} você. O valor pode mudar quando você responder.`, `<button class="btn sm primary" data-a="${S.of.obs ? 'ofensina' : 'offila'}">${fq.n === 1 ? 'Ver' : `Ver os ${int(fq.n)}`}</button>${b(sem ? 'fechawk' : 'closewk', 'Fechar assim mesmo', 'ghost')}`, 'wk-close');
   if (passou) return pedidoCard(fechaTit(v), !v.fix.chosen ? `Você não escolheu de onde sai, então fica “Deixar assim”: ${dest} não muda.` : v.fix.to === 'next' ? (naTela ? 'Você escolheu tirar desta semana. O número de cima já conta com isso.' : `Você escolheu tirar d${dest}. Ela já conta com isso.`) : `Você deixou assim: ${dest} não muda.`, b('fechawk', 'Fechar a semana', 'primary') + b('ajeita', 'Trocar', 'ghost'), 'wk-close');
   if (sem) return pedidoCard(fechaTit(v), 'Você usou exatamente o dinheiro dela. Nada passou.', b('fechawk', 'Fechar a semana', 'primary'), 'wk-close');
   const ate = prox && ofOn() && !S.of.obs ? contadoAte(emDiaAte(OF.con), t) : null, trouxe = ate && ate >= v.end ? `O banco já trouxe ${[0, 6].includes(v.endDow) ? 'o' : 'a'} ${WDF[v.endDow]}. ` : '';
@@ -511,14 +511,14 @@ function vSemana() {
       <p class="sub">Com a renda, as contas fixas e as metas, o Real calcula quanto você tem livre em cada semana.</p><button class="btn primary" data-a="income">Informar a renda</button></section>
       <section class="card"><h2>Como funciona</h2><ol class="steps"><li>A renda do mês paga primeiro o que é fixo: contas, assinaturas e parcelas.</li><li>Depois, o que vai para as metas.</li><li>O que sobra é repartido por semana. É esse número que você acompanha no dia a dia.</li><li>Tarefas do Aranda com custo e idas ao mercado do Manga já entram como reservado na semana em que caem.</li></ol></section>`;
   }
-  const w = weekInfo(ctx(), S.week, t), L = doBancoEm(S.week), v = weekView(ctx(), S.week, t, { conferir: L.conferir }), cur = v.when === 'cur';
+  const w = weekInfo(ctx(), S.week, t), L = doBancoEm(S.week), v = vistaDe(S.week), cur = v.when === 'cur';
   const conta = `${abre('conta', ABERTO.conta, 'Ver a conta da semana', 'conta', 'conta-b')}${ABERTO.conta ? contaDaSemana(v, w, L) : ''}`;
   if (!cur) {
     const hd = `<header class="top"><h1 class="vh">Semana de ${esc(range(w.start, w.end))}</h1><button class="back" data-a="wk" data-n="0">${IC.prev}Esta semana</button><span class="row"><button class="ico" data-a="wk" data-n="-7" aria-label="Semana anterior">${IC.prev}</button><button class="ico" data-a="wk" data-n="7" aria-label="Próxima semana">${IC.next}</button></span></header>`;
     const fim = v.when !== 'past' ? '' : v.closed ? pedidoCard('Semana fechada', `${isDate(v.closed.at) ? `Fechada em ${dm(v.closed.at)}. ` : ''}${closedTxt(w)}`, `<button class="btn sm" data-a="reopenwk" data-k="${esc(w.start)}">Reabrir</button>`, 'wk-close') : fechaCard(w.start);
     return `${hd}${resposta(v)}${fim}${conta}`;
   }
-  const antes = addDays(w.start, -7), past = ctx().entries.some((e) => e.d >= antes && e.d < w.start) ? weekView(ctx(), antes, t) : null;
+  const antes = addDays(w.start, -7), past = ctx().entries.some((e) => e.d >= antes && e.d < w.start) ? vistaDe(antes) : null;
   const F = filaDaSemana({ v, past, pend: pending(S.plan.items, t), banco: faltamBanco() }), pd = paraDepois(v.dues), ruim = ofOn() && (problemas(OF.con).length || (OF.erro && !FALTA_LIGAR.includes(OF.erro.erro)));
   const vence = (f) => (f.d === t ? 'vence hoje' : f.d === addDays(t, 1) ? 'vence amanhã' : f.d < t ? `venceu ${doDia(f.d)}` : `vence ${doDia(f.d)}`);
   return `<header class="top"><h1 class="vh">Semana</h1><button class="when" data-a="go" data-v="semanas" aria-label="${diaLongo(t)}: ver outras semanas">${diaLongo(t)}</button>${mesBtn()}</header>
@@ -694,8 +694,8 @@ function render() {
     // A barra só é refeita quando muda: refazer a cada desenho trocava o botão debaixo do dedo e o toque se perdia.
     const navHtml = `<div class="in">${DEST.slice(0, 2).map(navBtn).join('')}<button class="add" data-a="add"><span class="pill">${IC.mais}</span>Lançar</button>${DEST.slice(2).map(navBtn).join('')}</div>`;
     if (navHtml !== NAV_HTML) { $('#nav').innerHTML = navHtml; NAV_HTML = navHtml; }
-    $('#side').innerHTML = `<div class="brand">${mark(32)}Real</div><button class="btn block" data-a="add"><span aria-hidden="true">+</span> Lançar</button>
-      <nav aria-label="Áreas do app">${DEST.map(([v, l]) => `<button class="dest" data-a="go" data-v="${v}" ${cur(v)}>${IC[v]}${l}</button>`).join('')}</nav>
+    $('#side').innerHTML = `<div class="brand">${mark(32)}Real</div><nav aria-label="Áreas do app">${DEST.map(([v, l]) => `<button class="dest" data-a="go" data-v="${v}" ${cur(v)}>${IC[v]}${l}</button>`).join('')}</nav>
+      <button class="btn block" data-a="add"><span aria-hidden="true">+</span> Lançar</button>
       <div class="foot">${sibs().length ? `<nav class="apps" aria-label="Outros apps">${sibs().map((a) => sibLink(a, 'dest')).join('')}</nav>` : ''}<button class="dest" data-a="go" data-v="mes" ${cur('mes')}>${IC.mes}Mês e ajustes</button><p class="sync" id="sync">${syncText()}</p></div>`;
   });
 }
@@ -1072,13 +1072,13 @@ function openClose(k) { const t = today(), w = isDate(k) ? weekInfo(ctx(), k, t)
 /** "O que fazer com os R$ 87?": só para sobra. O que passou é resolvido em "Como ajeitar". */
 function drawClose(err = '', focus = '') {
   if (err) hideDoneToast();
-  const v = weekView(ctx(), SH.k, today()), gs = S.goals.items, prox = addDays(v.start, 7) === weekStart(today(), C().ws), dest = prox ? 'esta semana' : 'a semana seguinte';
+  const v = vistaDe(SH.k), gs = S.goals.items, prox = addDays(v.start, 7) === weekStart(today(), C().ws), dest = prox ? 'esta semana' : 'a semana seguinte';
   const pouco = v.state !== 'sobra', os = pouco ? 'O que sobrou' : v.big === 1 ? `${brl0(1)}` : `Os ${brl0(v.big)}`;
   if (!SH.goal || !gs.some((g) => g.id === SH.goal)) SH.goal = gs[0]?.id || '';
   const opt = (to, title, sub, dis = false) => `<button type="button" class="o ${SH.to === to ? 'on' : ''}" data-a="closeto" data-t="${to}" role="radio" aria-checked="${SH.to === to}" ${dis ? 'disabled' : ''}><span class="r" aria-hidden="true"></span><span class="x"><span class="t">${title}</span><span class="d">${sub}</span></span></button>`;
-  // Decisão 7 (OF-R6): o que veio do banco com data nesta semana e ainda espera o dono fica fora da conta do fechamento. Avisa antes.
+  // Decisão 7 (OF-R6): o que veio do banco com data nesta semana e ainda espera o dono. Avisa antes: a resposta pode mudar o valor.
   const fq = ofOn() ? filaAoFechar(S.of, v.start, v.end) : null;
-  const aviso = fq?.n ? `<div class="banner warn" id="cl-fila" role="status"><span><b>${fraseAoFechar(fq, brl)}</b> ${fq.n === 1 ? 'Ele não está' : 'Eles não estão'} na conta abaixo. Se você fechar agora, a resposta que der depois ainda pode mudar o resultado desta semana.</span><span class="acts"><button type="button" class="btn sm" data-a="closefila">Conferir antes</button></span></div>` : '';
+  const aviso = fq?.n ? `<div class="banner warn" id="cl-fila" role="status"><span><b>${fraseAoFechar(fq, brl)}</b> O valor pode mudar quando você responder.</span><span class="acts"><button type="button" class="btn sm" data-a="closefila">Conferir antes</button></span></div>` : '';
   sheet({ cls: 'lan', title: pouco ? 'O que fazer com o que sobrou?' : v.big === 1 ? `O que fazer com ${brl0(1)}?` : `O que fazer com os ${brl0(v.big)}?`, form: 'close', focus, body: `
     <p class="small muted">É o que sobrou da semana de ${esc(range(v.start, v.end))}.</p>${aviso}
     <div class="pick" role="radiogroup" aria-label="Destino do que sobrou">
@@ -1448,7 +1448,7 @@ const ACT = {
   ajeita: (d) => { if (!isDate(d.k)) return; AJ = { k: d.k, to: '' }; go('ajeitar'); }, ajopt: (d) => { AJ = { k: AJ?.k || weekStart(today(), C().ws), to: d.t === 'zero' ? 'zero' : 'next' }; render(); },
   ajok: () => { const k = AJ?.k || weekStart(today(), C().ws), f = ajeite(k); if (f?.open) salvaAjeite(k, AJ?.to || f.chosen || f.suggested); AJ = null; ACT.volta(); },
   deixa: (d) => { if (salvaAjeite(d.k, 'zero')) { render(); $('#resposta [data-a="ajeita"]')?.focus({ preventScroll: true }); } },
-  levawk: (d) => fecha(d.k, 'next'), fechawk: (d) => fecha(d.k, weekFix(ctx(), d.k, today())?.to || 'zero'),
+  levawk: (d) => fecha(d.k, 'next'), fechawk: (d) => fecha(d.k, ajeite(d.k)?.to || 'zero'),
   pday: (d) => openDay(d.id), enota: () => { readEntry(); SH.e.nota = !SH.e.nota; drawEntry(SH.e.nota ? '#e-n' : ''); },
   close: () => closeSheet(),
   sibdemo: (d) => toast(`Na demonstração, o atalho não sai do Real. Na sua conta, ele abre o ${IRMAOS.find((a) => a.id === d.app)?.nome || 'outro app'}.`),

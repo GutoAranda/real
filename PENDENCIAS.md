@@ -25,6 +25,9 @@ Só o que está aberto, depois da auditoria de fecho da rodada 5 (Kaká, 22/12/2
 | 15 | **Segunda vez (fecho da rodada 4 e agora).** Dois `vite preview` sem dono no ar (ids 794 e 9209, portas 4741 e 4742) | Orquestrador encerra | `pgrep -af vite` vazio | Lista de processos no anexo |
 | 16 | Hora dos envios do orquestrador aos vizinhos não registrada, e os repositórios locais não guardam o histórico desses envios | Orquestrador | Linha com hora e commit no `ESTADO.md` | `git ls-remote` de hoje no anexo |
 | 17 | Backlog antigo que a rodada 5 não tocou (grupo apagado e "Outros"; data ao concluir tarefa e leitura de 45 dias; duas edições do mesmo item; revisão dos commits de Open Finance; os "seria bom") | Claudia prioriza | Cada um vira ordem ou sai da lista | Não verifiquei o estado deles; lista no histórico |
+| 18 | C3-B4 (cosmético, rodada calmo): em Lançar, com "Parcelar" aberto, a folha rola e o valor sai da vista. Medido digitando tudo pelo teclado: em 360x740 rola 159 px (valor e data somem); em 1280x800, 59 px (valor cortado); em 390x844 e 820x1180 continuam à vista. O texto do achado chegou cortado à Duda | Duda, com o Theus | Com as parcelas preenchidas, valor e data à vista em 360x740 e 1280x800, também com o teclado aberto | Medição da Duda em 22/12, na correção da revisão da C3 |
+| 19 | Mensagem rápida (C3-T3): em 390 px, com "Ver a conta da semana" aberta e sem rolar, ela passa por 8 s sobre dois valores do gasto por dia. Rolando, nada fica coberto. Com a conta fechada, não cobre nada | Theus aceita ou pede outra posição | Decisão do Theus | `node scripts/conferir-mensagem.cjs 4517` |
+| 20 | `conferir-of.cjs` ainda procura a Semana antiga; a frase nova do aviso de fechar foi trocada nele, mas o roteiro não foi rodado | Duda, na C5 | O roteiro passa inteiro | Já anotado no `ESTADO.md`, linha da C3 |
 
 ## Depende do dono (pela Claudia)
 

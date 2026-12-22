@@ -4,6 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { weekView, weekFix, setWeekFix, FIX_TO, weekInfo, closeWeek, reopenWeek, monthPace, monthPlan, mergeDoc, addDays, weekDays, r2 } from './logic.js';
 import { conferirDoc } from './backup.js';
+import { filaNaSemana, responder } from './of.js';
+import { demoD6 } from './of-tela.js';
 
 // Fevereiro de 2027 tem 28 dias e começa numa segunda: quatro semanas inteiras. Renda 1.200,00 -> 300,00 por semana.
 const base = (entries = [], extra = {}) => ({ cfg: { income: [{ v: 1200 }], ws: 1, ...extra.cfg }, fixed: extra.fixed || [], goals: [], plan: extra.plan || [], entries });
@@ -211,4 +213,53 @@ test('C1 dois aparelhos: a escolha feita num aparelho chega ao outro; mexida nos
   assert.deepEqual(mergeDoc(b, a), mergeDoc(a, b));
   assert.deepEqual(mergeDoc({ ws: 1, u: 500 }, a).over, { [SEG]: 'next' });
   assert.equal(addDays(SEG, 7), '2027-02-08');
+});
+
+/* ---------- revisão da C3: o gasto do banco sem resposta vale em todo lugar (C3-T1, C3-B1, C3-B2) e a frase diz o que a Semana mostra (C3-B3) ---------- */
+const comBanco = (ctx, porSemana) => ({ ...ctx, conferir: (ini) => porSemana[ini] || 0 });
+const SEG2 = '2027-02-08', SEG3 = '2027-02-15';
+
+test('C3-B1: "tirar da semana que vem" tira também o que passou por causa do gasto do banco sem resposta', () => {
+  const ctx = comBanco(base([gasto(SEG, 260)]), { [SEG]: 100 }); // 300 - 260 - 100 = passou 60
+  const f = weekFix(ctx, TER, TER); assert.equal(f.over, 60); assert.deepEqual(f.options[0].week, { before: 300, after: 240 });
+  const c2 = { ...ctx, cfg: { ...ctx.cfg, ...setWeekFix(ctx, TER, 'next', TER) } };
+  assert.equal(weekView(c2, SEG2, TER).free, 240); assert.equal(weekView(c2, SEG2, TER).detail.carry, -60);
+  // respondeu o grupo: vira lançamento e nada muda; "Não é gasto": sobram 40 e a semana que vem volta a 300
+  const grupo = comBanco({ ...c2, entries: [...c2.entries, gasto(SEG, 100)] }, {}), nao = comBanco(c2, {});
+  assert.equal(weekView(grupo, SEG2, TER).free, 240); assert.equal(weekView(nao, SEG2, TER).free, 300); assert.equal(weekView(nao, TER, TER).free, 40);
+});
+
+test('C3-B2: o fechamento move o mesmo valor que a semana passada mostra, e a resposta depois acerta a semana seguinte', () => {
+  const ctx = { ...comBanco(base([gasto(SEG, 200)]), { [SEG]: 80 }), goals: [{ id: 'g', name: 'Reserva', saved: 10, log: [] }] };
+  assert.equal(weekView(ctx, SEG, SEG2).free, 20);
+  const r = closeWeek(ctx, SEG, { to: 'next', today: SEG2 }), c2 = { ...ctx, cfg: { ...ctx.cfg, closes: r.closes } };
+  assert.equal(r.v, 20); assert.equal(weekView(c2, SEG2, SEG2).free, 320);
+  assert.equal(weekView(comBanco({ ...c2, entries: [...c2.entries, gasto(SEG, 80)] }, {}), SEG2, SEG2).free, 320, 'virou gasto: igual');
+  assert.equal(weekView(comBanco(c2, {}), SEG2, SEG2).free, 400, 'não era gasto: os 80 voltam');
+  const g = closeWeek(ctx, SEG, { to: 'goal', goal: 'g', today: SEG2 }); assert.equal(g.goals[0].saved, 30); assert.equal(g.goals[0].log[0].v, 20);
+  assert.equal(closeWeek(comBanco(ctx, { [SEG]: 100 }), SEG, { to: 'goal', goal: 'g', today: SEG2 }), null, 'sem sobra de verdade, nada vai para a meta');
+  const furo = comBanco(ctx, { [SEG]: 130 }); assert.equal(closeWeek(furo, SEG, { to: 'next', today: SEG2 }).v, -30);
+});
+
+test('C3-B3: "fica com" e "começa com" dizem o número que a Semana mostra depois da escolha', () => {
+  const ctx = { ...comBanco(base([gasto(SEG, 350), gasto(SEG2, 200)], { plan: [{ id: 'p', d: '2027-02-10', v: 30, name: 'Cabelo' }] }), { [SEG2]: 15.5 }) };
+  const f = weekFix(ctx, SEG, SEG2), antes = weekView(ctx, SEG2, SEG2).free; assert.equal(antes, 54.5);
+  assert.deepEqual(f.options[0].week, { before: 54.5, after: 4.5 });
+  const c2 = { ...ctx, cfg: { ...ctx.cfg, ...setWeekFix(ctx, SEG, 'next', SEG2) } }; assert.equal(weekView(c2, SEG2, SEG2).free, 4.5);
+  assert.deepEqual(weekFix(c2, SEG, SEG2).options[0].week, { before: 54.5, after: 4.5 }, 'trocar não desconta duas vezes');
+  const plano = base([gasto(SEG, 350)], { plan: [{ id: 'p', d: '2027-02-10', v: 100, name: 'Curso' }] });
+  assert.deepEqual(weekFix(plano, TER, TER).options[0].week, { before: 200, after: 150 }, 'semana que vem com plano separado');
+});
+
+test('C3-T1: exemplo D6 depois que a semana vira: 155,10 na vista, no fechamento e na semana seguinte', () => {
+  const d = demoD6('2026-12-22'), SEGD = '2026-12-21', VIROU = '2026-12-29';
+  const de = (of, entries) => ({ cfg: { income: d.income, ws: 1 }, fixed: [], goals: [], plan: d.plan, entries, conferir: (i, f) => filaNaSemana(of, i, f, d.plan, []).conferir });
+  const ctx = de(d.of, d.entries), v = weekView(ctx, SEGD, VIROU);
+  assert.deepEqual([v.when, v.big, v.free, v.detail.conferir], ['past', 155, 155.1, 114.9]);
+  const r = closeWeek(ctx, SEGD, { to: 'next', today: VIROU }); assert.equal(r.v, 155.1);
+  const depois = { ...ctx, cfg: { ...ctx.cfg, closes: r.closes } };
+  assert.equal(weekInfo(depois, VIROU, VIROU).carry, 155.1);
+  // responde um dos gastos depois de fechar: vira lançamento, a conta não muda
+  const e = responder({ cfg: depois.cfg, fixed: [], goals: [], plan: d.plan, entries: d.entries, of: d.of }, d.of.fila[0].id, { tipo: 'grupo', g: 'mercado' }, { today: VIROU, agora: 1 });
+  const est = e.estado || e; assert.equal(est.entries.length, 2); assert.equal(weekInfo({ ...de(est.of, est.entries), cfg: depois.cfg }, VIROU, VIROU).carry, 155.1);
 });
