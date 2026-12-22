@@ -1,0 +1,174 @@
+// Sorteio de semanas (Bia): banco, planos, contas, lançamentos à mão, custos do Aranda e idas do Manga em QUALQUER ordem de chegada, em um ou dois aparelhos.
+// Confere que nada pesa duas vezes nem some. Sem tela e sem rede: chama as funções dos dois apps, como a tela chama. Dados inventados.
+// Uso: node scripts/sorteio-semanas.mjs [--n 20000] [--semente 1] [--sem-abertos] [--ver 5]
+// Antes do sorteio, uma tabela de casos com a conta à mão (semana de 1.260 = 5.580 / 31 x 7; semana de 980 = 4.340 / 31 x 7).
+//   REAL_DIR e ARANDA_DIR: outra versão do código (para provar que o roteiro acha o defeito antigo). Padrão: este repositório e ../gutoaranda/treinos-custo.
+//   --sem-abertos: deixa de fora os defeitos já relatados que esperam decisão (ABERTOS, abaixo) e só falha com defeito novo. Sem ele, sai com 1 se
+//   QUALQUER conta der errado, aberta ou não. Quando a decisão sair e o app mudar, tire o caso de ABERTOS.
+//
+// De onde vem o "certo": de uma conta feita aqui, em centavos, sem usar as funções da semana do app. Cada sorteio tem uma verdade escondida (qual gasto do
+// banco É qual plano, conta ou lançamento à mão), e o dono de mentira responde sempre a verdade.
+//   A cada passo:  semana = valor da semana - cada gasto do banco uma vez - cada lançamento à mão - planos separados. Plano que combina com um gasto do banco
+//                  solto e sem resposta não é separado. O número de planos em dúvida é o maior possível: um plano para um gasto.
+//   No fim:        cada compra de verdade conta uma vez, e cada plano ou conta sem compra também.
+//   Sempre:        cada gasto do banco está em um lugar só (lançamento, fila ou anotado), e o Mês (spent) conta cada um uma vez.
+import path from 'node:path'; import { existsSync } from 'node:fs'; import { fileURLToPath, pathToFileURL } from 'node:url';
+const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : Number(process.argv[i + 1]); };
+const REAL = process.env.REAL_DIR || RAIZ, ARANDA = process.env.ARANDA_DIR || path.join(RAIZ, '..', 'gutoaranda', 'treinos-custo');
+const de = (d, f) => { const p = path.join(d, f); if (!existsSync(p)) { console.error(`não achei ${p}`); process.exit(2); } return import(pathToFileURL(p).href); };
+const L = await de(REAL, 'web/src/logic.js'), O = await de(REAL, 'web/src/of.js'), T = await de(REAL, 'web/src/of-tela.js'), A = await de(ARANDA, 'web/src/data/real.js');
+const N = arg('n', 20000), SEMENTE = arg('semente', 1), VER = arg('ver', 5), SEM_ABERTOS = process.argv.includes('--sem-abertos');
+const mesclar = T.mesclar || ((id, a, b) => { const m = L.mergeDoc(a, b); return id === 'of' ? T.mesclaOf(m, a, b) : id === 'plan' && L.umPorRef ? L.umPorRef(m) : m; }); // versão antiga do app não tinha `mesclar`
+const jaEntrou = O.jaEntrou || (() => []), banco = O.bancoNaSemana || ((e, a, b) => O.filaNaSemana(e.of, a, b, e.plan, e.fixed));
+
+const HOJE = '2027-01-13', ATUAL = ['2027-01-11', '2027-01-17'], PASSADA = ['2027-01-04', '2027-01-10'], YM = '2027-01', c = (v) => Math.round(v * 100), rs = (x) => (x / 100).toFixed(2).replace('.', ',');
+const sem = (d) => (d >= ATUAL[0] && d <= ATUAL[1] ? 1 : d >= PASSADA[0] && d <= PASSADA[1] ? 0 : -1), tx = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const LOJAS = { padaria: ['PADARIA EXEMPLO', 'comida', 1], mercado: ['MERCADO EXEMPLO', 'mercado', 1], farmacia: ['FARMACIA EXEMPLO', 'saude', 1], loja: ['LOJA EXEMPLO', 'compras', 0], otica: ['OTICA EXEMPLO', 'saude', 0], pix: ['PIX ENVIADO MARIA EXEMPLO', 'lazer', 0] };
+const CONTAS = [['LUZ EXEMPLO', 'Luz', 1], ['AGUA EXEMPLO', 'Agua', 0], ['ESCOLA EXEMPLO', 'Escola', 1]]; // nome no banco, nome da conta, descrição já ensinada como gasto da casa
+const ABERTOS = { conta: 'a conta e o gasto do banco que a paga, já lançado, pesam os dois, sem pergunta', mao: 'o lançamento à mão e o mesmo gasto do banco, já lançado, pesam os dois, sem pergunta',
+  gemeo: 'o mesmo gasto do banco vira dois lançamentos (dois aparelhos: num ele se ligou ao que foi feito à mão, no outro entrou sozinho)',
+  pix: 'pix a pessoa esperando na fila e plano de mesmo valor pesam os dois até a resposta', fila: 'gasto esperando na fila e plano de valor próximo que o app não liga a ele (há mais de um plano parecido): pesam os dois até a resposta',
+  qual: 'mais gastos em "Qual dos planejados?" do que planos parecidos: o que sobra não pesa até a resposta' };
+// A regra de valor próximo, refeita aqui. No centavo exato do limite o app às vezes diz que não (305,32 com 290,78): `folga` aceita as duas respostas.
+const perto = (v, p, folga = 0) => Math.abs(c(v) - c(p)) < Math.max(Math.round(c(p) * 0.05), 200) + folga;
+
+function gerador(s) { let a = s >>> 0; const f = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; return { p: (x) => f() < x, i: (a1, b) => a1 + Math.floor(f() * (b - a1 + 1)), de: (l) => l[Math.floor(f() * l.length)] }; }
+
+/** Um sorteio: as compras de verdade, com a verdade escondida, e a ordem dos acontecimentos. */
+function sorteia(s) {
+  const r = gerador(s), usados = new Set(), ev = [], S = { s, renda: r.i(200000, 900000) / 100, contas: [], tx: {}, plano: {}, mao: {}, dois: r.p(0.3) };
+  const livre = (v) => { while (usados.has(v)) v++; usados.add(v); return v; }, dia = (w) => (w ? `2027-01-${r.i(11, 13)}` : `2027-01-0${r.i(4, 9)}`), base = r.i(500, 30000);
+  const valor = () => livre(r.p(0.35) ? Math.max(300, base + r.i(-150, 150)) : r.i(300, 40000)); let n = 0, viagem = 0;
+  for (let k = r.i(1, 5); k > 0; k--) { // uma compra: pode ter banco, plano e lançamento à mão
+    const w = r.p(0.8) ? 1 : 0, loja = r.de(Object.keys(LOJAS)), v = valor(), i = ++n, temB = r.p(0.8), temP = r.p(temB ? 0.65 : 0.8), temM = r.p(temB ? 0.15 : 0.4), d = dia(w);
+    if (temB) { S.tx[i] = { d, v: v / 100, loja, plano: temP ? i : 0, mao: temM ? i : 0 }; ev.push(['banco', i]); if (r.p(0.15)) ev.push(['banco', i]); }
+    if (temP) {
+      const src = r.de(['livre', 'livre', 'aranda', 'aranda', 'manga']), tol = Math.max(200, Math.floor(v * 0.045)), pv = temB && r.p(0.6) ? livre(Math.max(100, v + r.i(-Math.floor(tol * 0.9), Math.floor(tol * 0.9)))) : v, ok = perto(v / 100, pv / 100);
+      if (temB && !ok) S.tx[i].plano = 0;
+      const pd = src === 'manga' ? `2027-01-${13 + (viagem++ % 5)}` : w ? `2027-01-${r.i(11, 17)}` : `2027-01-0${r.i(4, 9)}`; if (src === 'manga' && (!w || viagem > 5)) { if (S.tx[i]) S.tx[i].plano = 0; } else { S.plano[i] = { src, d: pd, v: pv / 100, g: r.de([LOJAS[loja][1], 'lazer', undefined]) }; ev.push(['plano', i]); if (src === 'aranda' && r.p(0.3)) ev.push(['plano', i]); }
+      if (S.plano[i] && r.p(0.12)) ev.push(['mexe', i, livre(Math.max(100, pv + (r.p(0.5) ? r.i(-60, 60) : r.i(-5000, 5000)))) / 100]);
+    }
+    if (temM && (!temP || !S.plano[i])) { S.mao[i] = { d, v: v / 100, g: LOJAS[loja][1] }; ev.push(['mao', i]); } else if (S.tx[i]) S.tx[i].mao = 0;
+    if (!temB && !temP && !temM) k++;
+  }
+  for (const [no, nome, ens] of CONTAS) if (r.p(0.25)) { // conta com, ou sem, o pagamento no banco
+    const v = livre(r.i(4000, 40000)), i = ++n, b = r.p(0.8); S.contas.push({ id: `f${i}`, nome, v: v / 100, dia: r.i(11, 13), antes: r.p(0.4), i });
+    if (!S.contas.at(-1).antes) ev.push(['conta', S.contas.length - 1]);
+    if (b) { const x = r.p(0.7) ? v : r.p(0.5) ? v + r.i(1, 190) : v + r.i(3000, 9000); S.tx[i] = { d: dia(1), v: livre(x) / 100, nome: no, ens, conta: S.contas.length - 1, plano: 0, mao: 0 }; ev.push(['banco', i]); }
+  }
+  for (let k = r.i(0, 6); k > 0; k--) ev.push(['responde', r.i(0, 9)]); if (r.p(0.3)) ev.push(['fecha']); if (S.dois) for (let k = r.i(1, 4); k > 0; k--) ev.push(['sinc']);
+  for (let k = ev.length - 1; k > 0; k--) { const j = r.i(0, k); [ev[k], ev[j]] = [ev[j], ev[k]]; }
+  S.ev = ev.map((e) => ({ e, ap: S.dois && r.p(0.5) ? 1 : 0 })); return S;
+}
+
+/** Roda o sorteio como os dois apps rodam. Devolve as falhas: [{ passo, tipo, txt }], e as sequências abertas por que passou. */
+function roda(S) {
+  let rel = 1_800_000_000_000; const falhas = [], abertos = new Map(), log = [], agora = () => (rel += 1000), regras = {}; for (const [n, g, e] of Object.values(LOJAS)) if (e) regras[n.toLowerCase()] = g; for (const [n, , e] of CONTAS) if (e) regras[n.toLowerCase()] = 'casa';
+  const doc0 = { cfg: { income: [{ id: 'i', name: 'Salário', v: S.renda, day: 5 }], ws: 1, rules: regras, closes: { '2026-12-28': { to: 'zero', at: '2027-01-04', v: 0 } } }, plan: { items: [] },
+    fixed: { items: S.contas.filter((f) => f.antes).map((f) => ({ id: f.id, kind: 'conta', name: f.nome, v: f.v, day: f.dia, first: '2026-01', paid: {} })) }, of: { ini: '2027-01-01', cur: {}, fila: [], visto: {}, esp: {}, rend: {}, nao: {}, plc: {} }, m: { entries: [] } };
+  const ap = [0, 1].map(() => structuredClone(doc0)); let conta = structuredClone(doc0); const jaTeve = [new Set(), new Set()], idP = {}, valorP = {};
+  const est = (k) => ({ cfg: ap[k].cfg, fixed: ap[k].fixed.items, goals: [], plan: ap[k].plan.items, entries: ap[k].m.entries, of: ap[k].of });
+  const mescla = (id, a, b) => mesclar(id === 'm' ? `m-${YM}` : id, a, b);
+  const guarda = (k, e, revê = true) => { const t = agora(), pos = (x) => { const novo = { cfg: x.cfg, fixed: { ...ap[k].fixed, items: x.fixed }, plan: { ...ap[k].plan, items: x.plan }, of: x.of, m: { ...ap[k].m, entries: x.entries } }; for (const id of Object.keys(novo)) ap[k][id] = L.stampDoc(ap[k][id], novo[id], t); }; pos(e); if (revê) { const y = O.casarFila(est(k), { today: HOJE }); if (y.of !== ap[k].of) pos(y); } };
+  const sinc = (k) => { for (const id of Object.keys(conta)) conta[id] = ap[k][id] = structuredClone(mescla(id, ap[k][id], conta[id])); for (const x of [0, 1]) if (x === k) for (const y of conhecidos(est(k))) jaTeve[k].add(y); guarda(k, est(k)); const l = [...jaTeve[k]].map((id) => num(id)); if (l.length && S.dois) { guarda(k, O.receber(est(k), resposta(l), { today: HOJE, agora: agora() }).estado); acerta(k); } }; // depois da conta, o banco: a busca manda de novo o que já mandou
+  const conhecidos = (e) => [...e.entries.filter((x) => x.of).map((x) => x.of), ...e.of.fila.map((f) => f.id), ...Object.keys(e.of.visto)];
+  const num = (id) => Number(id.slice(-12)), ctx = (e) => ({ ...e, conferir: (a, b) => banco(e, a, b), conferirMes: (ym) => O.filaNoMes(e.of, ym, e.fixed) });
+  const erra = (tipo, txt) => falhas.push({ passo: log.length, tipo, txt }), anota = (tipo, txt) => { if (!abertos.has(tipo)) abertos.set(tipo, `depois de "${log.at(-1).trim()}": ${txt}`); };
+
+  // --- a conta do certo, em centavos ---
+  const valorSemana = (e, w) => { const antigas = S.contas.filter((f) => f.antes && e.fixed.some((x) => x.id === f.id)).reduce((a, f) => a + c(f.v), 0); let num1 = (c(S.renda) - antigas) * 7 * 21, den = 31 * 21;
+    if (w) for (const f of e.fixed) { const s = S.contas.find((x) => x.id === f.id); if (!s.antes) num1 -= c(s.v) * 7 * 31; const p = pagoPor(e, f.id); if (p) num1 -= (c(p.v) - c(s.v)) * 7 * 31; } // o que mudou esta semana cai nos 21 dias de 11 a 31
+    return Math.sign(num1) * Math.floor((2 * Math.abs(num1) + den) / (2 * den)); };
+  const pagoPor = (e, fid) => (e.fixed.find((f) => f.id === fid)?.paid?.[YM] ? Object.values(S.tx).find((t) => t.conta != null && S.contas[t.conta].id === fid) : null);
+  const levou = (e) => e.cfg.closes?.[PASSADA[0]]?.to === 'next';
+  function emparelha(planos, gastos, pode) { const de2 = new Map(); const tenta = (p, v) => gastos.some((g) => { if (v.has(g) || !pode(p, g)) return false; v.add(g); if (!de2.has(g) || tenta(de2.get(g), v)) { de2.set(g, p); return true; } return false; }); return planos.filter((p) => tenta(p, new Set())).length; }
+  function semanaCerta(e, w, mostra) { // cada passo: o que a semana tem de dizer com o que este aparelho sabe
+    const na = (d) => sem(d) === w, ligados = new Set(e.plan.map((p) => p.entry).filter(Boolean)), abertos1 = e.plan.filter((p) => !p.entry && !p.skip && p.v > 0 && na(p.d)); let gasto = 0; const soltos = [];
+    for (const x of e.entries) if (na(x.d)) { gasto += c(x.v); if (x.of && !x.ofm && !x.plan && !ligados.has(x.id)) soltos.push({ of: x.of, v: x.v }); }
+    const qual = []; for (const f of e.of.fila) if (na(f.d)) { if (f.m === 'dup' || f.m === 'fixa_qual' || f.m === 'fixa_fechada' || f.m === 'fechada') continue; const g = { of: f.id, v: f.v, m: f.m, p: f.p }; if (f.m === 'plano_qual') { qual.push(g); continue; } const fx = f.m === 'fixa_valor' && S.contas.find((y) => y.id === f.fi); gasto += fx ? Math.max(0, c(f.v) - c(fx.v)) : c(f.v); if (!fx && f.m !== 'desfeito') soltos.push(g); }
+    const fora = new Set(mostra.noBanco.map((p) => p.id)), D = abertos1.filter((p) => fora.has(p.id)), H = abertos1.filter((p) => !fora.has(p.id)), pode = (p, g) => !(p.nb || []).includes(g.of) && (g.p === p.id || perto(g.v, p.v));
+    const feito = emparelha(D, soltos, (p, g) => pode(p, g) || (!(p.nb || []).includes(g.of) && perto(g.v, p.v, 1)));
+    if (feito < D.length) erra('sumiu', `semana ${w}: ${D.length} planos fora da conta para ${feito} gastos do banco que combinam`);
+    // "Qual dos planejados?": o gasto não pesa porque um plano separado o cobre; esse plano tem de existir
+    const cobertos = emparelha(H, qual, (p, g) => !(p.nb || []).includes(g.of)); if (cobertos < qual.length) anota('qual', `semana ${w}: ${qual.length} gastos em "Qual dos planejados?" para ${cobertos} planos separados`);
+    // Plano ainda separado que combina com um gasto solto: só vale se cada gasto desses já explica outro plano (o app pergunta um par por vez).
+    const g = soltos.filter((x) => H.some((p) => pode(p, x))), sobram = g.filter((x, i) => emparelha(g.slice(0, i + 1), D, (y, p) => pode(p, y)) === emparelha(g.slice(0, i), D, (y, p) => pode(p, y)));
+    if (sobram.length && emparelha(H, [...sobram, ...qual], (p, x) => (x.m === 'plano_qual' ? !(p.nb || []).includes(x.of) : pode(p, x))) > qual.length) { const txt = `semana ${w ? 'desta' : 'passada'}: pesam o gasto ${g.map((x) => `${rs(c(x.v))} (${x.m || 'lançado'})`).join(', ')} e o plano ${H.filter((p) => g.some((x) => pode(p, x))).map((p) => rs(c(p.v))).join(', ')}`; const tipo = g.some((x) => x.m === 'pessoa') ? 'pix' : qual.length || g.some((x) => ['grupo', 'plano_valor'].includes(x.m)) ? 'fila' : ''; if (tipo) anota(tipo, txt); else erra('dobro na espera', txt); }
+    return valorSemana(e, w) - gasto - H.reduce((a, p) => a + c(p.v), 0);
+  }
+  function confere(k) {
+    for (const x of est(k).entries) if (x.of && !x.ofm) { const t = S.tx[num(x.of)]; if (t.conta != null && est(k).fixed.some((f) => f.id === S.contas[t.conta].id)) anota('conta', `conta ${rs(c(S.contas[t.conta].v))} e gasto ${rs(c(t.v))}`); if (t.mao && est(k).entries.some((y) => y.id === `mao${t.mao}` && !y.of)) anota('mao', `${rs(c(t.v))} e ${rs(c(t.v))}`); }
+    const e = est(k), C = ctx(e), lugar = new Map(); for (const id of [...e.entries.filter((x) => x.of).map((x) => x.of), ...e.of.fila.filter((f) => !['mudou', 'sumiu'].includes(f.m)).map((f) => f.id), ...Object.keys(e.of.visto)]) lugar.set(id, (lugar.get(id) || 0) + 1);
+    for (const id of jaTeve[k]) if (lugar.get(id) === 2 && e.entries.filter((x) => x.of === id).length === 2) anota('gemeo', `${rs(c(S.tx[num(id)].v))} em dois lançamentos`); else if (lugar.get(id) === 2 && abertos.has('conta')) continue; /* lançado num aparelho e marcado como a conta no outro: a mesma dobra */ else if (lugar.get(id) !== 1) erra(lugar.get(id) ? 'em dois lugares' : 'sumiu', `o gasto ${rs(c(S.tx[num(id)].v))} está em ${lugar.get(id) || 0} lugares`);
+    const p = L.weekInfo(C, PASSADA[0], HOJE), a = L.weekInfo(C, HOJE, HOJE), cp = semanaCerta(e, 0, p), ca = semanaCerta(e, 1, a) + (levou(e) ? cp : 0);
+    if (c(p.sobra) !== cp) erra('número da semana', `semana passada: o app diz ${rs(c(p.sobra))}, o certo é ${rs(cp)}`); if (c(a.sobra) !== ca) erra('número da semana', `o app diz ${rs(c(a.sobra))}, o certo é ${rs(ca)}`);
+    const v = L.weekView(C, HOJE, HOJE), D = v.detail; if (c(D.total) - c(D.spent) - c(D.reserved) - c(D.conferir) !== c(D.free) || c(v.free) !== c(a.sobra)) erra('a conta aberta não soma', JSON.stringify(D));
+    let mes = 0; for (const x of e.entries) mes += c(x.v); for (const f of e.of.fila) if (!['dup', 'fixa_qual', 'fixa_fechada', 'fechada'].includes(f.m)) { const fx = f.m === 'fixa_valor' && S.contas.find((y) => y.id === f.fi); mes += fx ? Math.max(0, c(f.v) - c(fx.v)) : c(f.v); }
+    const mp = L.monthPace(C, YM, HOJE); if (c(mp.spent) !== mes) erra('Mês', `o Mês diz ${rs(c(mp.spent))}, o certo é ${rs(mes)}`);
+  }
+
+  // --- os acontecimentos ---
+  const planoDe = (e, i) => e.plan.find((p) => p.id === idP[i]), temTx = (e, i) => S.tx[i] && conhecidos(e).includes(tx(i));
+  function resposta(l) { return { contas: [{ ref: 'aaaaaaaaaaa1', tipo: 'conta', itens: l.map((i) => { const t = S.tx[i]; return { id: tx(i), d: t.d, v: t.v, t: 'out', desc: t.nome || LOJAS[t.loja][0], st: 'ok', op: t.loja === 'pix' ? 'PIX' : '', parc: null, meu: false, amb: false }; }), lida: true, mais: false, desde: null }], conexoes: [], revistos: [], sumiram: [] }; }
+  function chega(k, i) { const r = O.receber(est(k), resposta([i]), { today: HOJE, agora: agora() }); jaTeve[k].add(tx(i)); guarda(k, r.estado); acerta(k); }
+  /** O banco fechou sozinho um plano que não era: o dono corrige na hora ("não é este plano") e diz que é gasto. */
+  function acerta(k) { for (;;) { const e = est(k), x = e.entries.find((y) => y.of && !y.ofm && e.plan.some((p) => p.entry === y.id && p.id !== idP[S.tx[num(y.of)].plano || -1])); if (!x) return; log.push(`   corrige: ${rs(c(x.v))} não é aquele plano`); const d = O.casarFila(O.desfazer(e, x.of), { today: HOJE }); guarda(k, d); confere(k); const r = O.responder(est(k), x.of, verdade(est(k), num(x.of), {}), { today: HOJE, agora: agora() }); guarda(k, r.estado); } }
+  function verdade(e, i, q) { const t = S.tx[i], g = t.nome ? 'casa' : LOJAS[t.loja][1], p = t.plano && planoDe(e, t.plano), m = t.mao && e.entries.find((x) => x.id === `mao${t.mao}` && !x.of), fx = t.conta != null && e.fixed.find((f) => f.id === S.contas[t.conta].id);
+    if (q.m === 'dup') return m ? { tipo: 'mesmo', entry: m.id } : { tipo: 'outro' }; if (m) return { tipo: 'mesmo', entry: m.id }; if (fx) return { tipo: 'fixa', id: fx.id, ym: YM }; if (p && !p.entry && !p.skip) return { tipo: 'plano', plan: p.id, g }; return { tipo: 'grupo', g }; }
+  function responde(k, j) { const e = est(k), qs = [...e.of.fila.map((f) => ({ f })), ...jaEntrou(e).map((q) => ({ q }))]; if (!qs.length) return false; const x = qs[j % qs.length];
+    if (x.q) { const i = num(x.q.id), mesmo = !!S.tx[i].plano && idP[S.tx[i].plano] === x.q.plan; log.push(`   "É o que já entrou?" ${rs(c(x.q.v))}: ${mesmo ? 'é o mesmo' : 'é outro'}`); const y = O.responderJaEntrou(e, x.q, mesmo ? 'mesmo' : 'outro'); if (!y) { if (e.entries.filter((z) => z.of === x.q.id).length < 2) erra('resposta recusada', JSON.stringify(x.q)); return false; } guarda(k, y); return true; }
+    const r = verdade(e, num(x.f.id), x.f); log.push(`   fila ${rs(c(x.f.v))} (${x.f.m}): ${r.tipo}`); const y = O.responder(e, x.f.id, r, { today: HOJE, agora: agora() }); if (!y) { erra('resposta recusada', `${x.f.m} ${JSON.stringify(r)}`); return false; } guarda(k, y.estado); acerta(k); return true; }
+  const faz = { banco: (k, i) => { if (S.tx[i]) chega(k, i); },
+    plano: (k, i) => { const p = S.plano[i]; const v = valorP[i] ??= p.v;
+      if (p.src === 'aranda') { idP[i] = `ar-${100 + i}`; const r = A.aplicarCustos(conta.plan, { [100 + i]: { v, name: `Tarefa ${i}`, d: p.d, at: agora() } }, agora(), () => `s${i}`); conta.plan = r.doc; sinc(k); return true; } // o Aranda grava na conta, e o Real busca
+      const e = est(k); if (planoDe(e, i) || idP[i]) return false; idP[i] = `p${i}`;
+      if (p.src === 'manga') { const r = L.reconcile(e.plan, { todos: null, shop: [...e.plan.filter((x) => x.src === 'manga').map((x) => ({ when: x.ref, done: false })), { when: p.d, done: false }], today: HOJE, est: v, newId: () => `p${i}` }); guarda(k, { ...e, plan: r.items }); return true; }
+      guarda(k, { ...e, plan: [...e.plan, { id: `p${i}`, src: 'livre', name: `Plano ${i}`, d: p.d, v, ...(p.g ? { g: p.g } : {}) }] }); return true; },
+    mexe: (k, i, v) => { const e = est(k), p = planoDe(e, i); if (!p || p.entry || (S.tx[i]?.plano && !perto(S.tx[i].v, v))) return false; valorP[i] = v; guarda(k, { ...e, plan: e.plan.map((x) => (x === p ? { ...x, v, ...(x.src === 'manga' ? { adj: 1 } : {}) } : x)) }); return true; },
+    mao: (k, i) => { const m = S.mao[i], e = est(k); guarda(k, { ...e, entries: [...e.entries, { id: `mao${i}`, d: m.d, v: m.v, g: m.g, n: 'Feito à mão', t: 'out' }] }); return true; },
+    conta: (k, j) => { const f = S.contas[j], e = est(k); guarda(k, { ...e, fixed: L.setFixed({ fixed: e.fixed, cfg: e.cfg }, { id: f.id, kind: 'conta', name: f.nome, v: f.v, day: f.dia, first: YM, off: false, paid: {} }, HOJE) }); return true; },
+    responde: (k, j) => responde(k, j), sinc: (k) => { sinc(k); sinc(1 - k); return true; },
+    fecha: (k) => { const e = est(k), r = L.closeWeek(ctx(e), PASSADA[0], { to: 'next', today: HOJE }); if (!r) return false; const w = L.weekInfo(ctx(e), PASSADA[0], HOJE); if (c(r.v) !== c(w.sobra)) erra('fechamento', `fechou com ${r.v}, a semana dizia ${w.sobra}`); guarda(k, { ...e, cfg: { ...e.cfg, closes: r.closes } }); return true; } };
+  try {
+    for (const { e: [q, ...x], ap: k } of S.ev) { const v = x[0], d = { banco: () => S.tx[v] && `${rs(c(S.tx[v].v))} ${S.tx[v].nome || LOJAS[S.tx[v].loja][0]} ${S.tx[v].d.slice(8)}`, plano: () => `${S.plano[v].src} ${rs(c(valorP[v] ?? S.plano[v].v))} ${S.plano[v].g || 'sem grupo'} ${S.plano[v].d.slice(8)}`, mexe: () => `plano ${v} para ${x[1]}`, mao: () => rs(c(S.mao[v].v)), conta: () => `${S.contas[v].nome} ${rs(c(S.contas[v].v))}` }[q]?.() || ''; log.push(`${S.dois ? `[${k ? 'B' : 'A'}] ` : ''}${q} ${d}`); faz[q](k, ...x); confere(k); if (falhas.length) break; }
+    if (!falhas.length) { // no fim: junta os aparelhos, responde tudo, e cada compra de verdade conta uma vez
+      sinc(0); sinc(1); sinc(0); log.push('junta e responde tudo'); confere(0); for (let g = 0; g < 80 && !falhas.length && responde(0, g); g++) confere(0);
+      const e = est(0); if (!falhas.length && !abertos.has('gemeo') && (e.of.fila.length || jaEntrou(e).length)) erra('pergunta sem fim', `${e.of.fila.length} na fila`);
+      const total = [0, 0], soma = (w, v) => { if (w >= 0) total[w] += c(v); }, feitas = new Set(S.ev.map((x) => `${x.e[0]}${x.e[1]}`));
+      for (const i of new Set([...Object.keys(S.tx), ...Object.keys(S.plano), ...Object.keys(S.mao)].map(Number))) { const t = feitas.has(`banco${i}`) && S.tx[i], p = feitas.has(`plano${i}`) && S.plano[i], m = feitas.has(`mao${i}`) && S.mao[i], paga = t && t.conta != null && e.fixed.some((f) => f.id === S.contas[t.conta].id);
+        if (t && !paga) soma(sem(t.d), t.v); else if (m) soma(sem(m.d), m.v); if (t && m && !t.mao) soma(sem(m.d), m.v); if (p && !(t && t.plano)) soma(sem(p.d), planoDe(e, i)?.v ?? valorP[i]); }
+      const s0 = valorVerdade(0) - total[0], s1 = valorVerdade(1) - total[1] + (levou(e) ? s0 : 0), a = c(L.weekInfo(ctx(e), HOJE, HOJE).sobra), p = c(L.weekInfo(ctx(e), PASSADA[0], HOJE).sobra);
+      if (!falhas.length && (a !== s1 || p !== s0)) erra(a < s1 || p < s0 ? 'no fim, contou duas vezes' : 'no fim, sumiu dinheiro', `esta semana ${rs(a)}, certo ${rs(s1)}; passada ${rs(p)}, certo ${rs(s0)}`);
+      function valorVerdade(w) { const tem = (f) => e.fixed.some((x) => x.id === f.id); let n1 = (c(S.renda) - S.contas.filter((f) => f.antes).reduce((x, f) => x + c(f.v), 0)) * 7 * 21, den = 31 * 21; if (w) S.contas.forEach((f) => { if (!tem(f)) return; if (!f.antes) n1 -= c(f.v) * 217; if (feitas.has(`banco${f.i}`) && S.tx[f.i]) n1 -= (c(S.tx[f.i].v) - c(f.v)) * 217; }); return Math.sign(n1) * Math.floor((2 * Math.abs(n1) + den) / (2 * den)); }
+    }
+  } catch (x) { erra('exceção', x.stack.split('\n').slice(0, 3).join(' | ')); }
+  return { falhas, abertos, log };
+}
+
+/** O que deu errado num sorteio: os defeitos novos (tipo da falha) e os já relatados. No fim, a conta errada só é nova se nenhum relatado a explica. */
+function achados(r) { const novo = r.falhas.filter((f) => !(f.tipo.startsWith('no fim') && ['conta', 'mao', 'gemeo'].some((a) => r.abertos.has(a)))).map((f) => f.tipo).slice(0, 1); return SEM_ABERTOS ? novo : [...novo, ...[...r.abertos.keys()].map((a) => `RELATADO: ${ABERTOS[a]}`)]; }
+/** Tira acontecimentos enquanto o mesmo achado continuar: sobra o passo a passo mais curto. */
+function encolhe(S, tipo) { const tem = (t) => achados(roda(t)).includes(tipo); let m = S; for (let vai = true; vai;) { vai = false; for (let i = 0; i < m.ev.length; i++) { const t = { ...m, ev: m.ev.filter((_, j) => j !== i) }; if (tem(t)) { m = t; vai = true; break; } } } const um = { ...m, dois: false, ev: m.ev.map((x) => ({ ...x, ap: 0 })) }; return tem(um) ? um : m; }
+
+/* ---------- os casos com a conta à mão ---------- */
+let ruins = 0; {
+  const base = (renda, plan = [], x = {}) => ({ cfg: { income: [{ id: 'i', name: 'Salário', v: renda, day: 5 }], ws: 1, rules: { 'padaria exemplo': 'comida', 'luz exemplo': 'casa' }, closes: { '2027-01-04': { to: 'zero', at: '2027-01-11', v: 0 } } }, fixed: [], goals: [], plan, entries: [], of: { ini: '2027-01-01', cur: {}, fila: [], visto: {}, esp: {}, rend: {}, nao: {}, plc: {} }, ...x });
+  const o = { today: HOJE, agora: 1 }, g = (n, v, desc = 'PADARIA EXEMPLO', op = '') => ({ of: tx(n), d: '2027-01-12', v, dir: 'out', desc, st: 'ok', op, parc: null, meu: false, amb: false, ref: 'aaaaaaaaaaa1', tipo: 'conta' }), chega = (e, ...l) => O.aplicar(e, O.decidir(e, l, { today: HOJE }), o).estado, com = (e, ...p) => O.casarFila({ ...e, plan: [...e.plan, ...p] }, { today: HOJE });
+  const livre = (id, v, gr) => ({ id, src: 'livre', name: id, d: '2027-01-14', v, ...(gr ? { g: gr } : {}) }), custo = (r, v) => ({ id: `ar-${r}`, src: 'aranda', ref: r, name: 'Tarefa', d: '2027-01-14', v }), sobra = (e) => L.weekInfo({ ...e, conferir: (a, b) => banco(e, a, b) }, HOJE, HOJE).sobra, mao = (v) => ({ id: 'mao', d: '2027-01-12', v, g: 'comida', n: 'Feito à mão', t: 'out' });
+  const diz = (n, certo, e, relatado) => { if (relatado && SEM_ABERTOS) return; const v = e ? sobra(e) : NaN, ok = c(v) === c(certo); if (!ok) ruins++; console.log(`${ok ? 'ok    ' : relatado ? 'ERRADO (relatado)' : 'ERRADO'} ${n} | certo ${rs(c(certo))} | app ${rs(c(v))}`); };
+  for (const gr of ['lazer', '']) { const e = chega(base(5580, [livre('v', 214.6, gr)]), g(1, 41.35), g(2, 214.6)), n = `B1, plano ${gr || 'sem grupo'} de 214,60, gastos de 41,35 e 214,60:`; diz(`${n} esperando`, 1004.05, e); diz(`${n} é o plano`, 1004.05, O.responder(e, tx(2), { tipo: 'plano', plan: 'v', g: 'comida' }, o)?.estado); diz(`${n} é outro`, 789.45, O.responder(e, tx(2), { tipo: 'grupo', g: 'comida' }, o)?.estado); }
+  for (const [p, v, certo] of [[67.4, 67.4, 1192.6], [180, 188.9, 1071.1], [180, 170.9, 909.1]]) diz(`B2, custo do Aranda de ${rs(c(p))} e gasto de ${rs(c(v))}`, certo, chega(base(5580, [custo(9, p)]), g(1, v)));
+  if (O.jaEntrou) for (const p of [custo(9, 67.4), livre('x', 67.4, 'comida'), livre('x', 67.4, 'lazer')]) { const e = com(chega(base(5580), g(1, 67.4)), p), q = O.jaEntrou(e)[0], n = `item 1, gasto de 67,40 e depois ${p.src} ${p.g || 'sem grupo'}:`; diz(`${n} esperando`, 1192.6, e); if (q) { diz(`${n} é o mesmo`, 1192.6, O.responderJaEntrou(e, q, 'mesmo')); diz(`${n} é outro`, 1125.2, O.responderJaEntrou(e, q, 'outro')); } }
+  const luz = chega(base(3100), g(1, 240, 'LUZ EXEMPLO')), umaMao = chega(base(4340), g(1, 80));
+  diz('conta de 240 criada depois do gasto dela já lançado (700 - 240 / 21 x 7)', 620, { ...luz, fixed: L.setFixed(luz, { id: 'luz', kind: 'conta', name: 'Luz', v: 240, day: 12, first: YM, off: false, paid: {} }, HOJE) }, 1);
+  diz('gasto de 80 do banco e o mesmo feito à mão, depois ou em outro aparelho sem rede', 900, { ...umaMao, entries: [...umaMao.entries, mao(80)] }, 1);
+  const noCel = chega(base(4340, [], { entries: [mao(80)] }), g(1, 80)); diz('o celular ligou o banco ao de 80 feito à mão, o computador recebeu o mesmo gasto, e os dois se juntaram', 900, { ...noCel, entries: mesclar(`m-${YM}`, { entries: noCel.entries.map((x) => ({ ...x, u: 5 })), u: 5 }, { entries: umaMao.entries.map((x) => ({ ...x, u: 6 })), u: 6 }).entries }, 1);
+  diz('plano de 120 e pix de 120 a uma pessoa, esperando', 860, chega(base(4340, [livre('Aula', 120, 'lazer')]), g(1, 120, 'PIX ENVIADO MARIA EXEMPLO', 'PIX')), 1);
+  diz('dois planos de 50 e um gasto de 50 sem grupo, esperando', 880, com(chega(base(4340, [livre('a', 50, 'lazer')]), g(1, 50, 'LOJA EXEMPLO')), livre('b', 50, 'comida')), 1);
+  diz('dois planos de 30 e três gastos de 30, esperando (os três já saíram: 980 - 90)', 890, chega(base(4340, [livre('a', 30, 'comida'), livre('b', 30, 'comida')]), g(1, 30), g(2, 30), g(3, 30)), 1);
+}
+const cont = new Map(), t0 = Date.now(); let certos = 0, passos = 0, perguntas = 0;
+for (let i = 0; i < N; i++) { const S = sorteia(SEMENTE * 1_000_003 + i), r = roda(S), l = achados(r); passos += r.log.length; perguntas += r.log.filter((x) => x.includes('É o que já entrou')).length; if (!l.length) certos++; for (const x of l) { if (!cont.has(x)) cont.set(x, []); cont.get(x).push(S); } }
+console.log(`${N} semanas sorteadas (semente ${SEMENTE}), ${passos} passos, ${perguntas} respostas a "É o que já entrou?", ${((Date.now() - t0) / 1000).toFixed(0)} s. Certas: ${certos}. Com erro: ${N - certos}.${SEM_ABERTOS ? ' Os defeitos já relatados ficam de fora.' : ''}`);
+for (const [k, l] of [...cont].sort((a, b) => a[0].startsWith('RELATADO') - b[0].startsWith('RELATADO') || b[1].length - a[1].length)) { console.log(`\n${l.length} x ${k}`); if (!VER) continue; const cur = l.slice(0, 40).map((S) => encolhe(S, k)).sort((a, b) => a.ev.length - b.ev.length || a.dois - b.dois)[0], r = roda(cur); console.log(`  sorteio ${cur.s}, renda ${rs(c(cur.renda))}${cur.dois ? ', dois aparelhos' : ''}\n${r.log.map((x) => `    ${x}`).join('\n')}\n  => ${[...[...r.abertos.values()], ...r.falhas.slice(0, VER).map((f) => `${f.tipo}: ${f.txt}`)].join('\n     ')}`); }
+const mau = cont.size || ruins; console.log(mau ? '\nFALHOU' : '\nPASSOU'); process.exit(mau ? 1 : 0);
