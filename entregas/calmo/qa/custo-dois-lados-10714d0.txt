@@ -1,0 +1,7 @@
+ok  Aranda 45,50 -> Real: a semana muda 45,50 (563.37 -> 517.87)
+ok  aparece em Planos do Real com o nome da tarefa
+ok  Real 70 -> Aranda mostra R$ 70,00, um item só
+ok  mexido por último no Aranda: 80 vale no Real
+ok  apagado no Aranda: sai do Real e não volta
+ok  sem erro de página e sem pedido a terceiros
+PASSOU

@@ -1,5 +1,5 @@
 conferir-of: passou
-código conferido: 5e57d16
+código conferido: 10714d0
 relógio fixo: 22/12/2026 10:00, e 20 e 21/12 nas cenas de fechar (America/Sao_Paulo); banco fictício de web/src/of-tela.js; nenhuma rede além do próprio site
 capturas: 156 em shots/open-finance/ (3 tamanhos x 2 temas x 26 cenas); folhas de contato em entregas/open-finance/frontend/contato-{cel,tab,pc}.jpg
 em cada cena: console sem erro, nenhum pedido para fora, sem aviso sobre o conteúdo, nada fixo cobrindo valor ou botão (topo e fim da rolagem), contraste >= 4,5:1, alvo de toque, letra >= 12 px, descrição com HTML como texto
@@ -17,7 +17,7 @@ menor contraste medido por cena:
   12-entrou-sozinho-lista: 5.79:1
   13-dia-trocado: 5.79:1
   14-bancos-ligado: 5.30:1
-  15-o-que-o-real-sabe: 5.06:1
+  15-o-que-o-real-sabe: 5.44:1
   22-bancos-comecar: 5.30:1
   16-contas-acima-do-normal: 5.79:1
   23-domingo: 5.79:1
