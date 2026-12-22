@@ -19,8 +19,8 @@ const toca = (...s) => async (p) => { for (const x of s) { await p.waitForTimeou
 // tela: [nome, título, depois {v, faz, tem}, antes {v, faz, tem}, opções]
 const TELAS = [
   ['semana', 'Semana', { v: 'semana', tem: ['Sobram R$ 467 até domingo', 'Dá uns R$ 93 por dia', 'Luz vence amanhã'] }, { v: 'semana', tem: ['Livre nesta semana R$ 467,90', 'R$ 93,58 por dia', 'Gasto R$ 295', 'A conferir R$ 92,40'] }],
-  ['semana-conta', 'Semana: a conta aberta', { v: 'semana', faz: toca('[data-a="conta"]'), tem: ['Dinheiro da semana R$ 875,00', 'Entrada extra R$ 40,00', 'Você já gastou R$ 294,70', 'faltando você R$ 92,40', 'Separado para 1 plano R$ 60,00', 'Sobram R$ 467,90', 'segunda, 11 R$ 214,30', 'terça, 12 R$ 56,50', 'hoje, quarta R$ 23,90'] }],
-  ['estourada', 'Semana estourada', { v: 'semana', est: 1, tem: ['Passou R$ 153', 'Ver como ajeitar', 'Se deixar assim, o mês fecha R$ 153 abaixo do planejado', 'Luz vence amanhã'] }, { v: 'semana', est: 1, tem: ['− R$ 152,40', 'Gasto R$ 915'] }],
+  ['semana-conta', 'Semana: a conta aberta', { v: 'semana', faz: toca('[data-a="conta"]'), tem: ['Dinheiro da semana R$ 875,00', 'Entrada extra R$ 40,00', 'Você já gastou − R$ 294,70', 'esperando você − R$ 92,40', 'Separado para 1 plano − R$ 60,00', 'Sobram R$ 467,90', 'segunda, 11 R$ 214,30', 'terça, 12 R$ 56,50', 'hoje, quarta R$ 23,90'] }],
+  ['estourada', 'Semana estourada', { v: 'semana', est: 1, tem: ['Passou R$ 153', 'Do banco: 2 esperam você', 'Ver como ajeitar', 'Se deixar assim, o mês fecha R$ 153 abaixo do planejado', 'Luz vence amanhã'] }, { v: 'semana', est: 1, tem: ['− R$ 152,40', 'Gasto R$ 915'] }],
   ['ajeitar', 'Ver como ajeitar', { v: 'semana', est: 1, faz: toca('[data-a="ajeita"]'), tem: ['153'] }],
   ['lancar', 'Lançar', { v: 'semana', faz: toca('[data-a="add"]'), folha: 1, tem: ['entrada extra'] }, { v: 'semana', faz: toca('[data-a="add"]'), folha: 1, tem: [] }],
   ['contas', 'Contas', { v: 'fixas', tem: ['2 de 4 já estão pagas', 'Ainda vão vencer R$ 310', 'Luz amanhã R$ 186', 'Internet dia 20 R$ 124', 'Já pagas (2) · R$ 1.643'] }, { v: 'fixas', tem: ['R$ 1.953,00', 'Pago R$ 1.643,00', 'falta R$ 310,00'] }],

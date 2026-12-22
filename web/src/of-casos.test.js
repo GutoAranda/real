@@ -3,7 +3,7 @@
 // Os casos de tela (toque, folha, captura) estão em entregas/open-finance/qa/reproduzir.cjs e scripts/conferir-of.cjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decidir, aplicar, responder, filaNaSemana } from './of.js';
+import { decidir, aplicar, responder, filaNaSemana, proximosFicamFora } from './of.js';
 import { conferirDoc } from './backup.js';
 
 export const HOJE = '2027-01-20', CONTA = 'aaaaaaaaaaa1', POUPANCA = 'aaaaaaaaaaa2', CARTAO = 'bbbbbbbbbbb1';
@@ -231,7 +231,7 @@ test('OF-C10 (A1): autorização vencida: o aviso diz que o banco não foi lido,
   // Lido de verdade: as frases de sempre. Lido em parte: diz o que faltou.
   assert.equal(avisoBusca({ ...zero, contas: 3, lidas: 3, problemas: [] }), 'Nada novo no banco.');
   assert.equal(avisoBusca({ ...zero, contas: 3, lidas: 2, problemas: [] }), 'Nada novo nas contas lidas. 1 conta não foi lida: veja em Bancos.');
-  assert.equal(avisoBusca({ recebidos: 3, sozinho: 1, fila: 2, contas: 3, lidas: 3 }), '1 entrou sozinho\u00a0· 2 faltam você');
+  assert.equal(avisoBusca({ recebidos: 3, sozinho: 1, fila: 2, contas: 3, lidas: 3 }), '1 entrou sozinho\u00a0· 2 esperam você');
 });
 
 /* ---------- OF-C11 (A2 e suspeita 1 do QA): editar e apagar um lançamento que veio do banco ---------- */
@@ -465,7 +465,7 @@ test('C5: o dia mudado enquanto falta o grupo vale na semana certa e no lançame
 
 /* ---------- C5, revisão da Bia: o dia trocado não some com o gasto (B1) e refaz o peso da dúvida (B2) ---------- */
 
-test('C5-B1: gasto com o dia trocado para antes do início da busca fica em "Falta você": responder outra linha e a busca seguinte não o apagam', () => {
+test('C5-B1: gasto com o dia trocado para antes do início da busca fica em "Esperam você": responder outra linha e a busca seguinte não o apagam', () => {
   const a = L('2027-01-11', 50, 'LOJA A EXEMPLO'), b = L('2027-01-12', 30, 'LOJA B EXEMPLO'), ini = { ...base().of, ini: '2027-01-11' };
   const e0 = roda(base({ of: ini }), [a, b]).estado, e1 = mudarDia(e0, a.of, '2027-01-10', { today: HOJE });
   const depois = responder(e1, b.of, { tipo: 'grupo', g: 'compras' }, O5).estado;
@@ -503,4 +503,20 @@ test('C5-B2, a mesma causa: plano, conta e semana fechada também dependem do di
   const c = base(); c.cfg.closes = { '2027-01-11': { to: 'zero', at: '2027-01-18', v: 0 } };
   const g = L('2027-01-17', 40, 'PADARIA EXEMPLO'), eG = roda(c, [g]).estado; assert.equal(eG.of.fila[0].m, 'fechada');
   const eG1 = mudarDia(eG, g.of, '2027-01-18', { today: HOJE }); igual(eG1, g.of); assert.equal(filaNaSemana(eG1.of, ...SEM).conferir, 40);
+});
+
+/* ---------- L5 (rodada calmo, F4): "Os próximos iguais ficam fora" só quando é verdade ---------- */
+
+test('L5: a promessa de "Não é gasto" é a regra gravada: o próximo igual não vira gasto nem pergunta; onde não há regra, não promete', () => {
+  const caso = (desc, k, x = {}) => {
+    const e = roda(base(), [L('2027-01-19', 12, desc, x)]).estado, item = e.of.fila[0]; assert.ok(item, `${desc}: vai para a fila`);
+    const s = responder(e, item.id, { tipo: 'nao', k }, { today: HOJE, agora: 6000 }).estado, promete = proximosFicamFora(s.of, item);
+    const d = roda(s, [L('2027-01-20', 30, desc, x)]).estado; // a "próxima igual", com outro valor
+    return [promete, d.of.fila.length === 0 && d.entries.length === s.entries.length];
+  };
+  assert.deepEqual(caso('BANCA EXEMPLO CENTRO', 'ig'), [true, true]);
+  assert.deepEqual(caso('TED CONTA EXEMPLO', 'tr', { meu: true }), [true, true]);
+  assert.deepEqual(caso('PIX ENVIADO FULANO DE TAL', 'ig', { op: 'PIX' }), [false, false], 'pagamento a pessoa não ensina');
+  assert.deepEqual(caso('PAGAMENTO DE FATURA EXEMPLO', 'fa'), [false, false], 'fatura sem cartão ligado volta a perguntar');
+  assert.equal(proximosFicamFora(null, null), false);
 });

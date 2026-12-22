@@ -1,4 +1,4 @@
-// C7-B1: conta (ou plano) criada, editada ou apagada DEPOIS que o gasto dela já espera em "Falta você" não conta duas vezes nem some.
+// C7-B1: conta (ou plano) criada, editada ou apagada DEPOIS que o gasto dela já espera em "Esperam você" não conta duas vezes nem some.
 // Na tela: scripts/conferir-conta-depois-do-banco.cjs. Dados fictícios.
 import test from 'node:test';
 import assert from 'node:assert/strict';

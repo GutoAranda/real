@@ -15,20 +15,21 @@ Theus. Texto em `{chaves}` vem da conta ou do dado. Valor sem centavos: sobra ar
 | Zero | "Até domingo" / "Não sobra nada até domingo." / "Você usou exatamente o dinheiro da semana. Nada passou." |
 | Banco | "O banco está contado até {dia}, {dd/mm}. O de hoje chega amanhã." A segunda frase só quando o banco está contado até ontem. |
 | Conta que vence | "Para depois: {conta} vence na {dia}." |
-| Fila | "e mais {N}" |
+| Fila | "e mais {N}". Do banco: "{N} esperam você" (um só: "1 espera você") |
 
 **Estourada:** "Esta semana" / "O dinheiro da semana já foi usado." / "Passou R$ {big}. Acontece. Esse valor sai de algum
 lugar, e é você quem escolhe de onde." Botões "Ver como ajeitar" e "Deixar assim". Rodapé: "Se deixar assim, o mês fecha
 R$ {big} abaixo do planejado."
 
+- Com gasto do banco sem resposta, embaixo do cartão: "Do banco: {N} esperam você", que abre Do banco. Os outros pedidos ficam em "e mais {N}".
 - Escolheu tirar: "Passou R$ {big}. Você escolheu tirar da semana que vem: ela começa com R$ {after}." Botão "Trocar".
   Rodapé: "A semana que vem já conta com isso. Dá para trocar até segunda, quando esta fechar."
 - Deixou assim: "Passou R$ {big}. Você deixou assim: as semanas não mudam e o mês fecha R$ {big} abaixo do planejado."
   Botão "Trocar". Rodapé: "Dá para trocar até segunda, quando a semana fechar."
 
 **Ver a conta da semana:** "Dinheiro da semana", "Passou da semana passada" ou "Veio da semana passada" (só com valor),
-"Entrada extra" (só com valor), "Você já gastou", "Do banco, faltando você" (só com valor), "Separado para {n} planos",
-"Sobram" ou "Passou". Depois "Gasto por dia", "O que você gastou" ("{n} lançamentos"), "Planos desta semana", "Outras semanas".
+"Entrada extra" (só com valor), "Você já gastou", "Do banco, esperando você" (só com valor), "Separado para {n} planos",
+"Sobram" ou "Passou". O que sai leva o sinal de menos ("Você já gastou", "Do banco, esperando você", "Separado"): as linhas somam o total. Depois "Gasto por dia", "O que você gastou" ("{n} lançamentos"), "Planos desta semana", "Outras semanas".
 
 ## Ver como ajeitar
 
@@ -104,11 +105,11 @@ Manga. Está tudo salvo."), "Abrir o Aranda", "Abrir o Manga", "Sair".
 
 ## Do banco
 
-"O banco está contado até {dia}, {dd/mm}. O de hoje chega amanhã." "Falta você": "O Real não soube o grupo destes. Toque e escolha."
+"O banco está contado até {dia}, {dd/mm}. O de hoje chega amanhã." "Esperam você": "O Real não soube o grupo destes. Toque e escolha."
 "Entrou sozinho": "O Real já cuidou destes. Toque se o grupo ou o dia estiver errado." "Ver os outros {n}" (um só: "Ver o outro").
 Etiqueta "confira o dia". Linha aberta: os grupos, "Não é gasto", "Dia da compra" e "O Real lembra da escolha nas próximas. “Não é
 gasto” serve para dinheiro que só mudou de lugar, como transferência entre contas suas, ou para estorno." Confirmação: "{nome} ficou
-em {grupo}." ou "{nome}: não é gasto. Ficou fora da semana.", com "Desfazer". Vazio: "Tudo conferido. Nada pendente do banco."
+em {grupo}." ou "{nome}: não é gasto. Ficou fora da semana.", com "Desfazer". Quando o Real aprende a regra (não vale para pagamento a pessoa nem para fatura), a segunda ganha: "Os próximos iguais ficam fora." Vazio: "Tudo conferido. Nada pendente do banco."
 Dinheiro que entrou leva "+ " na frente, também quando "não entra na conta" (OF-D01). Na linha, saída que não conta é "não é gasto".
 Ligação vencida: "A ligação com o {banco} venceu em {dia}. Renove no Meu Pluggy e confirme no app do banco. Até lá, lance os gastos à mão."
 

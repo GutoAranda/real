@@ -736,6 +736,17 @@ export function corrigir(estado, id, resp, opts = {}) {
   }
   return responder(e, id, resp, opts);
 }
+/**
+ * Depois de "Não é gasto": o próximo lançamento igual fica fora sozinho? É a mesma leitura que `saida` faz da regra: pagamento a pessoa
+ * não ensina e conta do próprio dono vale por '#meu'. Fatura depende de o cartão estar ligado: não promete. `of`: o documento já com a
+ * resposta; `item`: o da fila (ou { n }, a descrição, quando já tinha entrado).
+ */
+export function proximosFicamFora(of, item) {
+  const nao = docOf(of).nao, desc = item?.n || '';
+  if (item?.meu) return own(nao, '#meu') === 'tr';
+  const k = ruleKey(desc), v = k ? own(nao, k) : undefined;
+  return !personTransfer(desc) && (v === 'tr' || v === 'ig');
+}
 /** O dono troca o grupo de um lançamento do banco que já entrou. Ensina se foi o banco que o criou (grupoEnsinado). null se não serve. */
 export function trocarGrupo(estado, id, g, opts = {}) {
   const x = (estado.entries || []).find((y) => y.of === id); if (!x || x.t === 'in' || !grupos(estado.cfg).includes(g)) return null;
@@ -842,7 +853,7 @@ export function apagadoPeloDono(of, e, { agora = 0, desfaz = false } = {}) {
 export const JA_NO_BANCO = {
   tr: 'o banco já trouxe: transferência entre contas suas, não é gasto', fa: 'o banco já trouxe: pagamento de fatura, não é gasto', ig: 'o banco já trouxe e você disse que não conta',
   ec: 'o banco já trouxe: compra estornada', fx: 'o banco já trouxe e marcou uma conta como paga', rd: 'o banco já trouxe: rendimento', es: 'o banco já trouxe: estorno', sal: 'o banco já trouxe: renda do mês',
-  fila: 'o banco já trouxe e falta você: responda em Do banco',
+  fila: 'o banco já trouxe e espera você: responda em Do banco',
 };
 const SO_ENTRADA = ['rd', 'es', 'sal'], SO_SAIDA = ['ec', 'fx'];
 /**

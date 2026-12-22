@@ -899,12 +899,12 @@ estados no topo). Textos exatos: `entregas/calmo/design/textos.md`. Conferência
 | 1 | Semana estourada | a semana de hoje passou (`state: 'passou'`) e ninguém escolheu (`fix.chosen` falso) | ele escolhe "Tirar da semana que vem" ou "Deixar assim" |
 | 2 | Fechar a semana passada | ela pode ser fechada (15.4) | a semana é fechada |
 | 3 | Plano vencido | um plano com valor tem data antes de hoje e não foi respondido | "Sim, gastei", "Não aconteceu" ou "Mudar o dia" para hoje ou depois |
-| 4 | Do banco | há lançamento sem resposta ("faltam você") | todos foram respondidos |
+| 4 | Do banco | há lançamento sem resposta ("esperam você") | todos foram respondidos |
 
 - O motivo da ordem: primeiro o que muda o número grande, depois o que tem dia certo, depois o que pode esperar.
 - Dentro do mesmo tipo, o mais antigo vem primeiro. **Do banco** é sempre um pedido só, com qualquer quantidade.
 - O pedido 1 não é um cartão a mais: é o próprio cartão de cima, em areia. Enquanto ele pede, nenhum outro cartão de
-  pedido aparece; só "e mais N".
+  pedido aparece; só "Do banco: 2 esperam você", se houver, e "e mais N" com os outros.
 - A ordem não muda enquanto a tela está aberta. Respondeu, o próximo entra no lugar.
 
 ### 15.2 "e mais 2"
@@ -959,7 +959,7 @@ Do banco. O pedido Do banco continua contando na fila, porque ele inclui também
 - **Já está descontado** do número grande desde que chega, na semana da compra. Por isso ele é o último da fila: esperar
   não esconde dinheiro. Responder um grupo não muda o número; "Não é gasto" devolve o valor. Vale também para a semana passada, até ela ser fechada, e para o que passa dela para a seguinte.
 - O que pode ser transferência entre contas dele **não** é descontado e continua fora até ele responder.
-- Em "Ver a conta da semana" a linha se chama "Do banco, faltando você" e só aparece com valor.
+- Em "Ver a conta da semana" a linha se chama "Do banco, esperando você" e só aparece com valor.
 - Do banco mostra 3 linhas por lista e "Ver os outros N". A confirmação com "Desfazer" fica dentro do cartão, no lugar da
   linha respondida: nada flutua por cima de valor ou botão.
 

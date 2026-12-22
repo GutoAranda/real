@@ -606,7 +606,7 @@ issue ou arquivo do repositório.**
 - **Não testado de verdade, e não dá para testar aqui:** nenhuma chamada à API da Pluggy; nenhuma função publicada;
   nenhum segredo lido; `index.ts` nunca rodou (não há Deno nesta máquina); o empacotamento do `deploy`; a sessão real
   do Supabase. Tudo o que está marcado **[doc]** é leitura de documentação, não fato observado.
-- **Construído depois, pelo front-end (conferido só na demonstração):** a tela (Bancos e "Do banco": Falta você, Entrou
+- **Construído depois, pelo front-end (conferido só na demonstração):** a tela (Bancos e "Do banco": Esperam você, Entrou
   sozinho, desfazer; refeita na ordem C5), a busca ao abrir e ao voltar ao app, a simulação em `?demo&banco` e o uso de
   `filaNaSemana` no Livre. Roteiro: `node scripts/conferir-of.cjs <porta>`. Quem nunca ligou o banco só vê a seção
   "Bancos" em Mês e ajustes; o app não chama a função antes de a pessoa tocar em "Conferir a ligação".

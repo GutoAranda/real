@@ -1,4 +1,4 @@
-// C7 (Bia), pendência 24: criar a conta (ou o plano) DEPOIS que o gasto dela já espera em "Falta você" conta o mesmo gasto duas vezes.
+// C7 (Bia), pendência 24: criar a conta (ou o plano) DEPOIS que o gasto dela já espera em "Esperam você" conta o mesmo gasto duas vezes.
 // Uso: npm run build && npx vite preview web --port 4711 &   e depois:  node scripts/conferir-conta-depois-do-banco.cjs 4711
 // Renda 3.100 em janeiro de 2027: semana de 700. Gasto do banco de 240 sem resposta: sobram 460. Criada a conta Luz de 240, ela sai do mês:
 // vale da semana aberta em diante, 240 / 21 dias x 7 = 80, semana de 620. O gasto do banco é o pagamento dela (se a conta já existisse, `decidir` a

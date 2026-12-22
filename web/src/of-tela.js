@@ -114,7 +114,7 @@ export function avisoBusca(r) {
   }
   const resto = naoLidas ? ` ${naoLidas === 1 ? '1 conta não foi lida' : `${naoLidas} contas não foram lidas`}: veja em Bancos.` : '';
   if (!r.recebidos) return `${naoLidas ? 'Nada novo nas contas lidas.' : 'Nada novo no banco.'}${resto}`;
-  return `${[r.sozinho ? n('sozinho', 'entrou sozinho', 'entraram sozinhos') : '', r.fila ? n('fila', 'falta você', 'faltam você') : ''].filter(Boolean).join('\u00a0· ') || 'Nada novo no banco.'}${resto}`;
+  return `${[r.sozinho ? n('sozinho', 'entrou sozinho', 'entraram sozinhos') : '', r.fila ? n('fila', 'espera você', 'esperam você') : ''].filter(Boolean).join('\u00a0· ') || 'Nada novo no banco.'}${resto}`;
 }
 
 /** Prazo da chave da Pluggy pela documentação (180 dias desde a geração; não confirmado para o acesso pessoal). */

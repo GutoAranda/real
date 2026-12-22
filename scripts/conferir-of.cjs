@@ -8,7 +8,7 @@
 //   - um botão das partes novas tiver alvo de toque menor que 44 px (36 px nos botões pequenos, que têm 4 px de folga em cima e embaixo);
 //   - a descrição com HTML vinda do banco virar elemento na página;
 //   - os números do exemplo D6 não forem os do plano (livre 155,10; a conferir 114,90; 500,00 fora da conta).
-//   - (C5) as contagens de "Falta você" e "Entrou sozinho" forem diferentes entre Do banco, Bancos e "O que o Real sabe";
+//   - (C5) as contagens de "Esperam você" e "Entrou sozinho" forem diferentes entre Do banco, Bancos e "O que o Real sabe";
 //   - (C5) a resposta não puder ser desfeita, ou o dia trocado não valer; entrada de dinheiro sem "+ ";
 //   - (C5, D3) der para fechar a semana antes de o banco trazer o domingo, ou faltar "Fechar assim mesmo" depois de 24 h; sem banco, fecha como sempre.
 // Grava as capturas em shots/open-finance/depois-*.png, as folhas de contato e o registro (com o commit) em entregas/open-finance/frontend/.
@@ -104,12 +104,12 @@ function medir([raiz, topo]) {
     await abre('demo&banco', 'semana'); await confere('03-semana-primeira-busca'); await espera(`${onde0} 03`, '#of-ate', /^O banco está contado até segunda, 21\/12\. O de hoje chega amanhã\.$/);
     await abre('demo&banco', 'banco'); await confere('04-do-banco-primeira-busca');
     await espera(`${onde0} 04`, '#main .headline', /^Do banco O banco está contado até segunda, 21\/12\./); await espera(`${onde0} 04`, '#of-aviso', /^Passe o olho no que entrou sozinho e escolha o grupo dos 15 que faltam\. Entendi$/);
-    await espera(`${onde0} 04`, '#main', /Falta você 15 .*Ver os outros 12 Entrou sozinho 20 .*Ver os outros 17/);
+    await espera(`${onde0} 04`, '#main', /Esperam você 15 .*Ver os outros 12 Entrou sozinho 20 .*Ver os outros 17/);
     if (/só observando|ensine|aprovar|pergunta \d/i.test(await texto('#main'))) falha(`${onde0} 04`, 'sobrou texto do fluxo antigo');
     if ((await p.locator('#main .rows > li').count()) !== 6) falha(`${onde0} 04`, 'as listas fechadas não têm 3 linhas cada');
     await p.click('[data-a="ofaviso"]'); if (await p.locator('#of-aviso').count()) falha(`${onde0} 04`, '"Entendi" não tirou o aviso');
     await abreLinha('falta', 'TED CORRETORA'); await confere('05-falta-voce-aberta', { alvo: '#c-falta-voce' }); await espera(`${onde0} 05`, '.pn', /Mercado .*Não é gasto Dia da compra .*sexta, 18.*Parece transferência entre contas suas/);
-    await p.locator('.pn .chip', { hasText: 'Não é gasto' }).click(); await passa(); await espera(`${onde0} 05`, '#feito', /não é gasto\. Ficou fora da semana\. Desfazer$/); if ((await contagem('falta')) !== 14) falha(`${onde0} 05`, 'a contagem não desceu para 14');
+    await p.locator('.pn .chip', { hasText: 'Não é gasto' }).click(); await passa(); await espera(`${onde0} 05`, '#feito', /não é gasto\. Ficou fora da semana\. Os próximos iguais ficam fora\. Desfazer$/); if ((await contagem('falta')) !== 14) falha(`${onde0} 05`, 'a contagem não desceu para 14');
     if (!(await p.evaluate(() => !!document.activeElement?.closest('#feito')))) falha(`${onde0} 05`, 'o foco não foi para o Desfazer da confirmação');
     await p.click('[data-a="ofdesf"]'); await passa(); if ((await contagem('falta')) !== 15 || (await contagem('auto')) !== 20) falha(`${onde0} 05`, 'Desfazer não devolveu as contagens');
     await abreLinha('falta', 'APP TRANSPORTE'); await p.locator('.pn .chip', { hasText: 'Transporte' }).click(); await passa(); await confere('06-respondida-com-desfazer', { alvo: '#c-falta-voce' }); await espera(`${onde0} 06`, '#feito', /ficou em Transporte\. Outros 3 iguais também\. Desfazer$/); if ((await contagem('falta')) !== 11) falha(`${onde0} 06`, 'os 4 iguais não saíram juntos');
@@ -128,19 +128,19 @@ function medir([raiz, topo]) {
     await abre('demo&banco=ligado', 'banco'); await abreLinha('auto', 'PADARIA'); if (!/confira o dia/.test(await p.locator('#l-auto .ln').first().innerText())) falha(`${onde0} 13`, 'gasto de segunda sem "confira o dia"');
     await p.click('.pn [data-n="-1"]'); await passa(); await confere('13-dia-trocado', { alvo: '#c-sozinho' }); await espera(`${onde0} 13`, '#l-auto > li:first-child', /PADARIA EXEMPLO Comer fora · domingo, 20.*domingo, 20 Conta na semana de 14 a 20 dez\./); if (/confira o dia/.test(await p.locator('#l-auto .ln').first().innerText())) falha(`${onde0} 13`, 'a etiqueta ficou depois de o dono escolher o dia');
     await p.locator('.pn .chip', { hasText: 'Compras' }).click(); await passa(); await espera(`${onde0} 13`, '#feito', /^PADARIA EXEMPLO ficou em Compras\. Desfazer$/); await p.click('[data-a="ofdesf"]'); await passa();
-    await abreLinha('auto', 'Farmácia'); await p.locator('.pn .chip', { hasText: 'Não é o mesmo' }).click(); await passa(); if ((await contagem('falta')) !== 6) falha(`${onde0} 13`, '"Não é o mesmo" não voltou para Falta você');
+    await abreLinha('auto', 'Farmácia'); await p.locator('.pn .chip', { hasText: 'Não é o mesmo' }).click(); await passa(); if ((await contagem('falta')) !== 6) falha(`${onde0} 13`, '"Não é o mesmo" não voltou para Esperam você');
     // busca que chega: mesma contagem em todo lugar
     await abre('demo&banco=ligado', 'mes'); await confere('14-bancos-ligado', { alvo: '#c-bancos' });
-    await espera(`${onde0} 14`, '#c-bancos', /Banco Exemplo ✓ em dia atualizado hoje, 06:00 2 contas e 1 cartão.*Banco contado até segunda, 21\/12 Faltam você 5 Neste mês o Real resolveu 30 sozinho \(18 viraram lançamento, 12 foram só anotados: conta paga, renda, transferência sua, estorno\) e perguntou 5\./);
-    await p.click('[data-a="ofbusca"]'); await p.clock.runFor(100); await espera(`${onde0} 14`, '#toast', /1 entrou sozinho · 2 faltam você/); await espera(`${onde0} 14`, '#c-bancos', /Faltam você 7 /);
+    await espera(`${onde0} 14`, '#c-bancos', /Banco Exemplo ✓ em dia atualizado hoje, 06:00 2 contas e 1 cartão.*Banco contado até segunda, 21\/12 Esperam você 5 Neste mês o Real resolveu 30 sozinho \(18 viraram lançamento, 12 foram só anotados: conta paga, renda, transferência sua, estorno\) e perguntou 5\./);
+    await p.click('[data-a="ofbusca"]'); await p.clock.runFor(100); await espera(`${onde0} 14`, '#toast', /1 entrou sozinho · 2 esperam você/); await espera(`${onde0} 14`, '#c-bancos', /Esperam você 7 /);
     await p.click('[data-a="ofbusca"]'); await p.clock.runFor(100); await espera(`${onde0} 14`, '#toast', /Nada novo no banco\./); await semAviso(`${onde0} 14`);
-    await p.click('[data-a="ofsabe"]'); await confere('15-o-que-o-real-sabe', { folha: true }); await espera(`${onde0} 15`, '#sheet .m-body', /a data, o valor, a descrição e o identificador.*Faltam você 7 /);
+    await p.click('[data-a="ofsabe"]'); await confere('15-o-que-o-real-sabe', { folha: true }); await espera(`${onde0} 15`, '#sheet .m-body', /a data, o valor, a descrição e o identificador.*Esperam você 7 /);
     await p.click('#sheet [data-a="askdel"]'); await p.click('#sheet [data-a="ofapaga"]'); await p.clock.runFor(100); await espera(`${onde0} 15`, '#toast', /Apagado o que veio do banco.*Desfazer/); await espera(`${onde0} 15`, '#c-bancos', /Banco Exemplo ✓ em dia.*Buscar lançamentos desde/);
     await p.click('#toast [data-a="toastact"]'); await p.clock.runFor(100); await espera(`${onde0} 15`, '#c-bancos', /resolveu 31 sozinho/); await semAviso(`${onde0} 15`);
     // ligar de novo: data errada dá erro no campo; "Começar" busca e o que o Real reconhece entra
     await abre('demo&banco=ligado', 'mes'); await p.click('[data-a="ofsabe"]'); await p.click('#sheet [data-a="askdel"]'); await p.click('#sheet [data-a="ofapaga"]'); await confere('22-bancos-comecar', { alvo: '#c-bancos' });
     await p.fill('#of-ini', '2027-03-01'); await p.click('#c-bancos [type="submit"]'); await espera(`${onde0} 22`, '#c-bancos .ferr', /Informe uma data dos últimos 12 meses, até hoje\./);
-    await p.fill('#of-ini', '2026-12-01'); await p.click('#c-bancos [type="submit"]'); await p.clock.runFor(100); await espera(`${onde0} 22`, '#toast', /entraram sozinhos · \d+ faltam você/); await semAviso(`${onde0} 22`);
+    await p.fill('#of-ini', '2026-12-01'); await p.click('#c-bancos [type="submit"]'); await p.clock.runFor(100); await espera(`${onde0} 22`, '#toast', /entraram sozinhos · \d+ esperam você/); await semAviso(`${onde0} 22`);
     await abre('demo&banco=ligado', 'fixas'); await p.locator('[data-a="pagas"]').click(); await p.locator('#c-pagas li', { hasText: 'Academia' }).locator('button.nm').click(); await passa(); await confere('16-contas-acima-do-normal', { alvo: '#c-pagas' }); await espera(`${onde0} 16`, '#main', /Veio R\$ 5 acima do normal/);
     // 4. fechar a semana (D3): na segunda, depois de o banco trazer o domingo; 24 h sem atualização liberam "Fechar assim mesmo"
     await abre('demo&banco=ligado', 'semana', 20); await confere('23-domingo'); await espera(`${onde0} 23`, '#wk-amanha', /^A semana fecha amanhã, depois que o banco trouxer o domingo\.$/);
@@ -172,8 +172,8 @@ function medir([raiz, topo]) {
     await abre('demo&banco=chave', 'mes'); await confere('20-bancos-chave-vencendo', { alvo: '#c-bancos' }); await espera(`${onde0} 20`, '#of-chave', /A chave da Pluggy vence em 11 jan \(faltam 20 dias\)/);
     // 6. o exemplo da decisão D6: 700 − 310 − 114,90 − 120 = 155,10; os 500,00 ficam fora
     await abre('demo=d6', 'semana'); await p.click('[data-a="conta"]'); await confere('21-d6-conta-da-semana', { alvo: '#conta' });
-    const conta = await espera(`${onde0} 21`, '#conta', /Dinheiro da semana R\$ 700,00 Você já gastou R\$ 310,00 Do banco, faltando você R\$ 114,90 Separado para 1 plano R\$ 120,00 Sobram R\$ 155,10 R\$ 500,00 que podem não ser gasto esperam sua resposta, fora da conta\./);
-    if (size === 'cel' && th === 'light') linhas.push(`Respostas para zerar "Falta você" depois das duas primeiras: ${feitas}`, `Conta da semana no exemplo D6: ${conta.slice(0, 330)}`, `24 h sem atualização: ${at}`, `Banco em dia, com gasto esperando: ${av}`);
+    const conta = await espera(`${onde0} 21`, '#conta', /Dinheiro da semana R\$ 700,00 Você já gastou − R\$ 310,00 Do banco, esperando você − R\$ 114,90 Separado para 1 plano − R\$ 120,00 Sobram R\$ 155,10 R\$ 500,00 que podem não ser gasto esperam sua resposta, fora da conta\./);
+    if (size === 'cel' && th === 'light') linhas.push(`Respostas para zerar "Esperam você" depois das duas primeiras: ${feitas}`, `Conta da semana no exemplo D6: ${conta.slice(0, 330)}`, `24 h sem atualização: ${at}`, `Banco em dia, com gasto esperando: ${av}`);
     await c.close();
   }
   // folhas de contato: uma por tamanho, claro em cima e escuro embaixo
