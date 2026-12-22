@@ -20,12 +20,14 @@ export const SO_PESSOA = /\b(mei|eireli|cpf)\b/;
 // Separadores aceitos: entre os blocos, ponto, espaço ou hífen; antes dos dois últimos do CPF, hífen, travessão, barra,
 // ponto ou espaço, com um espaço antes se houver ("123.456.789-00", "123 456 789 00", "123.456.789/00", "123-456-789-00",
 // "123.456.789.00", "123.456.789 -00", "12345678900"); no CNPJ, barra (com ou sem espaço em volta) ou espaço, e hífen,
-// ponto ou espaço no fim ("12.345.678/0001-90", "12 345 678 0001 90", "12.345.678 / 0001-90", "12.345.678/0001.90").
-// Não pega o que está grudado em mais dígitos (NSU), com uma exceção: 15 dígitos começando por zero (DOC_ZERO), que é
-// como alguns bancos escrevem CPF e CNPJ, com zeros à esquerda.
-const D = '[\\d*•]', TR = '\\-–—';
-const DOC_NUM = new RegExp(`(?<![\\d*•])(?:${D}{2}[. ${TR}]?${D}{3}[. ${TR}]?${D}{3}(?: ?/ ?| )?${D}{4}[.${TR} ]?${D}{2}|${D}{3}[. ${TR}]?${D}{3}[. ${TR}]?${D}{3}(?: ?[${TR}/.]| )?${D}{2})(?![\\d*•])`, 'g');
-const DOC_ZERO = /(?<![\d*•])0\d{14}(?![\d*•])/g;
+// ponto ou espaço no fim ("12.345.678/0001-90", "12 345 678 0001 90", "12.345.678 / 0001-90", "12.345.678/0001.90") e também
+// só com hífens ("12-345-678-0001-90"). Hífen com espaço dos dois lados antes dos dois últimos ("123.456.789 - 00"): só se
+// não vier "/", "." ou "," com dígito em seguida ("PEDIDO 123456789 - 21/12" é número e data).
+// Não pega o que está grudado em mais dígitos (NSU), com duas exceções (DOC_ZERO): 15 dígitos começando por zero e 13
+// começando por dois zeros, que é como alguns bancos escrevem CNPJ e CPF, com zeros à esquerda.
+const D = '[\\d*•]', TR = '\\-–—', FIM = ` [${TR}] (?=${D}{2}(?![/.,]\\d))`;
+const DOC_NUM = new RegExp(`(?<![\\d*•])(?:${D}{2}[. ${TR}]?${D}{3}[. ${TR}]?${D}{3}(?: ?/ ?|[ ${TR}])?${D}{4}(?:${FIM}|[.${TR} ])?${D}{2}|${D}{3}[. ${TR}]?${D}{3}[. ${TR}]?${D}{3}(?:${FIM}| ?[${TR}/.]| )?${D}{2})(?![\\d*•])`, 'g');
+const DOC_ZERO = /(?<![\d*•])(?:0\d{14}|00\d{11})(?![\d*•])/g;
 // CPF que perdeu o zero da frente (10 dígitos juntos): só é escondido em linha de transferência (MOVE), onde um número
 // solto desse tamanho quase sempre é documento ou telefone. Não pega valor ("1234567890,12").
 const DOC_DEZ = /(?<![\d*•])\d{10}(?![\d*•])(?![.,]\d)/g;
@@ -37,11 +39,11 @@ const A = '[A-Za-z\\d]', FORA = '[A-Za-z\\d*•]';
 const CNPJ_ALFA = new RegExp(`(?<!${FORA})${A}{2}\\.?${A}{3}\\.?${A}{3}/${A}{4}-?\\d{2}(?!${FORA})`, 'g');
 const CNPJ_ALFA_JUNTO = new RegExp(`(?<!${FORA})${A}{12}\\d{2}(?!${FORA})`, 'g');
 const nDig = (m) => m.replace(/\D/g, '').length;
-export const CPF = /(?<!\d)\d{3}[. \-–—]?\d{3}[. \-–—]?\d{3}(?: ?[\-–—/.]| )?\d{2}(?!\d)/; // os mesmos separadores de DOC_NUM
+export const CPF = /(?<!\d)00(?:00)?\d{11}(?!\d)|(?<!\d)\d{3}[. \-–—]?\d{3}[. \-–—]?\d{3}(?: [\-–—] (?=\d{2}(?![/.,]\d))| ?[\-–—/.]| )?\d{2}(?!\d)/; // os mesmos separadores de DOC_NUM, e com zeros à esquerda
 // O mesmo desenho de CPF já escondido, inteiro ou em parte ("***.***.***-**", "***.456.789-**", onze asteriscos), ou o de
-// 15 posições com zeros à esquerda (pode ser CPF). É como a função de servidor manda: sem isto o app não saberia que havia
+// 15 ou 13 posições com zeros à esquerda (pode ser CPF). É como a função de servidor manda: sem isto o app não saberia que havia
 // um CPF ali (OF-R2-04). O desenho de CNPJ ("**.***.***/****-**") não entra: é de empresa.
-export const CPF_ESCONDIDO = new RegExp(`(?<![\\d*•])(?=[^*•]*[*•])(?:${D}{3}[. ${TR}]?${D}{3}[. ${TR}]?${D}{3}(?: ?[${TR}/.]| )?${D}{2}|${D}{15})(?![\\d*•])`);
+export const CPF_ESCONDIDO = new RegExp(`(?<![\\d*•])(?=[^*•]*[*•])(?:${D}{3}[. ${TR}]?${D}{3}[. ${TR}]?${D}{3}(?:${FIM}| ?[${TR}/.]| )?${D}{2}|${D}{15}|${D}{13})(?![\\d*•])`);
 // E-mail (chave PIX ou não): tamanhos limitados para o texto longo não travar a leitura.
 // Aceita letra com acento e apóstrofo antes da arroba ("joão.detal@", "o'fulano@"), e-mail que o banco cortou antes do
 // fim ("fulano.detal@exemplo", sem ".com") e um espaço solto antes da arroba quando o domínio vem inteiro ("fulano @exemplo.test").

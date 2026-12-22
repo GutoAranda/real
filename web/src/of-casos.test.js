@@ -489,11 +489,11 @@ test('C5-B2: trocar o dia refaz a dúvida e o peso: sai de possível duplicado, 
 
 test('C5-B2, a mesma causa: plano, conta e semana fechada também dependem do dia', async () => {
   const { pergunta } = await import('./of.js'), igual = (e, id) => assert.equal(e.of.fila[0].m, pergunta(e, id, { today: HOJE }).m, 'o peso guardado é o da pergunta do painel');
-  // Plano de R$ 100,00 nesta semana, gasto de R$ 130,00: pesa 30,00. No domingo anterior não há plano: pesa inteiro.
+  // Plano de R$ 100,00 nesta semana, gasto de R$ 130,00: pesa o gasto e o plano deixa de ser separado (C7-01). No domingo anterior não há plano: pesa só o gasto, e o plano volta a ser separado.
   const p = L('2027-01-18', 130, 'MERCADO EXEMPLO LTDA'), eP = roda(base({ plan: [{ id: 'p1', src: 'livre', name: 'Mercado', d: '2027-01-19', v: 100, g: 'mercado' }] }), [p]).estado;
-  assert.equal(filaNaSemana(eP.of, ...SEM, eP.plan).conferir, 30);
-  const eP1 = mudarDia(eP, p.of, '2027-01-17', { today: HOJE }); igual(eP1, p.of); assert.equal(filaNaSemana(eP1.of, '2027-01-11', '2027-01-17', eP1.plan).conferir, 130);
-  const eP2 = mudarDia(eP1, p.of, '2027-01-18', { today: HOJE }); igual(eP2, p.of); assert.equal(filaNaSemana(eP2.of, ...SEM, eP2.plan).conferir, 30, 'voltou o dia, voltou o peso');
+  const plano = { conferir: 130, fora: 0, n: 1, planos: ['p1'] }; assert.deepEqual(filaNaSemana(eP.of, ...SEM, eP.plan), plano);
+  const eP1 = mudarDia(eP, p.of, '2027-01-17', { today: HOJE }); igual(eP1, p.of); assert.deepEqual(filaNaSemana(eP1.of, '2027-01-11', '2027-01-17', eP1.plan), { conferir: 130, fora: 0, n: 1 }); assert.equal(filaNaSemana(eP1.of, ...SEM, eP1.plan).planos, undefined);
+  const eP2 = mudarDia(eP1, p.of, '2027-01-18', { today: HOJE }); igual(eP2, p.of); assert.deepEqual(filaNaSemana(eP2.of, ...SEM, eP2.plan), plano, 'voltou o dia, voltou o peso');
   // Conta de R$ 240,00 que vence dia 22: longe do vencimento é gasto comum; perto, só pesa o que passa dela.
   for (const [v, peso] of [[296.4, 56.4], [240, 0], [245, 5]]) {
     const f = L('2027-01-15', v, 'CONTA LUZ E INTERNET EXEMPLO'), eF = roda(base(), [f]).estado; assert.equal(filaNaSemana(eF.of, '2027-01-11', '2027-01-17', [], eF.fixed).conferir, v);

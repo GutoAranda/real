@@ -62,9 +62,9 @@ test('C4-T2: o Mês desconta o gasto do banco sem resposta, como a Semana', () =
   const p = monthPace({ ...c, conferirMes: (ym) => filaNoMes(of(q({ v: 114.9 }), q({ m: 'meu', v: 999 }), q({ t: 'in', v: 500 }), q({ d: '2026-12-30' })), ym) }, '2027-01', Q), sem = monthPace(c, '2027-01', Q);
   assert.deepEqual([p.conferir, p.spent, p.left], [114.9, 164.9, 2935.1]); assert.equal(sem.conferir, 0);
   assert.equal(Math.round((sem.ahead - p.ahead) * 100), 11490);
-  // Plano: na semana o valor separado já saiu, e só pesa o excesso. O Mês não separa plano: pesa inteiro.
+  // Plano (C7-01): o gasto pesa inteiro, na semana e no Mês; na semana, o plano sugerido deixa de ser separado até a resposta.
   const plan = [{ id: 'p', d: '2027-01-08', v: 60 }], o = of(q({ m: 'plano_valor', p: 'p' }));
-  assert.equal(filaNaSemana(o, '2027-01-04', '2027-01-10', plan).conferir, 40); assert.equal(filaNoMes(o, '2027-01'), 100); assert.equal(filaNoMes(of(q({ m: 'plano_qual' })), '2027-01'), 100);
+  assert.deepEqual(filaNaSemana(o, '2027-01-04', '2027-01-10', plan), { conferir: 100, fora: 0, n: 1, planos: ['p'] }); assert.equal(filaNoMes(o, '2027-01'), 100); assert.equal(filaNoMes(of(q({ m: 'plano_qual' })), '2027-01'), 100);
   // Conta: o valor normal já saiu do mês.
   assert.equal(filaNoMes(of(q({ m: 'fixa_valor', fi: 'f' })), '2027-01', [fx({ v: 80 })]), 20);
 });

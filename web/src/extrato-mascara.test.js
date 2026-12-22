@@ -83,7 +83,6 @@ export const NAO_COBRE = [
   'PIX ENVIADO 90000-0000', // telefone sem DDD
   'TED FULANO (11) 90000-0000', // telefone fora de PIX
   'PIX CHAVE 123e4567-e89b-12d3-a456-426614174000', // chave aleatória (não identifica ninguém sozinha)
-  'DOC FULANO 123.456.789 - 00', // CPF com espaço dos dois lados do hífen
   'DOC FULANO 123,456,789-00', // CPF com vírgula
   'PAGTO 12 ABC 345/01DE 35', // CNPJ com letras e espaço no lugar da pontuação
   'PIX fulano arroba exemplo ponto test', // e-mail por extenso
@@ -191,6 +190,30 @@ export const NAO_COBRE_R5_05A = [
   'TED FULANO 123_456_789_00', // CPF com sublinhado
   'PIX ENVIADO fulano (arroba) exemplo.test',
 ];
+// L4 (achado do Léo, C8): cobertos agora, com os vizinhos que têm de continuar intactos, e o que segue sem cobertura (README).
+const MASCARA_L4 = [
+  ['TED FULANO 0012345678900', 'TED FULANO *************'], // 13 dígitos: CPF com dois zeros à esquerda
+  ['PAGTO EMPRESA 12-345-678-0001-90', 'PAGTO EMPRESA **-***-***-****-**'], // CNPJ só com hífens
+  ['PAGTO EMPRESA 12.345.678-0001-90', 'PAGTO EMPRESA **.***.***-****-**'],
+  ['PAGTO EMPRESA 12.345.678/0001 - 90', 'PAGTO EMPRESA **.***.***/**** - **'], // espaço em volta do último hífen
+  ['DOC FULANO 123.456.789 - 00', 'DOC FULANO ***.***.*** - **'],
+  ['DOC FULANO 123456789 – 00', 'DOC FULANO ********* – **'], // com travessão
+];
+const NAO_MASCARA_L4 = ['LOJA PEDIDO 1234567890123', 'LOJA PEDIDO 0123456789012', 'PEDIDO 123456789 - 21/12', 'PEDIDO 123456789 - 21.12.2026', 'LOJA 123 456 789 - 12,50', 'COMPRA 21-12-2026 - 10:30'];
+const NAO_COBRE_L4 = [
+  'TED FULANO 123.456.789--00', 'TED FULANO 123.456.789:00', 'TED FULANO 123.456.789|00', 'TED FULANO 123.456.789~00', 'TED FULANO 123.456.789·00', // hífen duplo, dois-pontos, barra vertical, til, ponto do meio
+  'TED FULANO 1 2 3 4 5 6 7 8 9 0 0', // espaço entre todos os dígitos
+  'PIX fulano@ exemplo.test', // espaço depois da arroba
+];
+test('L4: 13 dígitos com zeros à esquerda, CNPJ só com hífens e espaço em volta do hífen saem mascarados; o resto é limite declarado', () => {
+  for (const [d, quer] of MASCARA_L4) { assert.equal(maskDocs(d), quer, d); assert.equal(maskDocs(quer), quer, d); assert.equal(quer.length, d.length, d); }
+  for (const d of [...NAO_MASCARA_L4, ...NAO_COBRE_L4]) assert.equal(maskDocs(d), d, d);
+  // CPF nos formatos novos é de pessoa, antes e depois de escondido: a linha não ensina regra.
+  for (const d of ['LOJA EXEMPLO 0012345678900', 'LOJA EXEMPLO 123.456.789 - 00']) for (const x of [d, maskDocs(d)]) assert.equal(personTransfer(x), true, x);
+  for (const d of ['LOJA EXEMPLO 12-345-678-0001-90', 'LOJA EXEMPLO PEDIDO 123456789 - 21/12']) assert.equal(personTransfer(maskDocs(d)), false, d);
+  const t0 = Date.now(); for (const longo of ['123 - '.repeat(50000), '12-345-678-'.repeat(20000), '00'.repeat(100000), '123456789 - '.repeat(20000)]) assert.equal(maskDocs(longo).length, longo.length);
+  assert.ok(Date.now() - t0 < 5000, 'texto enorme não trava');
+});
 // Mascara a mais, de propósito, com a R5-05a.
 export const MASCARA_A_MAIS_R5_05A = [
   ['PAGTO LOJA EXEMPLO PEDIDO 1234567890', 'PAGTO LOJA EXEMPLO PEDIDO **********'], // 10 dígitos em linha de pagamento: mesma forma do CPF sem o zero

@@ -363,10 +363,10 @@ test('OF D6, a fila desconta do Livre só o gasto certo: o exemplo do plano dá 
   assert.equal(r2(700 - 310 - 120), 270, 'sem descontar nada: otimista em R$ 114,90');
   assert.equal(r2(700 - 310 - 120 - f.conferir - f.fora), -344.9, 'descontando tudo: estouro falso');
   assert.deepEqual(filaNaSemana(e.of, '2027-01-11', '2027-01-17'), { conferir: 0, fora: 0, n: 0 }, 'outra semana não é afetada');
-  // Planejado que já reserva: "é a ida ao mercado, com outro valor?" pesa só o que passa do reservado.
+  // "É a ida ao mercado, com outro valor?" (C7-01): pesa o gasto do banco inteiro, e a ida deixa de ser separada até a resposta.
   const ida = { id: 'p1', src: 'manga', ref: '2027-01-19', name: 'Ida ao mercado', d: '2027-01-19', v: 400, g: 'mercado' };
   const p = roda(base({ plan: [ida] }), [L('2027-01-19', 470, 'MERCADO EXEMPLO LTDA')]).estado;
-  assert.deepEqual(filaNaSemana(p.of, '2027-01-18', '2027-01-24', p.plan), { conferir: 70, fora: 0, n: 1 });
+  assert.deepEqual(filaNaSemana(p.of, '2027-01-18', '2027-01-24', p.plan), { conferir: 470, fora: 0, n: 1, planos: ['p1'] });
 });
 
 test('OF D7, semana fechada: o que mexeria numa semana já fechada vai para a fila, não entra sozinho', () => {

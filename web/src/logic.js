@@ -711,6 +711,8 @@ export const holds = (p) => !p.entry && !p.skip && p.v > 0;
  * ctx.conferir (opcional): (início, fim) -> gasto do banco daquela semana que ainda espera resposta (filaNaSemana, em of.js).
  * É gasto certo: sai do que sobra em TODO lugar (semana de hoje, passada, o que passa para a seguinte e o fechamento). Aqui ele
  * volta em `conferir`, e `sobra` = free - conferir é o que a tela mostra; `free` segue sendo só o que já foi lançado.
+ * Pode devolver só o valor ou { conferir, planos }: `planos` são os ids dos planos que o app já sugere para um desses gastos. Até o
+ * dono responder pesa só o gasto (C7-01): esses planos saem de `held` e de `reserved` e voltam em `noBanco`.
  */
 export function weekInfo(ctx, k, today, depth = 0) {
   const ws = ctx.cfg?.ws ?? 1;
@@ -728,7 +730,9 @@ export function weekInfo(ctx, k, today, depth = 0) {
     spent += e.v; byDay[e.d] += e.v; groupSum.set(e.g, (groupSum.get(e.g) || 0) + e.v);
   }
   const byGroup = Object.fromEntries(groupSum);
-  const held = (ctx.plan || []).filter((p) => holds(p) && p.d >= start && p.d <= end);
+  const banco = ctx.conferir?.(start, end), comBanco = new Set(Array.isArray(banco?.planos) ? banco.planos : []);
+  const daSemana = (ctx.plan || []).filter((p) => holds(p) && p.d >= start && p.d <= end);
+  const held = daSemana.filter((p) => !comBanco.has(p.id)), noBanco = daSemana.filter((p) => comBanco.has(p.id));
   const reserved = held.reduce((a, p) => a + p.v, 0);
   // A semana anterior fechada com "levar" passa o que sobrou (ou faltou) nela, que por sua vez inclui o que ela recebeu.
   const closes = ctx.cfg?.closes || {};
@@ -736,12 +740,12 @@ export function weekInfo(ctx, k, today, depth = 0) {
   // passou já desconta daqui, para a tela não prometer um valor que o fechamento vai diminuir. Sobra não passa sem fechar.
   const prev = addDays(start, -7), levar = closes[prev]?.to === 'next', tirar = !closes[prev]?.to && overChoice(ctx.cfg, prev) === 'next';
   const carry = (levar || tirar) && depth < 520 ? ((f) => (levar ? f : Math.min(0, f)))(weekInfo(ctx, prev, today, depth + 1).sobra) : 0;
-  const free = r2(allow + extra + carry - spent - reserved), conferir = fila({ conferir: ctx.conferir?.(start, end) });
+  const free = r2(allow + extra + carry - spent - reserved), conferir = fila(typeof banco === 'number' ? { conferir: banco } : banco);
   // Dias que ainda contam para "por dia": de hoje ao fim da semana (semana futura: todos; passada: nenhum).
   const daysLeft = today > end ? 0 : today < start ? 7 : dayDiff(today, end) + 1;
   return {
     start, end, days, allow, moved: weekMoved(ctx, days, now), extra: r2(extra), spent: r2(spent), reserved: r2(reserved), free, conferir, sobra: r2(free - conferir), daysLeft, carry, closed: closes[start]?.to ? closes[start] : null,
-    perDay: daysLeft ? r2(free / daysLeft) : 0, byDay, byGroup, held,
+    perDay: daysLeft ? r2(free / daysLeft) : 0, byDay, byGroup, held, noBanco,
   };
 }
 

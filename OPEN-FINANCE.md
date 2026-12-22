@@ -367,7 +367,7 @@ Ordem de avaliação: de cima para baixo, a primeira linha que casar decide.
 | 12b | **D5.** Mesma fixa (por apelido ensinado), valor fora da tolerância | fila (`fixa_valor`) com a diferença | "Luz" de R$ 180,00 e débito de R$ 236,40: "veio R$ 56,40 acima" | |
 | 12c | Duas fixas que servem | fila (`fixa_qual`) | | o apelido da escolhida |
 | 13 | Planejado ou ida ao mercado: **grupo ensinado** igual ao do plano, mesma semana, valor até 5% ou R$ 2 | fecha o plano com o valor pago | ida de R$ 400,00 paga a R$ 412,30: reservado vira gasto, o livre cai só R$ 12,30 | |
-| 13b | Mesmo caso, valor fora da tolerância mas pelo menos metade do planejado | fila (`plano_valor`); dois planos que servem: `plano_qual` | na fila pesa só o que passa do reservado (R$ 470,00 contra R$ 400,00: R$ 70,00) | |
+| 13b | Mesmo caso, valor fora da tolerância mas pelo menos metade do planejado | fila (`plano_valor`); dois planos que servem: `plano_qual` | **C7-01:** até a resposta pesa só o gasto do banco, inteiro, e o plano deixa de ser separado (R$ 470,00 contra R$ 400,00: saem R$ 470,00). Vale para todo plano que o app sugere, também sem grupo ensinado (linha 16) | |
 | 14 | Pagamento a pessoa (regra `personTransfer` do extrato) ou descrição com CPF, inteiro ou já escondido pela função (OF-R2-04; CNPJ é empresa e não entra aqui) | fila (`pessoa`) **sempre** | pesa como gasto | nada: nome de pessoa nunca vira regra |
 | 15 | **D2.** Gasto com grupo **ensinado** (regra exata em `cfg.rules`, de grupo que existe) | entra no grupo, marcado "do banco" | o valor vira gasto da semana da compra | |
 | 15b | **D7.** Mesmo caso, mas a semana da compra já foi fechada | fila (`fechada`), com o grupo já preenchido | nenhum até o dono responder | |
@@ -375,7 +375,8 @@ Ordem de avaliação: de cima para baixo, a primeira linha que casar decide.
 
 **D6, quanto a fila pesa no Livre** (`filaNaSemana`): só o que é gasto na certa é descontado. Motivos que pesam como
 gasto: `grupo`, `pessoa`, `fixa_valor` (só o que passa do valor da fixa, que já está em Fixas; ordem OF-C01),
-`parcela`, `parcelar`, `plano_valor` (só o excedente), `desfeito`. Motivos mostrados à parte, sem descontar: `dup`,
+`parcela`, `parcelar`, `plano_valor`, `desfeito`. Se o app sugere que o gasto é um plano (`p` no item), o plano sai do
+separado até a resposta (decisão C7-01): responder "É o plano" não muda o número, e responder outra coisa conta os dois. Motivos mostrados à parte, sem descontar: `dup`,
 `meu`, `fatura`, `sinal`. O resto não pesa (`fixa_qual` e `fixa_fechada` inclusive: a fixa já está na conta). Exemplo do
 plano, em teste: valor da semana R$ 700,00, gasto R$ 310,00, reservado R$ 120,00, na fila R$ 84,90 e R$ 30,00 sem
 grupo e uma possível transferência sua de R$ 500,00 → Livre **R$ 155,10**, com R$ 500,00 "a conferir". Sem descontar

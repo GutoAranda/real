@@ -379,6 +379,8 @@ const visto = (r, k, agora, extra = {}) => ({ d: r.d, v: r.v, k, n: maskDocs(r.d
 /** O sentido de uma anotação de `visto`. `e` = entrada; anotação de antes desse campo: o tipo diz, e transferência sem ele conta como saída. */
 const sentido = (v) => (v.e || ['sal', 'es', 'rd'].includes(v.k) || (v.k === 'fa' && v.c) ? 'in' : 'out');
 const semId = (lista, id) => lista.filter((x) => x.id !== id);
+/** O plano (`p`) ou a conta (`fi`) de que o peso de uma dúvida depende, para guardar no item da fila. `p`: o plano que o app sugere. */
+const ligado = ({ m, sug }) => (['plano_valor', 'grupo'].includes(m) && sug?.plan ? { p: sug.plan } : m === 'fixa_valor' && sug?.id ? { fi: sug.id } : {});
 /** Como a fixa estava no mês antes de o banco marcá-la: { pa: dia em que o dono a marcou como paga, pv0: valor pago que ele anotou, pf0: o dia em que esse valor chegou }, ou {} se não estava paga. */
 function pagaAntes(fixed, id, ym) {
   const f = fixed.find((x) => x?.id === id), dia = isObj(f?.paid) && Object.hasOwn(f.paid, ym) ? f.paid[ym] : null;
@@ -418,7 +420,7 @@ export function aplicar(estado, decisoes, opts = {}) {
     if (d.destino === 'ignora') { n.ignorados++; cv.ignorado += c(r.v); continue; }
     delete e.of.esp[r.of];
     if (d.destino === 'espera') { e.of.esp[r.of] = r.d; n.espera++; cv.espera += c(r.v); continue; }
-    if (d.destino === 'fila') { paraFila(r, d.m, d.m === 'plano_valor' && d.sug?.plan ? { p: d.sug.plan } : d.m === 'fixa_valor' && d.sug?.id ? { fi: d.sug.id } : {}); continue; }
+    if (d.destino === 'fila') { paraFila(r, d.m, ligado(d)); continue; }
     if (d.destino === 'entra') { e.entries.push(novoLanc(r, d.g, agora)); n.entrou++; cv.entrou += c(r.v); }
     else if (d.destino === 'plano') {
       const p = e.plan.find((x) => x.id === d.plan);
@@ -474,7 +476,7 @@ function duvida(d, item) {
   return { m, sug: { destino: d.destino } };
 }
 /** O item da fila com a dúvida `q`, guardando o plano ou a conta de que o peso dele depende. */
-const comDuvida = ({ p, fi, ...f }, { m, sug }) => ({ ...f, m, ...(m === 'plano_valor' && sug?.plan ? { p: sug.plan } : {}), ...(m === 'fixa_valor' && sug?.id ? { fi: sug.id } : {}) });
+const comDuvida = ({ p, fi, ...f }, q) => ({ ...f, m: q.m, ...ligado(q) });
 
 /**
  * A pergunta de um item da fila, com a resposta sugerida: { item, m, sug } ou null. `sug` é recalculado na hora com o
@@ -506,7 +508,9 @@ export function casarFila(estado, opts = {}) {
   const novo = new Map(), porId = new Map(soltos.map((f) => [f.id, f]));
   for (const d of decidir({ ...estado, of }, soltos.map(linhaDe).sort(ordem), { today: opts.today, daFila: true })) {
     const f = porId.get(d.linha.of); let q = duvida(d, f);
-    if (!DEPENDE.includes(q.m) && !DEPENDE.includes(f.m)) continue;
+    // "De que grupo é?" depende do plano sugerido (C7-01): criado, mudado ou apagado o plano, o item passa a guardar o de agora.
+    const sugere = !!f.p || (f.m === 'grupo' && q.m === 'grupo');
+    if (!DEPENDE.includes(q.m) && !DEPENDE.includes(f.m) && !sugere) continue;
     // A conta ou o plano sumiu e a semana do gasto já fechou: "fechada" não pesa, e o gasto deixaria de contar em qualquer lugar.
     if (q.m === 'fechada' && f.m !== 'dup') q = { m: 'grupo', sug: q.sug };
     const y = comDuvida(f, q);
@@ -574,6 +578,38 @@ export function pedido(estado, { today }) {
   const recentes = (estado.entries || []).filter((x) => x.of && !x.ofx && (x.ofp || dayDiff(x.d, limite) <= REVER_DIAS)).sort((a, b) => (a.d < b.d ? 1 : -1)).map((x) => x.of);
   const rever = [...new Set([...Object.keys(of.esp), ...of.fila.filter((f) => f.st === 'pend').map((f) => f.id), ...recentes])].filter(ehUuid).slice(0, 500);
   return { inicio: of.ini, desde: { ...of.cur }, ...(Object.keys(of.cont || {}).length ? { cont: { ...of.cont } } : {}), rever };
+}
+/**
+ * A resposta chegou tarde demais (achado L3)? Sim, se enquanto ela vinha o dono apagou o que veio do banco, desligou a busca ou mudou
+ * a data de início: aplicá-la traria de volta o que foi apagado. `ped` é o pedido que foi enviado. Além da data de início, confere os
+ * carimbos: se algum sumiu, o banco foi apagado e religado com a mesma data, e a resposta não traz o que veio antes do carimbo.
+ */
+export function respostaAtrasada(of, ped) {
+  const d = docOf(of), tem = (m, ref) => own(m, ref) != null;
+  return !d.ini || d.ini !== ped.inicio || Object.keys(ped.desde || {}).some((ref) => !tem(d.cur, ref)) || Object.keys(ped.cont || {}).some((ref) => !tem(d.cont, ref) && !tem(d.cur, ref));
+}
+/**
+ * A busca inteira, página por página, sem tela nem rede próprias:
+ *   estado(): o estado de agora     chamar(corpo): Promise de { j } ou { erro }     adota(estado): guarda o estado novo
+ *   valeAinda(): falso se a conta do app trocou     viu(conf): situação das conexões e recusados, antes de aplicar
+ * Devolve { fim, erro, tot: { recebidos, sozinho, fila }, contas, lidas }. `fim`: '' (terminou, com ou sem `erro`), 'conta' (trocou de
+ * conta) ou 'atrasada' (ver respostaAtrasada). Nesses dois, a resposta que chegou não grava nada.
+ */
+export async function buscarPaginas({ estado, chamar, adota, today, agora, valeAinda = () => true, viu = () => {} }) {
+  const tot = { recebidos: 0, sozinho: 0, fila: 0 }, vistas = new Set(), lidas = new Set(), fim = (f, erro = null) => ({ fim: f, erro, tot, contas: vistas.size, lidas: lidas.size });
+  for (let i = 0; i < 8; i++) { // cada volta lê uma página por conta; o limite evita laço sem fim se o servidor insistir em "tem mais"
+    const ped = pedido(estado(), { today: today() }), r = await chamar(ped);
+    if (!valeAinda()) return fim('conta');
+    if (respostaAtrasada(estado().of, ped)) return fim('atrasada');
+    if (r.erro) return fim('', r.erro);
+    const conf = conferirResposta(r.j, { today: today() });
+    if (conf.erro) return fim('', { erro: 'formato', falta: [], formato: [] });
+    viu(conf); conf.contas.forEach((c) => { vistas.add(c.ref); if (c.lida) lidas.add(c.ref); });
+    const x = receber(estado(), conf, { today: today(), agora: agora() }), s = x.resumo; adota(x.estado);
+    if (s) { tot.recebidos += s.recebidos; tot.fila += s.fila; tot.sozinho += s.entrou + s.casou + s.fixas + s.planos + s.renda + s.naoGasto + s.estornos; }
+    if (!x.repetir) break;
+  }
+  return fim('');
 }
 /** Já dá para buscar de novo? Uma busca a cada 30 minutos, no máximo; relógio que andou para trás não trava. */
 export const podeBuscar = (of, agora) => !!docOf(of).ini && (!(docOf(of).bus > 0) || agora - docOf(of).bus >= BUSCA_MS || agora < docOf(of).bus);
@@ -737,8 +773,11 @@ export function emDiaAte(conexoes) { return (conexoes || []).map((c) => c.bancoA
  *   conferir: saídas que são gasto com certeza e só esperam o grupo ou o valor (descontam do Livre);
  *   fora: saídas cuja dúvida é "isto é gasto?" (ficam fora da conta, numa linha própria);
  *   n: quantos itens da fila caem na semana. Entrada na fila não soma em lugar nenhum.
- * Planejado que já reserva dinheiro não é descontado duas vezes: de "é a ida ao mercado, com outro valor?" só entra o
- * que passa do reservado; "qual dos planejados?" não pesa (o valor está dentro do que um deles já reserva).
+ *   planos: só quando há: ids dos planos que o app sugere para esses gastos ("É o plano?" e "Parece o plano").
+ * Plano e gasto que o app sugere serem o mesmo não pesam os dois (C7-01): até o dono responder pesa só o gasto do banco,
+ * inteiro, e quem faz a conta (weekInfo) deixa de separar o plano. Assim, responder "É o plano" não muda o número. Dois gastos
+ * com o mesmo plano sugerido: os dois pesam, e o plano deixa de ser separado uma vez só.
+ * "Qual dos planejados?" não pesa (o valor está dentro do que um deles já reserva).
  * Fixa é igual (achado B1): o valor da fixa já saiu do mês em Fixas. De "é a Luz, com outro valor?" (`fixa_valor`, que
  * guarda a fixa em `fi`) só pesa o que passa do valor da fixa (R$ 296,40 numa fixa de R$ 240,00: R$ 56,40); abaixo do
  * valor, nada. "Qual das fixas?" (`fixa_qual`) não pesa: o valor está dentro do que uma delas já tirou do mês.
@@ -746,6 +785,7 @@ export function emDiaAte(conexoes) { return (conexoes || []).map((c) => c.bancoA
  */
 export function filaNaSemana(of, start, end, plan = [], fixed = [], mes = false) {
   const doc = docOf(of);
+  const planos = new Set();
   let conferir = 0, fora = 0, n = 0;
   for (const f of doc.fila) {
     if (!(f.d >= start && f.d <= end)) continue;
@@ -755,15 +795,15 @@ export function filaNaSemana(of, start, end, plan = [], fixed = [], mes = false)
     const peso = mes && f.m === 'plano_qual' ? 'conferir' : MOTIVOS[f.m] || 'fora';
     if (peso === 'fora') fora += c;
     if (peso !== 'conferir') continue;
-    const p = f.m === 'plano_valor' && f.p ? plan.find((x) => x.id === f.p && holds(x)) : null; // o planejado já segura o valor dele
+    if (f.p && plan.some((x) => x.id === f.p && holds(x) && x.d >= start && x.d <= end)) planos.add(f.p);
     const fx = f.m === 'fixa_valor' && f.fi ? fixed.find((x) => x?.id === f.fi && !x.off && x.kind !== 'parcela' && x.v > 0) : null; // a fixa já saiu do mês
-    conferir += Math.max(0, c - (p ? Math.round(p.v * 100) : 0) - (fx ? Math.round(normalIn(fx, mkey(f.d)) * 100) : 0));
+    conferir += Math.max(0, c - (fx ? Math.round(normalIn(fx, mkey(f.d)) * 100) : 0));
   }
-  return { conferir: conferir / 100, fora: fora / 100, n };
+  return { conferir: conferir / 100, fora: fora / 100, n, ...(planos.size ? { planos: [...planos] } : {}) };
 }
 /**
  * O gasto do banco sem resposta no mês `ym`, em reais, para o Mês (monthPace). É a regra da semana, menos num ponto: o Mês não
- * separa dinheiro de plano, então o gasto que é de um plano pesa inteiro aqui (na semana, só o que passa do separado).
+ * separa dinheiro de plano, então "qual dos planos?" também pesa inteiro aqui (na semana, um dos planos já o separa).
  */
 export const filaNoMes = (of, ym, fixed = []) => filaNaSemana(of, `${ym}-01`, `${ym}-31`, [], fixed, true).conferir;
 

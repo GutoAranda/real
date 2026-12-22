@@ -9,7 +9,7 @@ import {
 } from './logic.js';
 import { semVirada } from './mascara.js';
 import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames } from './extrato.js';
-import { conferirResposta, semSemanaAberta, receber, responder, desfazer, corrigir, trocarGrupo, mudarDia, antesDoDono, emDiaAte, pergunta, pedido, podeBuscar, filaNaSemana, filaNoMes, entrouDesde, placar, arrumar, marcarDoBanco, casarFila, placarPartes, camposDoBanco, grupoEnsinado, apagadoPeloDono, JA_NO_BANCO, BUSCA_MS } from './of.js';
+import { conferirResposta, semSemanaAberta, buscarPaginas, responder, desfazer, corrigir, trocarGrupo, mudarDia, antesDoDono, emDiaAte, pergunta, podeBuscar, filaNaSemana, filaNoMes, entrouDesde, placar, arrumar, marcarDoBanco, casarFila, placarPartes, camposDoBanco, grupoEnsinado, apagadoPeloDono, JA_NO_BANCO, BUSCA_MS } from './of.js';
 import { livreComFila, difPago, filaAoFechar, fraseAoFechar, semanaQueMuda, problemas, bancoParou, chaveVence, lerErro, fraseErro, avisoBusca, avisoRecusados, toqueRepetido, FALTA_LIGAR, mesclaOf, apagarDoBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
 import { filaDaSemana, inteiro, paraDepois, contadoAte, podeFechar } from './fila.js';
 import { custo, fechaSoma, mudaSemanas } from './calmo-telas.js';
@@ -93,7 +93,7 @@ const month = (ym) => (isYm(ym) ? S.months[ym] || (S.months[ym] = { entries: [] 
 const allEntries = () => Object.values(S.months).flatMap((m) => m.entries || []);
 const gc = (c) => (/^--g[1-8]$/.test(c) ? c : '--g8'); // a cor do grupo vem dos dados: só entra no HTML se for uma das oito variáveis
 // O gasto do banco que espera resposta sai do livre em toda conta de semana, inclusive no que passa para a seguinte (weekInfo).
-const aConferir = (ini, fim) => (ofOn() ? filaNaSemana(S.of, ini, fim, S.plan.items, S.fixed.items).conferir : 0);
+const aConferir = (ini, fim) => (ofOn() ? filaNaSemana(S.of, ini, fim, S.plan.items, S.fixed.items) : 0);
 const ctx = () => ({ cfg: C(), fixed: S.fixed.items, goals: S.goals.items, plan: S.plan.items, entries: allEntries(), conferir: aConferir, conferirMes: (ym) => (ofOn() ? filaNoMes(S.of, ym, S.fixed.items) : 0) });
 // Conta, renda ou meta apagada pode ficar na lista só para a conta das semanas passadas (marca `x`, ver alive em logic.js): quem LISTA usa
 // estas três; quem SOMA usa a lista inteira. Gravar é sempre por setFixed, setIncome, setGoal, removeFixed e removeGoal (OF-R4-A1).
@@ -515,7 +515,8 @@ function voltaPara(p) {
   return ganho >= r2(p.v) ? 'esta semana' : `a semana de ${esc(range(ini, addDays(ini, 6)))}${ganho > 0 ? '' : '. Esta não muda'}`;
 }
 function planoPede(p) {
-  const feito = p.done || p.gone, onde = p.src === 'manga' ? 'Manga' : 'Aranda', vol = custo(p.v), id = `data-id="${esc(p.id)}"`;
+  const feito = p.done || p.gone, onde = p.src === 'manga' ? 'Manga' : 'Aranda', id = `data-id="${esc(p.id)}"`;
+  const vol = isDate(p.d) && weekInfo(ctx(), p.d, today()).noBanco.some((x) => x.id === p.id) ? 0 : custo(p.v); // quem pesa é o gasto do banco (C7-01): nada volta
   const d = [feito ? (p.gone && !p.done ? `Não está mais no ${onde}.` : p.src === 'livre' ? '' : `Está marcado como feito no ${onde}.`) : '', paidHint(p) ? 'O valor que está no Manga já vem preenchido.' : '', vol > 0 ? `Se não ${feito ? 'gastou' : 'aconteceu'}, ${vol === 1 ? `${sai(p.v)} volta` : `os ${sai(p.v)} voltam`} para ${voltaPara(p)}.` : '', !feito && p.src !== 'livre' ? `O dia muda no ${onde}.` : ''].filter(Boolean).join(' ');
   return { d, acts: `<button class="btn sm primary" data-a="pdone" ${id}>${feito ? 'Dizer quanto' : 'Sim, gastei'}</button><button class="btn sm" data-a="pskip" ${id}>${feito ? 'Não gastei' : 'Não aconteceu'}</button>${!feito && p.src === 'livre' ? `<button class="btn sm ghost" data-a="pday" ${id}>Mudar o dia</button>` : ''}` };
 }
@@ -536,7 +537,7 @@ function contaDaSemana(v, w, L) {
     ${L.fora > 0 ? `<p class="small muted" id="of-livre">${brl(L.fora)} que ${L.fora === 1 ? 'pode' : 'podem'} não ser gasto ${L.fora === 1 ? 'espera' : 'esperam'} sua resposta, fora da conta.</p>` : ''}
     ${w.moved ? `<p class="small muted" id="wk-moved">${w.moved.fixas.length === 1 ? `${esc(w.moved.fixas[0].name)} veio ${acimaAbaixo(w.moved.fixas[0].dif)} do normal.` : `${int(w.moved.fixas.length)} contas vieram com valor diferente do normal.`} O dinheiro da semana foi de ${brl(w.moved.de)} para ${brl(w.moved.para)}.</p>` : ''}
     ${dias.length ? `<h3 class="sub2">Gasto por dia</h3><ul class="dias">${dias.map(({ d, v: x }) => `<li><span class="nd">${d === t ? `hoje, ${WDF[pkey(d).getDay()]}` : `${WDF[pkey(d).getDay()]}, ${pkey(d).getDate()}`}</span><span class="num">${brl(x)}</span></li>`).join('')}</ul>` : ''}
-    <ul class="rows">${lin('data-a="go" data-v="gastos"', 'O que você gastou', nE ? plural(nE, 'lançamento', 'lançamentos') : 'nenhum lançamento ainda')}${lin('data-a="go" data-v="separado"', 'Planos desta semana', w.held.length ? '' : 'nenhum')}${v.dues.length ? lin('data-a="go" data-v="vencem"', 'Contas que vencem', plural(v.dues.length, 'conta', 'contas')) : ''}${ofOn() ? lin('data-a="go" data-v="banco"', 'Do banco') : ''}${lin('data-a="go" data-v="semanas"', 'Outras semanas')}</ul></div>`;
+    <ul class="rows">${lin('data-a="go" data-v="gastos"', 'O que você gastou', nE ? plural(nE, 'lançamento', 'lançamentos') : 'nenhum lançamento ainda')}${lin('data-a="go" data-v="separado"', 'Planos desta semana', w.held.length + w.noBanco.length ? '' : 'nenhum')}${v.dues.length ? lin('data-a="go" data-v="vencem"', 'Contas que vencem', plural(v.dues.length, 'conta', 'contas')) : ''}${ofOn() ? lin('data-a="go" data-v="banco"', 'Do banco') : ''}${lin('data-a="go" data-v="semanas"', 'Outras semanas')}</ul></div>`;
 }
 const abre = (a, open, txt, id, cls = '') => `<button class="later ${cls}" data-a="${a}" aria-expanded="${open}" aria-controls="${id}">${txt}${chev(open)}</button>`;
 
@@ -600,7 +601,7 @@ function vGastos() {
     ${byG.length ? `<section class="card"><h2>Por grupo</h2><div class="list">${byG.map(([g, v]) => `<div class="gb"><div class="row between"><span class="row"><i class="dot" style="--c:var(${gc(grp(g).c)})"></i>${esc(grp(g).name)}</span><span class="val">${brl(v)}</span></div><div class="bar"><i class="grp" style="width:${pct((v / byG[0][1]) * 100)}%;--c:var(${gc(grp(g).c)})"></i></div></div>`).join('')}</div></section>` : ''}`;
 }
 function vSeparado() {
-  const w = weekInfo(ctx(), S.week, today()), l = [...w.held].sort((a, b) => (a.d < b.d ? -1 : 1));
+  const w = weekInfo(ctx(), S.week, today()), l = [...w.held, ...w.noBanco].sort((a, b) => (a.d < b.d ? -1 : 1));
   return `${dentro('Planos desta semana', l.length ? 'O valor fica separado até você dizer que gastou.' : '')}
     <section class="card" id="c-res"><div class="card-title"><h2>Separado</h2><button class="btn sm ghost" data-a="newplan">Planejar</button></div>${l.length ? `<div class="list">${l.map(planRow).join('')}</div>` : '<p class="none">Nada separado nesta semana.</p>'}</section>`;
 }
@@ -658,8 +659,9 @@ function vPlanos() {
   const linked = new Set([...S.plan.items.filter((p) => p.src === 'aranda').map((p) => String(p.ref)), ...S.fixed.items.flatMap((f) => Object.values(f.task || {}).map(String))]);
   const loose = (S.ext.todos || []).filter((x) => !x.done && !linked.has(String(x.id))).sort((a, b) => (a.date < b.date ? -1 : 1));
   const mk = marketInfo(allEntries(), C().market || 0), lista = (l) => `<section class="card linhas"><ul class="rows">${l.map((p) => planoRow(p, sem)).join('')}</ul></section>`, soma = (l) => l.reduce((a, p) => a + (p.v > 0 ? p.v : 0), 0);
+  const sep = [...w.held, ...w.noBanco]; // o plano que o banco parece já ter pago continua na lista até a resposta
   const desta = vivos.filter((p) => p.d >= sem && p.d <= addDays(sem, 6)), depois = grupos.filter((k) => k > sem), bate = (l) => fechaSoma(l.map((p) => (p.v > 0 ? custo(p.v) : 0)), custo(soma(l)));
-  return `<div class="headline"><h1>Planos</h1><p>${w.held.length ? `Você separou <b>${sai(w.reserved)}</b> para ${plural(w.held.length, 'coisa', 'coisas')} desta semana.` : vivos.length ? 'Nada separado para esta semana.' : 'O que você quer fazer e custa dinheiro. O valor fica separado na semana em que cai.'}</p></div>
+  return `<div class="headline"><h1>Planos</h1><p>${sep.length ? `Você separou <b>${sai(soma(sep))}</b> para ${plural(sep.length, 'coisa', 'coisas')} desta semana.` : vivos.length ? 'Nada separado para esta semana.' : 'O que você quer fazer e custa dinheiro. O valor fica separado na semana em que cai.'}</p></div>
   ${antes.length ? `${secao('De outras semanas', sai(soma(antes)))}${lista(antes)}` : ''}
   ${antes.length && desta.length ? secao('Esta semana') : ''}${desta.length ? lista(desta) : ''}
   ${linhaMais('newplan', 'Novo plano')}
@@ -1312,26 +1314,18 @@ async function ofConferir() {
  */
 async function ofBuscar(manual = false) {
   if (OF.busy || !ofOn()) return; OF.busy = true; OF.tentou = Date.now(); ofRedraw(); const ep = EPOCH;
-  const tot = { recebidos: 0, sozinho: 0, fila: 0 }, vistas = new Set(), lidas = new Set(); let erro = null;
   const a = arrumar(S.of, today()); if (!sameDoc(a.visto, S.of.visto || {})) { S.of = { ...S.of, visto: a.visto }; save('of'); }
-  for (let i = 0; i < 8; i++) { // cada volta lê uma página por conta; o limite evita laço sem fim se o servidor insistir em "tem mais"
-    const r = await ofChamar('lancamentos', pedido(ofEstado(), { today: today() })); if (ep !== EPOCH) return;
-    if (r.erro) { erro = r.erro; break; }
-    const conf = conferirResposta(r.j, { today: today() });
-    if (conf.erro) { erro = { erro: 'formato', falta: [], formato: [] }; break; }
-    OF.con = conf.conexoes; OF.chave = conf.chaveGeradaEm; OF.est = 'ok';
-    conf.contas.forEach((c) => { vistas.add(c.ref); if (c.lida) lidas.add(c.ref); });
-    conf.fora.forEach((f) => REJ.push({ doc: 'banco', de: 'banco', ...f }));
-    const x = receber(ofEstado(), conf, { today: today(), agora: Date.now() }); ofAdota(x.estado);
-    const s = x.resumo; if (s) { tot.recebidos += s.recebidos; tot.fila += s.fila; tot.sozinho += s.entrou + s.casou + s.fixas + s.planos + s.renda + s.naoGasto + s.estornos; }
-    if (!x.repetir) break;
-  }
+  const { fim, erro, tot, contas: nContas, lidas } = await buscarPaginas({ estado: ofEstado, chamar: (corpo) => ofChamar('lancamentos', corpo), adota: ofAdota, today, agora: Date.now, valeAinda: () => ep === EPOCH,
+    viu: (conf) => { OF.con = conf.conexoes; OF.chave = conf.chaveGeradaEm; OF.est = 'ok'; conf.fora.forEach((f) => REJ.push({ doc: 'banco', de: 'banco', ...f })); } });
+  if (fim === 'conta') return;
+  // Apagou o que veio do banco, ou mudou o começo da busca, enquanto a resposta vinha: ela não vale (L3). Se segue ligado, busca de novo.
+  if (fim === 'atrasada') { OF.busy = false; ofRedraw(); return ofOn() ? ofBuscar(manual) : undefined; }
   OF.busy = false; OF.erro = erro; if (erro) OF.est = 'erro';
   ofRedraw();
   warnRejected();
   if (!manual) return;
   if (erro) toast(fraseErro(erro));
-  else toast(avisoBusca({ ...tot, contas: vistas.size, lidas: lidas.size, problemas: problemas(OF.con) })); // nunca "nada novo" sem o banco ter sido lido (A1)
+  else toast(avisoBusca({ ...tot, contas: nContas, lidas, problemas: problemas(OF.con) })); // nunca "nada novo" sem o banco ter sido lido (A1)
 }
 /** Busca automática: ao abrir e ao voltar para o app, no máximo uma a cada 30 minutos (podeBuscar, em of.js), também depois de erro. */
 function ofAuto() { const t = Date.now(); if (ofOn() && !OF.busy && podeBuscar(S.of, t) && (t - OF.tentou >= BUSCA_MS || t < OF.tentou)) ofBuscar(false).catch(() => { OF.busy = false; }); }
