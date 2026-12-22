@@ -23,7 +23,7 @@ Fecho rodado sobre `ffd547d` (Real), `d39f9a1` (Manga) e `f56f487` (Aranda): `en
 | Ordem | O quê | Dono | Situação | Commit |
 | --- | --- | --- | --- | --- |
 | R5-03a | Trocar o "Já guardado" na folha Editar meta grava a diferença no histórico; o livre e a semana não mudam (57,93 antes e depois, na tela) | Rafa | corrigida; falta a Bia. Decisão que fica com a Claudia: meta nova já com valor guardado segue sem linha no histórico | `78f3f12`, `9d8cc44` (teste pendente saiu do `todo`) |
-| R5-03b | Semana que atravessa a virada do mês muda no dia 1 para quem não guardou a parcela exata | Rafa | **não corrigida: espera a regra da Claudia.** Teste fixa os números de hoje (675,45 → 668,51; 491,13 → 512,90) e o README diz o efeito | `48bcfd0` |
+| R5-03b | Semana que atravessa a virada do mês muda no dia 1 para quem não guardou a parcela exata | Rafa | **corrigida na ordem OF-R4 (branch `open-finance`), pela decisão 2 da Claudia:** a semana guarda o valor com que começou (675,45 e 491,13 não mudam no dia 1) e a diferença cai nas semanas seguintes (657,53; 547,38; 472,38). Falta a Bia refazer à mão os números das semanas seguintes | `48bcfd0` (teste antigo), commit da OF-R4 com "virada do mês" no título |
 | R5-03c | Reabrir em janeiro fechamento de dezembro refaz a parcela de janeiro | Rafa | regra escrita no README, com teste (2.130,37 → 2.100,00) | `6408fd1` |
 | R5-03d | Meio centavo no valor da semana (672,625 dá 672,63) | Rafa | corrigida | `62ac087` |
 | R5-04a | Fila por aba no aparelho (`real:pend:<aba>`), adoção ao abrir e ao voltar ao foco, "Sair mesmo assim" pergunta de novo, marca de saída no lugar da janela de 15 s | Rafa | corrigida no Real (S2, S8, S9, S10 em `scripts/abas-saida.cjs`); ameaças e casos não validados pelo Léo antes. **Manga e Aranda: mesma causa, não corrigida** | `3ce0d11`, `4160dc6` (caso 18c) |
@@ -41,6 +41,13 @@ Fecho rodado sobre `ffd547d` (Real), `d39f9a1` (Manga) e `f56f487` (Aranda): `en
 Não corrigidos, à espera de decisão (Claudia ou dono): guardar além do alvo da meta; mensagem rápida que cobre o título no
 celular (mudança visual, pede aprovação do dono); "Guardar" como botão principal em meta alcançada; guarda de toque duplo
 (500 ou 350 ms); Aranda manter ou descartar a fila da outra conta; enxugamento da cópia só quando o próprio app abre.
+
+## Open Finance: ordens da revisão (anexo da Claudia, `entregas/open-finance/ceo/anexo.md`)
+
+| Ordem | O quê | Dono | Situação | Commit |
+| --- | --- | --- | --- | --- |
+| OF-R4 | Valor de semana que já começou não muda sozinho: fixa paga pelo banco fora do normal (406,45 nas que passaram, 376,45 nas abertas) e virada do mês (675,45 e 491,13 não mudam no dia 1) | Rafa (revisa: Bia) | feita pelo Rafa em 22/12/2026; falta a Bia (conta, e refazer à mão as semanas seguintes da virada), o Theus e a aprovação do dono para a frase nova no cartão da semana e na fila (mudança visual), e a decisão da Claudia sobre dois achados da mesma causa (testes pendentes em `web/src/of-fixa.test.js`) | `aafbfd7` (fixa) e o commit seguinte, "OF-R4 (dinheiro, virada do mês)" |
+| OF-R5 | `OPEN-FINANCE.md` sem as duas frases velhas da seção 4; `troca-de-conta.cjs` 20 vezes | Rafa | ver o commit "OF-R5" e `entregas/open-finance/backend/OF-R5-troca-de-conta-20x.txt` | commit "OF-R5" |
 
 ## Commits e envios de quem orquestra
 

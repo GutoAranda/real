@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { goalMonthly, goalMonthRest, goalSavedAt, goalEta, goalDeposit, goalSetSaved, goalMonthDeposits, monthPlan, weekInfo, closeWeek, reopenWeek, addMonths, r2, pendingElsewhere, weekAllow, weekDays, dayRate, TAB_COPY, tabCopy, tabCopies, leftByButton, mergeDoc } from './logic.js';
+import { goalMonthly, goalMonthRest, goalSavedAt, goalEta, goalDeposit, goalSetSaved, goalMonthDeposits, monthPlan, weekInfo, closeWeek, reopenWeek, addMonths, r2, pendingElsewhere, weekAllow, weekDays, dayRate, addDays, payFixed, TURN_FROM, TAB_COPY, tabCopy, tabCopies, leftByButton, mergeDoc } from './logic.js';
 
 const guardar = (ctx, id, v, dia) => ({ ...ctx, goals: ctx.goals.map((g) => (g.id === id ? goalDeposit(g, v, dia).goal : g)) });
 
@@ -229,32 +229,110 @@ test('R5-03a: a folha Editar meta (app.js) grava o guardado por goalSetSaved, a 
   assert.equal((app.match(/saved: (?!0[,}]|r\.goal\.saved|sv\.v|\d)/g) || []).length, 0);
 });
 
-// R5-03b (achado da Bia): a semana que atravessa a virada do mês. REGRA DE HOJE, À ESPERA DA DECISÃO DA CLAUDIA: até o
-// último dia do mês a conta supõe a parcela guardada inteira; no dia 1 vale o guardado de verdade, e a semana muda
-// sozinha para quem guardou a menos ou a mais. Este teste fixa os números dos dois lados; se a regra mudar, ele muda junto.
-test('R5-03b: semana de 28/12 a 03/01 vista em 31/12 e em 01/01, para quem não guardou, guardou a parcela e guardou a mais', () => {
-  const sem = (c, hoje) => weekInfo(c, '2026-12-28', hoje).allow;
+// R5-03b (achado da Bia): a semana que atravessa a virada do mês.
+// TESTE ANTIGO ALTERADO NA ORDEM OF-R4. Motivo: ele fixava a regra de antes ("no dia 1 vale o guardado de verdade, e a
+// semana muda sozinha": 675,45 virava 668,51; 491,13 virava 512,90 ou 483,87) à espera da decisão da Claudia. A decisão
+// veio (entregas/open-finance/ceo/anexo.md, decisão 2): a semana que atravessa a virada guarda o valor com que começou,
+// e a diferença vai para as semanas seguintes do mês novo. Os cenários e as contas de dezembro são os mesmos; mudaram os
+// números esperados em 01/01, e entraram as semanas seguintes (conta do back-end, NÃO refeita à mão pela Bia).
+test('R5-03b / OF-R4: semana de 28/12 a 03/01 vista em 31/12 e em 01/01 não muda, para quem não guardou, guardou a parcela e guardou a mais; a diferença cai de 04/01 em diante', () => {
+  const sem = (c, hoje, k = '2026-12-28') => weekInfo(c, k, hoje).allow;
+  const seguintes = (c, hoje) => ['2027-01-04', '2027-01-11', '2027-01-18', '2027-01-25'].map((k) => sem(c, hoje, k));
   // Cenário A (ver R5-03a): sobram 3.349,60; meta de 2.500,00 com 350,00, até mai/27. Dezembro: 358,34, livre 2.991,26.
   const A = { cfg: { income: [{ v: 3349.6 }], ws: 1 }, fixed: [], goals: [{ id: 'm', target: 2500, saved: 350, due: '2027-05-31' }], plan: [], entries: [] };
   // Não guardou. Em 31/12 janeiro supõe 358,34 guardados: faltam 1.791,66 em 5 meses = 358,34, livre 2.991,26.
   // 4 dias x 2.991,26/31 + 3 dias x 2.991,26/31 = 675,45.
   assert.equal(monthPlan(A, '2027-01', '2026-12').free, 2991.26); assert.equal(sem(A, '2026-12-31'), 675.45);
-  // Em 01/01 vale o guardado de verdade (350,00): faltam 2.150,00 em 5 meses = 430,00, livre 2.919,60.
-  // 4 x 2.991,26/31 + 3 x 2.919,60/31 = 385,969 + 282,542 = 668,51. A semana cai 6,94 no meio dela.
-  assert.equal(monthPlan(A, '2027-01', '2027-01').free, 2919.6); assert.equal(sem(A, '2027-01-01'), 668.51);
-  // Guardou exatamente a parcela: nada muda na virada.
+  // Em 01/01 vale o guardado de verdade (350,00): faltam 2.150,00 em 5 meses = 430,00, livre de janeiro 2.919,60 (71,66 a menos).
+  // A semana de 28/12 segue 675,45 até domingo (antes caía para 668,51 no dia 1).
+  assert.equal(monthPlan(A, '2027-01', '2027-01').free, 2919.6);
+  for (const hoje of ['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04', '2027-01-20', '2027-03-15']) assert.equal(sem(A, hoje), 675.45, `vista em ${hoje}`);
+  // Os dias 1 a 3 ficam com 3 x 2.991,26/31 = 289,4768. Para os 28 dias de 04 a 31/01 sobram 2.919,60 - 289,4768 =
+  // 2.630,1232: 657,53 por semana (em 31/12 cada uma valia 675,45; sem a regra valeriam 659,26).
+  assert.deepEqual(seguintes(A, '2026-12-31'), [675.45, 675.45, 675.45, 675.45]);
+  assert.deepEqual(seguintes(A, '2027-01-01'), [657.53, 657.53, 657.53, 657.53]);
+  // Guardou exatamente a parcela: nada muda na virada, nem depois.
   const Ap = { ...A, goals: [goalDeposit(A.goals[0], 358.34, '2026-12-10').goal] };
-  assert.equal(sem(Ap, '2026-12-31'), 675.45); assert.equal(sem(Ap, '2027-01-01'), 675.45);
+  assert.equal(sem(Ap, '2026-12-31'), 675.45); assert.equal(sem(Ap, '2027-01-01'), 675.45); assert.deepEqual(seguintes(Ap, '2027-01-01'), [675.45, 675.45, 675.45, 675.45]);
   // Cenário C: sobram 2.400,00; meta de 900,00 até mar/27 (4 meses): 225,00 por mês, livre 2.175,00.
   const C = { cfg: { income: [{ v: 2400 }], ws: 1 }, fixed: [], goals: [{ id: 'm', target: 900, saved: 0, due: '2027-03-31' }], plan: [], entries: [] };
   assert.equal(monthPlan(C, '2026-12', '2026-12').free, 2175);
   // Guardou os 900,00 de uma vez em dezembro. Em 31/12 janeiro ainda supõe só a parcela (225,00): 2.175,00/31 x 7 = 491,13.
   const Cm = { ...C, goals: [goalDeposit(C.goals[0], 900, '2026-12-10').goal] };
   assert.equal(sem(Cm, '2026-12-31'), 491.13);
-  // Em 01/01 a meta está cumprida: janeiro não reserva nada, livre 2.400,00. 4 x 2.175/31 + 3 x 2.400/31 = 512,90 (sobe 21,77).
-  assert.equal(monthPlan(Cm, '2027-01', '2027-01').free, 2400); assert.equal(sem(Cm, '2027-01-01'), 512.9);
-  // Não guardou nada em C: janeiro passa a pedir 300,00 (900/3). 4 x 2.175/31 + 3 x 2.100/31 = 483,87 (cai 7,26).
-  assert.equal(sem(C, '2026-12-31'), 491.13); assert.equal(sem(C, '2027-01-01'), 483.87);
+  // Em 01/01 a meta está cumprida: janeiro não reserva nada, livre 2.400,00. A semana segue 491,13 (antes subia para 512,90).
+  // Para 04 a 31/01 sobram 2.400,00 - 3 x 2.175/31 = 2.189,5161: 547,38 por semana.
+  assert.equal(monthPlan(Cm, '2027-01', '2027-01').free, 2400); assert.equal(sem(Cm, '2027-01-01'), 491.13); assert.equal(sem(Cm, '2027-01-03'), 491.13);
+  assert.deepEqual(seguintes(Cm, '2027-01-01'), [547.38, 547.38, 547.38, 547.38]);
+  // Não guardou nada em C: janeiro passa a pedir 300,00 (900/3), livre 2.100,00. A semana segue 491,13 (antes caía para
+  // 483,87); para 04 a 31/01 sobram 2.100,00 - 210,4839 = 1.889,5161: 472,38 por semana.
+  assert.equal(sem(C, '2026-12-31'), 491.13); assert.equal(sem(C, '2027-01-01'), 491.13);
+  assert.deepEqual(seguintes(C, '2027-01-01'), [472.38, 472.38, 472.38, 472.38]);
+});
+test('OF-R4 virada do mês, invariante: a semana que atravessa a virada vale o mesmo no último dia do mês, no dia 1 e meses depois, com qualquer depósito ou retirada; os dias do mês novo somam o livre dele', () => {
+  const dias = (ym) => Array.from({ length: new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate() }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`);
+  const metas = [{ id: 'a', target: 2500, saved: 350, due: '2027-11-30' }, { id: 'b', target: 12000, saved: 3400, pm: 500, due: '' }];
+  // Viradas de 2027 (todas de TURN_FROM em diante), com a semana começando na segunda, no domingo e no sábado.
+  for (const ym of ['2027-01', '2027-02', '2027-03', '2027-04', '2027-07', '2027-10']) for (const ws of [1, 0, 6]) for (const mov of [[], [358.34], [900], [0.01], [200, -150], [500, 500, 40.07], [-300]]) {
+    const antes = addMonths(ym, -1), um = `${ym}-01`, ultimo = addDays(um, -1);
+    let goals = metas.map((g) => ({ ...g }));
+    mov.forEach((v, i) => { const r = goalDeposit(goals[i % 2], v, `${antes}-${String(5 + i * 7).padStart(2, '0')}`); if (r.goal) goals[i % 2] = r.goal; });
+    const c = { cfg: { income: [{ v: 5200 }], ws }, fixed: [{ id: 'f', kind: 'conta', name: 'Aluguel', v: 1450, day: 5, first: '', paid: {} }], goals, plan: [], entries: [] };
+    const k = weekDays(um, ws)[0], rot = `${ym} ws ${ws} mov ${mov}`;
+    const naVespera = weekInfo(c, k, ultimo).allow;
+    // 1. A semana da virada: igual vista na véspera, em cada dia dela no mês novo, e muito depois.
+    // (Mês que começa junto com a semana não tem semana atravessando: a primeira semana dele ainda não tinha começado.)
+    if (k < um) {
+      for (const hoje of [um, addDays(k, 6), addDays(um, 20), `${addMonths(ym, 2)}-15`]) assert.equal(weekInfo(c, k, hoje).allow, naVespera, `${rot}: semana de ${k} vista em ${hoje}`);
+      // Depósito feito já no mês novo, dentro da própria semana, também não mexe nela.
+      const depois = { ...c, goals: [goalDeposit(goals[0], 123.45, um).goal, goals[1]] };
+      assert.equal(weekInfo(depois, k, addDays(um, 1)).allow, naVespera, `${rot}: depósito no dia 1`);
+    }
+    // 2. Os dias do mês novo somam o livre do mês novo (nada some, nada sobra).
+    const livre = monthPlan(c, ym, ym).free;
+    assert.ok(Math.abs(dias(ym).reduce((a, d) => a + dayRate(c, d, ym), 0) - livre) < 1e-6, `${rot}: dias de ${ym} não somam ${livre}`);
+    // 3. Semanas inteiras do mês novo, depois da virada, valem todas o mesmo (a diferença é repartida por igual).
+    const ini = k === um ? um : addDays(k, 7), inteiras = [];
+    for (let s = ini; addDays(s, 6) <= dias(ym).at(-1); s = addDays(s, 7)) inteiras.push(weekInfo(c, s, um).allow);
+    assert.ok(inteiras.every((v) => Math.abs(v - inteiras[0]) < 0.005), `${rot}: ${inteiras}`);
+    // 4. O mês anterior, visto do mês novo, não muda.
+    assert.equal(monthPlan(c, antes, ym).free, monthPlan(c, antes, antes).free, rot);
+  }
+});
+test('OF-R4 virada do mês, bordas: mês que começa junto com a semana, meta criada no mês novo, meta pausada, virada de antes da regra e ano bissexto', () => {
+  const base = (goals, ws = 1) => ({ cfg: { income: [{ v: 2400 }], ws }, fixed: [], goals, plan: [], entries: [] });
+  const meta = (x = {}) => ({ id: 'm', target: 900, saved: 0, due: '2027-06-30', ...x });
+  // Fevereiro e março de 2027 começam numa segunda: nenhuma semana atravessa a virada, e o mês inteiro usa o guardado de verdade.
+  const c = base([meta()]);
+  assert.equal(weekInfo(c, '2027-02-01', '2027-02-01').allow, r2(monthPlan(c, '2027-02', '2027-02').free / 4));
+  // Com a semana começando no domingo, 31/01 a 06/02 atravessa: guarda o valor da véspera (sábado 30/01).
+  const cd = base([meta()], 0);
+  assert.equal(weekInfo(cd, '2027-01-31', '2027-02-01').allow, weekInfo(cd, '2027-01-31', '2027-01-30').allow);
+  assert.notEqual(monthPlan(cd, '2027-02', '2027-02').free, monthPlan(cd, '2027-02', '2027-01').free, 'o caso tem diferença de verdade');
+  // Meta criada em janeiro (ini = 2027-01): não existia na virada, nada foi suposto; janeiro inteiro usa a conta de janeiro.
+  const nova = base([meta({ ini: '2027-01' })]), livreJan = monthPlan(nova, '2027-01', '2027-01').free;
+  assert.equal(weekInfo(nova, '2027-01-04', '2027-01-10').allow, r2((livreJan / 31) * 7));
+  // No mês seguinte ela já existia: a semana de 29/03 a 04/04 guarda o valor da véspera.
+  assert.equal(weekInfo(nova, '2027-03-29', '2027-04-01').allow, weekInfo(nova, '2027-03-29', '2027-03-31').allow);
+  // `ini` torto não derruba a conta: vale como meta que já existia.
+  for (const ini of ['2027-13', 7, null, '<b>', {}]) assert.equal(weekInfo(base([meta({ ini })]), '2026-12-28', '2027-01-01').allow, weekInfo(base([meta()]), '2026-12-28', '2027-01-01').allow);
+  // Meta pausada não reserva nada, nem antes nem depois: sem diferença.
+  const pausada = base([meta({ off: true })]);
+  assert.equal(weekInfo(pausada, '2026-12-28', '2027-01-01').allow, r2((2400 / 31) * 7));
+  // Sem metas: nada muda.
+  assert.equal(weekInfo(base([]), '2026-12-28', '2027-01-01').allow, 541.94);
+  // Virada de antes da regra (30/11 a 06/12/2026): fica como era, para o valor de semana passada não mudar no dia da atualização.
+  assert.equal(TURN_FROM, '2027-01');
+  const dez = monthPlan(c, '2026-12', '2026-12').free, nov = monthPlan(c, '2026-11', '2026-12').free;
+  assert.equal(weekInfo(c, '2026-11-30', '2026-12-01').allow, r2(nov / 30 + (dez / 31) * 6)); assert.notEqual(monthPlan(c, '2026-12', '2026-12').free, monthPlan(c, '2026-12', '2026-11').free, 'o caso tem diferença de verdade');
+  // Fevereiro bissexto (2028-02 tem 29 dias; 01/03/2028 é quarta): a semana de 28/02 a 05/03 guarda o valor da véspera.
+  const b = base([meta({ due: '2028-12-31', target: 5000 })]);
+  assert.equal(weekInfo(b, '2028-02-28', '2028-03-01').allow, weekInfo(b, '2028-02-28', '2028-02-29').allow);
+  // Virada do ano com fixa paga pelo banco fora do normal na mesma semana: as duas regras somam (a semana de 28/12 guarda
+  // a parte das metas; a fixa de janeiro chegou em 02/01, com a semana de 28/12 aberta, e vale para janeiro inteiro).
+  const f = payFixed([{ id: 'f1', kind: 'conta', name: 'Aluguel', v: 600, day: 2, first: '', paid: {} }], [{ id: 'f1', ym: '2027-01', d: '2027-01-02', v: 631, from: '2027-01-02' }]);
+  const cf = { ...base([meta()]), fixed: f }, cf0 = { ...base([meta()]), fixed: [{ ...f[0], paid: {}, pv: undefined, pf: undefined }] };
+  assert.equal(r2(weekInfo(cf0, '2026-12-28', '2027-01-02').allow - weekInfo(cf, '2026-12-28', '2027-01-02').allow), 3, '31,00 em 31 dias: 3 dias de janeiro nesta semana');
 });
 // R5-03c (achado da Bia): reabrir, num mês, o fechamento feito em mês anterior tira dinheiro da meta e refaz a parcela
 // do mês atual. É a mesma regra da virada ("quando o mês vira, vale o guardado de verdade"); está escrita no README.
@@ -403,4 +481,13 @@ test('R5-06c: o anel de foco dentro do cartão verde usa a cor do texto do cart�
   assert.equal(pares.length, 3, 'claro, escuro por preferência do aparelho e escuro escolhido');
   for (const [, fundo, anel] of pares) assert.ok(cr(fundo, anel) >= 3, `${anel} sobre ${fundo}: ${cr(fundo, anel).toFixed(2)}:1`);
   assert.equal(cr('#2F7D4F', '#FFFFFF').toFixed(2), '5.04');
+});
+test('OF-R4 virada do mês, dado: o validador aceita `ini` (mês de criação da meta) e recusa o que não é AAAA-MM; o app grava `ini` na meta nova', async () => {
+  const { conferirDoc } = await import('./backup.js');
+  const meta = (x = {}) => ({ id: 'm1', name: 'Meta fictícia', target: 900, saved: 0, pm: 0, due: '2027-06-30', log: [], ...x });
+  assert.equal(conferirDoc('goals', { items: [meta({ ini: '2027-01' })] }).fora.length, 0);
+  assert.equal(conferirDoc('goals', { items: [meta()] }).fora.length, 0, 'meta antiga, sem `ini`, continua válida');
+  for (const ini of ['2027-13', '2027-1', 202701, '<b>2027-01</b>', '2027-01-01', [], {}]) assert.equal(conferirDoc('goals', { items: [meta({ ini })] }).fora.length, 1, JSON.stringify(ini));
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  assert.match(app, /if \(was\) Object\.assign\(row, goalSetSaved\(was, row\.saved, today\(\)\)\); else row\.ini = mkey\(today\(\)\);/);
 });

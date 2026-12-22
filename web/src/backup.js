@@ -58,7 +58,7 @@ const ITEM = {
   meta: (g) => primeiro(
     !idValido(g.id) && 'meta com id fora do formato', !ou(g.name, texto) && 'meta com nome longo demais ou que não é texto',
     !valor(g.target) && 'meta com valor que não é número ou fora da faixa', !ou(g.saved, valor) && 'meta com "já guardado" que não é número ou é negativo',
-    !ou(g.pm, valor) && 'meta com valor por mês que não é número ou é negativo', !ou(g.due, (d) => d === '' || isDate(d)) && 'meta com prazo que não é uma data',
+    !ou(g.pm, valor) && 'meta com valor por mês que não é número ou é negativo', !ou(g.due, (d) => d === '' || isDate(d)) && 'meta com prazo que não é uma data', !ou(g.ini, isYm) && 'meta com mês de criação que não é AAAA-MM',
     !ou(g.log, (l) => Array.isArray(l) && l.length <= 500 && l.every((x) => isObj(x) && isDate(x.d) && num(x.v, -MAX_MONEY, MAX_MONEY) && ou(x.wk, isDate))) && 'meta com histórico fora do formato'),
   plano: (p) => primeiro(
     !idValido(p.id) && 'planejado com id fora do formato', !ou(p.src, (s) => ORIGENS.includes(s)) && 'planejado de origem desconhecida',

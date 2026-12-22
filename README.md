@@ -41,10 +41,12 @@ com o **Supabase** (mesmo projeto e mesma conta do Aranda e do Manga), na tabela
   folha "Editar meta" vale como um Guardar ou Retirar da diferença, feito no dia: fica no histórico da meta e também
   não mexe no livre (`goalSetSaved`). Meta nova criada já com valor guardado não deixa linha: é o ponto de partida.
   Quando o mês vira, a parcela é refeita com o guardado de verdade (`goalMonthly`, `goalMonthRest` e `goalEta`, em `web/src/logic.js`; prova em
-  `web/src/rodada5.test.js`). Efeito conhecido, à espera de decisão: a semana que atravessa a virada do mês muda
-  de valor no dia 1 para quem guardou menos ou mais que a parcela, porque até o último dia a conta supõe a parcela
-  guardada inteira (exemplo fictício: sobram R$ 3.349,60, meta de R$ 2.500,00 com R$ 350,00 até mai/27, nada guardado
-  em dezembro: a semana de 28/12 a 03/01 mostra R$ 675,45 até 31/12 e R$ 668,51 a partir de 01/01). Reabrir, num mês, o fechamento de semana feito em mês anterior
+  `web/src/rodada5.test.js`). A semana que atravessa a virada do mês guarda o valor com que começou (ordem OF-R4):
+  até o último dia a conta supõe a parcela guardada inteira, e os dias do mês novo que pertencem a essa semana seguem
+  com essa conta; a diferença para o guardado de verdade cai nas semanas seguintes do mês novo (exemplo fictício: sobram
+  R$ 3.349,60, meta de R$ 2.500,00 com R$ 350,00 até mai/27, nada guardado em dezembro: a semana de 28/12 a 03/01 mostra
+  R$ 675,45 antes e depois do dia 1, e cada semana de 04/01 em diante passa de R$ 675,45 para R$ 657,53). Vale das
+  viradas de janeiro de 2027 em diante (`TURN_FROM`); meta criada no mês novo (`ini`) não entra nessa conta. Reabrir, num mês, o fechamento de semana feito em mês anterior
   cuja sobra foi para a meta tira o dinheiro da meta e refaz a parcela do mês atual (o mês do fechamento não muda);
   reabrir no mesmo mês do fechamento não muda nada.
 

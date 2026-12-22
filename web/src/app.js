@@ -859,7 +859,7 @@ function commitGoal() {
   // Trocar o "Já guardado" deixa a diferença no histórico da meta, como um Guardar ou Retirar (goalSetSaved, logic.js):
   // sem isso a parcela do mês era refeita e o livre mudava. A conta parte da meta gravada, não da que a folha abriu.
   const i = S.goals.items.findIndex((x) => x.id === row.id), was = i >= 0 ? S.goals.items[i] : null;
-  if (was) Object.assign(row, goalSetSaved(was, row.saved, today()));
+  if (was) Object.assign(row, goalSetSaved(was, row.saved, today())); else row.ini = mkey(today()); // meta nova: o mês em que nasceu (a virada do mês não supõe nada para ela antes disso; ver monthShifts, logic.js)
   if (i >= 0) S.goals.items[i] = row; else S.goals.items.push(row);
   save('goals'); closeSheet();
 }

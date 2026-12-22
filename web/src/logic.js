@@ -498,10 +498,17 @@ export function monthPlan({ cfg, fixed = [], goals = [] }, ym, now = ym) {
  * menor (positivo) ou maior (negativo) por causa de algo que chegou com o mês andando; `from` é o dia do mês (2 a 31) a
  * partir do qual essa diferença conta. Antes de `from` cada dia vale o que valia antes; de `from` ao fim do mês a
  * diferença é repartida por igual. O livre do mês (monthPlan) continua sendo a soma de todos os dias.
- * Regra (ordem OF-R4, decisão 1 da Claudia): valor de semana que já passou não muda sozinho.
+ * Regra (ordem OF-R4, decisões 1 e 2 da Claudia): valor de semana que já começou não muda sozinho.
  *   1. Fixa paga pelo banco com valor diferente do normal: conta do primeiro dia da semana aberta quando chegou (paidFrom).
  *      Com `from` = 1 (mês inteiro) a diferença já está no livre do mês e não entra aqui.
+ *   2. Virada do mês (metas): até o último dia do mês anterior a conta supunha a parcela guardada inteira; no dia 1 vale o
+ *      guardado de verdade (goalMonthly). A semana que atravessa a virada guarda o valor com que começou: os dias do mês
+ *      novo que pertencem a ela seguem com a conta suposta, e a diferença cai do primeiro início de semana do mês em diante.
+ *      Vale das viradas de TURN_FROM em diante: as de antes já aconteceram pela regra antiga, e refazê-las mudaria
+ *      sozinho, no dia da atualização do app, o valor de semanas que já passaram. Meta sem `ini` (gravada antes desta
+ *      regra) conta como já existente na virada; meta nova leva `ini` = mês em que foi criada (app.js, commitGoal).
  */
+export const TURN_FROM = '2027-01';
 function monthShifts({ cfg, fixed = [], goals = [] }, ym, now = ym) {
   const out = [], ws = cfg?.ws ?? 1;
   for (const f of fixed) {
@@ -511,6 +518,13 @@ function monthShifts({ cfg, fixed = [], goals = [] }, ym, now = ym) {
     const c = pago == null ? 0 : toCents(pago) - toCents(f.v);
     if (c) out.push({ c, from, id: f.id, name: f.name });
   }
+  if (ym > now || ym < TURN_FROM || !goals.length) return out;
+  const um = `${ym}-01`, ini = weekStart(um, ws);
+  if (ini === um) return out; // o mês começa junto com a semana: nenhuma semana atravessa a virada
+  const antes = addMonths(ym, -1);
+  // Meta criada em `ym` ou depois (`ini`) não existia na virada: nada foi suposto para ela, e ela segue no mês inteiro.
+  const c = goals.reduce((a, g) => a + (isYm(g?.ini) && g.ini >= ym ? 0 : toCents(goalMonthly(g, ym, now)) - toCents(goalMonthly(g, ym, antes))), 0);
+  if (c) out.push({ c, from: Number(addDays(ini, 7).slice(8)) });
   return out;
 }
 /**
@@ -547,8 +561,8 @@ export const dayRate = (ctx, k, now) => { const [n, d] = daysFrac(ctx, [k], now)
  * O valor da semana: cada dia vale o livre do mês dele dividido pelos dias do mês. A soma é feita em centavos inteiros,
  * como fração exata (uma parte por mês que a semana toca), e arredondada uma vez só, com meio centavo para longe do
  * zero: 2.690,50 / 28 x 7 = 672,625 dá 672,63. Somar sete divisões em ponto flutuante dava 672,62.
- * Diferença que chega com o mês andando (fixa paga pelo banco fora do valor normal) não
- * mexe em semana que já passou: ver monthShifts. Exemplo: renda 3.000,00, fixa de 1.200,00 paga a 1.260,00 em
+ * Diferença que chega com o mês andando (fixa paga pelo banco fora do valor normal, parcela de meta refeita na virada do
+ * mês) não mexe em semana que já passou: ver monthShifts. Exemplo: renda 3.000,00, fixa de 1.200,00 paga a 1.260,00 em
  * 20/01/2027: as semanas de 04/01 e 11/01 seguem 406,45; os 60,00 caem nos 14 dias de 18 a 31/01 (376,45 por semana).
  */
 export function weekAllow(ctx, days, now) { return fracToMoney(daysFrac(ctx, days, now)); }
