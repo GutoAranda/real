@@ -1,0 +1,35 @@
+// C7 (Bia), parte da C6: o custo de uma tarefa vai e volta entre o Aranda e o Real, com os DOIS apps de verdade no navegador e uma conta só, no
+// banco de mentira do Aranda. Nada sai para a internet. Uso: montar os dois com o projeto fictício (VITE_SUPABASE_URL=https://projeto-ficticio.supabase.co
+// VITE_SUPABASE_PUBLISHABLE_KEY=chave-ficticia npx vite build web --outDir <pasta>), e:  node scripts/conferir-custo-dois-lados.cjs <pasta do Real> <pasta do Aranda>
+const { chromium } = require('playwright'); const http = require('http'); const fs = require('fs'); const path = require('path'); const assert = require('assert');
+const [REAL, ARANDA] = process.argv.slice(2), AR = process.env.ARANDA_DIR || path.join(__dirname, '../../gutoaranda/treinos-custo');
+const { servidor, dadosFicticios, entrarComo } = require(path.join(AR, 'scripts/servidor-de-mentira.cjs'));
+const TIPO = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
+const serve = (d) => new Promise((ok) => { const s = http.createServer((q, r) => { let a = path.join(d, new URL(q.url, 'http://x').pathname); if (!a.startsWith(d) || !fs.existsSync(a) || fs.statSync(a).isDirectory()) a = path.join(d, 'index.html'); r.writeHead(200, { 'content-type': TIPO[path.extname(a)] || 'application/octet-stream' }); fs.createReadStream(a).pipe(r); }).listen(0, '127.0.0.1', () => ok(s)); });
+const T = (s) => s.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ');
+(async () => {
+  const [sr, sa] = await Promise.all([serve(path.resolve(REAL)), serve(path.resolve(ARANDA))]), b = await chromium.launch(), conta = dadosFicticios('u-a'), contas = { 'u-a': conta }, estado = {}, base = servidor(contas, estado), erros = [];
+  conta.manga_docs = []; conta.real_docs.push({ id: 'cfg', user_id: 'u-a', updated_at: '2026-01-01T00:00:00+00:00', data: { income: [{ id: 'i', name: 'Salário', v: 9300, day: 5 }], ws: 1, market: 0, rules: {}, closes: {} } });
+  let hora = 0; // o Real grava com upsert (POST com on_conflict), que o servidor do Aranda não conhece; datas de gravação novas a cada vez
+  const rota = async (r) => { const q = r.request(), u = new URL(q.url()); if (u.pathname.endsWith('/real_docs') && q.method() === 'POST' && u.searchParams.has('on_conflict')) { const l = [q.postDataJSON()].flat(); for (const x of l) { const d = conta.real_docs.find((y) => y.id === x.id), n = { ...x, user_id: 'u-a', updated_at: x.updated_at || new Date(Date.now() + (hora += 1)).toISOString() }; if (d) Object.assign(d, n); else conta.real_docs.push(n); } return r.fulfill({ status: 201, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(l) }); }
+    if (u.hostname.endsWith('supabase.co') && q.method() === 'GET' && !u.pathname.endsWith('/real_docs') && /vnd\.pgrst\.object/.test(q.headers().accept || '')) { const t = conta[u.pathname.split('/').pop()] || []; if (!t.length) return r.fulfill({ status: 406, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ code: 'PGRST116', details: 'The result contains 0 rows', message: 'x' }) }); }
+    return base(r); };
+  const abre = async (srv, hash, w = 390) => { const c = await b.newContext({ viewport: { width: w, height: 844 }, serviceWorkers: 'block', locale: 'pt-BR' }); await c.route('**/*', rota); await entrarComo(c, 'u-a'); const p = await c.newPage(); p.on('pageerror', (e) => erros.push(e.message)); await p.goto(`http://localhost:${srv.address().port}/${hash}`); return p; };
+  const itens = () => conta.real_docs.find((d) => d.id === 'plan').data.items.filter((x) => String(x.ref) === '103'), ate = async (f, m) => { for (let i = 0; i < 100; i++) { if (await f()) return; await new Promise((r) => setTimeout(r, 100)); } assert.fail(m); };
+  const digita = async (p, v) => { await p.click('button[aria-label="Detalhes de Regar as plantas"]'); const c = p.locator('.modal input.cost-input'); await c.fill(v); await c.blur(); await p.waitForTimeout(200); await p.click('.modal button[aria-label="Fechar"]'); };
+  const noReal = async (p) => { await p.waitForSelector('#main h1', { state: 'attached' }); await p.waitForTimeout(1800); return T(await p.locator('#main').innerText()); };
+  const passo = (m) => console.log('ok ', m);
+  try {
+    const a = await abre(sa, '#/pendencias'); await a.waitForSelector('.todo-row'); const r = await abre(sr, '#semana'); await noReal(r);
+    const sobra = async () => { await r.goto(r.url().replace(/#.*/, '#semana')); await r.reload(); await noReal(r); await r.locator('[data-a="conta"]').first().click(); await r.waitForTimeout(400); return Number(T(await r.locator('#main').innerText()).match(/(?:Sobram|Passou) R\$ ([\d.]+,\d\d)/)[1].replace(/\./g, '').replace(',', '.')); };
+    const s0 = await sobra(); await digita(a, '45,50'); await ate(() => itens().length === 1, 'custo do Aranda não chegou ao plano'); const s1 = await sobra();
+    assert.equal(Math.abs(Math.abs(s0 - s1) - 45.5) < 0.005, true, `a semana do Real devia mudar 45,50: ${s0} -> ${s1}`); passo(`Aranda 45,50 -> Real: a semana muda 45,50 (${s0} -> ${s1})`);
+    await r.goto(r.url().replace(/#.*/, '#planos')); let t = await noReal(r); assert.match(t, /Regar as plantas[^R]*R\$ 46/); passo('aparece em Planos do Real com o nome da tarefa');
+    const l = r.locator('#main li, #main .li').filter({ hasText: 'Regar as plantas' }).first(); await l.locator('[data-a="editplan"], .nm, .ln').first().click(); await r.waitForTimeout(500); const cp = r.locator('#sheet input[inputmode="decimal"]').first(); assert.equal(await cp.inputValue(), '45,50'); await cp.fill('70'); await r.waitForTimeout(400); await r.locator('#sheet [type="submit"]').click();
+    await ate(() => itens()[0]?.v === 70, 'o valor trocado no Real não chegou à conta'); assert.equal(itens().length, 1); await a.reload(); await a.waitForSelector('.todo-row'); await a.waitForTimeout(1200);
+    const et = () => a.evaluate(() => [...document.querySelectorAll('.todo-row')].find((e) => e.textContent.includes('Regar as plantas'))?.querySelector('.cost-tag')?.textContent ?? null); assert.equal(T(await et()), 'R$ 70,00'); passo('Real 70 -> Aranda mostra R$ 70,00, um item só');
+    await digita(a, '80'); await ate(() => itens()[0]?.v === 80, 'mexido por último no Aranda'); const s2 = await sobra(); assert.ok(Math.abs(Math.abs(s0 - s2) - 80) < 0.005, `${s0} -> ${s2}`); passo('mexido por último no Aranda: 80 vale no Real');
+    await digita(a, ''); await ate(() => itens().length === 0, 'apagar'); const s3 = await sobra(); assert.ok(Math.abs(s3 - s0) < 0.005, `${s0} -> ${s3}`); await r.waitForTimeout(1500); assert.equal(itens().length, 0); passo('apagado no Aranda: sai do Real e não volta');
+    assert.deepEqual(erros, []); assert.deepEqual(estado.pedidos.filter((x) => x.startsWith('FORA')), []); passo('sem erro de página e sem pedido a terceiros'); console.log('PASSOU');
+  } catch (e) { console.error('FALHOU:', e.message); process.exitCode = 1; } finally { await b.close(); sr.close(); sa.close(); }
+})();
