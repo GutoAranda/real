@@ -49,6 +49,28 @@ celular (mudança visual, pede aprovação do dono); "Guardar" como botão princ
 | 22/12/2026 02:54 | orquestrador | commit `406e56c` em `inicio`, com as mudanças de design do Theus (contorno no cartão do estouro, "Lançar" no meio da barra de baixo sem botão flutuante, tema escuro próprio) | ordem direta do dono; o `DESIGN.md` ainda descreve o desenho antigo |
 | 22/12/2026 (hora não registrada) | orquestrador | envios a `origin/inicio` (Real) e a `integracao-real` (Aranda e Manga) | cópia de segurança; o dono foi avisado |
 
+Conferência da Kaká no fecho (22/12/2026): o histórico local do Real mostra os envios a `origin/inicio` em 22/12 às 03:19:16 UTC (`406e56c`) e 03:29:58 UTC (`d074576`). No remoto, `integracao-real` está em `7159e5e` (Aranda) e `2807c74` (Manga); a hora desses dois envios não está registrada em lugar nenhum. Nenhum commit da rodada 5 foi enviado.
+
 Correção do Theus (22/12/2026): as mudanças de design estão no commit `08d1f78`; o `406e56c` só altera `scripts/conferir-tela.cjs`. O `DESIGN.md` já descreve o desenho atual.
 
 As duas linhas acima foram escritas pelo Rafa a partir do que a distribuição da rodada 5 informou; a hora do commit vem do `git log`.
+
+## Auditoria de fecho (Kaká, 22/12/2026)
+
+Build próprio, em clones separados: Real `e238692`, Aranda `f56f487`, Manga `d39f9a1`. `npm test` 125, 133 e 32, sem falha.
+`conferir-tela.cjs` 22 de 22 (69 conferências); `tres-apps.cjs` 8 de 8; `troca-de-conta`, `abas-saida` (8) e `conferir-guardar` (10) passam.
+Anexo: `entregas/rodada-5/projetos/auditoria-de-fecho.md`. O que está aberto: `PENDENCIAS.md`.
+
+**O bloqueio de publicar os três apps juntos não cai ainda.** Roteiro dos três: passa. R5-04 e R5-07: não fechadas.
+
+| Ordem | Situação no fecho | O que falta |
+| --- | --- | --- |
+| R5-01 | feita, sem revisão | Bia |
+| R5-02 | feita; Léo aprovou a primeira entrega | Léo na R5-02a e b; Bia |
+| R5-03 | aberta | Claudia decide a regra da virada do mês (R5-03b); Bia revê a, c, d |
+| R5-04 | **não fechada** | Léo revê a R5-04a e b; a mesma causa no Manga e no Aranda sem correção |
+| R5-05 | feita; Léo aprovou com ressalva | Léo na R5-05a e b; Bia; Claudia confirma o CPF de 10 dígitos |
+| R5-06 | feita; Theus aprovou | Theus na R5-06c, d, e e nos dois textos novos da saída; Claudia decide a guarda de toque duplo |
+| R5-07 | **não fechada** | Léo revê a R5-07d (Manga); casos 3 e 4 dele rodados |
+
+Processos sem dono no fecho: ids 794 (porta 4741) e 9209 (porta 4742). Quem encerra: o orquestrador.

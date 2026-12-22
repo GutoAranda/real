@@ -1,0 +1,28 @@
+$ node scripts/conferir-tela.cjs 4633   (build da Kaká, commit e238692)
+PASSOU  passo 2 (Feito e Não gastei concluem a tarefa do Aranda): 2 conferência(s) em 2.63 s
+PASSOU  passo 4 (foco nas folhas): 2 conferência(s) em 2.27 s
+PASSOU  passo 5 (extrato x fixa, vence nesta semana, parcelar, exportar e restaurar): 9 conferência(s) em 16.36 s
+PASSOU  passo 3 (desfazer nas quatro exclusões): 1 conferência(s) em 29.08 s
+PASSOU  passo 1 (texto mínimo de 12 px e alvo de 44 x 44 (5 telas, 9 folhas, 3 tamanhos)): 3 conferência(s) em 31.82 s
+PASSOU  passo 8 (cópia maliciosa e política de conteúdo): 2 conferência(s) em 3.37 s
+PASSOU  passo 6 (estados difíceis: estouro, primeiro uso, seis dígitos): 2 conferência(s) em 13.42 s
+PASSOU  passo 7 (microtextos das telas): 1 conferência(s) em 7.89 s
+PASSOU  passo 10 (acabamento das telas): 1 conferência(s) em 7.68 s
+PASSOU  passo 12 (fechamento da semana e grupos lembrados): 3 conferência(s) em 5.36 s
+PASSOU  passo 9 (respiro do Lançar, símbolo no escuro, sinal no prefixo): 3 conferência(s) em 14.04 s
+PASSOU  passo 14 (sem rede depois de uma visita): 1 conferência(s) em 0.4 s
+PASSOU  passo 11 (defeitos do QA: validação, travas, retirar, compra parcelada, extrato com data inválida): 8 conferência(s) em 20.31 s
+PASSOU  passo 16 (valor típico da ida ao mercado): 1 conferência(s) em 1.41 s
+PASSOU  passo 13 (cosméticos: toque duplo, grupo repetido, datas, sinal, contraste): 3 conferência(s) em 10.34 s
+PASSOU  passo 17 (a tela segue o endereço): 1 conferência(s) em 6.25 s
+PASSOU  passo 18 (atalhos para o Aranda e o Manga): 1 conferência(s) em 7.66 s
+PASSOU  passo 20 (endereço com nome interno do JavaScript): 1 conferência(s) em 6.14 s
+PASSOU  passo 19 (textos e casos de borda (parcelas, metas, cópias, extrato, oito dígitos)): 4 conferência(s) em 16.98 s
+PASSOU  passo 15 (segunda linha em trechos, Mês e ajustes, cabeçalho de Fixas): 6 conferência(s) em 36.29 s
+PASSOU  passo 21 (separador por CSS, parcela em 2 linhas, origem do valor típico, nome sem espaço, folha x endereço): 4 conferência(s) em 46.83 s
+PASSOU  passo 22 (miudezas: sucesso some no erro seguinte, aviso da entrada fala da outra conta, barra de baixo em 360 px): 10 conferência(s) em 43.74 s
+
+Resumo (completo, commit e238692): 22 passo(s), 22 passaram, 0 falharam, 69 conferências, 127.61 s
+  nenhuma falha; nenhum erro no console em nenhum passo
+Resultado gravado em ../../../../../../../home/user/real/entregas/rodada-5/projetos/conferir-tela-e238692-completo.json
+saida 0
