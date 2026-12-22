@@ -616,7 +616,10 @@ export function weekInfo(ctx, k, today, depth = 0) {
   const reserved = held.reduce((a, p) => a + p.v, 0);
   // A semana anterior fechada com "levar" passa o que sobrou (ou faltou) nela, que por sua vez inclui o que ela recebeu.
   const closes = ctx.cfg?.closes || {};
-  const carry = closes[addDays(start, -7)]?.to === 'next' && depth < 520 ? weekInfo(ctx, addDays(start, -7), today, depth + 1).free : 0;
+  // Semana anterior ainda aberta em que a pessoa escolheu "tirar da semana que vem" (cfg.over, ver setWeekFix): o que
+  // passou já desconta daqui, para a tela não prometer um valor que o fechamento vai diminuir. Sobra não passa sem fechar.
+  const prev = addDays(start, -7), levar = closes[prev]?.to === 'next', tirar = !closes[prev]?.to && overChoice(ctx.cfg, prev) === 'next';
+  const carry = (levar || tirar) && depth < 520 ? ((f) => (levar ? f : Math.min(0, f)))(weekInfo(ctx, prev, today, depth + 1).free) : 0;
   const free = r2(allow + extra + carry - spent - reserved);
   // Dias que ainda contam para "por dia": de hoje ao fim da semana (semana futura: todos; passada: nenhum).
   const daysLeft = today > end ? 0 : today < start ? 7 : dayDiff(today, end) + 1;
@@ -624,6 +627,90 @@ export function weekInfo(ctx, k, today, depth = 0) {
     start, end, days, allow, moved: weekMoved(ctx, days, now), extra: r2(extra), spent: r2(spent), reserved: r2(reserved), free, daysLeft, carry, closed: closes[start]?.to ? closes[start] : null,
     perDay: daysLeft ? r2(free / daysLeft) : 0, byDay, byGroup, held,
   };
+}
+
+/* ---------- visual calmo: o que a Semana mostra e a tela "Ver como ajeitar" ---------- */
+
+/** Saídas de uma semana que passou do valor: 'next' tira da semana que vem; 'zero' deixa assim (é o que vale sem escolha). */
+export const FIX_TO = ['next', 'zero'];
+/** A escolha guardada para a semana que começa em `start` (cfg.over = { início da semana: 'next' | 'zero' }), ou null. */
+const overChoice = (cfg, start) => { const m = cfg?.over, v = m != null && typeof m === 'object' && Object.hasOwn(m, start) ? m[start] : null; return FIX_TO.includes(v) ? v : null; };
+const fila = (o) => { const c = Number(o?.conferir); return Number.isFinite(c) && c > 0 ? r2(c) : 0; };
+
+/**
+ * O que a tela Semana mostra, no visual calmo. É a única conta da tela: ela não soma, não divide e não arredonda.
+ * `opt.conferir`: gasto do banco que espera resposta e já sai do livre (o `conferir` de livreComFila, em of-tela.js); 0 sem banco.
+ *
+ * Devolve:
+ *   start, end, endDow (dia da semana em que ela acaba, 0 = domingo: a tela escreve "até domingo")
+ *   when      'cur' (a semana de hoje) | 'past' | 'future'
+ *   state     'sobra' (R$ 1,00 ou mais) | 'pouco' (de R$ 0,01 a R$ 0,99: "Sobra menos de R$ 1") | 'zero' (0,00) | 'passou'
+ *   big       o número grande, em reais inteiros. Sobra: para BAIXO (80,50 -> 80), nunca promete dinheiro que não existe.
+ *             Passou: para CIMA (20,40 -> 21), não esconde furo. 'pouco' e 'zero': 0.
+ *   free      o livre exato, com centavos (negativo se passou); over: quanto passou, exato (0 se não passou)
+ *   daysLeft  dias que faltam contando hoje (semana passada: 0; futura: 7); lastDay: hoje é o último dia
+ *   tip       a dica "dá uns R$ X por dia": sobra / dias que faltam, para baixo, em reais inteiros. null quando não há
+ *             dica: fora da semana de hoje, no último dia, se der menos de R$ 1 ou se não sobra. tip x daysLeft <= big.
+ *             Não existe estado "passou do dia": gastar mais que a dica num dia só deixa a dica de amanhã menor.
+ *   fix       só em 'passou': { to: saída que vale ('next' | 'zero'), chosen: a pessoa escolheu? } (ver weekFix); senão null
+ *   closed    o fechamento registrado (como em weekInfo) ou null
+ *   dues      contas que vencem na semana (weekDues): o aviso continua aparecendo, também na semana que passou do valor
+ *   detail    "Ver a conta da semana", com centavos: { allow, carry, extra, total, spent, reserved, conferir, free,
+ *             byDay: [{ d, v }] (os 7 dias, em ordem) }. total = allow + carry + extra; free = total - spent - reserved - conferir.
+ */
+export function weekView(ctx, k, today, opt) {
+  const w = weekInfo(ctx, k, today), conferir = fila(opt);
+  const freeC = toCents(w.free) - toCents(conferir), free = freeC / 100;
+  const when = today > w.end ? 'past' : today < w.start ? 'future' : 'cur';
+  const state = freeC < 0 ? 'passou' : freeC === 0 ? 'zero' : freeC < 100 ? 'pouco' : 'sobra';
+  const big = freeC < 0 ? Math.ceil(-freeC / 100) : Math.floor(freeC / 100);
+  const porDia = when === 'cur' && w.daysLeft > 1 && freeC > 0 ? Math.floor(freeC / w.daysLeft / 100) : 0;
+  const chosen = overChoice(ctx.cfg, w.start);
+  return {
+    start: w.start, end: w.end, endDow: pkey(w.end).getDay(), when, state, big, free, over: freeC < 0 ? -freeC / 100 : 0,
+    daysLeft: w.daysLeft, lastDay: when === 'cur' && w.daysLeft === 1, tip: porDia >= 1 ? porDia : null,
+    fix: state === 'passou' ? { to: w.closed ? (w.closed.to === 'next' ? 'next' : 'zero') : chosen || 'zero', chosen: !w.closed && !!chosen } : null,
+    closed: w.closed, dues: weekDues(ctx.fixed || [], k, ctx.cfg?.ws ?? 1),
+    detail: { allow: w.allow, carry: w.carry, extra: w.extra, total: r2(w.allow + w.carry + w.extra), spent: w.spent, reserved: w.reserved, conferir, free, byDay: w.days.map((d) => ({ d, v: r2(w.byDay[d]) })) },
+  };
+}
+
+/**
+ * Os dados da tela "Ver como ajeitar", para a semana que contém `k` e passou do valor. null se ela não passou.
+ * São só as saídas que o método já tem (os destinos de closeWeek); tirar de uma meta não existe aqui.
+ *
+ * Devolve { start, end, over (exato), big (reais inteiros, para cima), chosen ('next' | 'zero' | null), to (a que vale:
+ *   a escolhida; sem escolha, 'zero'), suggested: 'next', open (dá para escolher ou trocar: a semana não foi fechada),
+ *   next: { start, end } (a semana que vem), options: [
+ *     { to: 'next', week: { before, after }, month: 0 }      "Tirar da semana que vem": ela vale `before` e começa com `after`
+ *     { to: 'zero', week: { before, after }, month: -over }  "Deixar assim": a semana que vem não muda (after = before) e
+ *   ] }                                                       o mês termina `over` abaixo do planejado
+ * `week.before` é o valor da semana que vem sem este furo (com as entradas extras já lançadas nela); before - after = over
+ * na primeira opção. `month` é quanto o fim do mês muda se cada semana seguinte gastar exatamente o que a tela mostra.
+ * Com `opt.conferir` (gasto do banco esperando resposta), a conta já trata esse gasto como confirmado.
+ */
+export function weekFix(ctx, k, today, opt) {
+  const w = weekInfo(ctx, k, today), overC = toCents(fila(opt)) - toCents(w.free);
+  if (!(overC > 0)) return null;
+  const over = overC / 100, chosen = w.closed ? null : overChoice(ctx.cfg, w.start);
+  const n = weekInfo({ ...ctx, cfg: { ...ctx.cfg, closes: { ...(ctx.cfg?.closes || {}), [w.start]: null }, over: { ...(ctx.cfg?.over || {}), [w.start]: null } } }, addDays(w.start, 7), today);
+  const before = r2(n.allow + n.extra);
+  return {
+    start: w.start, end: w.end, over, big: Math.ceil(overC / 100), chosen, to: w.closed ? (w.closed.to === 'next' ? 'next' : 'zero') : chosen || 'zero', suggested: 'next', open: !w.closed,
+    next: { start: n.start, end: n.end },
+    options: [{ to: 'next', week: { before, after: (toCents(before) - overC) / 100 }, month: 0 }, { to: 'zero', week: { before, after: before }, month: -over }],
+  };
+}
+
+/**
+ * Guarda a saída escolhida em "Ver como ajeitar" para a semana que contém `k`. Não altera nada: devolve { over } para
+ * gravar em cfg.over, ou null se a saída não existe, se a semana já foi fechada ou se ela não passou do valor.
+ * Dá para trocar quantas vezes quiser até fechar. A escolha 'next' já aparece na semana seguinte (ver weekInfo); no
+ * fechamento, a tela chama closeWeek com o `to` de weekFix. Semana fechada: vale o fechamento, a escolha é ignorada.
+ */
+export function setWeekFix(ctx, k, to, today, opt) {
+  const f = FIX_TO.includes(to) ? weekFix(ctx, k, today, opt) : null;
+  return f && f.open ? { over: { ...(ctx.cfg?.over || {}), [f.start]: to } } : null;
 }
 
 /**

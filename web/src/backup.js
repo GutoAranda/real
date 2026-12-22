@@ -1,6 +1,6 @@
 // Cópia de segurança do Real, sem tela e sem rede (testada em backup.test.js).
 // A cópia é um JSON com a versão do formato e todos os documentos de real_docs, exatamente como estão guardados.
-import { mkey, canon, isDate, isYm, MAX_MONEY, MAX_FILE, reservedKey } from './logic.js';
+import { mkey, canon, isDate, isYm, MAX_MONEY, MAX_FILE, reservedKey, FIX_TO } from './logic.js';
 import { OPS, MOTIVOS, VISTOS, DESTINOS_AUTO, ehUuid, respostaOk } from './of.js';
 
 export const FORMATO = 1;
@@ -118,6 +118,7 @@ const MAPAS_CFG = [
   ['rules', chaveRegra, (v) => v === null || idValido(v), 'a lista de grupos lembrados'],
   ['fixAlias', chaveRegra, (v) => v === null || idValido(v), 'a lista de fixas lembradas'],
   ['closes', isDate, fechamento, 'a lista de semanas fechadas'],
+  ['over', isDate, (v) => v === null || FIX_TO.includes(v), 'a lista de escolhas das semanas que passaram do valor'],
 ];
 const carimbo = (v) => num(v, 0, 1e15);
 
