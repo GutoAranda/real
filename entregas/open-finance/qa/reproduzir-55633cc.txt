@@ -1,0 +1,27 @@
+DEFEITO B1 fixa com valor diferente na fila conta em dobro no Livre
+          a tela mostra: Livre nesta semana − R$ 330,18 (A conferir R$ 386,30); depois de responder "É, só neste mês": Livre nesta semana − R$ 46,52
+          deveria:       antes da resposta, no máximo a diferença de R$ 56,40 pesa (como já é com o planejado): Livre − R$ 90,18; nunca os R$ 296,40 inteiros
+DEFEITO B2 extrato por arquivo com o banco ligado
+          a tela mostra: botão "Lançar 4 itens · R$ 2.962,55"; gasto do mês R$ 1.608,35 -> R$ 4.570,90
+          deveria:       só o café de R$ 12,00 vem marcado (botão "Lançar 1 item · R$ 12,00"; gasto do mês R$ 1.620,35): a transferência e a fatura o banco já anotou como não gasto, e o de R$ 320,00 está na fila
+DEFEITO B3 a fila não reexamina o que foi lançado depois que o item chegou
+          a tela mostra: pergunta "Em que grupo entra?"; gasto do mês R$ 1.928,35 -> R$ 2.248,35 (R$ 320,00 duas vezes)
+          deveria:       a pergunta vira "É o mesmo que você lançou em 8 dez?" e, sendo o mesmo, o gasto do mês fica em R$ 1.928,35
+DEFEITO B4 só observando: o que a resposta e o cartão dizem não é o que aconteceu
+          a tela mostra: aviso "4 lançados em Transporte."; cartão "O Real está só observando: 34 lançamentos chegaram do banco e nenhum entrou. Ele lançaria 23 sozinho e tem 8 p…"; na semana de 23 a 29 nov: APP TRANSPORTE EXEMPLO, R$ 18,90, já lançado, marcado "do banco"
+          deveria:       ou nada entra antes de aprovar (e o aviso diz "4 esperam a sua aprovação"), ou os 4 entram e o cartão conta os que entraram
+DEFEITO B5 desfazer a fixa reconhecida apaga a marca de paga que o dono tinha posto à mão
+          a tela mostra: sem banco: "Pago R$ 1.722,00 falta R$ 670,00" (Aluguel e Música pagos à mão). Com banco, depois de desfazer os dois: "Pago R$ 434,90 falta R$ 1.962,00", Aluguel e Música sem a marca
+          deveria:       desfazer devolve a fixa ao que era antes do banco: Aluguel e Música seguem pagos (Pago R$ 2.156,90, falta R$ 240,00)
+DEFEITO A1 autorização vencida e "Buscar agora"
+          a tela mostra: aviso "Nada novo no banco."
+          deveria:       o aviso diz que o banco não foi lido porque a autorização venceu, e o que fazer
+DEFEITO A2 editar um lançamento do banco apaga a ligação com o banco
+          a tela mostra: linha "PADARIA EXEMPLO Ontem Mercado R$ 8,90"; cartão "29 entraram sozinhos " -> "28 entraram sozinhos "
+          deveria:       a linha segue "do banco" e "pendente", com o grupo novo; o cartão segue com 29
+DEFEITO A3 toque duplo na resposta responde também a pergunta seguinte
+          a tela mostra: Pergunta 2 de 9 -> Pergunta 4 de 9; último aviso "2 lançados em Comer fora." (a pergunta 3, do restaurante, foi respondida sem aparecer)
+          deveria:       depois do toque duplo em "É Mercado" a tela está na pergunta 3 de 9, sem resposta
+informação D4 (espera decisão): semana passada fechada levando R$ 160,48; depois de responder a fixa de R$ 296,40: "Valor da semana R$ 598" -> "Valor da semana R$ 572" nesta semana; a semana fechada passa a dizer "Fechada em 22 dez. R$ 173,22 descontados da próxima semana."
+erros de console ou de página durante os casos: nenhum
+reproduzir: 8 de 8 casos com defeito; código conferido: 55633cc; build servido na porta 4980
