@@ -714,7 +714,7 @@ const contaTxt = () => (DEMO ? 'Na demonstração, nada é salvo.' : !S.online ?
 function ritmo(p) {
   const d = pkey(today()).getDate(), g = custo(p.spent), dif = p.ahead >= 0 ? inteiro(p.ahead) : custo(-p.ahead), r = inteiro(p.left), b = (n) => `<b>${brl0(n)}</b>`, semNada = p.free < 0 || (p.free < 1 && p.spent <= 0); // sem dinheiro para as semanas não há previsto nem resta a dizer
   const gasto = p.spent > 0 ? `Até hoje você gastou ${b(g)}.` : p.spent < 0 ? `Até hoje entraram ${b(inteiro(-p.spent))} a mais do que saíram.` : 'Até hoje você não gastou nada.';
-  const previsto = semNada ? '' : dif ? ` ${p.spent > 0 ? (dif === 1 ? 'É' : 'São') : 'Isso dá'} ${brl0(dif)} a ${p.ahead >= 0 ? 'menos' : 'mais'} do que o previsto para o dia ${d}.` : ` É o previsto para o dia ${d}.`;
+  const previsto = semNada || p.left < 0 ? '' : dif ? ` ${p.spent > 0 ? (dif === 1 ? 'É' : 'São') : 'Isso dá'} ${brl0(dif)} a ${p.ahead >= 0 ? 'menos' : 'mais'} do que o previsto para o dia ${d}.` : ` É o previsto para o dia ${d}.`;
   const resta = semNada ? '' : p.left < 0 ? ` Passou ${b(custo(-p.left))} do que ficou para as semanas.` : r ? ` Ainda ${r === 1 ? 'resta' : 'restam'} ${b(r)}.` : ' O dinheiro das semanas acabou, sem passar.';
   const extra = inteiro(ctx().entries.reduce((s, e) => s + (e.t === 'in' && mkey(e.d) === mkey(today()) ? e.v : 0), 0));
   return `<section class="card ritmo"><h2 class="t">Como o mês está indo</h2>${p.free > 0 ? `<div class="bar" role="img" aria-label="${brl0(Math.max(0, g))} gastos de ${rs(p.free)}"><i style="width:${pct((Math.max(0, p.spent) / p.free) * 100)}%"></i></div>` : ''}
@@ -1369,7 +1369,7 @@ async function ofBuscar(manual = false) {
 /** Busca automática: ao abrir e ao voltar para o app, no máximo uma a cada 30 minutos (podeBuscar, em of.js), também depois de erro. */
 function ofAuto() { const t = Date.now(); if (ofOn() && !OF.busy && podeBuscar(S.of, t) && (t - OF.tentou >= BUSCA_MS || t < OF.tentou)) ofBuscar(false).catch(() => { OF.busy = false; }); }
 
-const tagBanco = (pend) => `<span class="tag bk">${IC.banco}do banco</span>${pend ? '<span class="tag">pendente</span>' : ''}`;
+const tagBanco = () => `<span class="tag bk">${IC.banco}do banco</span>`;
 const SIT = { ok: ['ok', '✓ em dia'], atualizando: ['', 'atualizando'], venceu: ['wn', '! ligação vencida'], revogado: ['wn', '! ligação cancelada'], reconectar: ['wn', '! pede nova entrada'], atrasado: ['wn', '! atrasado'], sumiu: ['wn', '! não encontrada'], semdado: ['', 'sem informação'] };
 const sitDe = (c) => (c.situacao === 'reconectar' && (c.motivo === 'venceu' || c.motivo === 'revogado') ? c.motivo : Object.hasOwn(SIT, c.situacao) ? c.situacao : 'semdado');
 /** O que fazer com uma conexão que pede ação, em uma frase (texto nosso; o nome do banco vem de fora e passa por esc). */
@@ -1378,7 +1378,7 @@ function fraseCon(c) {
   const resto = ' Até lá, lance os gastos à mão.', com = c.banco ? `com o ${c.banco}` : 'com o banco';
   if (s === 'venceu') return `A ligação ${com} venceu${c.consentimentoVence ? ` em ${dm(dkey(new Date(c.consentimentoVence)))}` : ''}. Renove no Meu Pluggy e confirme no app do banco.${resto}`;
   if (s === 'revogado') return `A ligação ${com} foi cancelada no banco. Refaça no Meu Pluggy.${resto}`;
-  if (s === 'reconectar') return `A ligação ${com} caiu: ele pede que você entre de novo. Refaça no Meu Pluggy.${resto}`;
+  if (s === 'reconectar') return `A ligação ${com} caiu: o banco pede que você entre de novo. Refaça no Meu Pluggy.${resto}`;
   if (s === 'atrasado') return `A Pluggy, que traz os dados do banco, não conseguiu atualizar.${desde} O que chegar pode estar incompleto.`;
   if (s === 'sumiu') return `Esta ligação não existe mais na Pluggy. Confira o item 3 da tabela do guia de ligar o banco.${resto}`;
   if (s === 'semdado') return `A Pluggy, que traz os dados do banco, não disse como ele está.${desde}`;
@@ -1524,7 +1524,7 @@ function drawOfSabe() {
   sheet({ title: 'O que o Real sabe do banco', focus: '#sheet [data-a="close"]', body: `<p>De cada lançamento do banco o Real guarda quatro coisas: <b>a data, o valor, a descrição e um código</b> que o banco dá a ele. CPF, CNPJ e e-mail que apareçam na descrição são escondidos antes de guardar; telefone, quando é chave de Pix.</p>
     <p>Não guarda saldo, limite, número de conta ou de agência. O nome de quem recebeu ou pagou um Pix fica guardado quando o banco o escreve na descrição.</p>
     <p id="of-pluggy"><b>Isso vale para o Real.</b> A Pluggy, que faz a ponte com o banco, recebe e guarda do lado dela o que o banco entrega, com saldo e dados da conta. É o que ela mesma informa. Apagar aqui não apaga lá: isso é no Meu Pluggy, o site dela para uso pessoal.</p>
-    <p class="small muted" id="of-parar">Para o banco parar de enviar, segundo a Pluggy: cancele a autorização no app do seu banco (área de Open Finance) ou apague a ligação no Meu Pluggy. Para a chave de acesso deixar de valer, gere outra no Pluggy Passport, o site das chaves. A equipe não testou esses caminhos.</p>
+    <p class="small muted" id="of-parar">Para o banco parar de enviar, segundo a Pluggy: cancele a autorização no app do seu banco (área de Open Finance) ou apague a ligação no Meu Pluggy. Para a chave de acesso deixar de valer, gere outra no Pluggy Passport, o site das chaves. São os caminhos que a Pluggy informa; o Real não consegue conferir.</p>
     <div class="list"><div class="eq"><span>Lançamentos criados pelo banco</span><span class="val">${int(criados)}</span></div><div class="eq"><span>Lançamentos seus ligados ao banco</span><span class="val">${int(ents.length - criados)}</span></div><div class="eq"><span>Esperam você</span><span class="val">${int(faltamBanco())}</span></div><div class="eq"><span>Anotados sem virar lançamento</span><span class="val">${int(vistos)}</span></div><div class="eq"><span>Última busca</span><span class="val">${of.bus ? hora(of.bus) : 'nunca'}</span></div></div>
     <p class="small muted">Onde fica: na sua conta do Real, na internet, e na cópia deste aparelho, junto com o resto. As chaves de acesso ao banco não passam por este aparelho.</p>`,
     foot: `<div class="normal stack tight"><button type="button" class="btn primary block" data-a="close">Fechar</button><div class="extra"><button type="button" class="btn sm danger" data-a="askdel">Apagar o que veio do banco</button></div></div><div class="confirm" hidden><p><b>Apagar o que veio do banco?</b> Saem ${plural(criados, 'lançamento criado', 'lançamentos criados')} pelo banco, o que ainda espera você e as anotações. O que você lançou à mão fica, sem a ligação. Contas marcadas como pagas continuam pagas. A busca é desligada. Apaga só no Real: o que a Pluggy guarda continua lá até você apagar a ligação no Meu Pluggy.</p><div class="acts"><button type="button" class="btn" data-a="canceldel">Cancelar</button><button type="button" class="btn danger" data-a="ofapaga">Apagar</button></div></div>` });
@@ -1769,7 +1769,9 @@ document.addEventListener('click', (ev) => { if (ev.target.id === 'e-d' && !ev.t
 // Teclado do celular aberto: a janela não encolhe, só a parte visível. A folha segue a parte visível, e o botão de salvar fica acima do teclado.
 const vv = window.visualViewport;
 function folhaNoTeclado() { const s = $('#sheet').style, aberto = vv && vv.scale < 1.05 && innerHeight - vv.height > 80; if (aberto) { s.setProperty('top', `${vv.offsetTop}px`); s.setProperty('bottom', 'auto'); s.setProperty('height', `${vv.height}px`); } else ['top', 'bottom', 'height'].forEach((k) => s.removeProperty(k)); $('#sheet').classList.toggle('kb', !!aberto); }
-vv?.addEventListener('resize', folhaNoTeclado); vv?.addEventListener('scroll', folhaNoTeclado);
+// O teclado abriu depois do toque: o campo em foco rola até ficar inteiro acima de Salvar (a folga é o scroll-padding de .m-body).
+function campoNoTeclado() { folhaNoTeclado(); const c = document.activeElement; if ($('#sheet').classList.contains('kb') && c?.matches('#sheet .m-body .inp')) c.scrollIntoView({ block: 'nearest' }); }
+vv?.addEventListener('resize', campoNoTeclado); vv?.addEventListener('scroll', folhaNoTeclado);
 const readFile = async (file) => { const buf = await file.arrayBuffer(); let text = new TextDecoder('utf-8', { fatal: false }).decode(buf); if (text.includes('\uFFFD')) text = new TextDecoder('windows-1252').decode(buf); return text; }; // bancos costumam exportar em Latin-1
 document.addEventListener('change', async (ev) => {
   const el = ev.target;

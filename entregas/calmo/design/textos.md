@@ -98,7 +98,7 @@ Pode ser pouco."
 **Mês:** "Depois das contas e das metas, ficam R$ {v} para as semanas." "Entra no mês", "Contas", "Metas", "Fica para as semanas",
 "Dá uns R$ {v} por semana." "Como o mês está indo": "Até hoje você gastou R$ {v}. São R$ {v} a menos do que o previsto para o dia {d}.
 Ainda restam R$ {v}." (acima do previsto: "São R$ {v} a mais do que o previsto para o dia {d}."). "O que entra", "Mudar o que entra".
-Os outros estados (F3): "Passou R$ {v} do que ficou para as semanas." "O dinheiro das semanas acabou, sem passar." "Até hoje você não gastou nada."
+Os outros estados (F3): "Passou R$ {v} do que ficou para as semanas." (aqui a frase do previsto não aparece) "O dinheiro das semanas acabou, sem passar." "Até hoje você não gastou nada."
 "Já conta R$ {v} do banco que esperam a sua resposta." "Já desconta R$ {v} de entrada extra." Contas acima do que entra: "As contas passam do que entra em
 R$ {v} neste mês. Se faltou alguma renda, acrescente em “Mudar o que entra”." e "Falta" no lugar do total. Sem renda: "Diga quanto entra por mês, e o Real
 mostra quanto fica para as semanas." e "Dizer quanto entra".
@@ -111,7 +111,7 @@ Manga. Está tudo salvo."), "Abrir o Aranda", "Abrir o Manga", "Sair".
 "Ligar o banco" ("para os gastos entrarem sozinhos").
 
 **Bancos** (tela de dentro): situação de cada banco, "Última busca", "Buscando desde", "Banco contado até", "Esperam você", "Buscar agora", "O que o Real fez",
-"O que o Real sabe do banco" e "Quem vê o quê". Nenhum nome técnico: o que falta aparece como "item {N} da tabela do guia", e o guia é o `OPEN-FINANCE.md`, seção 10.
+"O que o Real sabe do banco" e "Quem vê o quê". Nenhum nome técnico: o que falta aparece como "Falta completar a ligação do banco. No guia de ligar o banco, preencha na tabela: itens {N} e {N}.", e o guia é o `OPEN-FINANCE.md`, seção 10.
 "Pluggy", "Meu Pluggy" e "Pluggy Passport" ficam, com a explicação do que são: dizem quem guarda os dados e onde renovar.
 
 ## Do banco

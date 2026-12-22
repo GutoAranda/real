@@ -441,8 +441,8 @@ body.out #main { max-width: 720px; }
 .lan .chip.on { background: var(--accent); color: var(--accent-ink); }
 .lan .seg button.on { background: var(--accent); color: var(--accent-ink); }
 /* valor e data ficam presos no alto da folha: com "Parcelar" aberto ou com o teclado, a pessoa sempre vê quanto e quando (item 18) */
-.fixo { position: sticky; top: -6px; z-index: 2; display: flex; flex-direction: column; gap: 14px; margin: -6px -6px -6px; padding: 6px 6px 6px; background: var(--surface); }
-.m-body:has(> .fixo) { scroll-padding: 196px 0 8px; }
+.fixo { position: sticky; top: -6px; z-index: 2; display: flex; flex-direction: column; gap: 14px; margin: -6px -6px -6px; padding: 6px 6px 12px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.m-body:has(> .fixo) { scroll-padding: 203px 0 12px; }
 .chip.data { gap: 6px; cursor: pointer; }
 .chip.data svg { width: 16px; height: 16px; flex: none; }
 .chip.data input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
@@ -463,7 +463,7 @@ body.out #main { max-width: 720px; }
 #sheet.kb .fixo .amt input { min-height: 44px; }
 #sheet.kb .fixo .chip { padding: 0 10px; font-size: 14px; } /* data e "É entrada extra" na mesma linha a partir de 360 px */
 #sheet.kb .fixo .chip.tog::before { margin-right: 6px; }
-#sheet.kb .m-body:has(> .fixo) { scroll-padding-top: 120px; }
+#sheet.kb .m-body:has(> .fixo) { scroll-padding-top: 127px; }
 @media (min-width: 760px) {
   #main.calmo { gap: 24px; }
   .answer { padding: 44px 40px 36px; }

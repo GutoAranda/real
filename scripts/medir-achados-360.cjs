@@ -64,5 +64,14 @@ const PORT = process.argv[2], OUT = process.argv[3];
     const c = await p.evaluate(() => [document.getElementById('e-v').value, document.getElementById('e-ph').textContent.replace(/\u00a0/g, ' ')]); say(c[0] === '1200,00' && c[1].startsWith('12 parcelas de R$ 100,00.'), `${onde}: ${c[0]} em ${c[1].split('.')[0]}`);
     await p.context().close();
   }
+  // O teclado abre DEPOIS do toque (F6-B4): o campo em foco fica inteiro acima de "Salvar", com 12 px de folga, ou no fim da rolagem.
+  for (const [w, h] of [[360, 740], [390, 844], [820, 1180]]) for (const tema of ['light', 'dark']) for (const kb of [291, 335]) for (const id of ['e-n', 'e-q', 'e-dia']) {
+    const p = await (await b.newContext({ viewport: { width: w, height: h }, colorScheme: tema, locale: 'pt-BR', serviceWorkers: 'block' })).newPage(); await p.clock.install({ time: new Date('2026-12-22T12:00:00') }); await p.goto(`http://localhost:${PORT}/?demo#semana`); await p.waitForSelector('#resposta'); await p.waitForTimeout(300);
+    await p.locator('[data-a="add"]:visible').first().click(); await p.waitForSelector('#e-v'); await p.fill('#e-v', '1200'); await p.waitForTimeout(500); await p.click('[data-a="eparc"]'); await p.waitForTimeout(300); await p.click(`#${id}`);
+    await p.evaluate((k) => { const v = window.visualViewport; Object.defineProperty(v, 'height', { configurable: true, get: () => innerHeight - k }); v.dispatchEvent(new Event('resize')); }, kb); await p.waitForTimeout(150);
+    const m = await p.evaluate((x) => { const c = document.getElementById(x).getBoundingClientRect(), bd = document.querySelector('#sheet .m-body'), r = bd.getBoundingClientRect(), fx = document.querySelector('.fixo').getBoundingClientRect(), pe = document.querySelector('#sheet [type=submit]').getBoundingClientRect(); return { foco: document.activeElement.id === x, folga: Math.round(r.bottom - c.bottom), alto: Math.round(c.top - fx.bottom), salvar: Math.round(pe.top - c.bottom), fim: bd.scrollTop + bd.clientHeight >= bd.scrollHeight - 1 }; }, id);
+    say(m.foco && m.alto >= 0 && m.salvar >= 12 && (m.folga >= 11 || m.fim), `${w}x${h} ${tema}: teclado ${kb} depois do toque em ${id}: campo inteiro, ${m.salvar}px acima de "Salvar"${m.foco && m.alto >= 0 ? '' : ' ' + JSON.stringify(m)}`);
+    if (OUT && id === 'e-n' && kb === 291) await p.screenshot({ path: `${OUT}/teclado-depois-${w}-${tema}.png` }); await p.context().close();
+  }
   await b.close(); console.log(falhas ? `FALHOU: ${falhas}` : 'PASSOU'); process.exit(falhas ? 1 : 0);
 })();

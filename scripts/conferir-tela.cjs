@@ -571,7 +571,7 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
         // 3.100 no mês, 100 por dia: até o dia 22, 2.200
         [D(3100, [E(1000)]), ['ficam R$ 3.100 para as semanas', 'Até hoje você gastou R$ 1.000. São R$ 1.200 a menos do que o previsto para o dia 22. Ainda restam R$ 2.100.', 'Dá uns R$ 700 por semana.']],
         [D(3100, [E(2200)]), ['É o previsto para o dia 22. Ainda restam R$ 900.']],
-        [D(3100, [E(3150.4)]), ['Até hoje você gastou R$ 3.151. São R$ 951 a mais do que o previsto para o dia 22. Passou R$ 51 do que ficou para as semanas.']],
+        [D(3100, [E(3150.4)]), ['Até hoje você gastou R$ 3.151. Passou R$ 51 do que ficou para as semanas.']],
         [D(3100, [E(3100)]), ['O dinheiro das semanas acabou, sem passar.']],
         [D(3100, [E(3099)]), ['Ainda resta R$ 1.']],
         [D(3100, []), ['Até hoje você não gastou nada.']],

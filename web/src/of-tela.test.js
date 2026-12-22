@@ -119,7 +119,7 @@ test('situação dos bancos: contado até a atualização mais antiga, inclusive
 test('erro da função: só código nosso e nome de segredo conhecido chegam à tela; texto de fora nunca', () => {
   const hostil = '<img src=x onerror=alert(1)>';
   assert.deepEqual(lerErro(503, { erro: 'nao_configurado', msg: hostil, falta: ['PLUGGY_CLIENT_ID', hostil, 'OUTRO'], formato: ['API_KEY_PLUGGY', 7] }), { erro: 'nao_configurado', falta: ['PLUGGY_CLIENT_ID'], formato: ['API_KEY_PLUGGY'] });
-  assert.equal(fraseErro(lerErro(503, { erro: 'nao_configurado', falta: ['PLUGGY_CLIENT_ID'], formato: ['API_KEY_PLUGGY'] })), `Falta completar a ligação do banco: item 2 da tabela do guia. Confira o item 1 da tabela do guia: o valor não serve. ${GUIA}`);
+  assert.equal(fraseErro(lerErro(503, { erro: 'nao_configurado', falta: ['PLUGGY_CLIENT_ID'], formato: ['API_KEY_PLUGGY'] })), `Falta completar a ligação do banco. No guia de ligar o banco, preencha na tabela: item 2. Confira o item 1 da tabela do guia: o valor não serve. ${GUIA}`);
   assert.deepEqual(lerErro(502, { erro: hostil }), { erro: 'pluggy_fora', falta: [], formato: [] });
   assert.deepEqual([0, 401, 403, 404, 429, 500].map((s) => lerErro(s, null).erro), ['sem_rede', 'sem_sessao', 'nao_e_o_dono', 'sem_funcao', 'devagar', 'pluggy_fora']);
   assert.equal(lerErro(400, { erro: 'constructor' }).erro, 'pluggy_fora');
@@ -130,7 +130,7 @@ test('erro da função: só código nosso e nome de segredo conhecido chegam à 
   // F3: nenhuma frase traz termo técnico nem nome de segredo; o número é o do guia (OPEN-FINANCE.md, seção 10).
   const TEC = /supabase|segredo|OPEN-FINANCE|PLUGGY_|API|_|servidor|função|Client/;
   for (const k of Object.keys(ERROS)) assert.doesNotMatch(fraseErro({ erro: k }), TEC, k);
-  const f3 = fraseErro(lerErro(503, { erro: 'nao_configurado', falta: ['PLUGGY_ITEM_IDS', 'API_KEY_PLUGGY', 'REAL_ORIGEM'] })); assert.match(f3, /: itens 1, 3 e 5 da tabela do guia\./); assert.doesNotMatch(f3, TEC);
+  const f3 = fraseErro(lerErro(503, { erro: 'nao_configurado', falta: ['PLUGGY_ITEM_IDS', 'API_KEY_PLUGGY', 'REAL_ORIGEM'] })); assert.match(f3, /^Falta completar a ligação do banco\. No guia de ligar o banco, preencha na tabela: itens 1, 3 e 5\./); assert.doesNotMatch(f3, TEC);
   for (const tipo of ['venceu', 'revogado', 'reconectar', 'sumiu', 'x']) assert.doesNotMatch(avisoBusca({ contas: 2, lidas: 0, problemas: [{ tipo }] }), TEC, tipo);
 });
 

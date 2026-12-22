@@ -98,7 +98,7 @@ export function avisoRecusados(lista, fmt) {
 const NAO_LIDO = {
   venceu: 'a ligação venceu. Renove no Meu Pluggy e confirme no app do banco',
   revogado: 'a ligação foi cancelada no banco. Refaça no Meu Pluggy',
-  reconectar: 'ele pede que você entre de novo. Refaça a ligação no Meu Pluggy',
+  reconectar: 'o banco pede que você entre de novo. Refaça a ligação no Meu Pluggy',
   sumiu: 'a ligação não existe mais na Pluggy. Confira o item 3 da tabela do guia de ligar o banco',
 };
 /**
@@ -175,7 +175,7 @@ const itens = (l) => { const n = l.map((s) => SEGREDOS.indexOf(s) + 1); return `
 export function fraseErro(e) {
   if (!e || !Object.hasOwn(ERROS, e.erro)) return '';
   if (e.erro !== 'nao_configurado' || !((e.falta || []).length + (e.formato || []).length)) return ERROS[e.erro];
-  return [e.falta?.length ? `Falta completar a ligação do banco: ${itens(e.falta)} da tabela do guia.` : '', e.formato?.length ? `Confira ${e.formato.length === 1 ? 'o' : 'os'} ${itens(e.formato)} da tabela do guia: o valor não serve.` : '', GUIA].filter(Boolean).join(' ');
+  return [e.falta?.length ? `Falta completar a ligação do banco. No guia de ligar o banco, preencha na tabela: ${itens(e.falta)}.` : '', e.formato?.length ? `Confira ${e.formato.length === 1 ? 'o' : 'os'} ${itens(e.formato)} da tabela do guia: o valor não serve.` : '', GUIA].filter(Boolean).join(' ');
 }
 
 /* ---------- sincronização do documento `of` ---------- */

@@ -98,8 +98,8 @@ function medir([raiz, topo]) {
     await espera(`${onde0} 01`, '#c-bancos', /Nenhum banco ligado.*guia de ligar o banco.*pela Pluggy/);
     if (await p.locator('#c-bancos .banner.err, #c-bancos .ferr').count()) falha(onde0, 'seção Bancos desligada com cara de erro');
     await abre('demo&banco=falta', 'bancos'); await confere('02-bancos-falta-configurar', { alvo: '#c-bancos' });
-    await espera(`${onde0} 02`, '#of-falta', /^Falta completar a ligação do banco: itens 1 e 3 da tabela do guia\./);
-    await p.click('[data-a="ofcheck"]'); await p.clock.runFor(100); await espera(`${onde0} 02`, '#of-falta', /^Falta completar a ligação do banco: itens 1 e 3 da tabela do guia\./); if (!(await p.locator('#toast').isHidden())) falha(onde0, 'servidor sem configurar virou aviso de erro');
+    await espera(`${onde0} 02`, '#of-falta', /^Falta completar a ligação do banco\. No guia de ligar o banco, preencha na tabela: itens 1 e 3\./);
+    await p.click('[data-a="ofcheck"]'); await p.clock.runFor(100); await espera(`${onde0} 02`, '#of-falta', /^Falta completar a ligação do banco\. No guia de ligar o banco, preencha na tabela: itens 1 e 3\./); if (!(await p.locator('#toast').isHidden())) falha(onde0, 'servidor sem configurar virou aviso de erro');
     // 2. primeira busca: aviso de uma frase, as duas listas, e a mesma contagem na Semana, em Do banco, em Bancos e em "O que o Real sabe"
     await abre('demo&banco', 'semana'); await confere('03-semana-primeira-busca'); await espera(`${onde0} 03`, '#of-ate', /^O banco está contado até segunda, 21\/12\. O de hoje chega amanhã\.$/);
     await abre('demo&banco', 'banco'); await confere('04-do-banco-primeira-busca');
