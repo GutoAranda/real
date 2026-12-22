@@ -37,10 +37,12 @@ Confirmado pelo dono em 21/12/2026: Real, Aranda e Manga serão publicados no me
      fontes `@fontsource-variable`; Aranda, os mesmos mais `react` e `react-dom`; Manga, também `@zxing/library`
      (leitor de código de barras). Pacote novo, ou qualquer coisa carregada de fora, passa pela segurança antes.
      Rede para fora só existe uma, e é dado, não código: o Manga consulta `https://world.openfoodfacts.org` quando a
-     pessoa lê um código de barras, e a resposta é tratada como texto. **Quem confere:** a política de conteúdo de
-     cada app (`script-src 'self'` mais os hashes dos scripts da própria página) e o roteiro do conjunto, conferência
-     `politica`. Esta é a leitura do Rafa da condição; o texto original do Léo não está em arquivo e ele precisa
-     confirmar.
+     pessoa lê um código de barras, e a resposta é tratada como texto. Link que abre outro site em outra aba, com
+     `rel="noopener noreferrer"`, não conta como código de terceiros: é navegação, não código nem pedido feito pelo
+     app (hoje, no Aranda: a busca "ver execução" no YouTube, `web/src/pages/Workout.jsx`, e o link que a pessoa fixa
+     num exercício, `web/src/pages/Exercises.jsx`; no Real e no Manga não há nenhum). **Quem confere:** a política de
+     conteúdo de cada app (`script-src 'self'` mais os hashes dos scripts da própria página) e o roteiro do conjunto,
+     conferência `politica`. Condição confirmada pelo Léo em 22/12/2026 (revisão da R5-02, sobre o commit `83f4443`).
   3. **O roteiro do conjunto passa** (`node scripts/tres-apps.cjs`, seção 6), rodado sobre os commits que vão ser
      publicados, com os três repositórios sem alteração fora de commit.
   4. **Cada app na pasta combinada**, com o build feito a partir do `web/.env` que tem as pastas dos outros dois.
