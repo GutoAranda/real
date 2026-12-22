@@ -1,0 +1,104 @@
+commit c78c672
+$ npm test
+ok 1 - cópia: ida e volta devolve documentos idênticos
+ok 2 - cópia: arquivo estranho é recusado com mensagem e sem alterar o estado
+ok 3 - cópia: restaurar substitui o que mudou e esvazia o mês que não existia na cópia
+ok 4 - CSV dos lançamentos de um período
+ok 5 - validação: a cópia válida com tudo que o app grava passa e volta idêntica
+ok 6 - validação: os cinco casos da auditoria são recusados com mensagem
+ok 7 - validação: cada campo tem formato fechado
+ok 8 - validação ao ler a conta e o aparelho: o item ruim sai, o resto fica e nada trava
+ok 9 - cópia: dois grupos com o mesmo nome são recusados (sem diferenciar maiúsculas nem espaços)
+ok 10 - demonstração em 21/12/2026: a conta do mês e o livre da semana são os da tela (57,93)
+ok 11 - extrato x fixa: o gasto de 18,50 tira 18,50 do livre (39,43); marcar a Academia como paga não tira nada
+ok 12 - parcelar R$ 100,00 em 3: 33,34 + 33,33 + 33,33 = 100,00; só a 1ª sai da semana (24,59) e ela não conta de novo no mês
+ok 13 - semana estourada: R$ 300,00 a mais leva o livre de 57,93 para −242,07, e nada mais muda
+ok 14 - fechamento da semana passada (sobra de 87,93): levar soma nesta, guardar vai para a meta, não levar não muda nada; reabrir desfaz
+ok 15 - valor típico do mercado de 260 para 300: a ida não ajustada acompanha e o Reservado sobe 40; a ajustada à mão fica
+ok 16 - metas: retirada não passa do guardado, depósito não passa do teto (cabem 9,99), e o que entra é o que foi pedido
+ok 17 - política de conteúdo: todo script em linha está na lista, pelo hash
+ok 18 - política de conteúdo: sem script solto, sem objeto, sem base, rede só para o site e o Supabase
+ok 19 - atalho entre os apps: só caminho absoluto no mesmo endereço vira link
+ok 20 - atalho entre os apps: a pasta vem da configuração de build (VITE_ARANDA e VITE_MANGA) e é vazia por padrão
+ok 21 - atalho entre os apps: o caminho não está escrito no código, só na configuração
+ok 22 - valores digitados
+ok 23 - semana começa no dia escolhido
+ok 24 - parcela vale só nos seus meses; assinatura, a partir do início
+ok 25 - meta: valor fixo por mês ou o que falta até a data
+ok 26 - conta do mês: renda - fixas - metas
+ok 27 - semana: valor da semana, gasto, reservado e livre
+ok 28 - semana que cruza o mês usa o valor por dia de cada mês
+ok 29 - ritmo do mês
+ok 30 - Aranda: o planejado segue a tarefa e marca o que foi feito ou sumiu
+ok 31 - Manga: cada data da lista de compras vira uma ida ao mercado com valor estimado
+ok 32 - estimativa de mercado: mediana das últimas idas
+ok 33 - extrato: datas
+ok 34 - extrato CSV de conta: negativo é saída; saldo é ignorado
+ok 35 - extrato CSV de cartão e com ponto e vírgula
+ok 36 - extrato OFX
+ok 37 - extrato: grupo sugerido, regra aprendida e linha já lançada
+ok 38 - extrato: linha que paga uma fixa do mês não entra como gasto da semana
+ok 39 - extrato x fixas: confirmar marca a fixa como paga e não mexe no gasto da semana; linha sem par segue igual
+ok 40 - extrato x fixas: tolerâncias de valor, dia e nome
+ok 41 - sincronização: dois aparelhos no mesmo mês não perdem lançamento nem ressuscitam o apagado
+ok 42 - sincronização: a ordem da mescla não muda o resultado, e mesclar de novo não muda nada
+ok 43 - sincronização: carimbo só no que mudou; item que volta deixa de estar excluído
+ok 44 - sincronização: configuração mescla campo a campo, listas por id e regras por união
+ok 45 - vencimentos da semana: mês curto, semana que cruza dois meses e fixa já paga
+ok 46 - compra parcelada: R$ 100,00 em 3 vezes soma exatamente R$ 100,00 e termina no mês certo
+ok 47 - compra parcelada: centavos, virada de ano, uma vez só e entradas inválidas
+ok 48 - fechamento da semana: levar para a próxima, guardar numa meta, zerar e estouro
+ok 49 - datas de verdade: dia e mês conferidos, inclusive fevereiro e ano bissexto
+ok 50 - extrato com data impossível: nenhuma das três linhas vira lançamento, nenhum mês 21 é criado e a cópia segue restaurável
+ok 51 - valor digitado: o que é aceito, o que é recusado, o sinal tipográfico e o teto
+ok 52 - campo de valor das folhas: mensagem certa para vazio, formato, negativo, zero e teto
+ok 53 - inteiros: dia de 1 a 31 e parcelas de 2 a 420, sem número quebrado
+ok 54 - compra parcelada: cada recusa tem o seu motivo, e parcela menor que um centavo não passa
+ok 55 - compra parcelada: R$ 100,00 em 3 vezes segue somando 100,00 depois de editar a anotação, e apagar por qualquer lado não deixa órfão
+ok 56 - Manga: o valor pago (`spent`) dos itens de uma ida é somado e chega ao planejado; sem ele, nada muda
+ok 57 - Manga: valor pago apagado lá sai da sugestão; lista limpa guarda a última; lançado ou "não gastei" não muda mais
+ok 58 - Manga: a sugestão de valor pago só vale para ida ao mercado com número maior que zero
+ok 59 - regras lembradas: PIX para pessoa não ensina, a chave tem no máximo 40 caracteres, e dá para listar e apagar
+ok 60 - faixa de datas: uma regra só, a mesma da folha de lançamento (5 anos para trás e para a frente)
+ok 61 - extrato: data fora da faixa vira linha "não entra" com o motivo, e nenhum mês fora da faixa é criado
+ok 62 - extrato CSV sem linha de cabeçalho (data;descrição;valor)
+ok 63 - extrato CSV com colunas Débito e Crédito separadas
+ok 64 - extrato: aspa sem fechar, valor em texto, vazio ou zero aparecem como linha com problema (não somem)
+ok 65 - arquivo de extrato ou de cópia acima de 10 MB é recusado com mensagem clara
+ok 66 - esquecer: a marca é um hash curto com a data; o texto da chave some de cfg e da cópia exportada
+ok 67 - esquecer e sincronizar: a regra apagada aqui não volta pelo outro aparelho; a marca velha é limpa depois de 90 dias
+ok 68 - regras lembradas: nome de pessoa não vira regra, mesmo com sobrenome que parece loja
+ok 69 - fixas reconhecidas: a chave guarda só as palavras que identificam a fixa
+ok 70 - regras: constructor, __proto__ e prototype nunca são lidos nem guardados como chave
+ok 71 - meta: previsão que não cabe numa data mostrável tem estado próprio
+ok 72 - meta: depósito que passaria do teto devolve erro em vez de ser cortado; retirada não passa do guardado
+ok 73 - P1: grupo com nome interno do JavaScript soma certo em "Por grupo"
+ok 74 - P1: item com id de nome interno é carimbado, excluído e mesclado como qualquer outro
+ok 75 - P1: campo solto com nome interno segue a regra do mais recente
+ok 76 - P2: meta com prazo chega no prazo, nunca depois (arredondamento para cima no centavo)
+ok 77 - P2: o mês atual conta na previsão só enquanto a parcela dele não foi guardada
+ok 78 - P3: o valor que a pessoa definiu vale sobre o histórico, e a ida prevista acompanha
+ok 79 - P3: sem valor definido, a estimativa é a do histórico e muda quando o histórico muda
+ok 80 - P3: campo do valor típico: zero e vazio são recusados com "Informe o valor."
+ok 81 - P4: cópia à espera guarda só os documentos pendentes, sem dados dos vizinhos, com a data
+ok 82 - P4: sem dono, sem pendência ou com pendência que não existe, não há o que esperar
+ok 83 - P6: o guardião de arquivos só guarda como página a resposta que é HTML
+ok 84 - P6: toda leitura e alteração de linha no banco leva o id da conta
+ok 85 - P6: a marca de ida ajustada à mão (adj) só entra como 1 ou true
+ok 86 - P6: fixa com dia 31 vence no último dia do mês curto, em Fixas e em "Vence nesta semana"
+ok 87 - P5: os oito exemplos de pagamento a pessoa não ensinam regra nem fixa reconhecida
+ok 88 - P5: chave guardada que é só o nome de uma pessoa sai junto com a chave do pagamento
+ok 89 - P5: CPF e CNPJ não ficam na anotação do lançamento importado
+ok 90 - R5-03 exemplo 1: renda 3.000, meta de 1.000 até fev/27; guardar os 333,34 não muda livre nem semana
+ok 91 - R5-03 exemplo 2 (valor fixo por mês): renda 4.250, fixa 1.200, meta de 5.000 com 4.400 guardados a 450 por mês
+ok 92 - R5-03 invariante: nenhum movimento do mês de hoje (guardar, retirar, a mais, a menos) muda o livre de mês nenhum nem semana nenhuma
+ok 93 - R5-03: sobra de semana mandada para a meta não muda a conta do mês e não conta como parcela; reabrir desfaz
+ok 94 - R5-03: seguir a sugestão da folha mês a mês fecha a meta no prazo, e as parcelas somam o alvo
+ok 95 - R5-03 bordas: guardado em partes, histórico estragado, meta pausada, mês passado e virada de ano
+ok 96 - R5-03: a folha Guardar (app.js) sugere o que falta da parcela do mês, não a parcela de novo
+not ok 97 - R5-03 pendente: trocar o "Já guardado" na folha Editar meta não deveria mudar o livre do mês # TODO aguarda decisão: a folha Editar meta grava a diferença no histórico?
+# tests 97
+# pass 96
+# fail 0
+# skipped 0
+# todo 1

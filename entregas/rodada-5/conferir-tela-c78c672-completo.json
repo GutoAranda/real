@@ -1,0 +1,205 @@
+{
+ "roteiro": "scripts/conferir-tela.cjs",
+ "commit": "c78c672",
+ "alteracoes_fora_de_commit": false,
+ "modo": "completo",
+ "porta": 4517,
+ "relogio_do_navegador": "2026-12-21T12:00:00.000Z",
+ "inicio": "2026-12-22T04:21:00.180Z",
+ "segundos": 117.49,
+ "passos": 21,
+ "passaram": 21,
+ "falharam": 0,
+ "conferencias": 59,
+ "resultado": [
+  {
+   "n": 1,
+   "nome": "texto mínimo de 12 px e alvo de 44 x 44 (5 telas, 9 folhas, 3 tamanhos)",
+   "ok": true,
+   "conferencias": 3,
+   "s": 30.59,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 2,
+   "nome": "Feito e Não gastei concluem a tarefa do Aranda",
+   "ok": true,
+   "conferencias": 2,
+   "s": 2.36,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 3,
+   "nome": "desfazer nas quatro exclusões",
+   "ok": true,
+   "conferencias": 1,
+   "s": 28.7,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 4,
+   "nome": "foco nas folhas",
+   "ok": true,
+   "conferencias": 2,
+   "s": 2.04,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 5,
+   "nome": "extrato x fixa, vence nesta semana, parcelar, exportar e restaurar",
+   "ok": true,
+   "conferencias": 9,
+   "s": 15.2,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 6,
+   "nome": "estados difíceis: estouro, primeiro uso, seis dígitos",
+   "ok": true,
+   "conferencias": 2,
+   "s": 13.12,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 7,
+   "nome": "microtextos das telas",
+   "ok": true,
+   "conferencias": 1,
+   "s": 7.45,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 8,
+   "nome": "cópia maliciosa e política de conteúdo",
+   "ok": true,
+   "conferencias": 2,
+   "s": 3.14,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 9,
+   "nome": "respiro do Lançar, símbolo no escuro, sinal no prefixo",
+   "ok": true,
+   "conferencias": 3,
+   "s": 13.48,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 10,
+   "nome": "acabamento das telas",
+   "ok": true,
+   "conferencias": 1,
+   "s": 7.35,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 11,
+   "nome": "defeitos do QA: validação, travas, retirar, compra parcelada, extrato com data inválida",
+   "ok": true,
+   "conferencias": 8,
+   "s": 19.27,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 12,
+   "nome": "fechamento da semana e grupos lembrados",
+   "ok": true,
+   "conferencias": 3,
+   "s": 5.09,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 13,
+   "nome": "cosméticos: toque duplo, grupo repetido, datas, sinal, contraste",
+   "ok": true,
+   "conferencias": 3,
+   "s": 9.75,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 14,
+   "nome": "sem rede depois de uma visita",
+   "ok": true,
+   "conferencias": 1,
+   "s": 0.33,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 15,
+   "nome": "segunda linha em trechos, Mês e ajustes, cabeçalho de Fixas",
+   "ok": true,
+   "conferencias": 6,
+   "s": 35.48,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 16,
+   "nome": "valor típico da ida ao mercado",
+   "ok": true,
+   "conferencias": 1,
+   "s": 1.31,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 17,
+   "nome": "a tela segue o endereço",
+   "ok": true,
+   "conferencias": 1,
+   "s": 5.84,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 18,
+   "nome": "atalhos para o Aranda e o Manga",
+   "ok": true,
+   "conferencias": 1,
+   "s": 6.96,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 19,
+   "nome": "textos e casos de borda (parcelas, metas, cópias, extrato, oito dígitos)",
+   "ok": true,
+   "conferencias": 4,
+   "s": 16.98,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 20,
+   "nome": "endereço com nome interno do JavaScript",
+   "ok": true,
+   "conferencias": 1,
+   "s": 6.09,
+   "erro": "",
+   "onde": ""
+  },
+  {
+   "n": 21,
+   "nome": "separador por CSS, parcela em 2 linhas, origem do valor típico, nome sem espaço, folha x endereço",
+   "ok": true,
+   "conferencias": 4,
+   "s": 45.91,
+   "erro": "",
+   "onde": ""
+  }
+ ]
+}
