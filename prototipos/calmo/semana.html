@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo calmo: Semana</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body data-e="normal">
+<!-- Estados: ?e=normal · ?e=estourada · ?e=banco (com o cartão "Do banco" aprovado) · ?e=aberta (conta aberta) · &tema=dark -->
+<div id="app">
+  <main id="main">
+    <header class="top">
+      <button class="when">Terça, 22 de dezembro</button>
+      <button class="ico" aria-label="Ajustes" data-ic="gear"></button>
+    </header>
+
+    <section class="answer" data-s="normal aberta" aria-labelledby="q1">
+      <p class="q" id="q1">Hoje você pode gastar</p>
+      <p class="big"><small>R$</small>13</p>
+      <p class="sub">Sobram <b>R$ 80</b> até domingo.</p>
+    </section>
+
+    <section class="answer" data-s="banco" aria-labelledby="q2">
+      <p class="q" id="q2">Hoje você pode gastar</p>
+      <p class="big"><small>R$</small>11</p>
+      <p class="sub">Sobram <b>R$ 70</b> até domingo.</p>
+      <p class="foot">O banco já contou até ontem. O de hoje chega amanhã.</p>
+    </section>
+
+    <section class="answer sand" data-s="estourada" aria-labelledby="q3">
+      <p class="q" id="q3">Esta semana</p>
+      <p class="big words">O dinheiro da semana já foi usado.</p>
+      <p class="sub">Passou <b>R$ 242</b>. Acontece. Dá para ajeitar em um minuto.</p>
+      <div class="acts"><button class="btn pri">Ver como ajeitar</button><button class="btn ghost">Deixar assim</button></div>
+    </section>
+
+    <!-- Um pedido por vez -->
+    <section class="card" data-s="normal aberta">
+      <p class="t">A semana passada sobrou R$ 88</p>
+      <p class="d">Quer levar para esta semana?</p>
+      <div class="acts"><button class="btn pri sm">Levar</button><button class="btn ghost sm">Fazer outra coisa</button></div>
+    </section>
+    <a class="card tap" data-s="banco" href="../banco-simples/do-banco.html">
+      <div>
+        <p class="t">Do banco</p>
+        <p class="d">23 entraram sozinhos · <b>5 faltam você</b></p>
+      </div>
+      <span class="chev" data-ic="chev"></span>
+    </a>
+    <a class="later" data-s="normal aberta banco" href="fixas.html">Para depois: Luz e internet vence na quinta. <span class="chev" data-ic="chev"></span></a>
+    <p class="later" data-s="estourada">Na segunda começa uma semana nova.</p>
+
+    <details class="more" id="conta">
+      <summary>Ver a conta da semana <span data-ic="chev"></span></summary>
+      <div class="card">
+        <div class="sum">
+          <span>Dinheiro da semana</span><span class="num" id="c1">R$ 759</span>
+          <span>Você já gastou</span><span class="num" id="c2">R$ 294</span>
+          <span>Separado para 3 planos</span><span class="num">R$ 385</span>
+          <span class="tot" id="c3l">Sobram</span><span class="num tot" id="c3">R$ 80</span>
+        </div>
+        <ul class="rows" style="margin-top:16px">
+          <li><a href="#"><span class="nm">O que você gastou<span class="s">5 lançamentos</span></span><span class="chev" data-ic="chev"></span></a></li>
+          <li><a href="planos.html"><span class="nm">Planos desta semana<span class="s">Cinema, cabelo e mercado</span></span><span class="chev" data-ic="chev"></span></a></li>
+          <li><a href="#"><span class="nm">Outras semanas<span class="s">21 a 27 de dezembro</span></span><span class="chev" data-ic="chev"></span></a></li>
+        </ul>
+      </div>
+    </details>
+    <p class="proto">Protótipo com dados fictícios. Nada é salvo.</p>
+  </main>
+  <nav id="nav" aria-label="Áreas do app"></nav>
+</div>
+<script src="proto.js"></script>
+<script>
+  const e = Q.get('e') || 'normal'; document.body.dataset.e = e;
+  if (e === 'aberta') document.getElementById('conta').open = true;
+  const C = { estourada: ['R$ 759', 'R$ 616', 'Passou', 'R$ 242'], banco: ['R$ 758', 'R$ 303', 'Sobram', 'R$ 70'] }[e];
+  if (C) ['c1', 'c2', 'c3l', 'c3'].forEach((id, i) => { document.getElementById(id).textContent = C[i]; });
+  shell('semana');
+</script>
+</body>
+</html>

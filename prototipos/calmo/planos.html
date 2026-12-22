@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo calmo: Planos</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div id="app">
+  <main id="main">
+    <div class="headline">
+      <h1>Planos</h1>
+      <p>Você separou <b style="color:var(--text)">R$ 385</b> para 3 coisas desta semana.</p>
+    </div>
+    <section class="card">
+      <ul class="rows" style="margin:-6px 0">
+        <li><button class="chk" role="checkbox" aria-checked="false" aria-label="Marcar Cinema com a turma como feito"></button><span class="nm">Cinema com a turma<span class="s">amanhã</span></span><span class="num">R$ 70</span></li>
+        <li><button class="chk" role="checkbox" aria-checked="false" aria-label="Marcar Cortar o cabelo como feito"></button><span class="nm">Cortar o cabelo<span class="s">quinta</span></span><span class="num">R$ 55</span></li>
+        <li><button class="chk" role="checkbox" aria-checked="false" aria-label="Marcar Ida ao mercado como feito"></button><span class="nm">Ida ao mercado<span class="s">sexta · lista do Manga</span></span><span class="num">R$ 260</span></li>
+      </ul>
+    </section>
+    <button class="addline"><span data-ic="mais"></span> Novo plano</button>
+    <div class="sec"><h2>Semana que vem</h2><span>R$ 180</span></div>
+    <section class="card">
+      <ul class="rows" style="margin:-6px 0">
+        <li><button class="chk" role="checkbox" aria-checked="false" aria-label="Marcar Presente da Lia como feito"></button><span class="nm">Presente da Lia<span class="s">terça, 29</span></span><span class="num">R$ 120</span></li>
+        <li><button class="chk" role="checkbox" aria-checked="false" aria-label="Marcar Revisão da bicicleta como feito"></button><span class="nm">Revisão da bicicleta<span class="s">sábado, 2</span></span><span class="num">R$ 60</span></li>
+      </ul>
+    </section>
+    <a class="later" href="#" style="display:flex;align-items:center;justify-content:space-between;min-height:44px;margin-top:0">4 tarefas do Aranda ainda sem valor <span data-ic="chev"></span></a>
+    <p class="proto">Protótipo com dados fictícios. Nada é salvo.</p>
+  </main>
+  <nav id="nav" aria-label="Áreas do app"></nav>
+</div>
+<script src="proto.js"></script><script>shell('planos');</script>
+</body>
+</html>

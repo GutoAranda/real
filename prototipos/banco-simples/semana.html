@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo: Semana com o cartão “Do banco”</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<!-- Estados: semana.html (terça, 22 dez) · ?fecha=domingo (domingo, 27 dez, à noite) · ?fecha=espera (segunda, 28 dez, antes de o banco trazer o domingo)
+     · ?fecha=pronto (segunda, 28 dez, depois) · &tema=dark -->
+<div id="app">
+  <aside id="side"></aside>
+  <main id="main">
+    <header class="page-head">
+      <div class="ph-t"><span class="only-m" id="mk"></span><div><p class="eyebrow">Esta semana</p><h1 id="tit">21 a 27 dez</h1></div></div>
+      <div class="ph-a"><button class="ico" aria-label="Semana anterior" id="pv"></button><button class="ico" aria-label="Próxima semana" id="nx"></button></div>
+    </header>
+    <!-- Fechar a semana, dentro da regra do atraso: só fecha depois que o banco trouxer o domingo. -->
+    <div class="banner fecha" id="f-espera" hidden>
+      <span><b>A semana passada fecha hoje.</b> Falta o banco trazer o domingo, por volta das 18:00; ainda pode chegar gasto. O Real avisa quando der para fechar.</span>
+    </div>
+    <div class="banner fecha" id="f-domingo" hidden>
+      <span><b>Último dia da semana.</b> Ela fecha amanhã, segunda, depois que o banco trouxer o domingo.</span>
+    </div>
+    <div class="banner fecha" id="f-pronto" hidden>
+      <span><b>O banco já trouxe o domingo.</b> A semana passada passou R$ 160,48 do valor.</span>
+      <div class="acts"><button class="btn sm primary">Fechar a semana</button></div>
+    </div>
+    <div class="cols">
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <section class="card hero">
+          <div><p class="lbl">Livre nesta semana</p><p class="big"><small>R$</small><span id="livre">70,42</span></p></div>
+          <p class="sub" id="pordia">R$ 11,74 por dia até domingo.</p>
+          <div class="hbar"><i class="sp" id="b-sp" style="width:40%"></i><i class="rs" style="width:51%"></i></div>
+          <div class="trio"><div><span>Valor da semana</span><b>R$ 758</b></div><div><span><i class="lg sp"></i>Gasto</span><b id="gasto">R$ 303</b></div><div><span><i class="lg rs"></i>Reservado</span><b>R$ 385</b></div></div>
+          <!-- Até onde o número vale: o banco chega com um dia de atraso. -->
+          <p class="ate" id="ate">Banco contado até ontem, segunda. De hoje, só entra o que você lançar.</p>
+        </section>
+        <!-- O cartão curto: o cartão inteiro leva para a tela "Do banco". Uma frase só. -->
+        <a class="card bk-card" id="bk" href="do-banco.html">
+          <span class="t"><h2>Do banco</h2><span class="frase" id="frase">23 entraram sozinhos · <b>5 faltam você</b></span><span class="small muted" id="ate2">contado até ontem, segunda</span></span>
+          <span class="seta" id="st"></span>
+        </a>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <!-- Lançar à mão é o jeito de adiantar o gasto de hoje; o banco confirma depois, sem contar duas vezes. -->
+        <section class="card" id="hoje">
+          <div class="card-title"><h2>Lançado por você</h2></div>
+          <ul>
+            <li class="li"><span class="li-t"><span>Lanchonete</span><small>hoje · Comer fora · o banco confirma amanhã</small></span><span class="val">R$ 18,00</span></li>
+            <li class="li"><span class="li-t"><span>Padaria</span><small>ontem · Comer fora</small><span><span class="tag ok">o banco confirmou</span></span></span><span class="val">R$ 8,90</span></li>
+          </ul>
+        </section>
+        <section class="card">
+          <div class="card-title"><h2>Vence nesta semana</h2><span class="val" style="font-size:20px">R$ 240,00</span></div>
+          <ul>
+            <li class="li"><span class="li-t"><span>Internet Exemplo</span><small id="v1">Quarta, 23 dez</small></span><span class="val">R$ 110,00</span></li>
+            <li class="li"><span class="li-t"><span>Academia Exemplo</span><small id="v2">Sexta, 25 dez</small></span><span class="val">R$ 130,00</span></li>
+          </ul>
+        </section>
+      </div>
+    </div>
+    <p class="proto">Protótipo com dados fictícios. Nada é salvo.</p>
+  </main>
+  <nav id="nav" aria-label="Áreas do app"></nav>
+</div>
+<script src="proto.js"></script>
+<script>
+  shell();
+  const $ = (i) => document.getElementById(i);
+  $('mk').innerHTML = mark(28); $('pv').innerHTML = IC.prev; $('nx').innerHTML = IC.next; $('st').innerHTML = IC.next;
+  $('bk').href = keep('do-banco.html');
+  const f = Q.get('fecha');
+  if (f === 'domingo') { // domingo à noite: ainda é a semana 21 a 27; nada para fechar hoje
+    $('livre').textContent = '12,30'; $('pordia').textContent = 'É o que sobra para hoje.'; $('gasto').textContent = 'R$ 591'; $('b-sp').style.width = '78%';
+    document.querySelector('.hbar .rs').style.width = '20%'; document.querySelectorAll('.trio b')[2].textContent = 'R$ 155';
+    $('ate').textContent = 'Banco contado até ontem, sábado. De hoje, só entra o que você lançar.'; $('frase').innerHTML = '31 entraram sozinhos · <b>2 faltam você</b>'; $('ate2').textContent = 'contado até ontem, sábado';
+    $('f-domingo').hidden = false; $('hoje').querySelector('ul').innerHTML = '<li class="li"><span class="li-t"><span>Almoço</span><small>hoje · Comer fora · o banco confirma amanhã</small></span><span class="val">R$ 52,00</span></li>';
+    $('v1').parentElement.parentElement.parentElement.parentElement.hidden = true;
+  } else if (f) { // segunda, 28 dez: a semana nova começou e a passada espera o banco
+    $('tit').textContent = '28 dez a 3 jan'; $('livre').textContent = '373,00'; $('pordia').textContent = 'R$ 53,29 por dia até domingo.';
+    $('gasto').textContent = 'R$ 0'; $('b-sp').style.width = '0'; $('hoje').hidden = true; $('v1').textContent = 'Quarta, 30 dez'; $('v2').textContent = 'Sexta, 1 jan';
+    $('f-' + f).hidden = false;
+    if (f === 'espera') { $('ate').textContent = 'Banco contado até sábado. O domingo chega hoje, por volta das 18:00.'; $('frase').innerHTML = '31 entraram sozinhos · <b>2 faltam você</b>'; $('ate2').textContent = 'contado até sábado'; }
+    else { $('ate').textContent = 'Banco contado até ontem, domingo. De hoje, só entra o que você lançar.'; $('frase').innerHTML = '34 entraram sozinhos · <b>3 faltam você</b>'; $('ate2').textContent = 'contado até ontem, domingo'; }
+  }
+</script>
+</body>
+</html>

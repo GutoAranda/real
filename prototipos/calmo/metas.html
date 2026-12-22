@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo calmo: Metas</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div id="app">
+  <main id="main">
+    <div class="headline">
+      <h1>Metas</h1>
+      <p>Você já guardou <b style="color:var(--text)">R$ 3.650</b>.</p>
+    </div>
+    <section class="card goal">
+      <p class="t">Reserva de emergência</p>
+      <p class="v"><small>R$</small>2.400</p>
+      <div class="bar"><i style="width:40%"></i></div>
+      <p class="small muted">de R$ 6.000 · guardando R$ 200 por mês</p>
+      <div class="row"><button class="btn pri sm">Guardar</button><button class="dots" aria-label="Mais opções da Reserva de emergência" data-ic="dots"></button></div>
+    </section>
+    <section class="card goal">
+      <p class="t">Viagem de férias</p>
+      <p class="v"><small>R$</small>1.250</p>
+      <div class="bar"><i style="width:50%"></i></div>
+      <p class="small muted">de R$ 2.500 · guardando R$ 150 por mês</p>
+      <div class="row"><button class="btn pri sm">Guardar</button><button class="dots" aria-label="Mais opções da Viagem de férias" data-ic="dots"></button></div>
+    </section>
+    <button class="addline" style="margin-top:-8px"><span data-ic="mais"></span> Nova meta</button>
+    <p class="proto">Protótipo com dados fictícios. Nada é salvo.</p>
+  </main>
+  <nav id="nav" aria-label="Áreas do app"></nav>
+</div>
+<script src="proto.js"></script><script>shell('metas');</script>
+</body>
+</html>

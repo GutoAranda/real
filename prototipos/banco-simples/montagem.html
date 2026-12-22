@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Montagem das capturas</title>
+<link rel="stylesheet" href="estilo.css">
+<style>
+  body { padding: 32px; width: max-content; }
+  h1 { font-size: 28px; margin-bottom: 6px; } .sub { color: var(--muted); margin-bottom: 24px; }
+  .fila { display: flex; gap: 28px; align-items: flex-start; }
+  figure { margin: 0; width: 390px; } figure img { width: 390px; display: block; border-radius: 28px; box-shadow: 0 0 0 1px var(--border), var(--shadow-lg); }
+  figcaption { font: 500 15px/1.4 var(--body); margin-bottom: 10px; min-height: 42px; } figcaption b { font-family: var(--display); font-weight: 500; font-size: 18px; display: block; }
+</style></head><body>
+<h1 id="t"></h1><p class="sub" id="s"></p><div class="fila" id="f"></div>
+<script>
+  const Q = new URLSearchParams(location.search), t = Q.get('tema') || 'claro';
+  if (t === 'escuro') document.documentElement.dataset.theme = 'dark';
+  const SETS = {
+    fluxo: ['Do banco, do jeito simples', 'Protótipo com dados fictícios. Três toques: abrir, passar o olho, escolher o grupo dos que faltam.',
+      [['1-semana', '1. Semana', 'Um cartão curto, uma frase.'], ['2-do-banco', '2. Do banco', 'Em cima, o que entrou sozinho.'], ['3-pendente-aberto', '3. Falta você', 'Tocou na linha, escolheu o grupo ali mesmo.']]],
+    fechar: ['Fechar a semana, com o banco um dia atrás', 'A semana fecha na segunda, depois que o banco trouxer o domingo.',
+      [['6a-domingo-a-noite', 'Domingo à noite', 'Nada para fechar ainda.'], ['6b-segunda-esperando-o-banco', 'Segunda, antes do banco', 'A semana nova já roda; a passada espera.'], ['6c-segunda-pode-fechar', 'Segunda, depois do banco', 'Agora aparece o botão.']]],
+  };
+  const [tt, ss, fs] = SETS[Q.get('set') || 'fluxo'];
+  document.getElementById('t').textContent = tt; document.getElementById('s').textContent = ss;
+  document.getElementById('f').innerHTML = fs.map(([f, a, b]) => `<figure><figcaption><b>${a}</b>${b}</figcaption><img src="../../shots/para-o-dono/simples-cel-${t}-${f}.png" alt=""></figure>`).join('');
+</script></body></html>

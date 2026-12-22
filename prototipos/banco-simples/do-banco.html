@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo: Do banco (fluxo simples)</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<!-- Estados: ?abrir=p5 (linha aberta) · ?feito=p5:lazer · ?aviso=0 (depois do primeiro uso) · ?mostrar=todos · &tema=dark -->
+<div id="app">
+  <aside id="side"></aside>
+  <main id="main">
+    <header class="page-head">
+      <div class="ph-t"><a class="ico" id="volta" href="semana.html" aria-label="Voltar para a Semana" style="margin:0 -6px 0 -8px"></a><div><p class="eyebrow">Até ontem, segunda · o de hoje chega amanhã</p><h1 tabindex="-1">Do banco</h1></div></div>
+    </header>
+    <!-- Só no primeiro uso: uma frase. Depois some para sempre. -->
+    <div class="banner" id="aviso" style="display:flex;flex-direction:row;align-items:center;gap:10px"><span style="flex:1">Passe o olho no que entrou sozinho e escolha o grupo dos 5 que faltam.</span><button class="link" id="fechar-aviso">Entendi</button></div>
+    <div class="cols half">
+      <section class="card" aria-labelledby="t-auto">
+        <div class="card-title"><h2 id="t-auto">Entrou sozinho</h2><span class="cnt" id="n-auto">23</span></div>
+        <p class="small muted">Já está na semana. Toque numa linha se o grupo ou o dia estiver errado.</p>
+        <ul class="bk-list" id="l-auto"></ul>
+        <button class="btn sm mais" id="mais">Ver os outros 17</button>
+      </section>
+      <section class="card" id="falta" aria-labelledby="t-falta" style="scroll-margin-top:12px">
+        <div class="card-title"><h2 id="t-falta">Falta você</h2><span class="cnt todo" id="n-falta">5</span></div>
+        <p class="small muted" id="lead-falta">O Real não soube o grupo destes. Toque e escolha.</p>
+        <p class="feito-tudo" id="tudo" hidden>Tudo conferido. Nada pendente do banco.</p>
+        <ul class="bk-list" id="l-falta"></ul>
+      </section>
+    </div>
+    <p class="rodape"><button class="link">Banco Exemplo: conexão e ajustes</button></p>
+    <p class="proto">Protótipo com dados fictícios. Nada é salvo.</p>
+  </main>
+  <nav id="nav" aria-label="Áreas do app"></nav>
+</div>
+<script src="proto.js"></script>
+<script>
+  shell();
+  document.getElementById('volta').innerHTML = IC.prev; document.getElementById('volta').href = keep('semana.html');
+  ligar();
+</script>
+</body>
+</html>

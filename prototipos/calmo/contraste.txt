@@ -1,0 +1,27 @@
+Contraste medido (WCAG), protótipo calmo. Limite: 4,5 para texto, 3 para borda de controle.
+claro | texto/fundo | #23221F sobre #F6F4EF | 14.47
+claro | apoio/fundo | #625F58 sobre #F6F4EF | 5.79
+claro | apoio/cartão | #625F58 sobre #FFFFFF | 6.37
+claro | número/verde claro | #163D27 sobre #E1EEE4 | 10.14
+claro | apoio/verde claro | #3C5A48 sobre #E1EEE4 | 6.39
+claro | texto/areia | #3A3222 sobre #EFE8D8 | 10.37
+claro | apoio/areia | #5E5540 sobre #EFE8D8 | 6.04
+claro | botão principal | #FFFFFF sobre #1F5E39 | 7.73
+claro | botão na areia | #EFE8D8 sobre #3A3222 | 10.37
+claro | link verde/fundo | #1F5E39 sobre #F6F4EF | 7.03
+claro | chip | #23221F sobre #EDEAE3 | 13.24
+claro | borda bolinha/cartão | #85827C sobre #FFFFFF | 3.83
+claro | aba ativa | #1F5E39 sobre #E1EEE4 | 6.46
+escuro | texto/fundo | #F0F1EF sobre #191C1A | 15.16
+escuro | apoio/fundo | #B4B9B5 sobre #191C1A | 8.63
+escuro | apoio/cartão | #B4B9B5 sobre #232725 | 7.6
+escuro | número/verde | #E8F4EC sobre #20372A | 11.32
+escuro | apoio/verde | #B5CDBD sobre #20372A | 7.57
+escuro | texto/areia | #F3EEE2 sobre #36322A | 11.02
+escuro | apoio/areia | #CFC7B5 sobre #36322A | 7.59
+escuro | botão principal | #12241A sobre #7CCB9A | 8.4
+escuro | botão na areia | #36322A sobre #F3EEE2 | 11.02
+escuro | link verde/fundo | #9DDAB4 sobre #191C1A | 10.73
+escuro | chip | #F0F1EF sobre #2E3330 | 11.35
+escuro | borda bolinha/cartão | #8C928E sobre #232725 | 4.77
+escuro | aba ativa | #9DDAB4 sobre #233A2C | 7.66

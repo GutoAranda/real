@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo calmo: Lançar</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div id="app">
+  <main id="main" aria-hidden="true">
+    <header class="top"><span class="when">Terça, 22 de dezembro</span></header>
+    <section class="answer"><p class="q">Hoje você pode gastar</p><p class="big"><small>R$</small>13</p><p class="sub">Sobram <b>R$ 80</b> até domingo.</p></section>
+  </main>
+  <div class="scrim"></div>
+  <section class="sheet" role="dialog" aria-labelledby="tl">
+    <div class="grip"></div>
+    <h2 id="tl">Quanto você gastou?</h2>
+    <div class="amt"><small>R$</small>18,00<span class="caret"></span></div>
+    <p class="lbl">Com o quê?</p>
+    <div class="chips">
+      <span class="chip on">Comer fora</span><span class="chip">Mercado</span><span class="chip">Transporte</span><span class="chip">Lazer</span><span class="chip">Casa</span><span class="chip">Saúde</span><span class="chip">Compras</span><span class="chip">Outros</span>
+    </div>
+    <button class="btn pri block">Salvar</button>
+    <button class="opt">Hoje · mais opções</button>
+  </section>
+</div>
+<script src="proto.js"></script><script>shell();</script>
+</body>
+</html>
