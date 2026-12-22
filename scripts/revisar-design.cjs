@@ -136,7 +136,7 @@ const medir = () => {
   ];
   const ENTRADA = [
     ['entrada', async (q) => { await cap(q, 'entrada'); }],
-    ['entrada-erro', async (q) => { await q.fill('#lg-e', 'pessoa@exemplo.com'); await q.click('.login button[type=submit]'); await q.waitForTimeout(900); await cap(q, 'entrada-erro'); }],
+    ['entrada-erro', async (q) => { await q.fill('#lg-e', 'pessoa@exemplo.test'); await q.click('.login button[type=submit]'); await q.waitForTimeout(900); await cap(q, 'entrada-erro'); }],
     ['entrada-aviso', async (q) => { await q.evaluate(() => { const t = new Date(), ym = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`; localStorage.setItem('real:v1', JSON.stringify({ uid: 'conta-ficticia', wait: 1, at: Date.now(), pend: [`m-${ym}`], months: { [ym]: { entries: [{ id: 'e-ficticio', d: `${ym}-01`, v: 91, n: 'Gasto fictício', t: 'out', g: 'outros' }] } } })); });
       await q.reload(); await q.waitForSelector('#lg-wait'); await q.waitForTimeout(300); await cap(q, 'entrada-aviso'); await q.click('[data-a="waitask"]'); await q.waitForTimeout(200); await cap(q, 'entrada-descartar-pergunta'); }],
   ];

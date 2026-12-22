@@ -1,6 +1,6 @@
 // Rodada 5, ordem R5-05: o que a máscara da anotação do extrato cobre e o que não cobre.
 // Esta é a lista de casos da ordem, versionada aqui. Todos os dados são fictícios: CPF e CNPJ com dígitos inventados
-// (não passam na conta do dígito verificador), e-mails em domínios reservados para exemplo, telefones de zeros.
+// (não passam na conta do dígito verificador), e-mails só em exemplo.test (".test" é reservado e ninguém registra), telefones de zeros.
 // A máscara troca letras e dígitos por "*" e deixa a pontuação; o tamanho do texto não muda.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,10 +30,10 @@ export const MASCARA = [
   ['boleto 12abc34501de35 exemplo', 'boleto ************** exemplo'],
   // E-mail (R5-05): depois de PIX e em qualquer outra linha
   ['PIX ENVIADO fulano.detal@exemplo.test', 'PIX ENVIADO ******.*****@*******.****'],
-  ['PIX RECEBIDO BELTRANA beltrana+pix@exemplo.com.br', 'PIX RECEBIDO BELTRANA ********+***@*******.***.**'],
+  ['PIX RECEBIDO BELTRANA beltrana+pix@pix.exemplo.test', 'PIX RECEBIDO BELTRANA ********+***@***.*******.****'], // domínio com mais de um ponto
   ['PIX fulano123@exemplo.test FULANO DE TAL', 'PIX *********@*******.**** FULANO DE TAL'],
   ['PIX f*****o@exemplo.test', 'PIX *******@*******.****'],
-  ['TED SICRANO sicrano_99@exemplo.org', 'TED SICRANO *******_**@*******.***'],
+  ['TED SICRANO sicrano_99@exemplo.test', 'TED SICRANO *******_**@*******.****'],
   // Telefone com DDD depois de PIX (R5-05)
   ['PIX ENVIADO (11) 90000-0000', 'PIX ENVIADO (**) *****-****'],
   ['PIX ENVIADO FULANO 11 90000 0000', 'PIX ENVIADO FULANO ** ***** ****'],

@@ -395,7 +395,7 @@ const ok = (m) => { feitas.push(m); console.log(`ok  ${m}`); };
     await p.route(/supabase\.co/, (r) => r.abort()); await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('#lg-e'); await p.click('#main button[type=submit]');
     assert.deepStrictEqual(await p.locator('#main [role="alert"]').allInnerTexts(), ['Informe o e-mail.', 'Informe a senha.']); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'lg-e'); await shot(p, 'r2-f4-entrada-validacao-cel');
     await p.fill('#lg-e', 'pessoa'); await p.fill('#lg-p', 'x'); await p.click('#main button[type=submit]'); assert.deepStrictEqual(await p.locator('#main [role="alert"]').allInnerTexts(), ['Confira o e-mail: falta o @ ou o final.']);
-    await p.fill('#lg-e', 'pessoa@exemplo.com'); await p.click('#main button[type=submit]'); await p.waitForSelector('#lg-err'); assert.strictEqual(await p.locator('#lg-err').innerText(), 'Sem conexão com o servidor. Verifique a internet.'); assert.strictEqual(await p.inputValue('#lg-e'), 'pessoa@exemplo.com', 'o e-mail digitado continua no campo');
+    await p.fill('#lg-e', 'pessoa@exemplo.test'); await p.click('#main button[type=submit]'); await p.waitForSelector('#lg-err'); assert.strictEqual(await p.locator('#lg-err').innerText(), 'Sem conexão com o servidor. Verifique a internet.'); assert.strictEqual(await p.inputValue('#lg-e'), 'pessoa@exemplo.com', 'o e-mail digitado continua no campo');
     assert.deepStrictEqual(e2, []); ok('F4c (Entrada): campo vazio e e-mail incompleto avisam embaixo do campo, com role="alert"; sem rede, a mensagem aparece e o e-mail fica'); await c.close(); }
   });
 
