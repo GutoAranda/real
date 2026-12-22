@@ -247,10 +247,14 @@ test('OF-R4 no caminho do banco: entra sozinho com o dia de hoje; mês sem seman
   // 4. Desfazer devolve a fixa a "não paga" e as semanas ao que eram.
   const u = desfazer(r3.estado, e2.of.fila[0].id);
   assert.equal(u.fixed[0].pf, undefined); assert.deepEqual(semanas(u), [406.45, 406.45, 406.45, 406.45]);
-  // O dono já tinha marcado com valor do banco (chegado em 13/01); outra linha marca de novo em 20/01; desfazer volta ao dia 13.
-  const ja = { ...base(), fixed: payFixed([fixa({ day: 20 })], [{ id: 'f1', ym: '2027-01', d: '2027-01-12', v: 1210, from: '2027-01-13' }]) };
+  // O banco já tinha pago (chegou em 13/01) e chega outro pagamento da mesma conta: pergunta, em vez de trocar o valor pago (ordem C8).
+  const ja = { ...base(), fixed: payFixed([fixa({ day: 20 })], [{ id: 'f1', ym: '2027-01', d: '2027-01-12', v: 1210, from: '2027-01-13' }]), of: { ...base().of, visto: { '00000000-0000-4000-8000-0000000000aa': { d: '2027-01-12', v: 1210, k: 'fx', r: 'f1|2027-01', n: 'ALUGUEL', a: 1 } } } };
   const dj = decidir(ja, [linha], { today: HOJE }), ej = aplicar(ja, dj, { today: HOJE, agora: 5000 }).estado;
-  if (dj[0].destino === 'fixa') { assert.equal(ej.of.visto[linha.of].pf0, '2027-01-13'); assert.equal(desfazer(ej, linha.of).fixed[0].pf['2027-01'], '2027-01-13'); assert.equal(conferirDoc('of', ej.of).fora.length, 0); }
+  assert.deepEqual([dj[0].destino, dj[0].m], ['fila', 'grupo']); assert.deepEqual(ej.fixed, ja.fixed);
+  assert.equal(filaNaSemana(ej.of, '2027-01-18', '2027-01-24', [], ej.fixed).conferir, 1230);
+  // Se o dono responde que é ela mesmo, o Desfazer volta ao dia 13.
+  const rj = responder(ej, linha.of, { tipo: 'fixa', id: 'f1', ym: '2027-01' }, { today: HOJE, agora: 6000 }).estado;
+  assert.equal(rj.of.visto[linha.of].pf0, '2027-01-13'); assert.equal(desfazer(rj, linha.of).fixed[0].pf['2027-01'], '2027-01-13'); assert.equal(conferirDoc('of', rj.of).fora.length, 0);
 });
 
 // OF-R4-A1 e A2 (ordem C8): a mesma regra para o que muda À MÃO e para a ida ao mercado. "Valor de semana que já terminou

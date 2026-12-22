@@ -89,10 +89,10 @@ test('fechamento da semana passada (sobra de 87,93): levar soma nesta, guardar v
 
 test('valor típico do mercado de 260 para 300: a ida não ajustada acompanha e o Reservado sobe 40; a ajustada à mão fica', () => {
   const ctx = demo(), r0 = weekInfo(ctx, HOJE, HOJE).reserved;
-  const plan = ctx.plan.map((p) => (p.id === 'm2' ? { ...p, v: 111, adj: true } : p)), a = applyMarket(plan, 300);
+  const plan = ctx.plan.map((p) => (p.id === 'm2' ? { ...p, v: 111, adj: true } : p)), a = applyMarket(plan, 300, { today: HOJE });
   assert.equal(a.n, 1); assert.deepEqual(a.items.filter((p) => p.src === 'manga').map((p) => p.v), [300, 111]);
   const w = weekInfo({ ...ctx, plan: a.items }, HOJE, HOJE); assert.equal(w.reserved, r0 + 40); assert.equal(w.free, r2(livre(ctx) - 40));
-  assert.equal(applyMarket(a.items, 300).changed, false, 'salvar o mesmo valor não muda nada');
+  assert.equal(applyMarket(a.items, 300, { today: HOJE }).changed, false, 'salvar o mesmo valor não muda nada');
 });
 
 test('metas: retirada não passa do guardado, depósito não passa do teto (cabem 9,99), e o que entra é o que foi pedido', () => {

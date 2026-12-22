@@ -309,7 +309,7 @@ test('OF-C10 (A1): autorização vencida: o aviso diz que o banco não foi lido,
 test('OF-C11 (A2): a edição guarda a ligação com o banco; trocar o grupo de um lançamento criado pelo banco ensina a descrição', async () => {
   const { camposDoBanco, grupoEnsinado, entrouDesde } = await import('./of.js');
   const e = roda(base(), [L('2027-01-19', 8.9, 'PADARIA EXEMPLO', { id: uuid(1), ref: CARTAO, st: 'pend' })]).estado, x = e.entries[0];
-  assert.deepEqual(camposDoBanco(x), { of: uuid(1), ofa: 5000, ofp: 1 });
+  assert.deepEqual(camposDoBanco(x), { of: uuid(1), ofa: 5000, ofp: 1, ofc: CARTAO });
   // O que a folha de edição monta (id, data, valor, grupo, anotação, tipo) mais os campos do banco: segue "do banco" e "pendente".
   const editado = { id: x.id, d: x.d, v: x.v, g: 'comida', n: x.n, t: 'out', ...camposDoBanco(x) };
   assert.equal(entrouDesde({ ...e, entries: [editado] }, 0).length, 1, 'continua na lista "Do banco", com o Desfazer');
@@ -333,7 +333,7 @@ test('OF-C11 (suspeita 1): lançamento do banco apagado à mão não volta quand
   // Antes da correção: apagar só tirava o lançamento, e o reenvio o trazia de volta.
   assert.equal(roda({ ...e, entries: [] }, [linha()]).estado.entries.length, 1, 'sem a anotação, volta (era o defeito)');
   const of = apagadoPeloDono(e.of, x, { agora: 9 });
-  assert.deepEqual(of.visto[uuid(1)], { d: '2027-01-19', v: 8.9, k: 'ap', n: 'PADARIA EXEMPLO', a: 9 });
+  assert.deepEqual(of.visto[uuid(1)], { d: '2027-01-19', v: 8.9, k: 'ap', a: 9 });
   assert.equal(conferirDoc('of', of).fora.length, 0);
   const de_novo = roda({ ...e, entries: [], of }, [linha()]);
   assert.deepEqual([de_novo.estado.entries.length, de_novo.resumo.ignorados, de_novo.estado.of.fila.length], [0, 1, 0], 'o banco reenviou e nada voltou');

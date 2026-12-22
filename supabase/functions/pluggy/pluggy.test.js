@@ -245,7 +245,7 @@ test('OF-06 corte de um lançamento: campo por campo, com entrada hostil', () =>
   assert.equal(c({ type: 'CREDIT', amount: 50 }, cartao).amb, true);
   // descrição: sempre texto, até 200, sem caractere de controle, com documento mascarado
   assert.equal(c({ description: 'A'.repeat(500) }).desc.length, 200);
-  assert.equal(c({ description: 42 }).desc, '42'); assert.equal(c({ description: null, descriptionRaw: null }).desc, ''); assert.equal(c({ description: { a: 1 } }).desc, '[object Object]');
+  assert.equal(c({ description: 42 }).desc, ''); assert.equal(c({ description: null, descriptionRaw: null }).desc, ''); assert.equal(c({ description: { a: 1 } }).desc, '');
   assert.equal(c({ description: 'TED 12.345.678/0001-90 EXEMPLO LTDA' }).desc, 'TED **.***.***/****-** EXEMPLO LTDA');
   assert.equal(c({ description: `${'X'.repeat(190)} 123.456.789-00` }).desc.includes('123'), false, 'o documento é mascarado antes do corte');
   // situação, operação, parcela
@@ -343,7 +343,7 @@ test('OF-C16 chave pública do projeto: recusada a do ambiente, a função confe
   }
   // Projeto em que a chave do ambiente serve: nada muda, uma chamada só.
   w = mundo(); r = await com(w, T_DONO, NOVA); assert.equal(r.status, 200); assert.equal(sb(w), 1);
-  w = mundo(); r = await com(w, 'sessao-ficticia-que-nao-existe-0009', NOVA); assert.deepEqual([r.status, (await r.json()).erro, sb(w)], [401, 'sem_sessao', 2]);
+  w = mundo(); r = await com(w, 'sessao-ficticia-que-nao-existe-0009', NOVA); assert.deepEqual([r.status, (await r.json()).erro, sb(w)], [401, 'sem_sessao', 1], 'OF-S01: recusa do token não refaz a conferência com a chave do pedido');
 });
 
 test('OF-C17 observações da segurança: origem só https (ou localhost); sem dono configurado, nem o nome do segredo sai na resposta', async () => {

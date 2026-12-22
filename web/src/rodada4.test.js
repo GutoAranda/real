@@ -118,11 +118,11 @@ test('P3: o valor que a pessoa definiu vale sobre o histórico, e a ida prevista
     { id: 'p4', src: 'manga', ref: '2026-12-20', name: 'Ida ao mercado', d: '2026-12-20', v: 260, g: 'mercado', skip: true }, // "não gastei"
     { id: 'p5', src: 'aranda', ref: 7, name: 'Cinema', d: '2026-12-28', v: 70, g: 'lazer' },
   ];
-  const r = applyMarket(plan, marketEstimate(hist, 300));
+  const r = applyMarket(plan, marketEstimate(hist, 300), { today: '2026-12-21' });
   assert.deepEqual(r.items.map((p) => p.v), [300, 111, 260, 260, 70]);
   assert.equal(r.n, 1); assert.equal(r.changed, true);
   assert.equal(plan[0].v, 180, 'não altera a lista recebida');
-  assert.deepEqual(applyMarket(r.items, 300), { items: r.items, changed: false, n: 0 });
+  assert.deepEqual(applyMarket(r.items, 300, { today: '2026-12-21' }), { items: r.items, changed: false, n: 0 });
 });
 
 test('P3: sem valor definido, a estimativa é a do histórico e muda quando o histórico muda', () => {
@@ -130,13 +130,13 @@ test('P3: sem valor definido, a estimativa é a do histórico e muda quando o hi
   const plan = [{ id: 'p1', src: 'manga', ref: '2026-12-28', name: 'Ida ao mercado', d: '2026-12-28', v: 0, g: 'mercado', n: 2 }];
   let hist = [ida('e1', '2026-12-01', 180)];
   assert.deepEqual(marketInfo(hist, 0), { v: 180, src: 'historico', hist: 180 });
-  let r = applyMarket(plan, marketEstimate(hist, 0)); assert.equal(r.items[0].v, 180);
+  let r = applyMarket(plan, marketEstimate(hist, 0), { today: '2026-12-21' }); assert.equal(r.items[0].v, 180);
   // Lançou mais uma ida (R$ 220,00): a mediana vai a 200 e a ida prevista acompanha, sem ninguém salvar o campo.
   hist = [...hist, ida('e2', '2026-12-08', 220)];
-  r = applyMarket(r.items, marketEstimate(hist, 0)); assert.equal(r.items[0].v, 200); assert.equal(r.n, 1);
+  r = applyMarket(r.items, marketEstimate(hist, 0), { today: '2026-12-21' }); assert.equal(r.items[0].v, 200); assert.equal(r.n, 1);
   // Apagou as duas: sem histórico e sem valor definido, a ida fica sem valor.
   assert.deepEqual(marketInfo([], 0), { v: 0, src: 'nenhum', hist: 0 });
-  assert.equal(applyMarket(r.items, marketEstimate([], 0)).items[0].v, 0);
+  assert.equal(applyMarket(r.items, marketEstimate([], 0), { today: '2026-12-21' }).items[0].v, 0);
   // Valor definido e depois apagado (cfg.market volta a 0): volta a valer o histórico.
   assert.equal(marketEstimate(hist, 300), 300); assert.equal(marketEstimate(hist, 0), 200);
   // Ida nova que chega do Manga já nasce com a estimativa que vale.
