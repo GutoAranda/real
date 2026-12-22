@@ -1,0 +1,77 @@
+Real f1b7c80 (branch open-finance; supabase/, web/src e scripts/ da árvore de trabalho conferidos iguais ao commit). 2026-12-22T09:27:13Z
+$ npm test
+# tests 234
+# pass 232
+# fail 0
+# todo 2
+
+$ node entregas/open-finance/seguranca/sonda-porta.mjs
+== Porta (OF-C16, OF-C17, OF-C18): [HTTP, código, chamadas ao Supabase, chamadas à Pluggy] ==
+FALHA P1 sem sessão válida + apikey inventada (projeto comum): continua "entre de novo"
+        esperado [401,"sem_sessao",2,0]
+        obtido   [503,"chave_do_projeto",2,0]
+ok    P2 outra conta + apikey inventada: continua fora, sem segunda conferência
+        esperado [403,"nao_e_o_dono",1,0]
+        obtido   [403,"nao_e_o_dono",1,0]
+ok    P3 dono + apikey inventada: passa (a do ambiente serviu), uma conferência só
+        esperado [200,"",1,3]
+        obtido   [200,"",1,3]
+ok    P5 chaves antigas desligadas, dono com a chave nova: passa
+        esperado [200,"",2,3]
+        obtido   [200,"",2,3]
+ok    P6 chaves antigas desligadas, sessão vencida com a chave nova: "entre de novo"
+        esperado [401,"sem_sessao",2,0]
+        obtido   [401,"sem_sessao",2,0]
+ok    P7 chaves antigas desligadas, outra conta com a chave nova: fora
+        esperado [403,"nao_e_o_dono",2,0]
+        obtido   [403,"nao_e_o_dono",2,0]
+ok    P8 "bearer" minúsculo não é aceito (o app manda "Bearer")
+        esperado [401,"sem_sessao",0,0]
+        obtido   [401,"sem_sessao",0,0]
+ok    P9 rota com caminho a mais (/pluggy/x/../estado/) continua sendo só estado ou lancamentos
+        esperado [200,""]
+        obtido   [200,""]
+ok    P10 lancamentos, __proto__ no corpo: recusado antes da Pluggy
+        esperado [400,"pedido_invalido",1,0]
+        obtido   [400,"pedido_invalido",1,0]
+ok    P10 lancamentos, __proto__ em desde: recusado antes da Pluggy
+        esperado [400,"pedido_invalido",1,0]
+        obtido   [400,"pedido_invalido",1,0]
+ok    P10 lancamentos, cursor com &: recusado antes da Pluggy
+        esperado [400,"pedido_invalido",1,0]
+        obtido   [400,"pedido_invalido",1,0]
+ok    P10 lancamentos, rever com id de outra forma: recusado antes da Pluggy
+        esperado [400,"pedido_invalido",1,0]
+        obtido   [400,"pedido_invalido",1,0]
+ok    P10 lancamentos, corpo de 20.001 caracteres: recusado antes da Pluggy
+        esperado [400,"pedido_invalido",1,0]
+        obtido   [400,"pedido_invalido",1,0]
+ok    P10 lancamentos, lista no lugar de objeto: recusado antes da Pluggy
+        esperado [400,"pedido_invalido",1,0]
+        obtido   [400,"pedido_invalido",1,0]
+ok    P10 lancamentos, inicio de 13 meses atrás: recusado antes da Pluggy
+        esperado [400,"pedido_invalido",1,0]
+        obtido   [400,"pedido_invalido",1,0]
+ok    P10 lancamentos, inicio amanhã: recusado antes da Pluggy
+        esperado [400,"pedido_invalido",1,0]
+        obtido   [400,"pedido_invalido",1,0]
+ok    P11 recusa sai sem cache e sem adivinhar tipo
+        esperado ["no-store","nosniff"]
+        obtido   ["no-store","nosniff"]
+
+== Corte do lançamento (OF-C18 "dados a mais"): o que sai quando a descrição vem vazia ou torta ==
+FALHA C1 description vazia: o texto bruto do banco (com agência e conta fictícias) NÃO deveria sair
+        esperado ""
+        obtido   "TED 0001 98765-4 BELTRANO DE TAL"
+FALHA C2 description que não é texto (objeto): vira texto vazio, não "[object Object]"
+        esperado ""
+        obtido   "[object Object]"
+FALHA C3 description que não é texto (lista com HTML): vira texto vazio
+        esperado ""
+        obtido   "<img src=x onerror=1>"
+FALHA C4 description numérica: vira texto vazio
+        esperado ""
+        obtido   "***********"
+
+sonda-porta: 5 caso(s) fora do esperado
+saida 1

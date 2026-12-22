@@ -1,0 +1,24 @@
+{
+  "o_que_e": "Casos fictícios da revisão do Léo (ordem OF-R1) que faltavam na tabela de segurança escrita pelo Rafa (testes OF-C18). Critério de pronto sugerido para as ordens novas: as duas sondas saem com 0.",
+  "codigo_conferido": "Real f1b7c80 (branch open-finance)",
+  "comandos": ["node entregas/open-finance/seguranca/sonda-porta.mjs", "node entregas/open-finance/seguranca/sonda-invisiveis.mjs"],
+  "casos": [
+    { "id": "P1", "achado": "OF-S01", "entrada": "POST /estado com sessão que não existe e cabeçalho apikey inventado; projeto em que a chave do ambiente serve", "esperado": [401, "sem_sessao"], "obtido": [503, "chave_do_projeto"], "situacao": "FALHA" },
+    { "id": "P2", "entrada": "outra conta + apikey inventada", "esperado": [403, "nao_e_o_dono"], "obtido": [403, "nao_e_o_dono"], "situacao": "passa" },
+    { "id": "P3", "entrada": "dono + apikey inventada, projeto comum", "esperado": [200, ""], "obtido": [200, ""], "situacao": "passa" },
+    { "id": "P5 a P7", "entrada": "projeto com as chaves antigas desligadas: dono, sessão vencida e outra conta, com a chave nova no pedido", "esperado": "200, 401 sem_sessao, 403 nao_e_o_dono", "obtido": "igual", "situacao": "passa" },
+    { "id": "P8, P9, P11", "entrada": "\"bearer\" minúsculo; caminho a mais na rota; cabeçalhos da recusa", "esperado": "401; só estado ou lancamentos; no-store e nosniff", "obtido": "igual", "situacao": "passa" },
+    { "id": "P10", "entrada": "8 corpos hostis em lancamentos (__proto__ no corpo e em desde, cursor com &, id com vírgula, 20.001 caracteres, lista, início de 13 meses atrás, início amanhã)", "esperado": [400, "pedido_invalido", "0 chamadas à Pluggy"], "obtido": "igual nos 8", "situacao": "passa" },
+    { "id": "C1", "achado": "OF-S02", "entrada": "transação com description vazia e descriptionRaw \"TED 0001 98765-4 BELTRANO DE TAL\" (agência e conta fictícias)", "esperado": "descrição vazia (o texto bruto do banco não está no contrato)", "obtido": "TED 0001 98765-4 BELTRANO DE TAL", "situacao": "FALHA" },
+    { "id": "C2 a C4", "achado": "OF-S02", "entrada": "description que não é texto: objeto, lista com HTML, número de 11 dígitos", "esperado": "descrição vazia", "obtido": "\"[object Object]\", \"<img src=x onerror=1>\" (vai escapado para a tela), \"***********\"", "situacao": "FALHA (sem dano visto: a tela escapa o texto)" },
+    { "id": "I1", "achado": "OF-S03", "entrada": "\"PIX ENVIADO 123.456<invisível>.789-00 FULANO DE TAL\" com cada caractere das 21 faixas listadas em sonda-invisiveis-f1b7c80.txt (4.184 caracteres: U+034F, U+061C, U+180B a U+180F, U+206A a U+206F, U+FE00 a U+FE0F, U+E0000 a U+E0FFF e outros)", "esperado": "PIX ENVIADO ***.***.***-** FULANO DE TAL", "obtido": "o CPF fictício sai sem máscara nas 21 faixas, e o validador do app aceita a descrição nas 21", "situacao": "FALHA" },
+    { "id": "I2", "achado": "OF-S03", "entrada": "CPF fictício com dígitos de largura inteira (U+FF10 a U+FF19) e com hífen que não quebra (U+2011)", "esperado": "mascarado", "obtido": "sem máscara nos dois", "situacao": "FALHA" },
+    { "id": "I3", "entrada": "CPF fictício com espaço que não quebra (U+00A0) entre os blocos", "esperado": "mascarado depois da limpeza da função", "obtido": "mascarado", "situacao": "passa" }
+  ],
+  "correcao_sugerida": {
+    "OF-S01": "nucleo.js, conferência da sessão: só refazer com a chave do pedido quando a PRIMEIRA recusa fala da chave do projeto; chave_do_projeto só quando a recusa que fala da chave veio com a chave do ambiente.",
+    "OF-S02": "nucleo.js:106: usar só tx.description e só quando for texto (typeof === 'string'); se a equipe quiser o texto bruto, ele entra no contrato (OPEN-FINANCE.md seções 3 a 5) e na frase da tela antes.",
+    "OF-S03": "mascara.js (as duas cópias): normalizar com NFKC e tirar toda a família (Default_Ignorable_Code_Point, Bidi_Control e categoria Cf) antes da máscara; aceitar U+2010 a U+2015 como hífen; o validador do app (CONTROLE, of.js:38) recusa a mesma família. Vale também para o arquivo importado (extrato.js:88 e 116), que usa a mesma função."
+  },
+  "mesma_causa_nos_outros_apps": { "Aranda": "busca por u200b|u202e|semInvisivel|Default_Ignorable: zero ocorrências; não mascara texto de banco", "Manga": "mesma busca, zero ocorrências; não mascara texto de banco" }
+}

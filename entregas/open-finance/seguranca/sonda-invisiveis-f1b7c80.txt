@@ -1,0 +1,55 @@
+Real f1b7c80. 2026-12-22T09:27:17Z
+$ node entregas/open-finance/seguranca/sonda-invisiveis.mjs
+Invisíveis do padrão Unicode que a função NÃO tira da descrição: 4184 caracteres em 21 faixas
+  U+034F (1)
+  U+0600 a U+0605 (6)
+  U+061C (1)
+  U+06DD (1)
+  U+070F (1)
+  U+0890 a U+0891 (2)
+  U+08E2 (1)
+  U+115F a U+1160 (2)
+  U+17B4 a U+17B5 (2)
+  U+180B a U+180F (5)
+  U+206A a U+206F (6)
+  U+3164 (1)
+  U+FE00 a U+FE0F (16)
+  U+FFA0 (1)
+  U+FFF0 a U+FFFB (12)
+  U+110BD (1)
+  U+110CD (1)
+  U+13430 a U+1343F (16)
+  U+1BCA0 a U+1BCA3 (4)
+  U+1D173 a U+1D17A (8)
+  U+E0000 a U+E0FFF (4096)
+
+O que um invisível que passa consegue fazer (um exemplo por faixa; CPF fictício 123.456.789-00):
+  U+034F: CPF sai sem máscara: SIM; validador do app aceita: SIM; regra "mercado exemplo" deixa de reconhecer: não
+  U+0600: CPF sai sem máscara: SIM; validador do app aceita: SIM; regra "mercado exemplo" deixa de reconhecer: SIM
+  U+061C: CPF sai sem máscara: SIM; validador do app aceita: SIM; regra "mercado exemplo" deixa de reconhecer: SIM
+  U+06DD: CPF sai sem máscara: SIM; validador do app aceita: SIM; regra "mercado exemplo" deixa de reconhecer: SIM
+  U+070F: CPF sai sem máscara: SIM; validador do app aceita: SIM; regra "mercado exemplo" deixa de reconhecer: SIM
+  U+0890: CPF sai sem máscara: SIM; validador do app aceita: SIM; regra "mercado exemplo" deixa de reconhecer: SIM
+  U+08E2: CPF sai sem máscara: SIM; validador do app aceita: SIM; regra "mercado exemplo" deixa de reconhecer: SIM
+  U+115F: CPF sai sem máscara: SIM; validador do app aceita: SIM; regra "mercado exemplo" deixa de reconhecer: SIM
+  U+17B4: CPF sai sem máscara: SIM; validador do app aceita: SIM; regra "mercado exemplo" deixa de reconhecer: SIM
+  U+180B: CPF sai sem máscara: SIM; validador do app aceita: SIM; regra "mercado exemplo" deixa de reconhecer: SIM
+  U+206A: CPF sai sem máscara: SIM; validador do app aceita: SIM; regra "mercado exemplo" deixa de reconhecer: SIM
+  U+3164: CPF sai sem máscara: SIM; validador do app aceita: SIM; regra "mercado exemplo" deixa de reconhecer: SIM
+  U+FE00: CPF sai sem máscara: SIM; validador do app aceita: SIM; regra "mercado exemplo" deixa de reconhecer: SIM
+  U+FFA0: CPF sai sem máscara: SIM; validador do app aceita: SIM; regra "mercado exemplo" deixa de reconhecer: SIM
+  U+FFF0: CPF sai sem máscara: SIM; validador do app aceita: SIM; regra "mercado exemplo" deixa de reconhecer: SIM
+  U+110BD: CPF sai sem máscara: SIM; validador do app aceita: SIM; regra "mercado exemplo" deixa de reconhecer: SIM
+  U+110CD: CPF sai sem máscara: SIM; validador do app aceita: SIM; regra "mercado exemplo" deixa de reconhecer: SIM
+  U+13430: CPF sai sem máscara: SIM; validador do app aceita: SIM; regra "mercado exemplo" deixa de reconhecer: SIM
+  U+1BCA0: CPF sai sem máscara: SIM; validador do app aceita: SIM; regra "mercado exemplo" deixa de reconhecer: SIM
+  U+1D173: CPF sai sem máscara: SIM; validador do app aceita: SIM; regra "mercado exemplo" deixa de reconhecer: SIM
+  U+E0000: CPF sai sem máscara: SIM; validador do app aceita: SIM; regra "mercado exemplo" deixa de reconhecer: SIM
+
+Resumo: 21 faixas passam; em 21 o CPF fictício sai sem máscara; em 21 o validador do app aceita; em 20 a regra ensinada não reconhece.
+
+Mesma família, sem invisível: dígitos que não são 0-9 comuns (CPF fictício):
+  dígitos de largura inteira: máscara NÃO esconde
+  hífen que não quebra (U+2011) antes dos dois últimos: máscara NÃO esconde
+  espaço que não quebra (U+00A0) entre os blocos, direto na máscara: NÃO esconde; depois da limpeza da função: esconde
+saida 1

@@ -1,0 +1,34 @@
+Real f1b7c80: cópia limpa do commit (git archive) montada fora do repositório e servida em 4875. 2026-12-22T09:27:18Z
+$ node scripts/abas-saida.cjs 4875
+ok  S2 a aba B (surda) tem o 97 por enviar; a aba A volta ao foco e a pessoa toca em Sair: o aviso aparece; com "Ficar", o 97 chega à conta
+    {"aviso":"Há uma alteração que ainda não foi para a conta. Sair apaga ","naConta":[10,97]}
+ok  S2b igual, mas a aba B é FECHADA depois de a aba A adotar a fila dela, e a pessoa escolhe "Ficar"
+    {"naConta":[10,97]}
+ok  S7 resposta forjada no canal real:saida (n = 1e308 duas vezes, n = -5, nome de aba com HTML): a contagem tem teto e a tela não quebra
+    {"aviso":"Há 500 alterações em outra aba do Real q"}
+ok  S8 a aba A tem o aviso aberto só pela pendência dela (96); a aba B lança o 97; "Sair mesmo assim" refaz o aviso em vez de sair
+    {"primeiro":"Há uma alteração que ainda não foi para ","segundo":"Apareceu mais uma alteração enquanto este aviso estava aberto. Há alterações, nesta aba e em outra aba do Real"}
+ok  S9 a aba B (surda) tem o 97 por enviar; A é avisada e escolhe "Sair mesmo assim"; B acorda 17 s depois: nada fica no aparelho
+    {"chavesNoFim":0,"marca":31}
+ok  S10 sem tocar em Sair: B lança o 97 sem conseguir enviar e é FECHADA; a aba A volta ao foco; a rede volta; A é recarregada: o 97 está na conta
+    {"naConta":[10,97]}
+ok  S10b igual, mas quem acha a fila é uma aba NOVA, aberta depois de as duas fecharem
+    {"naConta":[10,97]}
+ok  S11 saída POR FORA (sessão encerrada sem o botão) com o 97 por enviar na aba B: a fila espera a mesma conta e sobe quando ela volta
+    {"naConta":[10,97]}
+PASSOU: abas-saida (8 cenários)
+saida 0
+
+$ node scripts/troca-de-conta.cjs 4875
+ok: troca de conta {"contaA":[10,20,33],"contaB":[7,15,55,88,91,96],"documentosB":["fixed","goals","plan","cfg","m-2026-12"],"pedidosTodos":["GET ?select=id%2Cdate%2Ctext%2Cdone&user_id=eq.u-a&date=gt
+saida 0
+
+$ node entregas/open-finance/seguranca/R5-04a-sonda-leo.cjs 4875
+ok  L1 saída por fora com o 97 por enviar: o que fica no aparelho (pergunta 1 da auditoria de fecho)
+    {"dentro_sincronizado":[{"chave":"real:v1","caracteres":284,"conta":"u-b","espera":false,"pend":[],"tem97":false,"campos":"cfg,ext,fixed,goals,months,of,pend,plan,uid"}],"dentro_com_pendencia":[{"chave":"real:pend:<aba>","caracteres":298,"conta":"u-b","espera":false,"pend":["m-2026-12"],"tem97":true,"campos":"at,docs,pend,uid"},{"chave":"real:v1","caracteres":391,"conta":"u-b","espera":false,"pend":["m-2026-12"],"tem97":true,"campos":"cfg,ext,fixed,goals,months,of,pend,plan,uid"}],"fora_da_conta":[{"chave":"real:pend:<aba>","caracteres":298,"conta":"u-b","espera":false,"pend":["m-2026-12"],"tem97":true,"campos":"at,docs,pend,uid"},{"chave":"real:v1","caracteres":307,"conta":"u-b","espera":true,"pend":["m-2026-12"],"tem97":true,"campos":"at,months,pend,uid,wait"}],"copias_do_97_fora_da_conta":2,"caracteres_fora_da_conta":605}
+ok  L2 mesma aba, sem recarregar: a conta B sai por fora com o 97 por enviar e a conta A entra
+    {"contaA":[33],"contaB":[10],"chaves_de_B_logo_ao_entrar":[],"chaves_de_B_depois_do_primeiro_lancamento":[],"com97_depois":0}
+ok  L3 aparelho sem espaço para a fila da aba: B lança o 97 sem rede e é fechada; A volta ao foco; a rede volta
+    {"chaves_com_B_aberta":["real:v1 (391)"],"naConta":[10],"perdeu_o_97":true}
+PASSOU: R5-04a-sonda-leo
+saida 0

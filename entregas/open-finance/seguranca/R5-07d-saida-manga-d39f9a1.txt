@@ -1,0 +1,30 @@
+Manga d39f9a1 (branch integracao-real), build com projeto fictício fora do repositório, servido em 4874. 2026-12-22T09:31:17Z
+$ PRIMEIRO= node entregas/rodada-5/seguranca-privacidade/R5-07-manga-conta-lenta.cjs 4874   (casos 1 e 2)
+1. conta antes: {"pesos":10,"compras":7,"receitas":2,"metas":2000}
+2. por enviar: ["avisos","d-2026-12-22"]
+3. cópia à espera: campos ["uid","pend","wait","at","days"] pend ["d-2026-12-22"] tamanho 124
+5. por enviar depois de mexer: ["d-2026-12-22","weights","avisos","shop"]
+6. conta depois: {"pesos":11,"compras":8,"receitas":2,"metas":2000} | gravações: u-a:d-2026-12-22 u-a:weights u-a:avisos u-a:shop
+ok: nada se perdeu (11 pesos, 8 itens, 2 receitas, metas)
+saida 0
+$ PRIMEIRO=1 node entregas/rodada-5/seguranca-privacidade/R5-07-manga-conta-lenta.cjs 4874   (casos 1 e 2)
+variante PRIMEIRO: aparelho sem cópia nenhuma; conta antes: {"pesos":10,"compras":7,"receitas":2,"metas":2000}
+5. por enviar depois de mexer: ["profile","avisos","weights","shop"]
+6. conta depois: {"pesos":11,"compras":8,"receitas":2,"metas":2000} | gravações: u-a:profile u-a:avisos u-a:weights u-a:shop
+ok: nada se perdeu (11 pesos, 8 itens, 2 receitas, metas)
+saida 0
+$ CASO=3 node entregas/open-finance/seguranca/R5-07d-casos-3-e-4.cjs 4874
+caso 3. conta antes: {"pesos":10,"compras":7,"receitas":2,"metas":2000,"idade":30}
+cópia à espera: campos ["uid","pend","wait","at","days"] pend ["d-2026-12-22"]
+abriu dentro da conta, sem rede; pedidos que falharam: 2
+por enviar depois de mexer: ["d-2026-12-22","weights","avisos","shop"]
+conta depois: {"pesos":11,"compras":8,"receitas":2,"metas":2000,"idade":30} | gravações: u-a:d-2026-12-22 u-a:weights u-a:avisos u-a:shop
+ok caso 3: nada se perdeu
+saida 0
+$ CASO=4 node entregas/open-finance/seguranca/R5-07d-casos-3-e-4.cjs 4874
+caso 4. conta antes: {"pesos":10,"compras":7,"receitas":2,"metas":2000,"idade":30}
+cópia à espera: campos ["uid","pend","wait","at","days"] pend ["d-2026-12-22"]
+por enviar depois de mexer: ["d-2026-12-22","kitchen","avisos","profile"]
+conta depois: {"pesos":10,"compras":7,"receitas":3,"metas":1980,"idade":33} | gravações: u-a:d-2026-12-22 u-a:kitchen u-a:avisos u-a:profile
+ok caso 4: nada se perdeu
+saida 0
