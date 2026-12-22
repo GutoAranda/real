@@ -631,7 +631,7 @@ function vSemanas() {
 }
 // Segunda linha dos itens: dia abreviado ("Qua, 23 dez"). O item do Manga mostra quantos itens tem a lista e não repete o
 // grupo (o nome já é "Ida ao mercado"); o lançamento sem anotação, que já leva o nome do grupo, também não repete.
-const planRow = (p) => { const n = int(p.n), ja = jaDoPlano(p.id) || filaDoPlano(p);
+const planRow = (p) => { const n = int(p.n), ja = jaDoPlano(p.id);
   return `<div class="li"><button class="li-t" data-a="editplan" data-id="${esc(p.id)}"><span class="nm">${esc(p.name)}</span><small>${srcTag(p)}${bits(cap(relShort(p.d)), p.src === 'manga' ? (n > 0 ? `${n} ${n > 1 ? 'itens' : 'item'}` : '') : esc(grp(p.g).name))}</small></button><span class="val">${p.v ? brl(p.v) : 'sem valor'}</span>${ja ? `<button class="btn sm" data-a="ofja" data-id="${esc(ja.id)}" aria-label="Responder: ${esc(p.name)} é o que já entrou?">Responder</button>` : `<button class="btn sm" data-a="pdone" data-id="${esc(p.id)}">Feito</button>`}</div>`; };
 /** `espera`: o banco trouxe, parece uma conta ou algo já lançado, e não pesa em dobro até a resposta. */
 const entryRow = (e, espera = false) => `<button class="li" data-a="editentry" data-id="${esc(e.id)}"><i class="dot" style="--c:var(${e.t === 'in' ? '--accent' : gc(grp(e.g).c)})"></i><span class="li-t"><span class="nm">${esc(e.n || (e.t === 'in' ? 'Entrada extra' : grp(e.g).name))}</span><small>${e.of ? tagBanco(e.ofp) : ''}${bits(cap(relShort(e.d)), e.t === 'in' || !e.n ? '' : esc(grp(e.g).name), espera ? 'espera você' : '')}</small></span><span class="val ${e.t === 'in' ? 'in' : ''}">${e.t === 'in' ? '+ ' : ''}${brl(e.v)}</span></button>`;
