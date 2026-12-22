@@ -103,23 +103,26 @@ function medir([raiz, topo]) {
       if (i === 0) await confere('06-ensine-pergunta-junta', { folha: true });
       if (/onerror/.test(await texto('#of-q'))) await confere('07-ensine-descricao-com-html', { folha: true });
       const prim = p.locator('#sheet .m-foot .btn.primary'); if (await prim.count()) await prim.first().click(); else await p.locator('#sheet [data-a="ofg"]').nth(2).click();
-      await p.clock.runFor(60);
+      await p.clock.runFor(600); // a guarda de toque duplo (OF-C12) ignora o toque no mesmo lugar por meio segundo depois de a pergunta trocar
     }
     if (perguntas.length !== 9) falha(onde0, `esperava 9 perguntas no primeiro uso; foram ${perguntas.length}`);
     if (!/^Pergunta 1 de 9: Em que grupo entram os 4 lançamentos “APP TRANSPORTE EXEMPLO”\?/.test(perguntas[0] || '')) falha(onde0, `primeira pergunta: ${perguntas[0]}`);
     if (!perguntas.some((q) => /É o mesmo que você lançou em 19 dez\? \[É o mesmo \| Não, é outro gasto\]/.test(q))) falha(onde0, 'faltou a pergunta do duplicado com a resposta no botão');
     if (!perguntas.some((q) => /Transferência entre contas suas\?/.test(q))) falha(onde0, 'faltou a pergunta da transferência');
-    await confere('08-ensine-aprovar', { folha: true }); await espera(`${onde0} 08`, '#sheet .of-q', /^O Real teria lançado 26 assim:$/); await espera(`${onde0} 08`, '#sheet .m-body', /papel é o de copiloto/);
+    await confere('08-ensine-aprovar', { folha: true }); await espera(`${onde0} 08`, '#sheet .of-q', /^Ao aprovar, o Real lança \d+ assim:$/); await espera(`${onde0} 08`, '#sheet .m-body', /papel é o de copiloto/);
     await p.click('[data-a="ofaprova"]'); await p.clock.runFor(100);
-    await espera(`${onde0} 08`, '#toast', /Automação ligada\. 26 lançamentos entraram\..*Desfazer/);
-    await confere('09-semana-aprovado'); await espera(`${onde0} 09`, '#c-of .of-sum', /34 entraram sozinhos nada para conferir banco em dia até ontem, 18:00/);
+    await espera(`${onde0} 08`, '#toast', /Automação ligada\. 35 lançamentos do banco resolvidos\..*Desfazer/);
+    await confere('09-semana-aprovado'); await espera(`${onde0} 09`, '#c-of .of-sum', /\d+ resolvidos sozinhos nada para conferir banco atualizado ontem, 18:00/);
     // 3. automação ligada: cartão "Do banco", fila, Bancos, Fixas
     await abre('demo&banco=ligado', 'semana'); await confere('10-semana-ligado');
-    await espera(`${onde0} 10`, '#c-of', /Conferir 5.*29 entraram sozinhos 5 para conferir banco em dia até ontem, 18:00.*Ainda vai cair neste mês: R\$ 775,00/);
+    await espera(`${onde0} 10`, '#c-of', /Conferir 5.*30 resolvidos sozinhos 5 para conferir banco atualizado ontem, 18:00.*Ainda vai cair neste mês: R\$ 775,00/);
     await p.click('[data-a="ofabre"]'); await confere('11-semana-do-banco-aberto', { alvo: '#c-of' });
-    if ((await p.locator('#of-lista .tag.bk').count()) !== 29 || (await p.locator('#of-lista [data-a="ofundo"]').count()) !== 29) falha(onde0, 'a lista aberta não tem 29 itens com a marca "do banco" e o Desfazer');
-    if (!/do banco/.test(await p.locator('#of-lista .tag.bk').first().innerText()) || !(await p.locator('#of-lista .tag.bk svg').count())) falha(onde0, 'a marca "do banco" precisa de ícone e texto');
-    await espera(`${onde0} 11`, '#of-lista', /PADARIA EXEMPLO do banco pendente/);
+    // (OF-C13/C14) 30 linhas, a mesma conta do placar: 29 com Desfazer e a compra que o estorno desfez (volta desfazendo o estorno).
+    // Dentro do cartão "Do banco" a etiqueta "do banco" não se repete; fica só "pendente". Estorno e renda levam "+ ".
+    if ((await p.locator('#of-lista .li').count()) !== 30 || (await p.locator('#of-lista [data-a="ofundo"]').count()) !== 29) falha(onde0, 'a lista aberta não tem 30 linhas e 29 Desfazer');
+    if (await p.locator('#of-lista .tag.bk').count()) falha(onde0, 'a etiqueta "do banco" se repete dentro do cartão Do banco');
+    if (!(await p.locator('#main .tag.bk svg').count()) || !/do banco/.test(await p.locator('#main .tag.bk').first().innerText())) falha(onde0, 'a etiqueta "do banco" (ícone e texto) sumiu da lista geral de lançamentos');
+    await espera(`${onde0} 11`, '#of-lista', /PADARIA EXEMPLO pendente/); await espera(`${onde0} 11`, '#of-lista', /ESTORNO LOJA EXEMPLO ONLINE.*estorno \+ R\$ 239,90/); await espera(`${onde0} 11`, '#of-desde', /Desde que o banco foi ligado\./);
     // desfazer um item: vai para a fila e some da lista
     await p.locator('#of-lista [data-a="ofundo"]').first().click(); await p.clock.runFor(50); await espera(`${onde0} 11`, '#c-of', /Conferir 6/); await semAviso(`${onde0} 11`);
     // tocar num item abre a edição do lançamento
@@ -133,15 +136,15 @@ function medir([raiz, topo]) {
     await p.click('[data-a="offila"]'); await p.click('#sheet [data-a="ofg"][data-id="transporte"]'); await p.clock.runFor(50); await confere('13-fila-respondida-com-desfazer', { folha: true }); await espera(`${onde0} 13`, '#sheet .of-feito', /1 lançado em Transporte\. Desfazer/);
     await p.click('[data-a="ofdesf"]'); await p.clock.runFor(50); await espera(`${onde0} 13`, '#of-q', /“SHOW DE BOLA PNEUS” é Lazer\?/); await p.keyboard.press('Escape');
     await abre('demo&banco=ligado', 'mes'); await confere('14-bancos-ligado', { alvo: '#c-bancos' });
-    await espera(`${onde0} 14`, '#c-bancos', /Banco Exemplo ✓ em dia atualizado ontem, 18:00 2 contas e 1 cartão.*Neste mês o Real lançou 30 sozinho e perguntou 5\./);
+    await espera(`${onde0} 14`, '#c-bancos', /Banco Exemplo ✓ em dia atualizado ontem, 18:00 2 contas e 1 cartão.*Neste mês o Real resolveu 30 sozinho \(18 viraram lançamento, 12 foram só anotados: fixa paga, renda, transferência sua, estorno\) e perguntou 5\./);
     await p.click('[data-a="ofbusca"]'); await p.clock.runFor(100); await espera(`${onde0} 14`, '#toast', /1 entrou sozinho · 2 para conferir/);
     await p.click('[data-a="ofbusca"]'); await p.clock.runFor(100); await espera(`${onde0} 14`, '#toast', /Nada novo no banco\./); await semAviso(`${onde0} 14`);
     await p.click('[data-a="ofsabe"]'); await confere('15-o-que-o-real-sabe', { folha: true }); await espera(`${onde0} 15`, '#sheet .m-body', /a data, o valor, a descrição e o identificador/);
-    await p.click('#sheet [data-a="askdel"]'); await p.click('#sheet [data-a="ofapaga"]'); await p.clock.runFor(100); await espera(`${onde0} 15`, '#toast', /Apagado o que veio do banco.*Desfazer/); await espera(`${onde0} 15`, '#c-bancos', /Banco Exemplo ✓ em dia.*Buscar lançamentos desde/);
-    await p.click('#toast [data-a="toastact"]'); await p.clock.runFor(100); await espera(`${onde0} 15`, '#c-bancos', /lançou 31 sozinho/); await semAviso(`${onde0} 15`);
+    await p.click('#sheet [data-a="askdel"]'); await p.clock.runFor(600); await p.click('#sheet [data-a="ofapaga"]'); await p.clock.runFor(100); await espera(`${onde0} 15`, '#toast', /Apagado o que veio do banco.*Desfazer/); await espera(`${onde0} 15`, '#c-bancos', /Banco Exemplo ✓ em dia.*Buscar lançamentos desde/);
+    await p.click('#toast [data-a="toastact"]'); await p.clock.runFor(100); await espera(`${onde0} 15`, '#c-bancos', /resolveu 31 sozinho/); await semAviso(`${onde0} 15`);
     await p.click('[data-a="ofobs"]'); await p.clock.runFor(50); await espera(`${onde0} 15`, '#of-modo', /só observando/); await semAviso(`${onde0} 15`);
     // ligar de novo: a conexão está viva e a busca desligada; data errada dá erro no campo; "Começar" busca e fica só observando
-    await abre('demo&banco=ligado', 'mes'); await p.click('[data-a="ofsabe"]'); await p.click('#sheet [data-a="askdel"]'); await p.click('#sheet [data-a="ofapaga"]'); await confere('22-bancos-comecar', { alvo: '#c-bancos' });
+    await abre('demo&banco=ligado', 'mes'); await p.click('[data-a="ofsabe"]'); await p.click('#sheet [data-a="askdel"]'); await p.clock.runFor(600); await p.click('#sheet [data-a="ofapaga"]'); await confere('22-bancos-comecar', { alvo: '#c-bancos' });
     await p.fill('#of-ini', '2027-03-01'); await p.click('#c-bancos [type="submit"]'); await espera(`${onde0} 22`, '#c-bancos .ferr', /Informe uma data dos últimos 12 meses, até hoje\./);
     await p.fill('#of-ini', '2026-12-01'); await p.click('#c-bancos [type="submit"]'); await p.clock.runFor(100); await espera(`${onde0} 22`, '#toast', /lançamentos chegaram do banco\. Nada entrou: o Real está só observando\./); await espera(`${onde0} 22`, '#of-modo', /só observando/); await semAviso(`${onde0} 22`);
     await abre('demo&banco=ligado', 'fixas'); await confere('16-fixas-acima-do-normal'); await espera(`${onde0} 16`, '#main', /Academia Vence dia 10 R\$ 4,90 acima do normal/);
