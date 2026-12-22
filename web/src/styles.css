@@ -386,6 +386,9 @@ body.out #main { max-width: 720px; }
 .ofi { width: 26px; height: 26px; display: grid; place-items: center; flex: none; color: var(--muted); }
 .ofi svg { width: 18px; height: 18px; }
 .of-q { font: 500 19px/1.3 var(--display); overflow-wrap: anywhere; }
+/* O enunciado recebe o foco quando a pergunta não tem sugestão (para o leitor de tela e para o Tab seguir dali), mas não
+   é controle: sem anel, que faria parecer um campo ou uma escolha já feita. */
+.of-q:focus { outline: none; }
 .of-con .li-t { padding: 4px 0; gap: 4px; }
 .hbar .cf, .lg.cf { background: transparent; box-shadow: inset 0 0 0 2px var(--accent-ink); }
 .of-l { display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45; }
