@@ -12,7 +12,7 @@ O quadro de pendências (`PENDENCIAS.md`) continua sendo só da Kaká; aqui fica
 | R5-04 | (idem) | | | |
 | R5-05 | (idem) | | | |
 | R5-06 | (idem) | | | |
-| R5-07 | Correções no Manga e no Aranda que o roteiro dos três apps espera (endereço estranho no Manga e as demais do "O que ainda falta", itens 7 a 9 do RELATORIO-CEO.md); o texto completo não chegou ao Rafa | (quem distribui preenche) | | |
+| R5-07 | Manga e Aranda coexistindo com o Real: (a) endereço estranho, (b) cópia que espera a conta enxuta, com dono, data, prazo de 30 dias (suposição, aguarda o dono) e aviso na entrada, (c) guardião só guarda HTML como página | Duda, cobrindo os vizinhos (revisor: Léo) | feita, aguardando a revisão do Léo; `npm test` passa nos dois (Manga 30, Aranda 133) e `scripts/tres-apps.cjs` passa 6 de 6 sobre estes commits. Prova em `entregas/rodada-5/frontend/` de cada repositório | Manga `integracao-real`: `87af1b1` (a), `fab9523` + `e0db938` (b), `832caa2` (c). Aranda `integracao-real`: `d624aca` + `e85d14e` (b), `8b4ecd2` (c), `39dd5e5` (a) |
 
 ## Commits e envios de quem orquestra
 
