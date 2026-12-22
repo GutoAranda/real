@@ -442,6 +442,132 @@ um botão. Dentro de um cartão que já tem título, o vazio é só a frase de a
 título 16 / 1.3 `--text` e, embaixo, apoio 14 / 1.45 `--muted`. Escolhida: `box-shadow: inset 0 0 0 2px
 var(--accent)` e a caixa preenchida. Entre opções: 8.
 
+### Peças do banco (Open Finance, revisão OF-R3 de 22/12/2026)
+
+Descrevem o que está construído no commit `071a81e` (capturas `shots/open-finance/depois-*`, 22 cenas x 3 tamanhos x
+2 temas; medição de contraste e de sobreposição em `entregas/open-finance/frontend/conferir-of.txt`, menor contraste
+5,04:1). Nenhuma peça cria cor, fonte ou raio: todas usam os tokens das seções 4 a 6.
+
+**Linha "fora da conta" do cartão principal (`.of-l`, dentro de `.card.hero`):** abaixo do trio, coluna com intervalo
+4, 14 px / 1.45, cor do cartão (`--hero-ink`). Até três frases, nesta ordem, cada uma só quando o valor é maior que
+zero:
+1. `A conferir R$ X: gasto que veio do banco e espera a sua resposta. Já saiu do livre.` Leva na frente o quadradinho
+   da legenda `.lg.cf` (10 x 10, raio 3, **vazado**: `background: transparent; box-shadow: inset 0 0 0 2px
+   var(--hero-ink)`), centrado na altura da frase. É a única das três que entra na conta do Livre.
+2. `R$ X do banco esperando você aprovar, fora da conta.` Só em "só observar": o que o Real lançaria sozinho. Não
+   desconta do Livre e não tem quadradinho nem trecho na barra.
+3. `R$ X esperando sua resposta, fora da conta.` Saída cuja dúvida é "isto é gasto?". Não desconta, sem quadradinho.
+   **Texto a trocar (achado OF-D03):** `R$ X que podem não ser gasto esperam sua resposta, fora da conta.`
+- **Terceiro trecho da barra (`.hbar .cf`):** "a conferir" vem depois de gasto e reservado, separado por 2 px, vazado
+  com o mesmo contorno de 2 px do quadradinho. Três texturas (sólido, listras, vazado), nenhuma cor nova. Só existe
+  quando a frase 1 existe.
+
+**Cartão "Do banco" (`#c-of`, tela Semana, logo abaixo do cartão principal):** `.card` comum.
+- Título "Do banco" e, à direita, **um** botão pequeno principal (`.btn.sm.primary`): "Conferir N" com a automação
+  ligada, "Ensinar o Real" em "só observar". Sem nada na fila, não há botão.
+- **Resumo que abre a lista (`.of-sum`):** botão de largura total, altura mínima 44, 14 px / 1.45, `--text`, texto à
+  esquerda e seta de 20 px em `--muted` à direita, que gira 90° aberta (`aria-expanded`). Três trechos separados por
+  " · ": `N resolvidos sozinhos` (ou `nada novo do banco`), `N para conferir` (ou `nada para conferir`),
+  `banco atualizado ontem, 18:00`. Em 390 px o terceiro trecho desce para a segunda linha. Sem lançamento novo o
+  resumo fica desativado e sem seta.
+- **Em "só observar"** o resumo dá lugar a um parágrafo `.lead` (14 px, `--muted`): "O Real está só observando: 35
+  lançamentos chegaram do banco e nenhum entrou. Ele lançaria 20 sozinho e tem 9 perguntas para você."
+- **Lista aberta (`#of-lista`):** intervalo 12; frase de apoio 14 px `--muted`; itens `.li` com nome (quebra linha),
+  segunda linha com etiqueta neutra "pendente" quando houver, data curta e destino (grupo, "fixa paga", "não é gasto",
+  "estorno"); valor à direita, que nunca quebra; "Desfazer" como `.btn.sm.ghost` em toda linha. No fim, "Marcar como
+  visto" (`.btn.sm`). Até 60 linhas; depois, "E mais N, mais antigos."
+- **Sinal do valor:** entrada de dinheiro leva `+ ` e a cor `--accent-strong` (`.val.in`); a cor nunca é o único sinal.
+  **Regra a corrigir (achado OF-D01):** hoje só estorno e renda levam o `+ `; passa a levar **toda linha que é crédito
+  no banco**, inclusive as marcadas "não é gasto" (rendimento, Pix recebido, pagamento recebido), como a folha da fila
+  já faz.
+- **Problema no banco** (autorização vencida, erro): `.banner` de atenção dentro do cartão, com o nome do banco em
+  negrito e o botão pequeno "Ver em Bancos" na segunda linha, à direita. Fica entre o resumo e "Ainda vai cair".
+- Última linha, sempre: "Ainda vai cair neste mês: **R$ X** (N contas e planejados)." em `.lead`.
+
+**Etiqueta "do banco" (`.tag.bk`):** etiqueta neutra com o ícone do banco de 12 px, intervalo 4. Vai na segunda linha
+do lançamento na lista geral; **não** se repete dentro do cartão "Do banco", onde tudo é do banco.
+**Etiqueta de atenção (`.tag.wn`):** `--warn-soft` com `--text`, sempre com "! " na frente ("! autorização vencida",
+"! sem buscar"). Estado bom: `.tag.ok` com "✓ " ("✓ em dia", "✓ automação ligada"). Modo: etiqueta neutra "só
+observando".
+
+**Folha da fila ("Ensine o Real" em "só observar", "Conferir o banco" com a automação ligada):** é a folha da
+conferência do extrato (`90dvh` até 899 px; centralizada de 560 a partir de 900 px). De cima para baixo:
+1. Aviso da resposta anterior, quando houver: `.banner` de informação com o que aconteceu ("1 lançado em Transporte.";
+   em "só observar": "Anotado: Transporte. 4 esperam a sua aprovação; nada entrou ainda.") e "Desfazer" na segunda
+   linha, à direita.
+2. Contador "Pergunta N de M" (14 px, `--muted`). Não recomeça depois de uma resposta.
+3. O lançamento (`.imp`): ícone do banco em 26 x 26 (`.ofi`, desenho de 18, `--muted`), descrição do banco como
+   texto puro, segunda linha com data e "cartão" ou "conta", valor à direita (crédito com `+ ` e `--accent-strong`).
+   Pergunta que junta vários: "N lançamentos · cartão" e, embaixo, cada data com o valor (`.of-dias`).
+4. **Enunciado (`.of-q`):** Jost 500 19 px / 1.3, com quebra em qualquer ponto (descrição longa não estoura). Recebe o
+   foco quando não há sugestão, **sem anel**: não é controle.
+5. Apoio de uma frase (14 px, `--muted`): o que a resposta ensina, ou por que não ensina ("Pagamento a uma pessoa: o
+   Real não guarda regra com nome de gente e vai perguntar de novo na próxima.").
+6. Chips de grupo, com o rótulo "Grupo" ou, quando há sugestão, "Outro grupo": **o grupo sugerido sai dos chips**,
+   porque já é o botão principal.
+7. Rodapé fixo (`.m-foot`, fora da área que rola), intervalo 8: a sugestão como botão principal de largura total ("É
+   Lazer"), depois os comuns ("Não é gasto", "Entrada extra: soma à semana", "Não contar") e, por último, "Deixar para
+   depois" como discreto. Sem sugestão não há botão principal: a resposta é o chip. Rótulo longo quebra em duas linhas
+   (`white-space: normal; line-height: 1.25`).
+- **Primeira conferência (cinco datas):** enunciado "Estes 5 caíram no dia certo?", lista `.imp`, principal "Sim, os
+  dias batem", comum "Não, algum dia está diferente". Dia errado: enunciado "A automação não foi ligada.", `.banner`
+  de atenção com "O que dizer à equipe:" em negrito, e só "Fechar".
+- **Aprovar o primeiro lote:** enunciado "Ao aprovar, o Real lança N assim:", lista do que entra por tipo (14 px,
+  `--muted`, as parcelas somam N), "Um por um" em `.imp` com "entra em {grupo}" na segunda linha; principal "Aprovar os
+  N e ligar a automação", comum "Continuar só observando".
+
+**Cartão "Bancos" (tela Mês e ajustes, antes de "Extrato do banco"):** `.card` com "Buscar agora" (`.btn.sm`) no
+título quando há banco ligado.
+- Parágrafo de abertura em `.lead`: de onde vêm os lançamentos e **quem guarda o quê** (a Pluggy, empresa de fora,
+  recebe e guarda o que o banco entrega, saldo e dados da conta inclusive; o Real guarda data, valor, descrição e
+  identificador). **A dividir em dois parágrafos (achado OF-D04).**
+- Banco: nome 16 px; segunda linha com a etiqueta de estado, "atualizado ontem, 18:00" e "2 contas e 1 cartão"; com
+  problema, uma frase 14 px `--muted` dizendo o que venceu, quando, e o que fazer.
+- Avisos de busca e de chave (`.banner` de atenção) ficam acima da lista de números, nunca por cima dela.
+- Números em `.eq` (rótulo à esquerda, valor à direita em Jost, linha de 1 px `--border`): "Última busca", "Buscando
+  desde", "Para conferir".
+- Placar do mês em uma frase 14 px `--text`, números em negrito: "Neste mês o Real resolveu **30** sozinho (18 viraram
+  lançamento, 12 foram só anotados: fixa paga, renda, transferência sua, estorno) e perguntou **5**." O 30 é o mesmo do
+  resumo do cartão "Do banco"; o 18 é o mesmo de "Lançamentos criados pelo banco".
+- Modo: etiqueta e uma frase. Botões em linha, com quebra: principal "Conferir N", comuns "Voltar para só observar" e
+  "O que o Real sabe do banco".
+- **Começar:** campo de data "Buscar lançamentos desde" e principal "Começar" na mesma linha; apoio `.lead` embaixo.
+- **Desligado e falta configurar:** frase de estado em `--text`, lista numerada dos 4 passos (14 px), apoio; na
+  demonstração, principal "Ligar o banco de exemplo"; faltando segredo, comum "Conferir de novo".
+
+**Folha "O que o Real sabe do banco":** três parágrafos em 16 px `--text` (o que guarda, com as quatro coisas em
+negrito; o que não guarda; "**Isso vale para o Real.**" seguido do que a Pluggy guarda e de que apagar aqui não apaga
+lá); "Para o banco parar de enviar…" em 14 px `--muted`, **antes** dos contadores; contadores em `.eq`; "Onde fica" em
+14 px `--muted`. Rodapé: principal "Fechar" e, embaixo, "Apagar o que veio do banco" como `.btn.sm.danger`, centrado.
+**Contador a corrigir (achado OF-D02):** "Na fila de conferência" mostra lançamentos (7) e o cartão mostra perguntas
+(5); passa a `7 lançamentos, em 5 perguntas`.
+
+**Fixa paga acima do normal:** terceira linha do item, 14 px `--muted`: "R$ 4,90 acima do normal". Sem cor de alerta.
+
+#### Veredito da revisão OF-R3 (Theus, sobre `071a81e`)
+
+Abri as 3 folhas de contato (132 de 132 miniaturas) e, em tamanho cheio, claro e escuro: no celular as 22 cenas; no
+tablet as cenas 03, 06, 11, 12, 13, 14, 15 e 21; no PC as cenas 03, 06, 11, 12, 13, 14, 15 e 21.
+
+| Ordem | Veredito | O que vi |
+| --- | --- | --- |
+| OF-C02 | **aprovada** | Cena 03: Livre R$ 80,43 com "R$ 8,90 do banco esperando você aprovar, fora da conta." nos 3 tamanhos e 2 temas; 759 − 294 − 385 = 80, o Livre com o trio arredondado. Cena 21: 700 − 310 − 120 − 114,90 = 155,10 e 155,10 / 6 = 25,85, como na tela |
+| OF-C05 | **aprovada, com um apontamento baixo (OF-D04)** | Cartão "Bancos" (cenas 01, 02, 14, 18 a 20, 22) e folha (cena 15) dizem que a Pluggy guarda, que apagar aqui não apaga lá e que o nome do Pix fica; "para o banco parar de enviar" está antes dos contadores |
+| OF-C13 | **aprovada na parte pedida; sobra OF-D02** | 30 no cartão "Do banco" e 30 no placar; 18 no placar e 18 na folha; contador "Pergunta 2 de 5" não recomeça |
+| OF-C14 | **aprovada na parte pedida; sobra OF-D01** | "+ " no estorno, etiqueta "do banco" sem repetição no cartão, "banco atualizado", enunciado com foco sem anel (cena 06), grupo sugerido fora dos chips (cena 12) |
+
+| Achado | Gravidade | Onde | O que trocar | Dono |
+| --- | --- | --- | --- | --- |
+| OF-D01 | média | Cartão "Do banco", lista aberta (cena 11) | Crédito marcado "não é gasto" sai sem sinal: "PIX RECEBIDO… R$ 800,00" e "PIX ENVIADO… R$ 800,00" ficam iguais, e o rendimento aparece "+ R$ 3,21" na folha (cena 04) e "R$ 3,21" no cartão. Todo crédito leva `+ ` e `.val.in`. Nenhum total muda | Duda (Rafa, se o sentido não chega à lista) |
+| OF-D02 | média | Folha "O que o Real sabe do banco" x cartão "Bancos" (cenas 14 e 15) | "Para conferir 5" e "Na fila de conferência 7" para a mesma fila. Trocar o valor da folha por `7 lançamentos, em 5 perguntas` | Duda |
+| OF-D03 | média | Cartão principal, exemplo D6 (cena 21) | Duas frases seguidas com "espera a sua resposta" e efeitos opostos (uma saiu do Livre, a outra não). Trocar a terceira por `R$ 500,00 que podem não ser gasto esperam sua resposta, fora da conta.` | Duda |
+| OF-D04 | baixa | Cartão "Bancos", parágrafo de abertura | 8 linhas em 390 px com a frase da Pluggy no meio. Quebrar em dois parágrafos; o segundo começa em "A Pluggy é uma empresa de fora:". Texto igual | Duda |
+
+**Fora desta aprovação:** etiqueta "do banco" na lista geral de lançamentos e a tela Fixas com valor acima do normal no
+tablet e no PC (só na folha de contato, em miniatura); cenas 01, 02, 04, 05, 07 a 10, 16 a 20 e 22 no tablet e no PC
+(idem); estados sem cena (`atrasado`, `sumiu`, `revogado`, `semdado`, nove motivos de fila); 360 px; foco por teclado;
+leitor de tela; celular de verdade; conta de verdade. Contraste e sobreposição: li o resultado gravado, não medi de novo.
+
 ## 9. Tom de voz e microtextos
 
 Direto, em segunda pessoa ("você"), frases curtas, verbo no início dos botões. O app descreve o que está
