@@ -94,7 +94,7 @@ const foco = (p) => p.evaluate(() => document.dispatchEvent(new Event('visibilit
     await sleep(17000); await k.congelar(B, 'active'); await sleep(2500);
     assert.ok(await B.isVisible('#lg-e'), 'S9: a aba B acordou e foi para a entrada'); assert.equal(await B.locator('#lg-wait').count(), 0, 'S9: sem aviso de cópia à espera');
     assert.equal(await k.chaves(B), 0, 'S9: a aba que acordou não regravou cópia nem fila (antes: 307 caracteres em real:v1)');
-    const marca = await B.evaluate(() => localStorage.getItem('real:saiu')); assert.deepEqual(Object.keys(JSON.parse(marca)).sort(), ['t', 'uid'], 'S9: a marca da saída tem só a conta e a hora');
+    const marca = await B.evaluate(() => localStorage.getItem('real:saiu')); assert.deepEqual(Object.keys(JSON.parse(marca)).sort(), ['de', 't', 'uid'], 'S9: a marca da saída tem só a conta, a hora do fim e a do aviso (LEO-17)');
     return { chavesNoFim: 0, marca: marca.length };
   });
   await cenario('S10 sem tocar em Sair: B lança o 97 sem conseguir enviar e é FECHADA; a aba A volta ao foco; a rede volta; A é recarregada: o 97 está na conta', async (k) => {

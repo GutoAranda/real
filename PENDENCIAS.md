@@ -2,7 +2,7 @@
 
 Só o que está aberto, depois da auditoria do KK-1 (Kaká, 23/12/2026), sobre builds meus: Real `c45ad5f` (`calmo`), Aranda `8d9fe30` (`custo-na-rotina`), Manga `47779a7`. Vereditos por id, contas e respostas da Claudia: fim do `ESTADO.md`. O quadro anterior está em `git show c45ad5f:PENDENCIAS.md`; os números dos itens são os mesmos de lá.
 
-**O RAFA-4 está corrigido e espera a revisão da Bia e do Kaká.** O KK-1 está pronto nos casos pedidos.
+**Os seis abaixo estão corrigidos e esperam revisão** (RAFA-4, RAFA-5, RAFA-7, LEO-17, MANGA-1 e MANGA-2). O KK-1 está pronto nos casos pedidos.
 
 **Envios ao GitHub:** nenhum de `calmo` nem de `custo-na-rotina`; nada em `main`. Os três envios de 22/12 estão no `ESTADO.md`.
 
@@ -10,7 +10,11 @@ Só o que está aberto, depois da auditoria do KK-1 (Kaká, 23/12/2026), sobre b
 
 | Id | Aberto | Dono | Pronto quando | Evidência |
 | --- | --- | --- | --- | --- |
-| MANGA-1 | Manga, tela Hoje no tema escuro: o cartão das calorias tem texto escuro sobre fundo escuro e não dá para ler. Já existia em `47779a7`: em `web/src/styles.css`, `.card` (linha 39) cobre o fundo de `.hero2` (linha 32) | Duda | Texto legível no escuro, 3 tamanhos | Fundo `rgb(28, 51, 44)`, texto `rgb(23, 51, 43)`, medido no navegador |
+| MANGA-1 | Corrigido no Manga `50c42a3`: o cartão das calorias de Hoje se lê no escuro. Contraste de 1,01 para 12,25:1 (claro, 13,59:1), anel inclusive | Theus e Duda revisam | Veredito no `ESTADO.md` | Manga: `scripts/conferir-hoje-e-saida.cjs`, `entregas/bloqueios/` |
+| MANGA-2 | Corrigido no Manga `50c42a3`: depois de sair, a barra some e nada registra sem conta | Léo e Theus revisam | Veredito no `ESTADO.md` | O mesmo roteiro, 390, 820 e 1280, claro e escuro |
+| RAFA-5 | Corrigido em `0ab9531`: conta (ou parcela) marcada à mão e apagada; quando o banco chega, pesa uma vez e pergunta. Conta mantida com outro valor no banco também | Bia revisa | Veredito no `ESTADO.md` | `conta-apagada.test.js`; `kk1-conta-apagada.cjs`; sorteio, passo "depois" |
+| RAFA-7 | Corrigido em `0ab9531`: a dica de "Editar conta" diz que esta semana diminui 126, e ela vai de 987 a 861 | Bia e Theus revisam | Veredito no `ESTADO.md` | `scripts/conferir-conta-paga-e-muda.cjs`; `entregas/calmo/backend/bloqueios/` |
+| LEO-17 | Corrigido no Real `214725c`, no Manga `50c42a3` e no Aranda `1498ba8` (tinha a mesma causa): a saída só apaga o que o aviso mostrou | Léo revisa | Veredito no `ESTADO.md` | `tres-apps.cjs --so saida`, casos LEO-17; `saida-lenta.test.js` |
 | RAFA-4 | Corrigido em `4c56ef1`, na regra da Claudia. `kk1-semana-passada.cjs` sai com 0 | Bia e Kaká revisam | Veredito no `ESTADO.md` | `paga-e-muda.test.js`; `sorteio-semanas.mjs`, "Contas que mudam depois de pagas" |
 
 ## Decisões da Claudia que faltam
@@ -41,16 +45,23 @@ Só o que está aberto, depois da auditoria do KK-1 (Kaká, 23/12/2026), sobre b
 | 16a | Toque duplo: 350 ms nas duas guardas (`app.js:1794` e `toqueRepetido`, em `of-tela.js:87`; hoje 500). **Decidido, se o teste passar** | Duda | Teste do toque duplo passa com 350; se falhar, fica 500 e volta à Claudia |
 | 16b | "Guardar" vira botão comum em meta alcançada (hoje é o principal, `app.js:715`). **Decidido** | Duda | Captura de meta alcançada, 3 tamanhos e 2 temas |
 | 17 | Sair por um app enxuga a cópia dos outros dois. **Feito, aguardando revisão. Obrigatório antes de publicar os três.** `node scripts/tres-apps.cjs --so saida`, com `ARANDA_DIR` na pasta do branch `custo-na-rotina` | Léo e Bia revisam | Veredito no `ESTADO.md` |
-| 17a | Aviso novo antes de sair: "O Manga ainda tem alterações para enviar. Elas ficam neste aparelho até você entrar de novo." Feito como o Léo recomendou | Claudia confirma; Theus olha os textos | Decisão escrita |
-| 17b | Manga: no tablet e no PC, o aviso de saída cobre o botão "Sair mesmo assim" até sumir | Duda | Botão visível junto com o aviso |
+| 17a | Aviso antes de sair sobre os vizinhos: Léo e Theus aprovaram a frase. O diálogo do Real é o modelo para os três | Claudia confirma | Decisão escrita |
+| 17b | Manga: o aviso de saída cobre "Sair mesmo assim" por cerca de 10 s (tablet e PC sempre; celular com dois vizinhos ou pendência própria). "Não foi possível sair agora" também cobre. O botão tem 36 px | Duda | Diálogo como o do Real, "Ficar" e "Sair", com 44 px |
+| ARANDA-SAIDA | Aranda, com pendência própria e dos vizinhos: "serão PERDIDAS" e "ficam neste aparelho" parecem falar da mesma coisa | Duda | "Sair sem enviar?"; "O Aranda tem {n} alterações que ainda não foram para a conta. Se sair agora, elas se perdem."; em outro parágrafo, "O que falta enviar do Real e do Manga fica guardado neste aparelho."; "Ficar" e "Sair mesmo assim". O mesmo no Manga |
+| LEO-18 | O aviso sobre os vizinhos é calculado uma vez, antes de sair. O que o vizinho ganhar durante a saída lenta fica guardado, mas sem aviso na hora | Rafa | Aviso na entrada, ou decisão de aceitar |
 | 18 | Envios dos vizinhos (`integracao-real`) em 22/12 sem hora. **Diverge:** o `ESTADO.md` diz que estão no remoto (`7159e5e` e `2807c74`), mas nos clones daqui nenhum branch remoto os contém. **Quarta vez** | Orquestrador | Hora, ou "não houve envio", no `ESTADO.md` |
 | 19 | **Nada agora.** Ordem da Claudia: (1) duas edições do mesmo item; (2) data ao concluir tarefa e leitura de 45 dias; (3) valor da conta paga no Aranda (OF-R4-A3); (4) grupo apagado e "Outros" | Claudia abre, nessa ordem | Cada um vira ordem |
 | RAFA-2 | Dois aparelhos: `of.visto` vale inteiro o do lado que mudou por último, e a anotação do outro se perde; pode sobrar a diferença entre os dois valores | Rafa; Léo | Mescla por anotação, sem desfazer o Desfazer |
-| RAFA-3 | Um aparelho diz "É o mesmo" e o outro edita depois: a ligação com o banco se perde. Desde a DECISAO-2 os dois valores podem ser diferentes: vale o do lançado à mão até a próxima busca, que pergunta de novo | Rafa | Teste nas duas ordens |
+| RAFA-3, BIA-S1 | Dois aparelhos: um cria a conta e diz "É o mesmo"; o outro, antes de sincronizar, liga o mesmo lançamento ao banco. O valor digitado fica **para sempre**, sem pergunta (não "até a busca seguinte"). Conta de 400, 420 à mão, 381 no banco: mês 4.230, certo 4.269; semana 910, certo 923. Na ordem inversa a busca corrige. Já existia em `c45ad5f`. É o que derruba `sorteio-semanas.mjs` (sementes 90417 e 11, um erro cada nas últimas medidas) | Rafa | Teste nas duas ordens; as duas sementes saem com 0 |
 | SORTEIO-2 | Feito em `4c56ef1`: pausar, apagar, valor, vencimento, começo, fim, parcelas e retomar, em três semanas e na virada do mês, num aparelho só | Bia | Veredito |
-| RAFA-5 | Conta marcada como paga à mão, apagada, e o banco traz o pagamento depois: não há conta viva para perguntar, e podem pesar os dois | Rafa | Pergunta também |
+| RAFA-8 | Conta **mantida** e marcada à mão pesa duas vezes se o banco traz outro nome (ENEL para "Luz"), pix a pessoa, ou mais de 5 dias depois do vencimento: mês 4.272, certo 4.461. O banco pergunta só o grupo, sem oferecer a conta. É a regra D4; já era assim em `c45ad5f` | Claudia decide; Rafa | Regra escrita e teste |
+| RAFA-9 | Limite do RAFA-5: conta apagada não guarda o nome; se o banco vier com valor fora de 5% ou R$ 2, não pergunta e pesam os dois | Claudia decide | Aceito, ou regra nova |
+| BIA-S2 | `conferir-revisao-c5.cjs` sai com 1 no caso 3 (50 do banco e 50 à mão, 4 dias de diferença): mostra 700, com a pergunta; o roteiro espera 650. Efeito da tolerância de 5 dias da DECISAO-2 | Claudia confirma; Bia | Roteiro atualizado com o motivo |
+| REAL-APAGAR | Conta paga à mão nesta semana: pausar mantém 987, apagar leva a 1.050, e a folha não avisa. É o RAFA-6 (criada, marcada e apagada na mesma semana). Já era assim em `5238e12` | Claudia decide com o RAFA-6; Rafa | Regra escrita e aviso na folha |
+| TEXTO-PERGUNTA | A mesma pergunta tem duas redações: "É o mesmo?" / "Não, é outro" (conta apagada antes da resposta) e "É o que já entrou?" / "É outro" | Duda | Unificada pela segunda |
+| REAL-BANCO | Com banco ligado, a pergunta de plano e conta abre em "Do banco" e termina em "Nada pendente do banco" | Duda | Texto que sirva para as duas origens |
+| MANGA-BUSCANDO | Enquanto busca, Compras mostra "0 de 0" e Hoje "Nada registrado ainda hoje". A faixa usa cor de alerta | Duda | Contagens e vazios escondidos enquanto busca; tom neutro |
 | RAFA-6 | Conta criada, marcada e apagada na mesma semana sai de vez. Conta apagada, mas já paga, entra em "Contas" no Mês sem linha na tela Contas | Claudia decide; Rafa | Regra escrita e teste |
-| RAFA-7 | Ao pausar conta paga pelo banco na mesma semana, a dica de "Editar conta" pode dizer que a semana aumenta. Só lido no código | Rafa; Theus | A dica diz o que acontece |
 | LEO-10, 11 | Respostas contrárias em dois aparelhos: vale uma sem aviso; a conta pode seguir marcada como paga | Rafa | Vale a mais nova, ou pergunta de novo |
 | LEO-12 | "Apagar o que veio do banco" deixa o id da transação em `gem`. Segue aberto: o Léo confirmou com teste | Rafa; Léo | Campo sai no apagar, com teste |
 | LEO-14 | O mesmo do LEO-12 com `pm`, se o outro aparelho anota o par depois do apagar: `limparApagados` não limpa. Só sobra o id, sem valor nem nome | Rafa; Léo | Campo sai no apagar, com teste |

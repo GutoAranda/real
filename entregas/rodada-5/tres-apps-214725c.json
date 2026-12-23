@@ -1,0 +1,176 @@
+{
+ "roteiro": "scripts/tres-apps.cjs",
+ "inicio": "2026-12-23T09:05:48.737Z",
+ "segundos": 451.1,
+ "builds": [
+  {
+   "app": "Real",
+   "pasta": "/real/",
+   "repositorio": "/home/user/real-calmo",
+   "branch": "calmo",
+   "commit": "214725c",
+   "alteracoes_fora_de_commit": []
+  },
+  {
+   "app": "Aranda",
+   "pasta": "/treinos/",
+   "repositorio": "/home/user/gutoaranda/treinos-custo",
+   "branch": "custo-na-rotina",
+   "commit": "1498ba8",
+   "alteracoes_fora_de_commit": []
+  },
+  {
+   "app": "Manga",
+   "pasta": "/manga/",
+   "repositorio": "/home/user/gutoaranda/manga",
+   "branch": "integracao-real",
+   "commit": "50c42a3",
+   "alteracoes_fora_de_commit": []
+  }
+ ],
+ "banco": "fictício (projeto-ficticio.supabase.co)",
+ "conferencias": 9,
+ "passaram": 9,
+ "falharam": 0,
+ "resultado": [
+  {
+   "id": "atalhos",
+   "nome": "ida e volta pelos atalhos, nas seis direções, sem perder a sessão (celular e PC)",
+   "ok": true,
+   "conferidas": [
+    "cel: uma entrada só (no Real) e 6 travessias pelos atalhos, todas com a sessão de pé: Real → Aranda, Aranda → Manga, Manga → Real, Real → Manga, Manga → Aranda, Aranda → Real; e o voltar do navegador",
+    "pc: uma entrada só (no Real) e 6 travessias pelos atalhos, todas com a sessão de pé: Real → Aranda, Aranda → Manga, Manga → Real, Real → Manga, Manga → Aranda, Aranda → Real; e o voltar do navegador"
+   ],
+   "falhas": [],
+   "s": 11.6
+  },
+  {
+   "id": "caches",
+   "nome": "cada app guarda só o que é dele; o guardião de cada um vale só para a pasta dele e não apaga o cache dos outros",
+   "ok": true,
+   "conferidas": [
+    "caches: Real: real-v3 (15); Aranda: aranda-arquivos (2) e aranda-v4 (7); Manga: manga-v1 (8); todos só com arquivos da própria pasta; versões antigas de cada um apagadas pelo dono, e nenhum apagou o que não é dele",
+    "guardiões: /manga/, /real/, /treinos/; nada na raiz (404)"
+   ],
+   "falhas": [],
+   "s": 6.4
+  },
+  {
+   "id": "enderecos",
+   "nome": "endereços estranhos (#constructor, #__proto__, #toString, #nada) em cada app, sem erro e sem código na tela",
+   "ok": true,
+   "conferidas": [
+    "Real: #constructor, #__proto__, #toString, #nada, abrindo direto e trocando com o app aberto: cai na tela inicial, sem erro",
+    "Aranda: #constructor, #__proto__, #toString, #nada, abrindo direto e trocando com o app aberto: cai na tela inicial, sem erro",
+    "Manga: #constructor, #__proto__, #toString, #nada, abrindo direto e trocando com o app aberto: cai na tela inicial, sem erro"
+   ],
+   "falhas": [],
+   "s": 25.1
+  },
+  {
+   "id": "manifesto",
+   "nome": "abrir o manifesto pela barra de endereço não troca a página guardada; sem rede, o app abre",
+   "ok": true,
+   "conferidas": [
+    "Real: abrir o manifesto e o ícone na barra de endereço não troca a página guardada; sem rede, a tela abre",
+    "Aranda: abrir o manifesto e o ícone na barra de endereço não troca a página guardada; sem rede, a tela abre",
+    "Manga: abrir o manifesto e o ícone na barra de endereço não troca a página guardada; sem rede, a tela abre"
+   ],
+   "falhas": [],
+   "s": 14.2
+  },
+  {
+   "id": "copia",
+   "nome": "sessão encerrada por fora com alteração por enviar: no aparelho fica só o que falta enviar, com o dono",
+   "ok": true,
+   "conferidas": [
+    "Real: depois de Sair no Manga com alteração por enviar, o aparelho guarda só a alteração pendente, com o dono; a renda que a conta já tem saiu (cópia de 638 para 512 caracteres)",
+    "Manga: depois de Sair no Real com alteração por enviar, o aparelho guarda só a alteração pendente, com o dono; o peso (dado de saúde) que a conta já tem saiu (cópia de 439 para 911 caracteres)",
+    "Aranda: depois de Sair no Real com alteração por enviar, o aparelho guarda só a alteração pendente, com o dono; o remédio (dado de saúde) que a conta já tem saiu (cópia de 1698 para 365 caracteres)"
+   ],
+   "falhas": [],
+   "s": 28.5
+  },
+  {
+   "id": "saida",
+   "nome": "sair por um app tira do aparelho o que a conta já tem nos outros dois, sem abri-los, e guarda o que falta enviar",
+   "ok": true,
+   "conferidas": [
+    "vizinhos.js é igual nos três repositórios",
+    "1-3: saiu pelo Real, sem fila: nada dos três ficou no aparelho",
+    "1-3: saiu pelo Aranda, sem fila: nada dos três ficou no aparelho",
+    "1-3: saiu pelo Manga, sem fila: nada dos três ficou no aparelho",
+    "4-6 e 16: saiu pelo Real com fila nos outros dois: avisou, ficou só o pendente, a data de 10 dias não mudou, e entrar de novo enviou cada um uma vez",
+    "4-6 e 16: saiu pelo Aranda com fila nos outros dois: avisou, ficou só o pendente, a data de 10 dias não mudou, e entrar de novo enviou cada um uma vez",
+    "4-6 e 16: saiu pelo Manga com fila nos outros dois: avisou, ficou só o pendente, a data de 10 dias não mudou, e entrar de novo enviou cada um uma vez",
+    "7: só custo de tarefa por enviar: a fila de custos fica e as tabelas saem",
+    "8: \"apagar os meus dados\" ainda não enviado fica guardado e é cumprido ao entrar de novo",
+    "9: saiu pelo Real sem nunca ter aberto o Aranda; depois o Aranda abriu e gravou",
+    "9: saiu pelo Manga sem nunca ter aberto o Aranda; depois o Aranda abriu e gravou",
+    "10: item gravado no Aranda enquanto a limpeza esperava a vez continua na fila",
+    "11: abas do Real e do Manga abertas com pendência: a pendência fica e a tela não mostra dado",
+    "12: sem rede, acesso válido, pelo Aranda: saiu em 0.6 s, enxugou os vizinhos e guardou o pendente",
+    "12: sem rede, acesso válido, pelo Real: saiu em 2.2 s, enxugou os vizinhos e guardou o pendente",
+    "12: sem rede, acesso válido, pelo Manga: saiu em 2.3 s, enxugou os vizinhos e guardou o pendente",
+    "12: sem rede, acesso vencido, pelo Aranda: saiu em 26.5 s, enxugou os vizinhos e guardou o pendente",
+    "12: sem rede, acesso vencido, pelo Real: saiu em 27.3 s, enxugou os vizinhos e guardou o pendente",
+    "12: sem rede, acesso vencido, pelo Manga: saiu em 27.4 s, enxugou os vizinhos e guardou o pendente",
+    "13: a sessão não encerrou pelo Real: avisou e não apagou nada nos três",
+    "13: a sessão não encerrou pelo Aranda: avisou e não apagou nada nos três",
+    "13: a sessão não encerrou pelo Manga: avisou e não apagou nada nos três",
+    "14: sessão encerrada sem limpar (aba fechada no meio): abrir o Real termina a limpeza dos três",
+    "14: sessão encerrada sem limpar (aba fechada no meio): abrir o Aranda termina a limpeza dos três",
+    "14: sessão encerrada sem limpar (aba fechada no meio): abrir o Manga termina a limpeza dos três",
+    "15: sessão guardada que não se renova por falta de rede: abrir o Manga não toca nos vizinhos",
+    "15: sessão guardada que não se renova por falta de rede: abrir o Real não toca nos vizinhos",
+    "15: sessão guardada que não se renova por falta de rede: abrir o Aranda não toca nos vizinhos",
+    "17: texto ilegível, documento desconhecido, fila vencida e de outra conta ficam como estão",
+    "18: fotos, temas, preferências, marcas de saída e 4 caches seguem inteiros",
+    "LEO-17: Manga: o que a outra aba guardou durante a saída lenta ficou no aparelho, a entrada avisou e a conta recebeu uma vez",
+    "LEO-17: Real: o que a outra aba guardou durante a saída lenta ficou no aparelho, a entrada avisou e a conta recebeu uma vez",
+    "LEO-17: Aranda, com o que já esperava aceito no aviso: o que a outra aba guardou durante a saída lenta ficou no aparelho, a entrada avisou e a conta recebeu uma vez",
+    "LEO-17: Manga, com o que já esperava aceito no aviso: o que a outra aba guardou durante a saída lenta ficou no aparelho, a entrada avisou e a conta recebeu uma vez",
+    "LEO-17: Real, com o que já esperava aceito no aviso: o que a outra aba guardou durante a saída lenta ficou no aparelho, a entrada avisou e a conta recebeu uma vez",
+    "LEO-17: Aranda: visto no aviso e aceito, com a outra aba aberta: não fica nada",
+    "LEO-17: Manga: visto no aviso e aceito, com a outra aba aberta: não fica nada",
+    "LEO-17: Real: visto no aviso e aceito, com a outra aba aberta: não fica nada",
+    "LEO-16: Manga: a aba do botão fechou no meio da saída lenta; depois, sair pelo Real guarda a alteração da outra aba",
+    "LEO-16: Real: a aba do botão fechou no meio da saída lenta; depois, sair pelo Manga guarda a alteração da outra aba"
+   ],
+   "falhas": [],
+   "s": 330
+  },
+  {
+   "id": "barras",
+   "nome": "Manga: resposta do Open Food Facts com HTML no nome do produto aparece como texto, sem rodar nada",
+   "ok": true,
+   "conferidas": [
+    "Manga: nome, marca e quantidade com <img onerror>, <script> e <b> vindos do Open Food Facts aparecem como texto; nada rodou, nenhum elemento novo, nenhuma violação da política, 1 pedido (respondido aqui)"
+   ],
+   "falhas": [],
+   "s": 4
+  },
+  {
+   "id": "abas",
+   "nome": "Real, com os três apps no mesmo endereço: aba fechada sem enviar não perde o lançamento, e Sair com pendência em outra aba avisa (Manga e Aranda: ainda não cobertos)",
+   "ok": true,
+   "conferidas": [
+    "Real S10: a aba fechada sem enviar deixou a fila no aparelho; a outra aba adotou ao voltar ao foco e o lançamento chegou à conta",
+    "Real S2: com pendência em outra aba e a aba do botão de volta ao foco, Sair avisa; com \"Ficar\", o lançamento chegou à conta"
+   ],
+   "falhas": [],
+   "s": 21.1
+  },
+  {
+   "id": "politica",
+   "nome": "nenhuma violação da política de conteúdo, nenhum pedido a terceiros, script só do próprio site",
+   "ok": true,
+   "conferidas": [
+    "política de conteúdo: nenhuma violação em 75 páginas abertas neste roteiro; nos três, script só do próprio site, sem script em linha fora da lista, object-src e base-uri fechados; a política barra de fato script em linha e pedido a outro endereço",
+    "terceiros: nenhum pedido saiu para endereço que não seja o site ou o banco; nenhum script nem folha de estilo de fora da pasta do app. Exceção escrita na política do Manga: https://world.openfoodfacts.org (rede, não código; não foi usada no roteiro)"
+   ],
+   "falhas": [],
+   "s": 6.8
+  }
+ ]
+}
