@@ -11,7 +11,7 @@
 // Do banco ficam guardados só o id da transação, a data, o valor e a descrição (com documento, e-mail e telefone de
 // terceiros já escondidos). As pistas (situação, tipo de operação, parcela, "é conta minha") só acompanham o item
 // enquanto ele espera na fila e somem quando ele é resolvido.
-import { r2, mkey, isDate, addDays, addMonths, dayDiff, weekStart, daysInMonth, dateRange, MAX_MONEY, DEFAULT_GROUPS, dueDate, installmentNo, installmentValue, fixedIn, paidValue, payFixed, unpayFixed, setFixed, setIncome, alive, normalIn, holds, paidHint, seguraPaga, antesDaTroca, valiaNa, reservedKey, isTomb, purchaseLocked, idDoBanco } from './logic.js';
+import { r2, mkey, isDate, addDays, addMonths, dayDiff, weekStart, daysInMonth, dateRange, MAX_MONEY, DEFAULT_GROUPS, dueDate, installmentNo, installmentValue, fixedIn, paidValue, payFixed, unpayFixed, setFixed, setIncome, alive, normalIn, holds, paidHint, seguraPaga, semNomeVelho, antesDaTroca, valiaNa, reservedKey, isTomb, purchaseLocked, idDoBanco } from './logic.js';
 import { classify, ruleKey, aliasKey, matchFixed, personTransfer, words, FIX_TOL, setRule, removeRule } from './extrato.js';
 import { maskDocs, norm, INVISIVEL, semInvisivel } from './mascara.js';
 
@@ -183,6 +183,12 @@ const cents = (v) => Math.round(v * 100);
 const valorDoPlano = (v, p) => Math.abs(cents(v) - cents(alvoDoPlano(p))) <= cents(r2(Math.max(alvoDoPlano(p) * FIX_TOL.pct, FIX_TOL.abs))); // em centavos inteiros: no limite exato a vírgula do computador errava (BIA-7)
 /** O valor `v` é o da conta que tira `da` do mês? A mesma tolerância: 5%, no mínimo R$ 2, do valor da conta. */
 const valorDaConta = (v, da) => cents(r2(Math.abs(v - da))) <= cents(r2(Math.max(da * FIX_TOL.pct, FIX_TOL.abs)));
+/** A conta está paga em `ym` e segue tirando o dinheiro do mês, em uso, pausada, encerrada ou apagada? */
+const segueNoMes = (f, ym) => !!f.paid?.[ym] && fixedIn(f, ym) > 0;
+/** O nome pelo qual o banco pode reconhecer a conta. A apagada guarda o dela em `nm` só enquanto o banco pode trazer o pagamento (RAFA-9; ver removeFixed, em logic.js). */
+const nomeDa = (f) => (f.x ? f.nm : f.name) || '';
+/** Dias entre o gasto do banco com o NOME da conta e ela: do vencimento ou, se já está paga, do dia em que o dono a marcou, o que for menor (quem paga atrasado marca no dia; RAFA-8). Sem o nome, só o vencimento vale. */
+const longeDaConta = (f, ym, d) => Math.min(Math.abs(dayDiff(dueDate(f, ym), d)), isDate(f.paid?.[ym]) && segueNoMes(f, ym) ? Math.abs(dayDiff(f.paid[ym], d)) : Infinity);
 /** O que o banco trouxe e o que o dono lançou à mão se parecem? A mesma tolerância da conta: 5%, no mínimo R$ 2, do valor do banco, e até 5 dias (DECISAO-2). Só pergunta: sozinho, o app só junta valor igual (D3). */
 const parecido = (b, e) => Math.abs(cents(b.v) - cents(e.v)) <= cents(r2(Math.max(b.v * FIX_TOL.pct, FIX_TOL.abs))) && Math.abs(dayDiff(b.d, e.d)) <= FIX_TOL.days;
 const fechada = (cfg, d) => !!cfg?.closes?.[weekStart(d, cfg?.ws ?? 1)]?.to;
@@ -217,6 +223,7 @@ export function decidir(estado, rows, opts = {}) {
   const usados = new Set(), usadosFix = new Set(), usadosPlano = new Set(), rendaNoLote = new Set();
   const novos = []; // lançamentos que este lote vai criar: servem de alvo para estorno do mesmo lote
   const out = [], vistoNoLote = new Set();
+  let deNome; // conta|mês que alguma linha daqui paga pelo nome (ver marcadas)
   const fila = (linha, m, sug = {}) => ({ linha, destino: 'fila', m, sug });
   // Contas que o banco já pagou, e o lançamento à mão que o dono disse que é uma conta (`cta`). O que já é um pagamento do banco não é outro.
   const quitadas = new Set(Object.values(of.visto).filter((v) => v?.k === 'fx').map((v) => v.r)); for (const e of entries) if (e.cta && e.of) quitadas.add(e.cta);
@@ -270,7 +277,7 @@ export function decidir(estado, rows, opts = {}) {
     const d = r.dir === 'in' ? entrada(r) : saida(r);
     // Não é conta, renda nem fatura, e há um lançamento à mão de valor próximo: pode ser o mesmo, e conta uma vez até a resposta (DECISAO-2). O mais próximo vem primeiro.
     if ((r.nd && !r.nb) || !(['entra', 'plano'].includes(d.destino) || (d.destino === 'fila' && (d.m === 'entrada' ? !d.sug.inc : MOTIVOS[d.m] === 'conferir' && d.m !== 'fixa_valor')))) return d;
-    const longe = (e) => Math.abs(cents(e.v) - cents(r.v)), quase = entries.filter((e) => !e.of && !e.cta && !e.inst && !e.buy && !(r.nb || []).includes(e.id) && !usados.has(e.id) && (e.t === 'in') === (r.dir === 'in') && isDate(e.d) && parecido(r, e)).sort((a, b) => longe(a) - longe(b));
+    const longe = (e) => Math.abs(cents(e.v) - cents(r.v)), quase = entries.filter((e) => !e.of && !(e.cta && (quitadas.has(e.cta) || contaLigada(e.cta, fixed))) && !e.inst && !e.buy && !(r.nb || []).includes(e.id) && !usados.has(e.id) && (e.t === 'in') === (r.dir === 'in') && isDate(e.d) && (parecido(r, e) || daContaQueSaiu(e, r.desc, r.d, fixed))).sort((a, b) => longe(a) - longe(b));
     if (!quase.length) return d;
     if (d.destino === 'plano') usadosPlano.delete(d.plan);
     return fila(r, 'dup', { entries: quase.map((e) => e.id) });
@@ -336,7 +343,7 @@ export function decidir(estado, rows, opts = {}) {
       if (esc.length > 1) return fila(r, 'fixa_qual', { fixas: esc.map((c) => ({ id: c.id, ym: c.ym })) });
       // Parcela de compra que o Real não conhece. Se o dono já disse o grupo desta descrição, entra como gasto do mês
       // (a mesma pergunta não volta a cada parcela); senão, fila.
-      const dela = apagadas(r); if (dela.length) return fila(r, 'fixa_qual', { fixas: dela });
+      const dela = marcadas(r); if (dela.length) return fila(r, 'fixa_qual', { fixas: dela });
       if (g && !pessoa) return fechada(cfg, r.d) ? fila(r, 'fechada', { g }) : { linha: r, destino: 'entra', g };
       return fila(r, r.parc.n === 1 ? 'parcelar' : 'parcela', { g: classify(r.desc, cfg.rules) });
     }
@@ -357,8 +364,8 @@ export function decidir(estado, rows, opts = {}) {
       return { linha: r, destino: 'fixa', fix: { id: hit.id, ym: hit.ym, name: hit.name, v: normal, paid: hit.paid, kind: f?.kind }, dif: difFixa };
     }
     const perto = fixaForaDoValor(r, alias);
-    if (perto) return fila(r, 'fixa_valor', perto);
-    const dela = apagadas(r); if (dela.length) return fila(r, 'fixa_qual', { fixas: dela });
+    if (perto) return perto.igual ? fila(r, 'fixa_qual', { fixas: [{ id: perto.id, ym: perto.ym }] }) : fila(r, 'fixa_valor', { id: perto.id, ym: perto.ym, name: perto.name, dif: perto.dif });
+    const dela = marcadas(r); if (dela.length) return fila(r, 'fixa_qual', { fixas: dela });
     // Os planos abertos da semana que o dono não disse que são outro, e os de valor próximo, de qualquer grupo.
     const sem = weekStart(r.d, ws), livres = plan.filter((p) => holds(p) && !usadosPlano.has(p.id) && !(p.nb || []).includes(r.of) && isDate(p.d) && weekStart(p.d, ws) === sem), pl = livres.filter((p) => valorDoPlano(r.v, p));
     // Planejado da semana e ida ao mercado: mesmo grupo ENSINADO, mesma semana, valor dentro da tolerância. Se um plano de outro grupo, ou sem grupo,
@@ -390,25 +397,33 @@ export function decidir(estado, rows, opts = {}) {
   }
 
   /**
-   * As contas que o dono apagou depois de pagar, e que seguem tirando o dinheiro do mês (`fica`, em logic.js; RAFA-5): esta linha pode ser o pagamento de uma delas. O nome
-   * saiu com a conta, então valem o valor (5% ou R$ 2) e o vencimento (até 5 dias), e o app pergunta, sem marcar sozinho. A que o banco já pagou não entra.
+   * As contas que o dono marcou como pagas e que seguem tirando o dinheiro do mês, em uso, pausadas, encerradas ou apagadas (RAFA-5, RAFA-8): esta linha pode ser o
+   * pagamento de uma delas, mesmo com outro nome ("ENEL" para "Luz", pix a uma pessoa). Valem o valor (5% ou R$ 2) e o vencimento (até 5 dias), e o app pergunta,
+   * sem marcar sozinho. A que o banco já pagou não entra, nem a que outra linha desta mesma leitura paga pelo nome.
    */
-  function apagadas(r) {
+  function temNome() { return deNome ||= new Set(rows.map((r) => (conhecidos.has(r.of) || personTransfer(r.desc) ? null : matchFixed(r, fixed, undefined, { alias: cfg.fixAlias || {} }))).filter(Boolean).map((h) => `${h.id}|${h.ym}`)); }
+  function marcadas(r) {
     const out = [];
-    for (const f of fixed) if (f?.x && !(r.nb || []).includes(f.id) && (!r.parc || (f.kind === 'parcela' && f.n === r.parc.de))) for (const ym of [mkey(r.d), addMonths(mkey(r.d), -1), addMonths(mkey(r.d), 1)]) {
-      if (!f.paid?.[ym] || (r.parc && installmentNo(f, ym) !== r.parc.n) || ehOutra(r, `${f.id}|${ym}`) || Math.abs(dayDiff(dueDate(f, ym), r.d)) > FIX_TOL.days) continue;
-      if ([fixedIn(f, ym), f.kind === 'parcela' ? 0 : normalIn(f, ym)].some((v) => fixedIn(f, ym) > 0 && v > 0 && valorDaConta(r.v, v))) out.push({ id: f.id, ym });
+    for (const f of fixed) if (f?.id && !(r.nb || []).includes(f.id) && (!r.parc || (f.kind === 'parcela' && f.n === r.parc.de))) for (const ym of [mkey(r.d), addMonths(mkey(r.d), -1), addMonths(mkey(r.d), 1)]) {
+      if (!segueNoMes(f, ym) || (r.parc && installmentNo(f, ym) !== r.parc.n) || ehOutra(r, `${f.id}|${ym}`) || usadosFix.has(`${f.id}|${ym}`) || Math.abs(dayDiff(dueDate(f, ym), r.d)) > FIX_TOL.days || temNome().has(`${f.id}|${ym}`)) continue;
+      if ([fixedIn(f, ym), f.kind === 'parcela' ? 0 : normalIn(f, ym)].some((v) => v > 0 && valorDaConta(r.v, v))) out.push({ id: f.id, ym });
     }
     return out;
   }
-  /** Fixa com o mesmo nome (ou apelido) e perto do vencimento, mas com valor fora da tolerância: vira pergunta (D5). Paga só pelo que o dono lançou (`cta`) ou marcou à mão (sem valor pago), também: o banco pode trazer outro valor (KK1-A, RAFA-5). */
+  /**
+   * Fixa com o mesmo nome (ou apelido) e perto do vencimento, mas com valor fora da tolerância: vira pergunta (D5). Paga só pelo que o dono lançou (`cta`) ou marcou à mão
+   * (sem valor pago), também: o banco pode trazer outro valor (KK1-A, RAFA-5). Pausada, encerrada ou apagada, só no mês em que já estava paga e segue pesando (RAFA-5b, RAFA-9).
+   * `igual`: paga, e o valor é o dela.
+   */
   function fixaForaDoValor(r, alias) {
     const ws2 = new Set(words(r.desc)), aliasId = own(alias, aliasKey(r.desc)), cands = [];
     for (const f of fixed) {
-      if (!f?.id || f.off || f.kind === 'parcela' || !(aliasId === f.id || words(f.name).some((w) => ws2.has(w)))) continue;
+      if (!f?.id || f.kind === 'parcela' || (r.nb || []).includes(f.id) || !(aliasId === f.id || words(nomeDa(f)).some((w) => ws2.has(w)))) continue;
       for (const ym of [mkey(r.d), addMonths(mkey(r.d), -1), addMonths(mkey(r.d), 1)]) {
-        if ((f.first && ym < f.first) || (f.end && ym > f.end) || (f.paid?.[ym] && !((f.pv?.[ym] == null || entries.some((e) => !e.of && e.cta === `${f.id}|${ym}`)) && !ehOutra(r, `${f.id}|${ym}`))) || usadosFix.has(`${f.id}|${ym}`) || !(f.v > 0)) continue;
-        if (Math.abs(dayDiff(dueDate(f, ym), r.d)) <= FIX_TOL.days) cands.push({ id: f.id, ym, name: f.name, dif: r2(r.v - normalIn(f, ym)) });
+        const c = `${f.id}|${ym}`, segue = segueNoMes(f, ym); if (usadosFix.has(c) || !(f.v > 0) || longeDaConta(f, ym, r.d) > FIX_TOL.days) continue;
+        if (!segue && (f.off || f.paid?.[ym] || (f.first && ym < f.first) || (f.end && ym > f.end))) continue;
+        if (segue && ((f.pv?.[ym] != null && !entries.some((e) => !e.of && e.cta === c)) || ehOutra(r, c))) continue;
+        cands.push({ id: f.id, ym, name: f.name, dif: r2(r.v - normalIn(f, ym)), igual: segue && valorDaConta(r.v, fixedIn(f, ym)) });
       }
     }
     return cands.length === 1 ? cands[0] : null;
@@ -724,6 +739,7 @@ export function responder(estado, id, resp, opts = {}) {
     e.entries = naoSaoConta(e.entries, r.nb, fx.id);
     e.of.visto[id] = visto(r, 'fx', agora, { r: `${fx.id}|${resp.ym}`, ...era });
     const ak = aliasKey(r.desc);
+    if (fx.x) e.fixed = e.fixed.map((y) => (y.id === fx.id ? semNome(y) : y)); // o banco já trouxe o pagamento: o nome não serve mais
     if (!pessoa && !fx.x && ak && !reservedKey(ak)) e.cfg.fixAlias = setRule(e.cfg.fixAlias || {}, ak, fx.id);
   } else if (t === 'plano') {
     const p = e.plan.find((x) => x.id === resp.plan), g = resp.g || p?.g || (p?.src === 'manga' ? 'mercado' : classify(r.desc, estado.cfg?.rules));
@@ -790,6 +806,7 @@ export function desfazer(estado, id, { today } = {}) {
   return e;
 }
 
+const semNome = (f) => { const { nm, ...resto } = f; return resto; };
 const semChave = (m, k) => { if (!isObj(m) || !Object.hasOwn(m, k)) return m; const { [k]: _, ...resto } = m; return resto; };
 /**
  * O dono corrige o que entrou sozinho: desfaz, esquece o que levou ao engano (a descrição que valia como "não é gasto",
@@ -872,7 +889,7 @@ function contasPorMes(fixed) {
 /**
  * As contas (e o mês de cada uma) que este gasto pode ter pago, pela mesma regra de quando ele chega (`decidir`): nome ou apelido, até 5 dias do
  * vencimento e valor até 5% ou R$ 2; sem nenhuma assim, a única de mesmo nome ainda não paga, ou só marcada à mão, com qualquer valor. No que o DONO lançou (`g.meu`,
- * confirmado ou não pelo banco) o nome não precisa bater, porque a anotação é opcional (KK-1). Nem na conta apagada depois de paga, que ficou sem nome (RAFA-5).
+ * confirmado ou não pelo banco) o nome não precisa bater, porque a anotação é opcional (KK-1). Nem na conta já marcada como paga, em uso ou não: o banco pode trazer outro nome (RAFA-5, RAFA-8).
  * O valor pode ser próximo do normal da conta ou do que ela já tira. `serve(k, ym, nome)`: falso se a conta já tem outro pagamento; 'banco' se já paga por quem pode ter
  * lançado o mesmo dinheiro (o banco, para o que é do dono; o dono, para o que é do banco): aí o de mesmo nome e outro valor também pergunta.
  * [{ id, ym, v (o que a conta já tira do mês), dd, sn (1 = o nome não bate) }].
@@ -880,20 +897,30 @@ function contasPorMes(fixed) {
 function contasDe(g, doMes, cfg, serve) {
   const ws = palavras(g.n), perto = [], longe = [], m = mkey(g.d); let alias;
   for (const ym of [m, addMonths(m, -1), addMonths(m, 1)]) for (const k of doMes(ym)) {
-    const dd = Math.abs(dayDiff(k.due, g.d)); if (dd > FIX_TOL.days || g.nb.includes(k.id)) continue;
+    const dd = Math.abs(dayDiff(k.due, g.d)), perde = dd > FIX_TOL.days; if ((perde && (g.meu || longeDaConta(k.f, ym, g.d) > FIX_TOL.days)) || g.nb.includes(k.id)) continue;
     if (alias === undefined) alias = own(cfg?.fixAlias, aliasKey(g.n)) ?? own(cfg?.fixAlias, ruleKey(g.n)) ?? '';
-    const nome = alias === k.id || [...palavras(k.f.x ? '' : k.f.name || '')].some((w) => ws.has(w)); const sim = (nome || g.meu || k.f.x) && serve(k, ym, nome); if (!sim) continue;
+    const nome = alias === k.id || [...palavras(nomeDa(k.f))].some((w) => ws.has(w)); if (perde && !nome) continue; const sim = (nome || g.meu || k.f.paid?.[ym]) && serve(k, ym, nome); if (!sim) continue;
     const c = { id: k.id, ym, v: k.v, dd, sn: nome ? 0 : 1 };
     const cabe = (v) => valorDaConta(g.v, v);
     if (cabe(k.v) || (k.b > 0 && cabe(k.b))) perto.push(c);
     else if (nome && g.m !== 'dup' && (sim === 'banco' || !k.f.paid?.[ym] || k.f.pv?.[ym] == null) && k.f.kind !== 'parcela') longe.push(c);
   }
+  if (!g.meu && longe.length === 1 && !perto.some((c) => !c.sn)) return longe; // o nome vale mais do que o valor de outra conta já paga, como em `decidir`
   return perto.length ? perto : longe.length === 1 ? longe : [];
 }
 /** Quanto a conta `cta` ("id|AAAA-MM") tira do mês, para o que o dono, ou o banco, disse que é ela. Pausada ou apagada depois de paga, segue valendo o que ficou (`fica`, em logic.js). null se não tira nada. */
 function contaLigada(cta, fixed) {
   const [id, ym] = String(cta).split('|'), f = fixed.find((x) => x?.id === id); if (!f || !ym) return null;
   const v = fixedIn(f, ym); return v > 0 ? { id, ym, v } : null;
+}
+/**
+ * O lançamento à mão `e` é uma conta (`cta`) que o dono pausou, encerrou ou apagou depois, e que não tira mais nada do mês: ele pesa sozinho. O gasto do banco com o nome dela,
+ * até 5 dias do lançamento, pode ser o mesmo dinheiro com outro valor: o app pergunta "é o mesmo?" (mesma causa do RAFA-5b).
+ */
+function daContaQueSaiu(e, desc, d, fixed) {
+  if (!e.cta || e.of || contaLigada(e.cta, fixed)) return false;
+  const [id, ym] = e.cta.split('|'), f = fixed.find((x) => x?.id === id); if (!f || !ym || Math.abs(dayDiff(e.d, d)) > FIX_TOL.days) return false;
+  const ws = palavras(desc || ''); return [...palavras(nomeDa(f))].some((w) => ws.has(w));
 }
 /** O mesmo dinheiro, pela regra de "possível duplicado" (D3): mesmo valor e até 3 dias, sem o dono ter dito que não é. `b`: { id, d, v, nb }; `e`: o lançamento à mão. */
 const mesmoDinheiro = (b, e) => cents(b.v) === cents(e.v) && Math.abs(dayDiff(b.d, e.d)) <= 3 && !(b.nb || []).includes(e.id);
@@ -957,7 +984,7 @@ function leitura(estado) {
     if (!v) { // a conta foi apagada ou pausada: o gasto volta a pesar, uma vez só por conta, porque o dono já disse que são o mesmo (BIA-R1)
       if (um && !g.x.of) { if (g.x.rep || (um.x.of && !um.x.ofm && !doDono.has(k))) { g.dentro = 1; g.igual = 1; } else g.mao = um.x; }
       if (!g.x.of || g.x.ofm) doDono.set(k, doDono.get(k) || g.x.id);
-      if (fixed.some((f) => f?.id === k.split('|')[0] && !f.x)) g.deOutra = 1; // o dono já disse de que conta ele é, e ela só está pausada: não é outra conta nem um plano
+      if (fixed.some((f) => f?.id === k.split('|')[0])) g.deOutra = 1; // o dono já disse de que conta ele é, e ela só está pausada ou foi apagada: não é outra conta nem um plano (SORTEIO-4)
       continue;
     }
     const doApp = g.x.of && !g.x.ofm; // o banco pagou e o dono tinha pausado: vale como a anotação em `visto`
@@ -971,9 +998,9 @@ function leitura(estado) {
     if (g.t !== 'out' || g.conta || g.parc || g.meu || g.deOutra) continue;
     let l = [];
     if (g.m === 'fixa_valor' && g.f.fi) {
-      const fx = fixed.find((x) => x?.id === g.f.fi && !x.off && x.kind !== 'parcela' && x.v > 0);
-      const m = mkey(g.d), pertos = fx ? [m, addMonths(m, -1), addMonths(m, 1)].filter((y) => Math.abs(dayDiff(dueDate(fx, y), g.d)) <= FIX_TOL.days) : [], ym = pertos.find((y) => !fx.paid?.[y]) || pertos[0] || m;
-      if (fx) l = [{ id: fx.id, ym, v: fixedIn(fx, ym) || normalIn(fx, ym), dd: 0 }];
+      const fx = fixed.find((x) => x?.id === g.f.fi && x.kind !== 'parcela' && x.v > 0);
+      const m = mkey(g.d), pertos = fx ? [m, addMonths(m, -1), addMonths(m, 1)].filter((y) => longeDaConta(fx, y, g.d) <= FIX_TOL.days && (!fx.off || segueNoMes(fx, y))) : [], ym = pertos.find((y) => !fx.paid?.[y] && fixedIn(fx, y) > 0) || pertos.find((y) => fixedIn(fx, y) > 0) || pertos[0] || m;
+      if (fx && (!fx.off || pertos.length)) l = [{ id: fx.id, ym, v: fixedIn(fx, ym) || normalIn(fx, ym), dd: 0 }];
     } else if (g.x || ['fixa_qual', 'desfeito', 'dup'].includes(g.m)) l = contasDe(g, doMes, cfg, (k, ym) => { const { c, por, dela } = deQuem(k, ym); return !(dela && por.id !== g.id) && !g.nb.includes(doDono.get(c)) && (doDono.has(c) ? 'banco' : true); });
     if (g.m === 'fixa_qual' && !l.length) g.conta = { id: '', v: g.v }; // parcelas iguais: o valor está dentro de uma delas
     for (const k of l) ar.push(aresta(g, k));
@@ -1002,11 +1029,11 @@ function leitura(estado) {
   for (const g of gs) {
     if (g.conta || g.mao || (g.x && !g.x.of) || !(g.x || g.m === 'dup' || g.m === 'desfeito')) continue;
     if (g.m === 'dup' && !entries) { g.mao = {}; continue; } // sem a lista de lançamentos, vale o que a dúvida diz
-    const par = pares.get(g.id) || [], quase = aMao.size ? perto(g.d).flatMap((d) => aMao.get(`${g.t}|${d}`) || []).filter((e) => parecido(g, e)) : [];
+    const par = pares.get(g.id) || [], quase = aMao.size ? perto(g.d).flatMap((d) => aMao.get(`${g.t}|${d}`) || []).filter((e) => parecido(g, e) || (!doBanco.has(e.cta) && daContaQueSaiu(e, g.n, g.d, fixed))) : [];
     for (const e of [...quase, ...par.filter((x) => !quase.includes(x))]) {
       const dd = Math.abs(dayDiff(e.d, g.d)), dele = doLanc.get(e)?.conta, nega = !!dele?.id && g.nb.includes(dele.id); // o dono já disse que o do banco não é a conta com que o dele parece
       if (nega && e.cta) continue; // e o dele é essa conta: são dois gastos
-      if ((!par.includes(e) && (cents(e.v) !== cents(g.v) || dd > 3) && (dele || e.cta || e.inst || e.buy)) || g.nb.includes(e.id) || (g.x?.ofm && e.gem !== g.id) || (g.x && donos.has(g.x.id) && donos.has(e.id))) continue;
+      if ((!par.includes(e) && (cents(e.v) !== cents(g.v) || dd > 3) && (dele || (e.cta && (doBanco.has(e.cta) || contaLigada(e.cta, fixed))) || e.inst || e.buy)) || g.nb.includes(e.id) || (g.x?.ofm && e.gem !== g.id) || (g.x && donos.has(g.x.id) && donos.has(e.id))) continue;
       ar.push({ g, c: e.id, e, c1: nega ? 1 : 0, dv: Math.abs(cents(e.v) - cents(g.v)), dd });
     }
   }
@@ -1093,7 +1120,8 @@ export function soltaDaConta(estado, today) {
     const v = x.cta && !x.of && pagas.get(x.cta), f = v && e.fixed.find((y) => y?.id === x.cta.split('|')[0] && !y.x), ym = x.cta?.split('|')[1];
     if (f?.pv?.[ym] != null && f.paid?.[ym] === x.d && cents(f.pv[ym]) === cents(x.v) && cents(v.v) !== cents(x.v)) e = { ...e, fixed: payFixed(e.fixed, [{ id: f.id, ym, d: v.d, v: v.v, from: f.pf?.[ym] || v.d }]) };
   }
-  const fixed = e.fixed || []; if (!isDate(today)) return e;
+  if (!isDate(today)) return e; const limpas = semNomeVelho(e.fixed || [], today); if (e.fixed && limpas !== e.fixed) e = { ...e, fixed: limpas };
+  const fixed = e.fixed || [];
   const viraLanc = (id, v, dono) => {
     const { [id]: _, ...visto } = docOf(e.of).visto, g = [dono?.g, ensinado(v.n, cfg), classify(v.n || '', cfg?.rules), 'outros'].find((x) => grupos(cfg).includes(x)) || grupos(cfg)[0], lista = e.entries || [];
     e = { ...e, of: { ...e.of, visto, fila: semId(docOf(e.of).fila, id) }, entries: lista.some((x) => x.of === id) ? lista : [...lista, { id: idDoBanco(id), d: v.d, v: v.v, g, n: v.n || '', t: 'out', of: id, ofa: v.a || 0, ...geracao(e.of), cta: v.r }] };

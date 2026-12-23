@@ -1511,15 +1511,16 @@ function ofPerguntaDe(id) {
     out.q = ents.length === 1 ? `Você lançou ${lanc(ents[0])}. É o mesmo?` : 'É um dos que você já lançou?';
     ents.forEach((e, i) => bt(ents.length === 1 ? 'É o mesmo' : `É “${e.n || grp(e.g).name}”, de ${dm(e.d)}`, { tipo: 'mesmo', entry: e.id }, !i)); bt('Não, é outro', { tipo: 'outro' }); out.nota = ents.length === 1 && Math.round(ents[0].v * 100) !== Math.round(f.v * 100) ? 'Se for o mesmo, vale o valor do banco e conta uma vez só.' : 'Se for o mesmo, não conta duas vezes.';
   } else if (m === 'fixa_valor' && fixedById(sug.id)) {
-    const fx = fixedById(sug.id), ef = efeito(fx); out.q = `É a conta ${esc(fx.name)}? Veio ${acimaAbaixo(sug.dif)} do normal.`; gasto();
+    const fx = fixedById(sug.id), ef = efeito(fx), saiu = fx.off || (fx.end && sug.ym > fx.end); out.q = `É a conta ${fx.x ? 'que você apagou' : esc(fx.name)}? Veio ${acimaAbaixo(sug.dif)} do normal.`; gasto();
+    if (saiu) { bt('É a conta', { tipo: 'fixa', id: fx.id, ym: sug.ym }, 1); out.nota = 'Se for a mesma, vale o valor do banco e conta uma vez só. Se for outro gasto, escolha o grupo.'; return out; } // apagada, pausada ou encerrada depois de paga (RAFA-5b, RAFA-9): não há valor normal a mudar
     bt('É, só neste mês', { tipo: 'fixa', id: fx.id, ym: sug.ym }, 1); bt(`É, e passa a ser ${brl(f.v)}`, { tipo: 'fixa', id: fx.id, ym: sug.ym, atualizar: true });
     out.nota = `A conta fica paga com o valor que veio.${ef ? ` As semanas de ${ymTxt(sug.ym)} já passaram: “só neste mês” muda a semana de ${range(ef.k, addDays(ef.k, 6))}, de ${brl(ef.de)} para ${brl(ef.para)}.` : ''}`;
   } else if (m === 'fixa_fechada' && fixedById(sug.id)) { // o mês da conta já não tem semana aberta: o dono decide vendo o efeito (OF-R4)
     const fx = fixedById(sug.id), ef = efeito(fx); out.q = `É a conta ${esc(fx.name)}? Veio ${acimaAbaixo(sug.dif)} do normal.`; gasto(); bt('É, marcar como paga', { tipo: 'fixa', id: fx.id, ym: sug.ym }, 1);
     out.nota = `As semanas de ${ymTxt(sug.ym)} já passaram. ${ef ? `Marcar como paga muda a semana de ${range(ef.k, addDays(ef.k, 6))}: de ${brl(ef.de)} para ${brl(ef.para)}.` : 'Marcar como paga muda a última semana desse mês.'}`;
   } else if (m === 'fixa_qual') {
-    const foi = (sug.fixas || []).map((x) => ({ ...x, fx: fixedById(x.id) })).filter((x) => x.fx?.x); // apagada depois de paga (RAFA-5)
-    if (foi.length === 1 && sug.fixas.length === 1) { out.q = `É a conta que você apagou, de ${brl(fixedIn(foi[0].fx, foi[0].ym))}?`; gasto(); bt('É a conta', { tipo: 'fixa', id: foi[0].id, ym: foi[0].ym }, 1); out.nota = 'Ela já estava paga: se for a mesma, conta uma vez só. Se for outro gasto, escolha o grupo.'; return out; }
+    const foi = (sug.fixas || []).map((x) => ({ ...x, fx: fixedById(x.id) })).filter((x) => x.fx && (x.fx.x || x.fx.paid?.[x.ym])); // já paga, em uso ou não (RAFA-5, RAFA-8)
+    if (foi.length === 1 && sug.fixas.length === 1) { out.q = `É a conta ${foi[0].fx.x ? 'que você apagou' : esc(foi[0].fx.name)}, de ${brl(fixedIn(foi[0].fx, foi[0].ym))}?`; gasto(); bt('É a conta', { tipo: 'fixa', id: foi[0].id, ym: foi[0].ym }, 1); out.nota = 'Ela já estava paga: se for a mesma, conta uma vez só. Se for outro gasto, escolha o grupo.'; return out; }
     out.q = 'Qual conta este pagamento quita?'; gasto();
     (sug.fixas || []).forEach((x) => { const fx = fixedById(x.id); if (fx) bt(fx.x ? `Conta apagada, de ${brl(fixedIn(fx, x.ym))}` : `${fx.name}, de ${ymTxt(x.ym)}`, { tipo: 'fixa', id: fx.id, ym: x.ym }); });
   } else if (m === 'plano_valor' && planOf(sug.plan)) {

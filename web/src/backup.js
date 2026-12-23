@@ -52,7 +52,7 @@ const ITEM = {
     !ou(g.c, (c) => CORES.includes(c)) && 'grupo com cor desconhecida'),
   fixa: (f) => primeiro(
     !idValido(f.id) && 'conta com id fora do formato', !KINDS.includes(f.kind) && 'conta de tipo desconhecido',
-    !ou(f.name, texto) && 'conta com nome longo demais ou que não é texto', !valor(f.v) && 'conta com valor que não é número ou fora da faixa',
+    [f.name, f.nm].some((x) => !ou(x, texto)) && 'conta com nome longo demais ou que não é texto', !valor(f.v) && 'conta com valor que não é número ou fora da faixa',
     !ou(f.day, (d) => num(d, 1, 31)) && 'conta com dia de vencimento fora de 1 a 31',
     !ou(f.first, (m) => m === '' || isYm(m)) && 'conta com mês de início que não é AAAA-MM', !ou(f.end, (m) => m === '' || isYm(m)) && 'conta com mês de fim que não é AAAA-MM',
     f.kind === 'parcela' && !ou(f.n, (n) => num(n, 1, 420)) && 'parcela com número de parcelas fora de 1 a 420',

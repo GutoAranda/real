@@ -165,6 +165,7 @@ const ficou = (item, ym) => (item?.fica && Object.hasOwn(item.fica, ym) && Numbe
 /** O `fica` de uma conta que passa de `prev` a `novo` em `today`. Mês anterior ao de hoje não precisa: vale o que estava em vigor nele (`was`). */
 function oQueFica(prev, novo, today, ws) {
   const out = {}, { fica, was, ...solto } = novo;
+  const semFica = (it) => JSON.stringify(retrato({ ...it, fica: undefined })); if (prev.fica && semFica(prev) === semFica(novo)) return Object.keys(prev.fica).every((ym) => novo.paid?.[ym]) ? prev.fica : fica || null; // mudar o nome ou o vencimento não mexe no que ela já tira
   for (const ym of Object.keys(prev.paid || {}).sort()) {
     const d = prev.paid[ym]; if (!isYm(ym) || !isDate(d) || ym < mkey(today) || !novo.paid?.[ym]) continue;
     const era = fixedIn(prev, ym), vai = fixedIn(solto, ym), veio = paidValue(solto, ym) != null, normal = (it) => fixedIn({ ...it, pv: undefined }, ym), nesta = weekStart(d, ws) >= weekStart(today, ws);
@@ -208,11 +209,18 @@ function guarda(items = [], cfg, novo, today) {
   const it = prev ? comHistoria(prev, novo, today, ws) : novo;
   return i >= 0 ? items.map((x, j) => (j === i ? it : x)) : [...items, it];
 }
+/**
+ * O nome da conta apagada (`nm`) só fica enquanto o banco pode trazer o pagamento que o dono marcou ou lançou à mão, do mês passado em diante: é como o app reconhece a
+ * conta quando o valor vem outro (RAFA-9). Não aparece em lista nenhuma. Sai quando o banco traz o pagamento ou quando o prazo passa (semNomeVelho).
+ */
+const nomeEspera = (f, today) => f.kind !== 'parcela' && Object.entries(f.paid || {}).some(([ym, d]) => isDate(d) && ym >= addMonths(mkey(today), -1));
+/** As contas apagadas sem o nome que já não serve. A mesma lista se nada muda. */
+export const semNomeVelho = (fixed, today) => (fixed.some((f) => f?.nm && !nomeEspera(f, today)) ? fixed.map((f) => { if (!f?.nm || nomeEspera(f, today)) return f; const { nm, ...resto } = f; return resto; }) : fixed);
 /** Tira o item. Se ele já valeu em semana que terminou, fica a marca sem nome (ver alive); senão, sai de vez. */
-function tira(items = [], cfg, id, today, nome) {
+function tira(items = [], cfg, id, today, nome, aMao = false) {
   const prev = items.find((x) => x.id === id);
   if (!prev || prev.x) return items;
-  const { name, task, buy, total, g, ...resto } = prev, it = comHistoria(prev, { ...resto, name: nome, off: true, x: 1 }, today, cfg?.ws ?? 1);
+  const { name, task, buy, total, g, ...resto } = prev, it = comHistoria(prev, { ...resto, name: nome, off: true, x: 1, ...(aMao && name ? { nm: name } : {}) }, today, cfg?.ws ?? 1);
   const ws = cfg?.ws ?? 1, seguiu = Object.entries(it.fica || {}).some(([ym, v]) => v > 0 && isDate(it.paid?.[ym]) && weekStart(it.paid[ym], ws) < weekStart(today, ws)); // paga em semana que terminou: segue no mês
   const valeu = seguiu || (!prev.off || trocas(prev).length ? trocas(it).some((w) => !w.off || Object.values(w.fica || {}).some((v) => v > 0)) : false);
   return valeu ? items.map((x) => (x.id === id ? it : x)) : items.filter((x) => x.id !== id);
@@ -225,7 +233,10 @@ function tira(items = [], cfg, id, today, nome) {
  */
 export const setFixed = (ctx, novo, today) => guarda(ctx.fixed, ctx.cfg, novo, today);
 /** Apaga uma conta fixa sem mudar semana que já terminou. Devolve a lista nova (ver alive). Desfazer: a lista de antes. */
-export const removeFixed = (ctx, id, today) => tira(ctx.fixed, ctx.cfg, id, today, 'Conta apagada');
+export function removeFixed(ctx, id, today) {
+  const f = (ctx.fixed || []).find((x) => x.id === id), aMao = Object.keys(f?.paid || {}).some((ym) => nomeEspera({ ...f, paid: { [ym]: f.paid[ym] } }, today) && (f.pv?.[ym] == null || (ctx.entries || []).some((e) => !e.of && e.cta === `${id}|${ym}`)));
+  return tira(ctx.fixed, ctx.cfg, id, today, 'Conta apagada', aMao);
+}
 /** O mesmo para uma meta. ctx: { cfg, goals }. */
 export const setGoal = (ctx, novo, today) => guarda(ctx.goals, ctx.cfg, novo, today);
 export const removeGoal = (ctx, id, today) => tira(ctx.goals, ctx.cfg, id, today, 'Meta apagada');
