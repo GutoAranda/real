@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { weekInfo, weekView, monthPace, setFixed, stampDoc, sameDoc, closeWeek } from './logic.js';
-import { aplicar, decidir, casarFila, bancoNaSemana, bancoNoMes, jaEntrou, responderJaEntrou, responder, desfazer, gastoDoPlano, camposDoBanco, pergunta, receber, NB_MAX } from './of.js';
+import { aplicar, decidir, casarFila, bancoNaSemana, bancoNoMes, jaEntrou, contasEsperando, responderJaEntrou, responder, desfazer, gastoDoPlano, camposDoBanco, pergunta, receber, NB_MAX } from './of.js';
 import { mesclar, semGemeos, umPorTx, apagarDoBanco } from './of-tela.js';
 import { conferirDoc } from './backup.js';
 
@@ -147,7 +147,7 @@ test('sorteio com valores repetidos: cada gasto do banco pesa ao menos uma vez, 
       if (q < 3) { const x = [{}, LOJA, PIX, LUZ][rnd(4)]; gastos.push([n, v, x]); e = rev(chega(e, linha(n, v, { ...x, d }))); } else if (q === 3) e = com(e, livre(`p${n}`, v, { d, g: ['comida', 'lazer', undefined][rnd(3)] })); else if (q === 4) e = lanca(e, mao(v, { id: `m${n}`, d })); else e = conta(e); }
     const cents = (x) => Math.round(x * 100), W = weekInfo(ctx(e), H, H), a = cents(W.sobra), noConta = new Set([...jaEntrou(e).filter((q) => q.conta).map((q) => q.id), ...e.of.fila.filter((f) => f.fi).map((f) => f.id)]); inteiro(e);
     // KK-1: o do banco que repete um lançamento à mão que parece a conta: é o mesmo dinheiro visto três vezes, e pesa na conta.
-    const naConta = new Set(jaEntrou(e).filter((q) => q.meu && q.conta).map((q) => q.entry)); for (const q of jaEntrou(e)) if (naConta.has(q.mao)) noConta.add(q.id); for (const f of e.of.fila) if (f.m === 'dup' && pergunta(e, f.id, R).sug.entries.some((x) => naConta.has(x))) noConta.add(f.id);
+    const naConta = new Set(jaEntrou(e).filter((q) => q.meu && q.conta).map((q) => q.entry)); for (const q of jaEntrou(e)) if (naConta.has(q.mao)) noConta.add(q.id); for (const f of e.of.fila) if (f.m === 'dup' && pergunta(e, f.id, R).sug.entries.some((x) => naConta.has(x))) noConta.add(f.id); for (const id of contasEsperando(e).values()) noConta.add(id); // KK1-B: com os três, a pergunta é uma por vez
     const minimo = gastos.filter(([i]) => !noConta.has(tx(i)) && e.of.visto[tx(i)]?.k !== 'fx').reduce((t, [, v]) => t + cents(v), 0) ; assert.ok(cents(W.allow) - a >= minimo, `sorteio ${k}: some dinheiro (${cents(W.allow) - a} < ${minimo})`);
     assert.equal(cents(sobra({ ...e, entries: [...e.entries].reverse(), plan: [...e.plan].reverse(), of: { ...e.of, fila: [...e.of.fila].reverse() } })), a, `sorteio ${k}: ordem`);
     for (let g = 0; g < 20; g++) { const q = jaEntrou(e).find((x) => !x.dif && !x.conta); if (!q) break; perguntas++; const y = resp(e, 'mesmo', q); assert.ok(y, `sorteio ${k}: recusada`); e = y; assert.equal(cents(sobra(e)), a, `sorteio ${k}: "É o mesmo" mudou o número`); }

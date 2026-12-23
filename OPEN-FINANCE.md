@@ -287,6 +287,7 @@ Nenhum deles entra em código, commit, `.env` versionado, log ou navegador. Os v
 | plano (`plan`) | `nb`: os ids das transações que o dono disse que NÃO são este plano ("É outro", em "É o que já entrou?", ou ao desfazer a ligação); até 50. Sai em "Apagar o que veio do banco" | a pergunta deste par não volta, em nenhum aparelho |
 | lançamento do banco e item da fila | `nb`: os ids das contas e dos lançamentos à mão que o dono disse que NÃO são este gasto; até 50. `gem`, no lançamento à mão: a transação que outro lançamento à mão já tem, quando cada aparelho ligou a um | a pergunta deste par não volta; e a mesma transação fica num lançamento só, sem apagar o que o dono fez (`semGemeos`, em `of-tela.js`, BIA-6) |
 | lançamento do dono, confirmado ou não pelo banco | `nb` guarda também os ids dos planos. `cta`: a conta do mês que o dono disse que ele é (`id\|AAAA-MM`). Ficam em "Apagar o que veio do banco" e na edição | o lançamento continua na lista e só pesa o que passa da conta (KK-1). Conta apagada: volta a pesar, menos em semana que já tinha terminado |
+| lançamento do dono | `rep: 1`: dois aparelhos ligaram um lançamento cada à mesma conta, e o dono disse que este é o mesmo que o outro (LEO-9) | pesa junto com o outro, uma vez, e não pergunta de novo |
 | plano e lançamento | `nbu`: a hora da última mudança de `nb` | o valor mudado no Aranda depois, sem saber da resposta, não a apaga (LEO-1b) |
 | conta fixa (`fixed`) | `pv`: por mês, o valor realmente pago quando difere do cadastrado (decisão D4) | o livre do mês usa o que saiu de verdade |
 | conta fixa (`fixed`) | `pf`: por mês, o dia em que esse valor pago chegou (ordem OF-R4) | a diferença só conta da semana desse dia em diante: semana que já passou não muda sozinha |
@@ -441,6 +442,18 @@ até 3 dias (BIA-2: pesa o que o dono lançou). Funções em `web/src/of.js`:
 **O que o dono lançou à mão também pergunta (KK-1).** Lançamento à mão, confirmado ou não pelo banco, com valor (5%, no mínimo R$ 2,00) e vencimento (5 dias) próximos dos de uma conta
 do mês: o nome não precisa bater, a ordem de criação não importa, e vale com o banco desligado. A mesma pergunta serve para o plano da semana. "É o mesmo" não apaga o que o dono lançou:
 ele fica ligado à conta (`cta`), que fica paga. Compra parcelada não entra nisso: já anda junto com a parcela em Contas.
+
+**A conta que o banco pagou com outro valor (KK1-A, KK1-B).** Lançamento à mão parecido com a conta, com valor ou dia diferente do que o banco trouxe: é o mesmo dinheiro até o dono dizer que não. Vale o número do
+banco, e o do dono não pesa. Sem o banco, de cada conta o que passa do valor dela pesa uma vez. Uma pergunta por vez: a do banco antes. Lançamento que repete outro gasto do banco fica com esse gasto.
+**Corrigir depois de "É o mesmo" (KK1-C).** Mudar o valor ou o dia do lançamento muda o pagamento da conta (`contaSegue`), se foi ele que a pagou. Apagar o lançamento não desmarca a conta.
+**Dois aparelhos (LEO-8, LEO-9).** Um liga e o outro apaga sem saber: o gasto do banco volta (`mesclar`), o plano reabre, e o gasto que pagou uma conta apagada volta para a fila (`semGemeos`, da semana de hoje em diante).
+Quem apagou um lançamento já ligado marca em `del` também o do banco, e ele não volta. A mesma conta ligada a um lançamento em cada aparelho pesa uma vez e pergunta. Testes: `origens.test.js` e `aparelhos-kk1.test.js`.
+
+| Conta de 189 | esperam você | "É o mesmo" | "É outro" |
+|---|---|---|---|
+| à mão 190 + banco 189,90, já pago | 986,70 | 986,70 | 796,70 |
+| à mão 196 + banco 196, conta criada depois | 980 | 984,67 | 788,67 |
+| à mão em cada aparelho, os dois ligados à conta | 987 | 987 | 798 |
 
 **Tabela das combinações.** Renda 4.650 (semana de 1.050); cada origem vale 189; a conta é criada em 13/01 e tira 63 por semana. Provada nas duas ordens de chegada, com o banco ligado e
 desligado, em `web/src/origens.test.js`; as mesmas combinações estão em `scripts/sorteio-semanas.mjs`. Custo do Aranda e plano livre dão o mesmo.

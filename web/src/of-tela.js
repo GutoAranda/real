@@ -1,7 +1,8 @@
 // Open Finance na tela: o que a tela mostra e é conta, ordem ou escolha de texto, em função pura (testado em
 // of-tela.test.js). A regra de "entra sozinho x fila" continua em of.js; aqui só se lê o resultado dela.
 // Também mora aqui o banco FICTÍCIO da demonstração (?demo&banco): nomes, lojas, valores e ids inventados.
-import { r2, mkey, addDays, addMonths, dayDiff, isDate, weekStart, weekDays, weekAllow, payFixed, paidFrom, pad, normalIn, dueDate, installmentNo, mergeDoc, umPorRef, fechadoFica } from './logic.js';
+import { soltaDaConta } from './of.js';
+import { r2, mkey, addDays, addMonths, dayDiff, isDate, weekStart, weekDays, weekAllow, payFixed, paidFrom, pad, normalIn, dueDate, installmentNo, mergeDoc, umPorRef, fechadoFica, idDoBanco } from './logic.js';
 
 const isObj = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
 
@@ -234,7 +235,23 @@ export function limparApagados(estado) {
 export function mesclar(id, a, b) {
   if (id === 'of') return mesclaOf(mergeDoc(a, b), a, b);
   if (id === 'plan') return umPorRef(mergeDoc(fechadoFica(a, b), fechadoFica(b, a)));
-  return id.startsWith('m-') ? umPorTx(mergeDoc(semVezAntiga(a, b), semVezAntiga(b, a))) : mergeDoc(a, b);
+  return id.startsWith('m-') ? voltaDoBanco(umPorTx(mergeDoc(semVezAntiga(a, b), semVezAntiga(b, a))), a, b) : mergeDoc(a, b);
+}
+/**
+ * Num aparelho o dono disse que o do banco é o que ele lançou à mão (fica o dele, ligado, e o do banco sai); no outro, sem saber, apagou o dele por ser repetido. Na
+ * mescla sairiam os dois, e o gasto sumiria (LEO-8). A transação volta como gasto do banco, com a hora da exclusão. Quem apagou o lançamento já ligado sabia: o carimbo
+ * marca também o do banco (stampDoc), e nada volta. `a` e `b`: as versões antes da mescla. Não depende da ordem. Devolve o mesmo documento quando não há o que devolver.
+ */
+function voltaDoBanco(doc, a, b) {
+  const lados = [a, b].flatMap((x) => (Array.isArray(x?.entries) ? x.entries : [])); if (!Array.isArray(doc?.entries)) return doc;
+  const tem = new Set(doc.entries.map((e) => e.id)), txs = new Set(doc.entries.map((e) => e.of).filter(Boolean)), del = { ...(doc.del || {}) }, volta = [];
+  for (const e of lados.filter((x) => x.of && x.ofm).sort((x, y) => (y.u || 0) - (x.u || 0) || (x.id < y.id ? -1 : 1))) {
+    const id = idDoBanco(e.of), fim = del[e.id]; if (tem.has(e.id) || txs.has(e.of) || !(fim > 0) || (del[id] || 0) > (e.u || 0)) continue;
+    const { ofm, gem, plan, inst, buy, ...resto } = e, era = lados.find((x) => x.id === id);
+    volta.push({ ...resto, ...(era ? { d: era.d, v: era.v, g: era.g, n: era.n } : {}), id, u: Math.max(fim, (del[id] || 0) + 1) }); txs.add(e.of); delete del[id];
+  }
+  if (!volta.length) return doc;
+  const { del: _, ...resto } = doc; return { ...resto, entries: [...doc.entries, ...volta], ...(Object.keys(del).length ? { del } : {}) };
 }
 /**
  * A mesma transação do banco em mais de um lançamento (num aparelho ela se ligou ao que foi feito à mão, no outro entrou sozinha): fica um só, o
@@ -265,10 +282,13 @@ export function umPorTx(doc) {
  * - os dois lançamentos da mesma transação estão em meses diferentes (o dono corrigiu o dia num deles, ou lançou à mão na véspera da virada);
  * - num aparelho a transação pagou uma conta, e no outro entrou como gasto: vale a conta, que é a resposta mais certa (BIA-1);
  * - o mesmo, mas o lançamento é do dono: ele não sai, fica ligado à conta (`cta`, KK-1), e a anotação do banco sai, para a transação ficar num lugar só;
+ * - a transação já é lançamento e ainda espera na fila do outro aparelho: sai da fila (LEO-8);
  * - o plano fechado pelo lançamento que saiu passa para o que ficou; se não ficou nenhum, volta a ficar separado.
+ * `today`: o que foi apagado num aparelho e ligado no outro (gasto e plano, gasto e conta) volta a contar, da semana de hoje em diante (soltaDaConta, em of.js).
  * Devolve o MESMO estado quando não há nada a fazer.
  */
-export function semGemeos(estado) {
+export function semGemeos(estado0, today = '') {
+  const estado = soltaDaConta(estado0, today);
   const entries = estado.entries || [], visto = isObj(estado.of?.visto) ? estado.of.visto : {}, { sai, solta, fica } = gemeos(entries), ehConta = new Map();
   for (const e of entries) {
     const v = e.of && !sai.has(e) && !solta.has(e) && Object.hasOwn(visto, e.of) ? visto[e.of] : null; if (v?.k !== 'fx' || typeof v.r !== 'string') continue;
@@ -276,12 +296,15 @@ export function semGemeos(estado) {
   }
   const vivos = new Set(entries.filter((e) => !sai.has(e)).map((e) => e.id)), saiu = new Set([...sai].map((e) => e.id)), orfao = (p) => p.entry && !vivos.has(p.entry) && saiu.has(p.entry);
   // A mescla do mês já tirou o repetido, e o plano ainda aponta para ele: o id do lançamento do banco é sempre o mesmo, e diz a transação.
-  const doBanco = new Map(entries.filter((e) => e.ofm && e.of).map((e) => [`of-${e.of.replace(/-/g, '')}`, e.id])), novo = (p) => (p.entry && !vivos.has(p.entry) ? (vivos.has(fica.get(p.entry)) ? fica.get(p.entry) : doBanco.get(p.entry)) : undefined);
-  const plan = (estado.plan || []).map((p) => { const n = novo(p); if (n) return { ...p, entry: n }; if (!orfao(p)) return p; const { entry, ...resto } = p; return resto; });
-  const mudou = plan.some((p, i) => p !== estado.plan[i]); if (!sai.size && !solta.size && !ehConta.size && !mudou) return estado;
+  const doBanco = new Map(entries.filter((e) => e.ofm && e.of).map((e) => [idDoBanco(e.of), e.id])), novo = (p) => (p.entry && !vivos.has(p.entry) ? (vivos.has(fica.get(p.entry)) ? fica.get(p.entry) : doBanco.get(p.entry)) : undefined);
+  // O gasto que fechava o plano foi apagado no outro aparelho, sem saber que era ele: o plano volta a ficar separado, senão somem os dois (mesma causa da LEO-8). Semana que terminou não muda.
+  const ws = estado.cfg?.ws ?? 1, sumiu = (p) => p.entry && !vivos.has(p.entry) && estado.apagados?.has(p.entry) && isDate(today) && isDate(p.d) && weekStart(p.d, ws) >= weekStart(today, ws);
+  const plan = (estado.plan || []).map((p) => { const n = novo(p); if (n) return { ...p, entry: n }; if (!orfao(p) && !sumiu(p)) return p; const { entry, ...resto } = p; return resto; });
+  const mudou = plan.some((p, i) => p !== estado.plan[i]); const comLanc = new Set(entries.map((e) => e.of).filter(Boolean)), fila0 = Array.isArray(estado.of?.fila) ? estado.of.fila : [], fila = fila0.filter((f) => !comLanc.has(f.id) || f.m === 'mudou' || f.m === 'sumiu');
+  if (!sai.size && !solta.size && !ehConta.size && !mudou && fila.length === fila0.length) return estado;
   const ligou = new Map(plan.filter((p, i) => p !== estado.plan[i] && p.entry).map((p) => [p.entry, p.src || 'livre']));
-  const txs = new Set([...ehConta.keys()].map((e) => e.of)), of = txs.size ? { ...estado.of, visto: Object.fromEntries(Object.entries(visto).filter(([id]) => !txs.has(id))) } : estado.of;
-  return { ...estado, ...(txs.size ? { of } : {}), plan, entries: entries.filter((e) => !sai.has(e)).map((e) => (ehConta.has(e) && !e.cta ? { ...e, cta: ehConta.get(e) } : e)).map((e) => (solta.has(e) ? { ...semLigacao(e), gem: e.of } : ligou.has(e.id) && !e.plan ? { ...e, plan: ligou.get(e.id) } : e)) };
+  const txs = new Set([...ehConta.keys()].map((e) => e.of)), of = { ...estado.of, ...(txs.size ? { visto: Object.fromEntries(Object.entries(visto).filter(([id]) => !txs.has(id))) } : {}), ...(fila.length !== fila0.length ? { fila } : {}) };
+  return { ...estado, ...(txs.size || fila.length !== fila0.length ? { of } : {}), plan, entries: entries.filter((e) => !sai.has(e)).map((e) => (ehConta.has(e) && !e.cta ? { ...e, cta: ehConta.get(e) } : e)).map((e) => (solta.has(e) ? { ...semLigacao(e), gem: e.of } : ligou.has(e.id) && !e.plan ? { ...e, plan: ligou.get(e.id) } : e)) };
 }
 /** Mescla de um mês: o mesmo lançamento do banco em duas vezes diferentes (apagado e buscado de novo): vale o da vez mais nova, não o carimbo. */
 export function semVezAntiga(a, b) {

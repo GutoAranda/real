@@ -1202,6 +1202,8 @@ export function canon(v) {
 }
 export const sameDoc = (a, b) => canon(a) === canon(b);
 
+/** O id do lançamento que o banco cria para uma transação: sempre o mesmo, em qualquer aparelho. */
+export const idDoBanco = (tx) => `of-${String(tx).replace(/-/g, '')}`;
 /**
  * Carimba o que mudou entre `prev` (o documento como estava no último carimbo; pode faltar) e `cur` (como está agora):
  * item novo ou alterado ganha `u = now`, item que sumiu vira marca em `del`, campo alterado ganha `fu[campo] = now`.
@@ -1233,7 +1235,10 @@ export function stampDoc(prev, cur, now) {
         const novo = { ...it, ...marca }; if (era && !eh) { delete novo.fe; if (!old.fe) delete novo.se; }
         return u ? { ...novo, u } : novo;
       });
-      for (const [id, old] of before) if (!seen.has(id)) { del[id] = Math.max(now, (old.u || 0) + 1, del[id] || 0); changed = true; }
+      for (const [id, old] of before) if (!seen.has(id)) {
+        del[id] = Math.max(now, (old.u || 0) + 1, del[id] || 0); changed = true;
+        if (old.of && old.ofm && !seen.has(idDoBanco(old.of))) del[idDoBanco(old.of)] = Math.max(del[id], del[idDoBanco(old.of)] || 0); // quem apagou sabia que era também o do banco: ele não volta (LEO-8)
+      }
       if (b !== undefined) out[key] = items;
       if (b === undefined) changed = true;
     } else if (!sameDoc(a, b)) { fu[key] = Math.max(now, (fu[key] || 0) + 1); changed = true; }

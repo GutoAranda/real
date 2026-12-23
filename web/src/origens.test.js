@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { weekInfo, weekView, monthPace, setFixed, removeFixed, closeWeek, installmentPurchase } from './logic.js';
-import { aplicar, decidir, casarFila, bancoNaSemana, bancoNoMes, jaEntrou, contasEsperando, responderJaEntrou, responder, desfazer, corrigir, camposDoBanco } from './of.js';
+import { aplicar, decidir, casarFila, bancoNaSemana, bancoNoMes, jaEntrou, contasEsperando, responderJaEntrou, responder, desfazer, corrigir, camposDoBanco, contaSegue, naConta, mudarDia } from './of.js';
 import { mesclar, apagarDoBanco, semGemeos } from './of-tela.js';
 import { conferirDoc } from './backup.js';
 
@@ -132,4 +132,48 @@ test('KK-1: enquanto a pergunta espera, a conta não aparece como vencida; depoi
   assert.deepEqual(nomes(responderJaEntrou(e, jaEntrou(e)[0], 'outro', R)), []); const m = responderJaEntrou(e, jaEntrou(e)[0], 'mesmo', R); assert.deepEqual([nomes(m), m.fixed[0].paid], [[], { '2027-01': D }]);
   const duas = conta(e, { id: 'agua', name: 'Agua', v: 60 }); assert.deepEqual(nomes(duas), ['luz|2027-01'], 'a outra conta vencida continua avisando');
   const f = chega(conta(vazio()), linha(1, { v: 220 })); assert.equal(f.of.fila[0].m, 'fixa_valor'); assert.deepEqual(nomes(f), ['luz|2027-01'], 'na fila, "É a conta Luz?"');
+});
+
+/** Responde tudo com "É o mesmo" (a fila: o duplicado é o à mão; o resto é a conta) e confere o número a cada resposta. */
+const ateOFim = (e, certo, quem) => { for (let i = 0; i < 6 && (e.of.fila.length || jaEntrou(e).length); i++) { const f = e.of.fila[0]; e = rev(f ? responder(e, f.id, f.m === 'dup' ? { tipo: 'mesmo', entry: 'm' } : { tipo: 'fixa', id: 'luz', ym: '2027-01' }, R).estado : responderJaEntrou(e, jaEntrou(e)[0], 'mesmo', R)); inteiro(e); assert.ok(Math.abs(sobra(e) - certo) <= 0.7, `${quem}, resposta ${i}: ${sobra(e)}`); } assert.deepEqual([e.of.fila, jaEntrou(e)], [[], []], quem); return e; };
+test('KK1-A: o banco paga a conta com outro valor, ou em outro dia, que o lançado à mão: pesa uma vez e pergunta, nas 6 ordens e com a resposta no meio', () => {
+  // [à mão, banco, dia à mão, dia do banco, no fim]: 1.050 - banco / 3
+  for (const [vm, vb, dm, db, certo] of [[190, 189.9, D, D, 986.7], [189, 189, '2027-01-09', '2027-01-13', 987], [180, 198, D, D, 984], [198, 180, D, '2027-01-11', 990]]) for (const nome of ['', 'Luz']) for (const cedo of [false, true]) for (const o of ['bmc', 'bcm', 'mbc', 'mcb', 'cbm', 'cmb']) {
+    const quem = `${o} ${vm} ${vb} "${nome}" ${cedo}`; let e = vazio(); for (const k of o) { e = k === 'b' ? chega(e, linha(1, { d: db, v: vb })) : k === 'm' ? lanca(e, { id: 'm', v: vm, d: dm, n: nome }) : conta(e); if (cedo && jaEntrou(e)[0]?.conta) e = rev(responderJaEntrou(e, jaEntrou(e)[0], 'mesmo', R)); }
+    inteiro(e); const antes = sobra(e); assert.ok(antes >= 972 && antes <= 990.01, `${quem}: ${antes}`); assert.ok(e.of.fila.length + jaEntrou(e).length <= 1, `${quem}: uma pergunta por vez`);
+    if (!cedo) { let x = e; for (let i = 0; i < 6 && jaEntrou(x).length; i++) x = rev(responderJaEntrou(x, jaEntrou(x)[0], 'mesmo', R)); assert.equal(e.of.fila.length ? certo : sobra(x), certo, quem); assert.ok(e.of.fila.length + jaEntrou(e).length === 1, `${quem}: pergunta`); }
+    let z = e; for (let i = 0; i < 6 && (z.of.fila.length || jaEntrou(z).length); i++) { const f = z.of.fila[0]; z = rev(f ? responder(z, f.id, f.m === 'dup' ? { tipo: 'mesmo', entry: 'm' } : { tipo: 'fixa', id: 'luz', ym: '2027-01' }, R).estado : responderJaEntrou(z, jaEntrou(z)[0], 'mesmo', R)); inteiro(z); } assert.equal(sobra(z), certo, `${quem}: no fim`);
+  }
+  const e = chega(conta(lanca(vazio(), { id: 'm', v: 190 })), linha(1, { v: 189.9 })), o = responderJaEntrou(e, jaEntrou(e)[0], 'outro', R); assert.deepEqual([sobra(e), sobra(o), jaEntrou(o)], [986.7, 796.7, []], '"É outro": são dois gastos');
+});
+test('KK1-A: o que o dono lançou e repete OUTRO gasto do banco fica com ele, e não com a conta já paga', () => {
+  const e = lanca(chega(conta(vazio()), linha(1, { v: 189.9 }), linha(2, { desc: 'LOJA EXEMPLO', v: 190 })), { id: 'm', v: 190, d: '2027-01-11' }); assert.equal(e.of.fila[0].m, 'dup'); assert.equal(sobra(e), 796.7); assert.deepEqual(jaEntrou(e), []);
+});
+test('KK1-A: sem grupo ensinado, o banco com outro valor pergunta pela conta que o dono já disse que é o lançamento dele', () => {
+  const m = conta(lanca(vazio(), { id: 'm', v: 180 }), { name: 'Agua' }), e = chega(responderJaEntrou(m, jaEntrou(m)[0], 'mesmo', R), linha(1, { v: 198, desc: 'AGUA EXEMPLO' })); assert.deepEqual(e.of.fila.map((f) => [f.m, f.fi]), [['fixa_valor', 'luz']]);
+  assert.equal(sobra(e), 1050 - 60 - 18, 'pesa só o que passa'); assert.equal(sobra(responder(e, tx(1), { tipo: 'fixa', id: 'luz', ym: '2027-01' }, R).estado), 984);
+});
+test('KK1-B: banco e à mão iguais, acima da conta: 980 esperando, com uma pergunta por vez, e 984,67 no fim', () => {
+  for (const o of ['bmc', 'bcm']) { let e = vazio(); for (const k of o) e = k === 'b' ? chega(e, linha(1, { v: 196 })) : k === 'm' ? lanca(e, { id: 'm', v: 196, d: '2027-01-11' }) : conta(e); assert.deepEqual([sobra(e), jaEntrou(e).length + e.of.fila.length], [980, 1], o); inteiro(e);
+    const a = responderJaEntrou(e, jaEntrou(e)[0], 'mesmo', R); assert.deepEqual([sobra(a), jaEntrou(a).length], [984.67, 1]); const b = responderJaEntrou(a, jaEntrou(a)[0], 'mesmo', R); assert.deepEqual([sobra(b), jaEntrou(b)], [984.67, []]); assert.equal(sobra(responderJaEntrou(a, jaEntrou(a)[0], 'outro', R)), 788.67); }
+});
+test('KK1-C: corrigir o lançamento depois de "É o mesmo" corrige a conta paga: valor para mais e para menos, dia, e exclusão', () => {
+  const base = (v, x = {}) => { const e = conta(lanca(vazio(), { id: 'm', v, ...x })); return responderJaEntrou(e, jaEntrou(e)[0], 'mesmo', R); }, edita = (e, y) => { const x = e.entries[0], n = { ...x, ...y }; return { ...e, fixed: contaSegue(e, x, n), entries: [n] }; };
+  for (const banco of [{}, { of: tx(1), ofa: 1, ofm: 1 }]) { assert.equal(sobra(base(198, banco)), 984); assert.deepEqual([[198, 189, 987], [189, 198, 984], [196, 100, 1016.67], [196, 300, 950]].map(([a, b]) => sobra(edita(base(a, banco), { v: b }))), [987, 984, 1016.67, 950]); }
+  const d = edita(base(198), { d: '2027-01-11' }); assert.deepEqual([sobra(d), d.fixed[0].paid['2027-01'], sobra(edita(d, { v: 189 }))], [984, '2027-01-11', 987], 'mudou o dia e depois o valor'); inteiro(d);
+  const m = mudarDia(base(198, { of: tx(1), ofa: 1, ofm: 1 }), tx(1), '2027-01-11', { today: H }); assert.deepEqual([m.fixed[0].paid['2027-01'], sobra(m)], ['2027-01-11', 984]);
+  const apagado = { ...base(198), entries: [] }; assert.equal(sobra(apagado), 984, 'apagado: a conta segue paga com o valor que ele disse; desmarca em Contas');
+  // A conta que não foi paga por este lançamento não muda: o banco a pagou, ou o dono a marcou em outro dia.
+  const b = chega(base(190), linha(1, { v: 189.9 })); assert.equal(contaSegue(b, b.entries[0], { ...b.entries[0], v: 100 }), b.fixed); assert.equal(sobra(edita(b, { v: 100 })), 986.7);
+  const p = conta(lanca(vazio(), { id: 'm' }), { paid: { '2027-01': '2027-01-10' } }), q = responderJaEntrou(p, jaEntrou(p)[0], 'mesmo', R); assert.equal(contaSegue(q, q.entries[0], { ...q.entries[0], v: 100 }), q.fixed);
+  // O banco mudou o valor e o dono aceitou.
+  const r1 = base(198, { of: tx(1), ofa: 1, ofm: 1 }), mudou = { ...r1, of: { ...r1.of, fila: [{ id: tx(1), d: D, v: 189, t: 'out', n: 'LUZ EXEMPLO', m: 'mudou', ref: '', tp: 'conta', st: 'ok', fx: 1 }] } }; assert.equal(sobra(responder(mudou, tx(1), { tipo: 'atualizar' }, R).estado), 987);
+});
+test('KK1-D: a conta fica com o lançamento mais parecido, e não com o que o banco já confirmou como outra compra', () => {
+  let e = lanca(vazio(), { id: 'farm', v: 157.04, g: 'saude' }); e = chega(e, linha(1, { v: 157.04, desc: 'FARMACIA EXEMPLO' })); assert.equal(e.entries[0].ofm, 1); e = chega(e, linha(2, { v: 160.65, desc: 'AGUA EXEMPLO', d: '2027-01-11' }));
+  e = lanca(conta(e, { id: 'agua', name: 'Agua', v: 161.09 }), { id: 'm', v: 160.65, d: '2027-01-11' }); assert.equal(sobra(e), 839.26); assert.ok(!jaEntrou(e).some((q) => q.entry === 'farm')); inteiro(e);
+  const z = ateOFim(e, 839.41, 'agua'); assert.equal(sobra(z), 839.41);
+});
+test('naConta: o rótulo "já está em Contas" só vale quando a conta existe e explica o gasto', () => {
+  const e = conta(lanca(vazio(), { id: 'm' })), m = responderJaEntrou(e, jaEntrou(e)[0], 'mesmo', R); assert.deepEqual([[...naConta(e)], [...naConta(m)], [...naConta({ ...m, fixed: removeFixed(m, 'luz', H) })]], [[], ['m'], []]);
 });

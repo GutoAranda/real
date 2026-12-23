@@ -9,7 +9,7 @@ import {
 } from './logic.js';
 import { semVirada } from './mascara.js';
 import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames } from './extrato.js';
-import { conferirResposta, semSemanaAberta, buscarPaginas, responder, desfazer, corrigir, trocarGrupo, proximosFicamFora, mudarDia, antesDoDono, emDiaAte, pergunta, podeBuscar, bancoNaSemana, bancoNoMes, entrouDesde, jaEntrou, gastoDoPlano, contasEsperando, responderJaEntrou, placar, arrumar, marcarDoBanco, casarFila, placarPartes, camposDoBanco, grupoEnsinado, apagadoPeloDono, JA_NO_BANCO, BUSCA_MS } from './of.js';
+import { conferirResposta, semSemanaAberta, buscarPaginas, responder, desfazer, corrigir, trocarGrupo, proximosFicamFora, mudarDia, antesDoDono, emDiaAte, pergunta, podeBuscar, bancoNaSemana, bancoNoMes, entrouDesde, jaEntrou, gastoDoPlano, contasEsperando, naConta, contaSegue, responderJaEntrou, placar, arrumar, marcarDoBanco, casarFila, placarPartes, camposDoBanco, grupoEnsinado, apagadoPeloDono, JA_NO_BANCO, BUSCA_MS } from './of.js';
 import { GUIA, livreComFila, difPago, filaAoFechar, fraseAoFechar, semanaQueMuda, problemas, bancoParou, chaveVence, lerErro, fraseErro, avisoBusca, avisoRecusados, toqueRepetido, FALTA_LIGAR, mesclar, apagarDoBanco, limparApagados, semGemeos, retomarBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
 import { filaDaSemana, inteiro, paraDepois, contadoAte, podeFechar } from './fila.js';
 import { custo, fechaSoma, mudaSemanas } from './calmo-telas.js';
@@ -609,9 +609,9 @@ function vAjeitar() {
     <p class="small muted pad">${cur ? `Dá para trocar até ${WDF[(pkey(f.end).getDay() + 1) % 7]}, quando a semana fechar.` : 'Dá para trocar até a semana ser fechada.'} Se você não escolher, fica “Deixar assim”.</p>`;
 }
 function vGastos() {
-  const w = weekInfo(ctx(), S.week, today()), ent = ctx().entries.filter((e) => e.d >= w.start && e.d <= w.end).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0)), byG = Object.entries(w.byGroup).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]), vale = bancoNaSemana(ofEstado(), w.start, w.end).vale;
+  const w = weekInfo(ctx(), S.week, today()), ent = ctx().entries.filter((e) => e.d >= w.start && e.d <= w.end).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0)), byG = Object.entries(w.byGroup).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]), est = ofEstado(), vale = bancoNaSemana(est, w.start, w.end).vale, naC = naConta(est);
   return `${dentro('O que você gastou', `Semana de ${esc(range(w.start, w.end))}.`)}
-    <section class="card" id="c-ent"><h2>Lançamentos</h2>${ent.length ? `<div class="list">${ent.map((e) => entryRow(e, vale?.has(e.id) && !e.cta)).join('')}</div>` : '<p class="none">Nada lançado nesta semana.</p><button class="btn sm" data-a="add" data-from="vazio">Lançar</button>'}</section>
+    <section class="card" id="c-ent"><h2>Lançamentos</h2>${ent.length ? `<div class="list">${ent.map((e) => entryRow(e, vale?.has(e.id) && !naC.has(e.id), naC.has(e.id))).join('')}</div>` : '<p class="none">Nada lançado nesta semana.</p><button class="btn sm" data-a="add" data-from="vazio">Lançar</button>'}</section>
     ${byG.length ? `<section class="card"><h2>Por grupo</h2><div class="list">${byG.map(([g, v]) => `<div class="gb"><div class="row between"><span class="row"><i class="dot" style="--c:var(${gc(grp(g).c)})"></i>${esc(grp(g).name)}</span><span class="val">${brl(v)}</span></div><div class="bar"><i class="grp" style="width:${pct((v / byG[0][1]) * 100)}%;--c:var(${gc(grp(g).c)})"></i></div></div>`).join('')}</div></section>` : ''}`;
 }
 function vSeparado() {
@@ -635,8 +635,8 @@ function vSemanas() {
 // grupo (o nome já é "Ida ao mercado"); o lançamento sem anotação, que já leva o nome do grupo, também não repete.
 const planRow = (p) => { const n = int(p.n), ja = jaDoPlano(p.id);
   return `<div class="li"><button class="li-t" data-a="editplan" data-id="${esc(p.id)}"><span class="nm">${esc(p.name)}</span><small>${srcTag(p)}${bits(cap(relShort(p.d)), p.src === 'manga' ? (n > 0 ? `${n} ${n > 1 ? 'itens' : 'item'}` : '') : esc(grp(p.g).name))}</small></button><span class="val">${p.v ? brl(p.v) : 'sem valor'}</span>${ja ? `<button class="btn sm" data-a="ofja" data-id="${esc(ja.id)}" aria-label="Responder: ${esc(p.name)} é o que já entrou?">Responder</button>` : `<button class="btn sm" data-a="pdone" data-id="${esc(p.id)}">Feito</button>`}</div>`; };
-/** `espera`: o banco trouxe, parece uma conta ou algo já lançado, e não pesa em dobro até a resposta. */
-const entryRow = (e, espera = false) => `<button class="li" data-a="editentry" data-id="${esc(e.id)}"><i class="dot" style="--c:var(${e.t === 'in' ? '--accent' : gc(grp(e.g).c)})"></i><span class="li-t"><span class="nm">${esc(e.n || (e.t === 'in' ? 'Entrada extra' : grp(e.g).name))}</span><small>${e.of ? tagBanco(e.ofp) : ''}${bits(cap(relShort(e.d)), e.t === 'in' || !e.n ? '' : esc(grp(e.g).name), espera ? 'espera você' : '', e.cta ? 'já está em Contas' : '')}</small></span><span class="val ${e.t === 'in' ? 'in' : ''}">${e.t === 'in' ? '+ ' : ''}${brl(e.v)}</span></button>`;
+/** `espera`: parece uma conta ou algo já lançado, e não pesa em dobro até a resposta. `conta`: o dono já disse que é uma conta (naConta). */
+const entryRow = (e, espera = false, conta = false) => `<button class="li" data-a="editentry" data-id="${esc(e.id)}"><i class="dot" style="--c:var(${e.t === 'in' ? '--accent' : gc(grp(e.g).c)})"></i><span class="li-t"><span class="nm">${esc(e.n || (e.t === 'in' ? 'Entrada extra' : grp(e.g).name))}</span><small>${e.of ? tagBanco(e.ofp) : ''}${bits(cap(relShort(e.d)), e.t === 'in' || !e.n ? '' : esc(grp(e.g).name), espera ? 'espera você' : '', conta ? 'já está em Contas' : '')}</small></span><span class="val ${e.t === 'in' ? 'in' : ''}">${e.t === 'in' ? '+ ' : ''}${brl(e.v)}</span></button>`;
 const fixedById = (id) => S.fixed.items.find((f) => f.id === id);
 /** Conta paga com valor diferente do normal (o banco trouxe o valor de verdade): "Veio R$ 5 acima do normal." Vazio se igual. */
 const foraDoNormal = (f, ym) => { const d = f ? difPago(f, ym) : 0; return d ? `Veio ${sai(Math.abs(d))} ${d > 0 ? 'acima' : 'abaixo'} do normal.` : ''; };
@@ -995,10 +995,12 @@ function commitEntry() {
   if (e.plan) row.plan = e.plan; if (e.x) row.x = 1; if (e.inst) row.inst = e.inst; if (e.buy) row.buy = e.buy;
   Object.assign(row, camposDoBanco(e)); Object.assign(row, antesDoDono(e.id && allEntries().find((x) => x.id === e.id), row)); // editar não corta a ligação com o banco: "do banco", "pendente" e o Desfazer continuam (A2)
   const ensina = e.id ? grupoEnsinado(allEntries().find((x) => x.id === e.id), row) : null; // trocar o grupo de um lançamento criado pelo banco ensina a descrição
+  if (row.t === 'in') { delete row.cta; delete row.rep; } // virou entrada: já não é conta nenhuma
+  const eraE = e.id && allEntries().find((x) => x.id === e.id), fx0 = S.fixed.items; if (eraE && row.cta) S.fixed.items = contaSegue(ofEstado(), eraE, row); const mudaConta = S.fixed.items !== fx0; // a conta paga por este lançamento acompanha a correção (KK1-C)
   if (e.id && e.ym && e.ym !== mkey(e.d)) { month(e.ym).entries = month(e.ym).entries.filter((x) => x.id !== e.id); saveMonth(e.ym); }
   const m = month(mkey(row.d)), i = m.entries.findIndex((x) => x.id === row.id);
   if (i >= 0) m.entries[i] = row; else m.entries.push(row);
-  saveMonth(mkey(row.d));
+  save(`m-${mkey(row.d)}`, ...(mudaConta ? ['fixed'] : []));
   // Só agora, com o valor salvo, a tarefa é concluída no Aranda: abrir "Feito" e desistir não mexe na rotina.
   if (e.pid) { const p = planOf(e.pid); if (p) { p.entry = row.id; save('plan'); if (p.src === 'aranda' && !p.done && !p.gone) finishTodo(p.ref); } }
   if (row.plan === 'manga' && syncMarket()) save('plan'); // uma ida lançada (ou corrigida) muda o histórico: as previstas acompanham
@@ -1303,7 +1305,8 @@ function openRestore(text) {
 const novoOF = () => ({ con: null, chave: null, erro: null, est: '', busy: false, tentou: 0, n: 0 });
 let OF = novoOF();
 const ofOn = () => !!S.of?.ini;
-const ofEstado = () => ({ cfg: C(), fixed: S.fixed.items, plan: S.plan.items, entries: allEntries(), of: S.of || {} });
+const SUMIU = new Set(); // contas apagadas nesta tela: a demonstração não carimba exclusão
+const ofEstado = () => ({ cfg: C(), fixed: S.fixed.items, plan: S.plan.items, entries: allEntries(), of: S.of || {}, apagados: new Set([...SUMIU, ...[S.fixed, ...Object.values(S.months)].flatMap((d) => Object.keys(d?.del || {}))]) }); // `apagados`: o que tem marca de exclusão (semGemeos)
 /** Põe na memória o estado que of.js devolveu e guarda só os documentos que mudaram. */
 function ofAdota(e) {
   const ids = [];
@@ -1320,7 +1323,7 @@ function ofAdota(e) {
  * passam sempre por aqui, em `save`; o que vem de outro aparelho, em `pull`/`flush`. Devolve se mudou. Antes, tira o que outro aparelho
  * trouxe do banco depois de o dono apagar (limparApagados, F6-L3), e deixa a mesma transação em um lançamento só (semGemeos, BIA-6).
  */
-function ofRever() { const est = ofEstado(), l = semGemeos(limparApagados(est)); if (l !== est) ofAdota(l); if (!ofOn() || !(S.of.fila || []).length) return false; const e = casarFila(ofEstado(), { today: today() }); if (e.of === S.of) return false; S.of = e.of; save('of'); return true; }
+function ofRever() { const est = ofEstado(), l = semGemeos(limparApagados(est), today()); if (l !== est) ofAdota(l); if (!ofOn() || !(S.of.fila || []).length) return false; const e = casarFila(ofEstado(), { today: today() }); if (e.of === S.of) return false; S.of = e.of; save('of'); return true; }
 /** O que voltou do banco passa a ser da vez de agora (retomarBanco): senão seria tirado como apagado. `vez`: a última vez conhecida. */
 function retoma(vez = 0) { const e = retomarBanco({ ...ofEstado(), of: { ...S.of, apg: Math.max(vez, S.of.apg || 0) } }, Date.now()); S.of = e.of; for (const m of Object.values(S.months)) m.entries = (m.entries || []).map((x) => (x.of ? { ...x, ofg: e.of.apg } : x)); }
 /** Retrato do que uma ação do banco pode mudar, para o Desfazer devolver igual. */
@@ -1453,7 +1456,7 @@ const LEMBRA = 'O Real lembra da escolha nas próximas. “Não é gasto” serv
 function ofPainel(id) {
   if ((S.of?.fila || []).some((f) => f.id === id)) return ofPerguntaDe(id);
   const q = jaPerguntas().find((y) => y.id === id), pq = q?.plan && planOf(q.plan), resp = (nota) => ({ btns: [{ l: 'É o mesmo', r: { tipo: 'ja', q, r: 'mesmo' }, p: 1 }, { l: 'É outro', r: { tipo: 'ja', q, r: 'outro' } }], chips: false, on: '', nota });
-  if (q?.conta) { const f = fixedById(q.conta); return { q: `É o que já entrou? A conta “${esc(f?.name)}” é de ${brl(fixedIn(f, q.ym))} e vence ${diaBanco(dueDate(f, q.ym), false)}.`, ...resp(`Se for o mesmo, a conta fica paga${q.dif ? `, com ${brl(q.v)},` : ''} e conta uma vez só. Se for outro, os dois contam.`) }; }
+  if (q?.conta) { const f = fixedById(q.conta); return { q: `É o que já entrou? A conta “${esc(f?.name)}” é de ${brl(fixedIn(f, q.ym))} e vence ${diaBanco(dueDate(f, q.ym), false)}.`, ...resp(`${f?.paid?.[q.ym] ? 'Ela já está paga. Se for o mesmo, conta uma vez só.' : `Se for o mesmo, a conta fica paga${q.dif ? `, com ${brl(q.v)},` : ''} e conta uma vez só.`} Se for outro, os dois contam.`) }; }
   if (q?.mao) { const m = lancId(q.mao); return { q: `É o que já entrou? Você lançou ${m?.n ? `“${esc(m.n)}”, ` : ''}${brl(q.v)}, ${diaBanco(m.d, false)}.`, ...resp('Se for o mesmo, fica o que você lançou e conta uma vez só. Se for outro, os dois contam.') }; }
   if (pq) return { q: `É o que já entrou? O plano “${esc(pq.name)}” é de ${brl(paidHint(pq) || pq.v)}, para ${diaBanco(pq.d, false)}.`, ...resp('Se for o mesmo, conta uma vez só. Se for outro, o valor do plano também fica separado.') };
   const x = sozinhos().find((y) => y.id === id); if (!x) return null;
@@ -1682,9 +1685,9 @@ const ACT = {
     const en = purchasePair(allEntries(), S.fixed.items, SH.f).entry, ym = en ? mkey(en.d) : null;
     const r = acha(S.fixed.items, SH.f.id), re = en ? takeOut(month(ym).entries, en.id) : null, ids = ['fixed', ...(re ? [`m-${ym}`] : [])];
     const links = re ? S.plan.items.filter((p) => p.entry === en.id).map((p) => p.id) : []; S.plan.items.forEach((p) => { if (links.includes(p.id)) delete p.entry; }); if (links.length) ids.push('plan');
-    S.fixed.items = removeFixed(ctx(), SH.f.id, today());
-    save(...ids); closeSheet();
-    toast(re ? 'Compra parcelada apagada: lançamento e parcelas.' : 'Fixa apagada.', undo(() => { S.fixed.items = repoe(S.fixed.items, r); if (re) putBack(month(ym).entries, re); S.plan.items.forEach((p) => { if (links.includes(p.id)) p.entry = en.id; }); save(...ids); }));
+    const of0 = S.of && clone(S.of), fid = SH.f.id; SUMIU.add(fid); S.fixed.items = removeFixed(ctx(), SH.f.id, today());
+    save(...ids); ofRever(); if (of0 && !sameDoc(of0, S.of)) ids.push('of'); closeSheet(); // o que o banco pagou com ela volta a esperar resposta
+    toast(re ? 'Compra parcelada apagada: lançamento e parcelas.' : 'Fixa apagada.', undo(() => { S.fixed.items = repoe(S.fixed.items, r); if (re) putBack(month(ym).entries, re); S.plan.items.forEach((p) => { if (links.includes(p.id)) p.entry = en.id; }); SUMIU.delete(fid); if (ids.includes('of')) S.of = of0; save(...ids); }));
   },
   pay: (d) => {
     const f = fixedById(d.id), ym = d.ym || S.fmonth; if (!f || !isYm(ym)) return;

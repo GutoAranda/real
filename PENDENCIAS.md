@@ -28,6 +28,24 @@ Só o que está aberto, depois da auditoria final da rodada calmo (Kaká, 22/12/
 | 18 | Envios do orquestrador sem registro: `dba8772` e `864c4e3` (22/12, 09:08 UTC), `8da743d` (10:15 UTC), e os dos vizinhos, sem hora. **Terceira vez** | Orquestrador | Linha com hora, commit, motivo e autorização no `ESTADO.md` | Histórico de envios em `G-fecho-roteiros.txt` |
 | 19 | Backlog antigo: grupo apagado e "Outros"; data ao concluir tarefa e leitura de 45 dias; duas edições do mesmo item; tirar de uma meta para cobrir semana estourada; valor da fixa paga no Aranda (OF-R4-A3) | Claudia prioriza | Cada um vira ordem ou sai da lista | Não verifiquei |
 
+## Da releitura do KK-1 (Rafa, 23/12/2026): não bloqueiam
+
+| Id | Aberto | Dono | Pronto quando |
+| --- | --- | --- | --- |
+| DECISAO-1 | Dinheiro, decisão: plano ou custo do Aranda igual a uma conta do mês, sem gasto, pesa os dois sem pergunta (798; se for a mesma coisa, 987) | Claudia. Recomendo perguntar | Resposta no `ESTADO.md` |
+| DECISAO-2 | Dinheiro, decisão: sem conta do mês, banco e à mão com valores diferentes (118 e 116,37), ou a mais de 3 dias, pesam os dois sem pergunta | Claudia. Recomendo a tolerância da conta | Resposta no `ESTADO.md` |
+| RAFA-1 | Dinheiro, só em conta PAUSADA depois de o banco a pagar: o gasto some junto, 1.050 no lugar de 861. Apagada já volta; pausada não, porque retomar precisa devolver a ligação | Claudia decide; Rafa | Teste com pausar e retomar |
+| RAFA-2 | Dois aparelhos: o mapa `of.visto` vale inteiro o do lado que mudou por último, e a anotação do outro se perde. O valor pago fica na conta; o que pode sobrar é a diferença entre os dois valores. Já era assim | Rafa e Léo | Mescla por anotação, sem desfazer o Desfazer |
+| RAFA-3 | Dois aparelhos: um diz "É o mesmo" e o outro edita o lançamento à mão depois, sem saber: a ligação com o banco se perde. O número fica certo | Rafa | Teste nas duas ordens |
+| SORTEIO-1 | Com dois gastos que servem para o mesmo plano, o app escolhe sem perguntar | Claudia; Bia | Decisão |
+| LEO-10, LEO-11 | Respostas contrárias em dois aparelhos: vale uma sem aviso; a conta pode seguir marcada como paga | Rafa | Vale a mais nova, ou pergunta de novo |
+| LEO-12 | "Apagar o que veio do banco" deixa o id da transação em `gem` | Rafa; Léo | Campo sai no apagar |
+| TELA-1, T-1 | Contas diz "Ela ainda não foi paga" e "Falta pagar" enquanto a linha pergunta "é o que já entrou?" | Theus escreve; Duda | Textos iguais nas duas partes |
+| T-2 | Gasto sem anotação: a pergunta usa o grupo como nome ("Casa parece a conta “Luz”") | Theus; Duda | "Um gasto em Casa parece a conta “Luz”." |
+| T-3 | Fechar a semana: "desta semana" fala da semana passada | Theus; Duda | "dessa semana" |
+| T-4, T-5 | "Planos desta semana": nome quebra no meio em 320 px; "Responder" tem 36 px de altura | Duda | Botão na linha de baixo abaixo de 360 px; 44 px |
+| T-6 | `textos.md` sem os textos de "É o que já entrou?" (inclui o novo "Ela já está paga.") | Theus | Igual à tela |
+
 ## Depende do dono (pela Claudia)
 
 | # | O quê | Como ele confere |
