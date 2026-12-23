@@ -2,6 +2,7 @@
 // A cópia é um JSON com a versão do formato e todos os documentos de real_docs, exatamente como estão guardados.
 import { mkey, canon, isDate, isYm, MAX_MONEY, WAS_MAX, MAX_FILE, reservedKey, FIX_TO } from './logic.js';
 import { OPS, MOTIVOS, VISTOS, NB_MAX, ehUuid } from './of.js';
+import { marcaOk } from './conselheiro.js';
 
 export const FORMATO = 1;
 
@@ -50,6 +51,7 @@ const ITEM = {
   grupo: (g) => primeiro(
     !idValido(g.id) && 'grupo com id fora do formato', !texto(g.name, 60) && 'grupo com nome longo demais ou que não é texto',
     !ou(g.c, (c) => CORES.includes(c)) && 'grupo com cor desconhecida'),
+  aviso: (m) => (marcaOk(m) ? '' : 'marca de aviso fora do formato'), // só marcas de visto e desligado: campo a mais (um texto, por exemplo) é recusado
   fixa: (f) => primeiro(
     !idValido(f.id) && 'conta com id fora do formato', !KINDS.includes(f.kind) && 'conta de tipo desconhecido',
     [f.name, f.nm].some((x) => !ou(x, texto)) && 'conta com nome longo demais ou que não é texto', !valor(f.v) && 'conta com valor que não é número ou fora da faixa',
@@ -121,7 +123,7 @@ const MAPAS_OF = [
   ['rend', (k) => chaveRegra(k), idValido, 'a lista de rendas reconhecidas'], ['nao', (k) => chaveRegra(k), (v) => ['tr', 'fa', 'ig'].includes(v), 'a lista do que não é gasto'],
   ['plc', isYm, (v) => Array.isArray(v) && (v.length === 2 || v.length === 3) && v.every((n) => Number.isInteger(n) && n >= 0 && n <= 1e6), 'o placar'],
 ];
-const LISTAS = { cfg: { income: 'renda', groups: 'grupo' }, fixed: { items: 'fixa' }, goals: { items: 'meta' }, plan: { items: 'plano' }, of: { fila: 'fila' } };
+const LISTAS = { cfg: { income: 'renda', groups: 'grupo', avisos: 'aviso' }, fixed: { items: 'fixa' }, goals: { items: 'meta' }, plan: { items: 'plano' }, of: { fila: 'fila' } };
 const OBRIGATORIA = { fixed: 'items', goals: 'items', plan: 'items' };
 const fechamento = (c) => c === null || (isObj(c) && DESTINOS.includes(c.to) && ou(c.v, (v) => num(v, -1e9, 1e9)) && ou(c.at, isDate) && ou(c.goal, idValido));
 const chaveRegra = (k) => typeof k === 'string' && k.length <= 200 && !reservedKey(k); // nunca um nome interno do JavaScript
@@ -163,7 +165,7 @@ export function conferirDoc(id, d) {
   for (const [campo, tipo] of Object.entries(listas)) {
     const l = d[campo];
     if (l === undefined) continue;
-    if (!Array.isArray(l)) { if (id !== 'cfg' && id !== 'of') return nao('a lista de itens está fora do formato'); tira(campo, `a lista de ${campo === 'groups' ? 'grupos' : campo === 'fila' ? 'conferência do banco' : 'rendas'} está fora do formato`); delete doc[campo]; continue; }
+    if (!Array.isArray(l)) { if (id !== 'cfg' && id !== 'of') return nao('a lista de itens está fora do formato'); tira(campo, `a lista de ${campo === 'groups' ? 'grupos' : campo === 'avisos' ? 'marcas dos avisos' : campo === 'fila' ? 'conferência do banco' : 'rendas'} está fora do formato`); delete doc[campo]; continue; }
     const vistos = new Set();
     doc[campo] = l.filter((it) => {
       const motivo = !isObj(it) ? 'item que não é um objeto' : primeiro(ITEM[tipo](it, ym), !ou(it.u, carimbo) && 'item com carimbo de sincronização fora do formato', it.id != null && vistos.has(it.id) && 'dois itens com o mesmo id');
