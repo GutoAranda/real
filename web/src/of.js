@@ -219,6 +219,14 @@ function pareceSemNome(f, ym, v, d) {
   if (Math.abs(dayDiff(dueDate(f, ym), d)) > FIX_TOL.days) return igual && (longeDaConta(f, ym, d) <= FIX_TOL.days || atrasada(f, ym, d));
   return f.kind === 'parcela' && !f.paid?.[ym] ? igual : cabeNa(f, ym, v);
 }
+/**
+ * A mais de 5 dias do vencimento, o que o dono lançou com o nome da conta ainda pode ser ela (SB-2): a do mesmo mês ainda aberta, vencida ou adiantada; a do mês anterior,
+ * até ATRASO_DIAS; ou a que ele marcou como paga perto do dia do lançamento.
+ */
+const foraDoDia = (f, ym, d) => (f.paid?.[ym] ? longeDaConta(f, ym, d) <= FIX_TOL.days : ym === mkey(d) || (ym < mkey(d) && atrasada(f, ym, d)));
+const MES = /^(jan(eiro)?|fev(ereiro)?|mar(co)?|abr(il)?|mai(o)?|jun(ho)?|jul(ho)?|ago(sto)?|set(embro)?|out(ubro)?|nov(embro)?|dez(embro)?|mes)$/;
+/** O texto só tem palavras do nome da conta ("Conta de luz", "Plano celular de fevereiro", "Plano")? "Academia garrafa" tem uma a mais: é outra coisa. */
+const soNome = (f, ws) => { const p = palavras(nomeDa(f)); return [...ws].every((w) => p.has(w) || MES.test(w)); };
 /** De cada conta, só o mês mais perto do gasto (`longe`): uma conta que vence no dia 1 e foi paga com atraso serve para dois meses. */
 const umMesSo = (cands) => cands.filter((c) => !cands.some((x) => x.id === c.id && x !== c && (x.longe < c.longe || (x.longe === c.longe && x.ym < c.ym))));
 /** O que o banco trouxe e o que o dono lançou à mão se parecem? A mesma tolerância da conta: 5%, no mínimo R$ 2, do valor do banco, e até 5 dias (DECISAO-2). Só pergunta: sozinho, o app só junta valor igual (D3). */
@@ -960,20 +968,27 @@ function contasPorMes(fixed) {
  * As contas (e o mês de cada uma) que este gasto pode ter pago, pela mesma regra de quando ele chega (`decidir`): nome ou apelido, até 5 dias do
  * vencimento e valor até 5% ou R$ 2; sem nenhuma assim, a única de mesmo nome ainda não paga, ou só marcada à mão, com qualquer valor. No que o DONO lançou (`g.meu`,
  * confirmado ou não pelo banco) o nome não precisa bater, porque a anotação é opcional (KK-1). Nem na conta já marcada como paga, em uso ou não: o banco pode trazer outro nome (RAFA-5, RAFA-8).
+ * No que o dono lançou, a conta de nome mais parecido vem primeiro, com qualquer valor (SB-1), e o nome igual vale também longe do vencimento (foraDoDia; SB-2).
  * O valor pode ser próximo do normal da conta ou do que ela já tira. `serve(k, ym, nome)`: falso se a conta já tem outro pagamento; 'banco' se já paga por quem pode ter
  * lançado o mesmo dinheiro (o banco, para o que é do dono; o dono, para o que é do banco): aí o de mesmo nome e outro valor também pergunta.
  * [{ id, ym, v (o que a conta já tira do mês), dd, sn (1 = o nome não bate) }].
  */
 function contasDe(g, doMes, cfg, serve) {
-  const ws = palavras(g.n), perto = [], longe = [], m = mkey(g.d); let alias;
+  const ws = palavras(g.n), perto = [], longe = [], m = mkey(g.d); let alias, pedacos = 0;
   for (const ym of [m, addMonths(m, -1), addMonths(m, 1)]) for (const k of doMes(ym)) {
-    const dd = Math.abs(dayDiff(k.due, g.d)), perde = dd > FIX_TOL.days; if ((perde && (g.meu || longeDaConta(k.f, ym, g.d) > FIX_TOL.days)) || g.nb.includes(k.id)) continue;
+    const dd = Math.abs(dayDiff(k.due, g.d)), perde = dd > FIX_TOL.days; if ((perde && !(g.x && g.meu && foraDoDia(k.f, ym, g.d)) && (g.meu || longeDaConta(k.f, ym, g.d) > FIX_TOL.days)) || g.nb.includes(k.id)) continue;
     if (alias === undefined) alias = own(cfg?.fixAlias, aliasKey(g.n)) ?? own(cfg?.fixAlias, ruleKey(g.n)) ?? '';
     const nome = alias === k.id || [...palavras(nomeDa(k.f))].some((w) => ws.has(w)); if (perde && !nome) continue; const sim = (nome || g.meu || k.f.paid?.[ym]) && serve(k, ym, nome); if (!sim) continue;
-    const c = { id: k.id, ym, v: k.v, dd, sn: nome ? 0 : 1 };
+    const c = { id: k.id, ym, v: k.v, dd, longe: dd, sn: nome ? 0 : 1, so: soNome(k.f, ws), n: nome && g.x && g.meu ? nomeBate(k.f, ws, alias, false) : 0 };
     const cabe = (v) => valorDaConta(g.v, v);
-    if (cabe(k.v) || (k.b > 0 && cabe(k.b))) perto.push(c);
-    else if (nome && g.m !== 'dup' && (sim === 'banco' || !k.f.paid?.[ym] || k.f.pv?.[ym] == null) && k.f.kind !== 'parcela') longe.push(c);
+    if (cabe(k.v) || (k.b > 0 && cabe(k.b))) { if (!perde || !g.meu || soNome(k.f, ws) || cents(g.v) === cents(k.v)) perto.push(c); } // longe do vencimento, com palavra a mais no nome, só no valor exato
+    else if (nome && g.m !== 'dup' && (!perde || !g.meu || (nomeInteiro(k.f, ws) && soNome(k.f, ws))) && (sim === 'banco' || !k.f.paid?.[ym] || k.f.pv?.[ym] == null) && k.f.kind !== 'parcela') {
+      if (g.x && g.meu && alias !== k.id && soPedaco(k.f, ym, g.v, ws, doMes(ym).filter((x) => !g.nb.includes(x.id)).map((x) => x.f), (x) => fixedIn(x, ym) > 0 && Math.abs(dayDiff(dueDate(x, ym), g.d)) <= FIX_TOL.days && serve({ f: x, id: x.id }, ym, true))) pedacos++; else longe.push(c);
+    }
+  }
+  if (g.x && g.meu) { // o que o dono lançou: o nome mais parecido primeiro, como no do banco; com o nome igual, a de valor próximo dispensa as outras (SB-1)
+    const bom = Math.max(0, ...perto.map((c) => c.n)), nomes = umMesSo([...perto.filter((c) => c.n), ...longe.filter((c) => c.n > bom && (c.so || (longe.length === 1 && !pedacos && !perto.length)))]), max = Math.max(0, ...nomes.map((c) => c.n));
+    return [...nomes.filter((c) => perto.includes(c) || c.n === max).map((c) => ({ ...c, sn: Math.min(9, max - c.n) / 10 })), ...perto.filter((c) => !c.n)];
   }
   if (!g.meu && longe.length === 1 && !perto.some((c) => !c.sn)) return longe; // o nome vale mais do que o valor de outra conta já paga, como em `decidir`
   return perto.length ? perto : longe.length === 1 ? longe : [];
