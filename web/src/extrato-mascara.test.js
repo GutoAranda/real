@@ -202,7 +202,6 @@ const MASCARA_L4 = [
 const NAO_MASCARA_L4 = ['LOJA PEDIDO 1234567890123', 'LOJA PEDIDO 0123456789012', 'PEDIDO 123456789 - 21/12', 'PEDIDO 123456789 - 21.12.2026', 'LOJA 123 456 789 - 12,50', 'COMPRA 21-12-2026 - 10:30'];
 const NAO_COBRE_L4 = [
   'TED FULANO 123.456.789--00', 'TED FULANO 123.456.789:00', 'TED FULANO 123.456.789|00', 'TED FULANO 123.456.789~00', 'TED FULANO 123.456.789·00', // hífen duplo, dois-pontos, barra vertical, til, ponto do meio
-  'TED FULANO 1 2 3 4 5 6 7 8 9 0 0', // espaço entre todos os dígitos
   'PIX fulano@ exemplo.test', // espaço depois da arroba
 ];
 test('L4: 13 dígitos com zeros à esquerda, CNPJ só com hífens e espaço em volta do hífen saem mascarados; o resto é limite declarado', () => {
@@ -226,6 +225,19 @@ test('item 6: CPF e CNPJ com espaço só depois do hífen, ou em volta de todos,
   for (const d of ['PEDIDO 123456789- 21/12', 'PEDIDO 123456789- 21,50', 'PEDIDO 123 - 456 - 789 - 21/12', 'LOJA 123 - 456', 'RUA EXEMPLO 123 - 456 - 789', 'COMPRA 21 - 12 - 2026 - 10:30']) assert.equal(maskDocs(d), d, d);
   for (const d of ['LOJA EXEMPLO 123.456.789- 00', 'LOJA EXEMPLO 123 - 456 - 789 - 00']) for (const x of [d, maskDocs(d)]) assert.equal(personTransfer(x), true, `não ensina regra: ${x}`);
   const t0 = Date.now(); for (const longo of ['123 - '.repeat(50000), '12 - 345 - 678 - '.repeat(20000), '123456789- '.repeat(20000)]) assert.equal(maskDocs(longo).length, longo.length); assert.ok(Date.now() - t0 < 5000, 'texto enorme não trava');
+});
+// LEO-6b: espaços soltos em volta dos separadores, espaços repetidos e um espaço entre todos os algarismos. A função pluggy usa a mesma máscara (cópia idêntica, travada em pluggy.test.js).
+const MASCARA_LEO6B = [
+  '123. 456. 789-00', '123 .456 .789 -00', '123 . 456 . 789 - 00', '123- 456- 789- 00', '123.456.789 / 00', '123 456 789/ 00', '123.456.789 -  00', '123  456  789  00', '123   456   789 - 00', '1 2 3 4 5 6 7 8 9 0 0', '***. 456. 789-**', // CPF
+  '12. 345. 678/0001-90', '12 .345 .678 /0001 -90', '12 . 345 . 678 / 0001 - 90', '12.345.678/0001 -90', '12- 345- 678- 0001- 90', '12  345  678  0001  90', '1 2 3 4 5 6 7 8 0 0 0 1 9 0', '**. 345. 678/0001-**', // CNPJ
+];
+test('LEO-6b: CPF e CNPJ com espaços em qualquer lugar saem mascarados; CPF não ensina regra, CNPJ segue sendo empresa; valor, data, hora e pedido ficam', () => {
+  for (const doc of MASCARA_LEO6B) for (const [a, b] of [['LOJA EXEMPLO ', ''], ['', ' LOJA EXEMPLO'], ['LOJA EXEMPLO ', ' 21/12'], ['21/12 LOJA (', ')']]) {
+    const d = a + doc + b, quer = a + doc.replace(/\d/g, '*') + b, cpf = doc.replace(/[^\d*]/g, '').length === 11;
+    assert.equal(maskDocs(d), quer, d); assert.equal(maskDocs(quer), quer, d); assert.equal(personTransfer(d), cpf, d); assert.equal(personTransfer(quer), cpf, quer);
+  }
+  for (const d of ['PEDIDO 123  456  789  21/12', 'TOTAL 123  456  789,00', 'R$ 123 . 456 . 789 , 00', 'LOJA 123. 456. 789- 12,50', 'COMPRA 21 12 2026 10 30', 'COMPRA 21 . 12 . 2026 - 10:30', 'PARCELA 03 10 100 200 300', 'LOJA 1 2 3 4 5 6 7 8 9 0', 'LOJA 1 2 3 4 5 6 7 8 9 0 1 2', 'FONE 0800 123 456 789']) { assert.equal(maskDocs(d), d, d); assert.equal(personTransfer(d), false, d); }
+  const t0 = Date.now(); for (const longo of ['1 '.repeat(100000), '123   '.repeat(40000), '123 . '.repeat(40000), '12  345  678  '.repeat(15000)]) assert.equal(maskDocs(longo).length, longo.length); assert.ok(Date.now() - t0 < 5000, 'texto enorme não trava');
 });
 // Mascara a mais, de propósito, com a R5-05a.
 export const MASCARA_A_MAIS_R5_05A = [

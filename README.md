@@ -144,15 +144,17 @@ grava no documento dele e o Real lê, como no `spent`.
     pontuação ou espaço, inclusive com espaço em volta da barra e ponto no fim (`12.345.678/0001-90`,
     `12 345 678 0001 90`, `12.345.678 / 0001-90`, `12.345.678/0001.90`) ou só com hífens (`12-345-678-0001-90`); CPF e
     CNPJ com espaço dos dois lados do último hífen (`123.456.789 - 00`), só depois dele (`123.456.789- 00`) ou em volta
-    de todos (`123 - 456 - 789 - 00`), se depois não vier data ou centavos; CPF e CNPJ
+    de todos (`123 - 456 - 789 - 00`), se depois não vier data ou centavos; com espaços soltos ou repetidos em volta
+    de qualquer separador (`123. 456. 789-00`, `12 .345 .678 /0001 -90`, `123  456  789  00`, até três de cada lado) ou
+    um espaço entre todos os algarismos (`1 2 3 4 5 6 7 8 9 0 0`); CPF e CNPJ
     com zeros à esquerda (15 dígitos começando por zero, 13 começando por dois zeros); CPF que perdeu o zero da frente (10 dígitos), só em linha de transferência (PIX, TED, DOC,
     pagamento); CNPJ com letras, com a barra ou tudo junto (`12.ABC.345/01DE-35`, `12ABC34501DE35`); o que o banco já
     escondeu pela metade (`***.456.789-**`); e-mail, em qualquer linha, também com acento ou apóstrofo, cortado pelo
     banco antes do fim (`fulano.detal@exemplo`) ou com um espaço antes da arroba; telefone com DDD em linha que tem a
     palavra PIX, antes ou depois dela (`(11) 90000-0000`, `+55 11 90000-0000`, `11900000000`, `(11) 9 0000-0000`).
   - **Não cobre**: o nome que o banco escreveu (continua na anotação); telefone sem DDD ou em linha que não é PIX;
-    chave PIX aleatória; CPF com vírgula, sublinhado, hífen duplo, dois-pontos, barra vertical, til ou ponto do meio, ou
-    com espaço entre todos os dígitos; e-mail com espaço depois da arroba; CPF de 10 dígitos fora
+    chave PIX aleatória; CPF com vírgula, sublinhado, hífen duplo, dois-pontos, barra vertical, til ou ponto do meio;
+    e-mail com espaço depois da arroba; CPF de 10 dígitos fora
     de linha de transferência; CNPJ com letras escrito com espaços, ou cujos 8 primeiros caracteres são todos letras;
     e-mail por extenso; qualquer outro dado (endereço, agência e conta, placa).
   - **Não mexe em**: valor, data (com barra, hífen ou ponto, inclusive seguida de hora), mês de referência
