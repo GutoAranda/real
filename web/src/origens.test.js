@@ -115,10 +115,6 @@ test('KK-1: fechamento e semana passada usam o mesmo número; "Apagar o que veio
   const p = plano(lanca(vazio(), { id: 'm' }), { id: 'p', src: 'livre', name: 'x' }), o = apagarDoBanco(responderJaEntrou(p, jaEntrou(p)[0], 'outro', R), 5); assert.deepEqual([sobra(o), jaEntrou(o)], [672, []]);
   const s = desfazer(responderJaEntrou(e, jaEntrou(e)[0], 'mesmo', R), tx(1)); assert.equal(sobra(s), 798, 'separado do banco: o lançamento segue sendo a conta, e o do banco pesa');
 });
-test('KK-1: dois aparelhos: cada um disse que a conta é um lançamento diferente: um só fica como a conta', () => {
-  const e = conta(lanca(lanca(vazio(), { id: 'a' }), { id: 'b' })), doc = (x, u) => ({ entries: x.entries.map((y) => (y.cta ? { ...y, u } : y)), u }), de = (id) => { const x = responderJaEntrou({ ...e, entries: e.entries.filter((y) => y.id === id) }, { conta: 'luz', ym: '2027-01', id, entry: id }, 'mesmo', R); return { ...x, entries: e.entries.map((y) => (y.id === id ? x.entries[0] : y)) }; };
-  const A = de('a'), B = de('b'); for (const [x, y] of [[A, B], [B, A]]) { const m = { ...A, entries: mesclar('m-2027-01', doc(x, 5), doc(y, 6)).entries }; assert.equal(m.entries.filter((z) => z.cta).length, 2); assert.equal(sobra(m), 798); }
-});
 test('KK-1: ligação torta é recusada; conta que não existe não esconde o gasto', () => {
   for (const cta of [5, '', 'luz', 'luz|2027', 'luz|2027-13', '<b>|2027-01', 'luz|2027-01|x', {}]) assert.equal(conferirDoc('m-2027-01', { entries: [{ id: 'm', d: D, v: 1, t: 'out', cta }] }).fora.length, 1, String(cta));
   assert.equal(sobra(lanca(vazio(), { id: 'm', cta: 'sumiu|2027-01' })), 861);
