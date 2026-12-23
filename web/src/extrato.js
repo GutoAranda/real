@@ -318,10 +318,10 @@ export function prepare(rows, entries, rules = {}, opts = {}) {
 
 /**
  * O que a confirmação do extrato faz, sem tela: das linhas marcadas (`on`), as que têm `fix` marcam a fixa como paga
- * (na data da linha) e NÃO viram lançamento; as demais viram lançamento. Para recusar a sugestão e lançar como gasto,
+ * (na data e com o valor da linha) e NÃO viram lançamento; as demais viram lançamento. Para recusar a sugestão e lançar como gasto,
  * a tela apaga `fix` da linha. groups: ids de grupo válidos, o primeiro é o padrão.
  * Linha ligada a uma fixa à mão (`fixTouched`) ensina a ligação: volta em `alias` para guardar em cfg.fixAlias.
- * Devolve { entries, pay: [{ id, ym, d }], rules: { chave: grupo } (só de linhas com `touched`), alias: { chave: id da fixa } }.
+ * Devolve { entries, pay: [{ id, ym, d, v }], rules: { chave: grupo } (só de linhas com `touched`), alias: { chave: id da fixa } }.
  * As chaves têm no máximo 40 caracteres (ruleKey; em `alias`, aliasKey). Linha de pagamento a pessoa (personTransfer)
  * não ensina nem grupo nem fixa. `today`: linha fora da faixa de datas aceita não entra (segunda trava; ver prepare).
  * Quem chama junta o aprendido ao que já havia com learnAll (que cancela a marca de uma chave esquecida antes).
@@ -331,7 +331,7 @@ export function importPlan(rows, { groups = [], newId, today = hoje() }) {
   for (const r of rows) {
     if (!r.on || r.invalida || !isDate(r.d) || r.d < faixa.min || r.d > faixa.max || !(r.v > 0)) continue; // linha inválida ou fora da faixa nunca vira lançamento, nem marcada
     if (r.fix) {
-      if (!r.fix.paid) pay.push({ id: r.fix.id, ym: r.fix.ym, d: r.d });
+      if (!r.fix.paid) pay.push({ id: r.fix.id, ym: r.fix.ym, d: r.d, v: r.v });
       // Aprende a ligação feita à mão, menos de pagamento a pessoa (aluguel por PIX: marca a fixa, não guarda o nome).
       const ak = aliasKey(r.desc);
       if (r.fixTouched && keyOk(ak) && !personTransfer(r.desc)) alias[ak] = r.fix.id;

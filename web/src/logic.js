@@ -170,8 +170,8 @@ function oQueFica(prev, novo, today, ws) {
     const d = prev.paid[ym]; if (!isYm(ym) || !isDate(d) || ym < mkey(today) || !novo.paid?.[ym]) continue;
     const era = fixedIn(prev, ym), vai = fixedIn(solto, ym), veio = paidValue(solto, ym) != null, normal = (it) => fixedIn({ ...it, pv: undefined }, ym), nesta = weekStart(d, ws) >= weekStart(today, ws);
     if (era === vai && (nesta || !veio || !era || normal(prev) === normal(solto))) continue; // com valor pago, fica também o normal dele: é a referência de "veio acima do normal"
-    // Paga nesta semana: corrigir o valor vale; com valor pago, há um gasto por trás dela, e ele volta a pesar como lançamento (soltaDaConta, em of.js).
-    if (nesta && (veio || vai > 0)) continue;
+    // Paga nesta semana: corrigir o valor vale; com um gasto por trás dela, ele volta a pesar como lançamento (soltaDaConta, em of.js).
+    if (nesta && (pagaComGasto(prev, ym) || vai > 0)) continue;
     out[ym] = era > 0 && veio ? normal(prev) : era;
   }
   return Object.keys(out).length ? out : null;
@@ -234,7 +234,7 @@ function tira(items = [], cfg, id, today, nome, aMao = false) {
 export const setFixed = (ctx, novo, today) => guarda(ctx.fixed, ctx.cfg, novo, today);
 /** Apaga uma conta fixa sem mudar semana que já terminou. Devolve a lista nova (ver alive). Desfazer: a lista de antes. */
 export function removeFixed(ctx, id, today) {
-  const f = (ctx.fixed || []).find((x) => x.id === id), aMao = Object.keys(f?.paid || {}).some((ym) => nomeEspera({ ...f, paid: { [ym]: f.paid[ym] } }, today) && (f.pv?.[ym] == null || (ctx.entries || []).some((e) => !e.of && e.cta === `${id}|${ym}`)));
+  const f = (ctx.fixed || []).find((x) => x.id === id), aMao = Object.keys(f?.paid || {}).some((ym) => nomeEspera({ ...f, paid: { [ym]: f.paid[ym] } }, today) && (!pagaComGasto(f, ym) || (ctx.entries || []).some((e) => !e.of && e.cta === `${id}|${ym}`)));
   return tira(ctx.fixed, ctx.cfg, id, today, 'Conta apagada', aMao);
 }
 /** O mesmo para uma meta. ctx: { cfg, goals }. */
@@ -283,8 +283,8 @@ export function fixedIn(fixa, ym) {
   return pago == null ? item.v : pago;
 }
 /**
- * Quanto foi pago de verdade por esta fixa em `ym`, quando o pagamento veio com valor (banco): número, ou null se o mês
- * não está pago ou foi marcado só com a data (dado antigo e marcação à mão). Só vale com o mês marcado como pago:
+ * Quanto foi pago de verdade por esta fixa em `ym`, quando o pagamento veio com valor (do banco, ou digitado ao marcar): número, ou null se o mês
+ * não está pago ou foi marcado só com a data (dado antigo, "Paga" em Contas ou valor igual ao normal). Só vale com o mês marcado como pago:
  * desmarcar faz a conta voltar ao valor normal. Parcela não usa (o valor dela fecha o total da compra).
  */
 export function paidValue(item, ym) {
@@ -292,6 +292,8 @@ export function paidValue(item, ym) {
   const v = item.pv[ym];
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_MONEY ? r2(v) : null;
 }
+/** O valor pago guardado em `ym` tem um gasto por trás (do banco, ou lançado à mão e ligado à conta)? Falso no que o dono só marcou como pago, mesmo com outro valor (`mao`): o banco ainda pode trazer esse pagamento. */
+export const pagaComGasto = (f, ym) => f?.pv?.[ym] != null && !f.mao?.[ym];
 /** Diferença entre o pago e o valor normal da fixa em `ym` (positivo = veio acima). 0 sem valor pago guardado. */
 export const paidOver = (item, ym) => { const p = paidValue(item, ym); return p == null ? 0 : r2(p - normalIn(item, ym)); };
 /**
@@ -432,22 +434,25 @@ export const dueDay = (item, ym) => Math.min(Math.max(1, Math.trunc(item.day) ||
 export const dueDate = (item, ym) => `${ym}-${pad(dueDay(item, ym))}`;
 
 /**
- * Marca fixas como pagas sem tocar nas demais. pay: [{ id, ym, d, v?, from? }]. Devolve uma lista nova.
- * Com `v` (o valor pago, vindo do banco), a fixa guarda também quanto foi pago naquele mês (`pv[ym]`) e a conta do mês
+ * Marca fixas como pagas sem tocar nas demais. pay: [{ id, ym, d, v?, from?, mao? }]. Devolve uma lista nova.
+ * Com `v` (o valor pago, do banco ou digitado), a fixa guarda também quanto foi pago naquele mês (`pv[ym]`) e a conta do mês
  * passa a usar esse valor (ver fixedIn e paidValue). O valor da fixa para os outros meses (`v`) não muda.
  * Com `v`, guarda também `pf[ym]`: o dia em que o pagamento chegou (`from`; sem ele, o dia do pagamento, `d`). A
  * diferença para o valor normal só conta do começo da semana desse dia até o fim do mês, e as semanas que já passaram
  * ficam como estavam (ver paidFrom e weekAllow).
- * Sem `v` (marcação à mão ou extrato), vale o valor normal: `pv` e `pf` antigos do mesmo mês são retirados.
+ * Com `mao` (o dono marcou como paga ao lançar ou pelo extrato, sem gasto lançado), guarda também `mao[ym]`: o banco ainda pode trazer o mesmo
+ * pagamento, e ele não é outro gasto (ver pagaComGasto). Valor igual ao normal não precisa de nada disso: fica só a data.
+ * Sem `v` ("Paga" em Contas), vale o valor normal: `pv`, `pf` e `mao` antigos do mesmo mês são retirados. Parcela nunca guarda valor pago.
  */
 export function payFixed(fixed, pay) {
   return fixed.map((f) => {
     const mine = pay.filter((p) => p.id === f.id);
     if (!mine.length) return f;
-    const pv = { ...(f.pv || {}) }, pf = { ...(f.pf || {}) };
+    const pv = { ...(f.pv || {}) }, pf = { ...(f.pf || {}) }, mao = { ...(f.mao || {}) };
     for (const p of mine) {
-      delete pv[p.ym]; delete pf[p.ym];
+      delete pv[p.ym]; delete pf[p.ym]; delete mao[p.ym];
       if (f.kind === 'parcela' || !(typeof p.v === 'number' && Number.isFinite(p.v) && p.v > 0 && p.v <= MAX_MONEY)) continue;
+      if (p.mao) { if (r2(p.v) === r2(normalIn(f, p.ym))) continue; mao[p.ym] = 1; }
       pv[p.ym] = r2(p.v);
       const de = typeof p.from === 'string' && isDate(p.from) ? p.from : p.d;
       if (typeof de === 'string' && isDate(de)) pf[p.ym] = de;
@@ -455,6 +460,7 @@ export function payFixed(fixed, pay) {
     const out = { ...f, paid: { ...(f.paid || {}), ...Object.fromEntries(mine.map((p) => [p.ym, p.d])) } };
     if (Object.keys(pv).length) out.pv = pv; else delete out.pv;
     if (Object.keys(pf).length) out.pf = pf; else delete out.pf;
+    if (Object.keys(mao).length) out.mao = mao; else delete out.mao;
     return out;
   });
 }
@@ -463,11 +469,12 @@ export function unpayFixed(fixed, unpay, today, ws = 1) {
   return fixed.map((f) => {
     const mine = unpay.filter((p) => p.id === f.id);
     if (!mine.length) return f;
-    const paid = { ...(f.paid || {}) }, pv = { ...(f.pv || {}) }, pf = { ...(f.pf || {}) }, fica = { ...(f.fica || {}) };
-    for (const p of mine) { delete paid[p.ym]; delete pv[p.ym]; delete pf[p.ym]; delete fica[p.ym]; }
+    const paid = { ...(f.paid || {}) }, pv = { ...(f.pv || {}) }, pf = { ...(f.pf || {}) }, fica = { ...(f.fica || {}) }, mao = { ...(f.mao || {}) };
+    for (const p of mine) { delete mao[p.ym]; delete paid[p.ym]; delete pv[p.ym]; delete pf[p.ym]; delete fica[p.ym]; }
     const out = { ...f, paid }; if (Object.keys(fica).length) out.fica = fica; else delete out.fica;
     if (Object.keys(pv).length) out.pv = pv; else delete out.pv;
     if (Object.keys(pf).length) out.pf = pf; else delete out.pf;
+    if (Object.keys(mao).length) out.mao = mao; else delete out.mao;
     return today && mine.some((p) => ficou(f, p.ym) != null) ? comHistoria(f, out, today, ws) : out;
   });
 }

@@ -204,7 +204,7 @@ test('extrato x fixas: confirmar marca a fixa como paga e não mexe no gasto da 
   assert.deepEqual(com.map((r) => [r.on, r.fix?.id ?? null, r.fix?.paid ?? null]), [[true, 'f1', false], [true, null, null], [false, 'f2', true], [false, null, null]]);
   let n = 0;
   const plan = importPlan(com, { groups: ['mercado', 'comida', 'outros'], newId: () => `n${++n}` });
-  assert.deepEqual(plan.pay, [{ id: 'f1', ym: '2026-12', d: '2026-12-10' }]);
+  assert.deepEqual(plan.pay, [{ id: 'f1', ym: '2026-12', d: '2026-12-10', v: 120 }]);
   assert.deepEqual(plan.entries, [{ id: 'n1', d: '2026-12-10', v: 35.5, g: 'comida', n: 'Padaria da esquina', t: 'out', x: 1 }]);
   const pago = payFixed(fixed, plan.pay);
   assert.equal(pago[0].paid['2026-12'], '2026-12-10');

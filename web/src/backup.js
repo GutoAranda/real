@@ -59,7 +59,7 @@ const ITEM = {
     f.kind !== 'parcela' && !ou(f.n, (n) => num(n, 0, 420)) && 'conta com número de parcelas fora da faixa',
     !ou(f.total, valor) && 'parcela com total que não é número', !ou(f.v1, valor) && 'parcela com primeira parcela que não é número',
     historia(f, 'conta'), !ou(f.buy, idValido) && 'parcela com id de compra fora do formato',
-    mapa(f.paid, isYm, isDate, 'conta com "pago"'), mapa(f.pv, isYm, valor, 'conta com valor pago'), mapa(f.pf, isYm, isDate, 'conta com o dia em que o valor pago chegou'), mapa(f.fica, isYm, valor, 'conta com o que segue pesando depois de paga'), mapa(f.task, isYm, idTarefa, 'conta com tarefa')),
+    mapa(f.paid, isYm, isDate, 'conta com "pago"'), mapa(f.pv, isYm, valor, 'conta com valor pago'), mapa(f.pf, isYm, isDate, 'conta com o dia em que o valor pago chegou'), mapa(f.mao, isYm, um, 'conta com a marca de paga à mão'), mapa(f.fica, isYm, valor, 'conta com o que segue pesando depois de paga'), mapa(f.task, isYm, idTarefa, 'conta com tarefa')),
   meta: (g) => primeiro(
     !idValido(g.id) && 'meta com id fora do formato', !ou(g.name, texto) && 'meta com nome longo demais ou que não é texto',
     historia(g, 'meta'), !valor(g.target) && 'meta com valor que não é número ou fora da faixa', !ou(g.saved, valor) && 'meta com "já guardado" que não é número ou é negativo',

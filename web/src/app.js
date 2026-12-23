@@ -9,7 +9,7 @@ import {
 } from './logic.js';
 import { semVirada } from './mascara.js';
 import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames, personTransfer, aliasKey } from './extrato.js';
-import { conferirResposta, semSemanaAberta, buscarPaginas, responder, desfazer, corrigir, trocarGrupo, proximosFicamFora, mudarDia, antesDoDono, emDiaAte, pergunta, podeBuscar, bancoNaSemana, bancoNoMes, entrouDesde, jaEntrou, gastoDoPlano, contasEsperando, naConta, repetidos, trocaContas, contaSegue, responderJaEntrou, placar, arrumar, marcarDoBanco, casarFila, contasParaEscolher, placarPartes, camposDoBanco, grupoEnsinado, apagadoPeloDono, JA_NO_BANCO, BUSCA_MS } from './of.js';
+import { conferirResposta, semSemanaAberta, chegouEm, buscarPaginas, responder, desfazer, corrigir, trocarGrupo, proximosFicamFora, mudarDia, antesDoDono, emDiaAte, pergunta, podeBuscar, bancoNaSemana, bancoNoMes, entrouDesde, jaEntrou, gastoDoPlano, contasEsperando, naConta, repetidos, trocaContas, contaSegue, responderJaEntrou, placar, arrumar, marcarDoBanco, casarFila, contasParaEscolher, placarPartes, camposDoBanco, grupoEnsinado, apagadoPeloDono, JA_NO_BANCO, BUSCA_MS } from './of.js';
 import { livreComFila, difPago, filaAoFechar, fraseAoFechar, semanaQueMuda, problemas, bancoParou, chaveVence, lerErro, fraseErro, avisoBusca, avisoRecusados, toqueRepetido, FALTA_LIGAR, mesclar, apagarDoBanco, limparApagados, semGemeos, retomarBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
 import { filaDaSemana, inteiro, paraDepois, contadoAte, podeFechar } from './fila.js';
 import { custo, fechaSoma, mudaSemanas, notaApagar } from './calmo-telas.js';
@@ -1124,7 +1124,7 @@ const fixedLocked = (f) => !!f.id && purchaseLocked(allEntries(), S.fixed.items,
 /** A pergunta das parcelas: conta nova que começa agora pergunta quantas FALTAM; a que já começou guarda o total. */
 const parcTxt = (f) => (!f.id && f.first === mkey(today()) ? 'Quantas parcelas faltam?' : 'Quantas parcelas ao todo?');
 function fixedRow(f) {
-  const row = { id: f.id || uid(), kind: f.kind, name: f.name, v: f.v, day: f.day, first: f.first, off: !!f.off, paid: f.paid || {} }; if (f.kind === 'parcela') row.n = f.n; if (f.task) row.task = f.task; if (f.pv && f.kind !== 'parcela') { row.pv = f.pv; if (f.pf) row.pf = f.pf; } // valor pago por mês e o dia em que chegou, vindos do banco (payFixed)
+  const row = { id: f.id || uid(), kind: f.kind, name: f.name, v: f.v, day: f.day, first: f.first, off: !!f.off, paid: f.paid || {} }; if (f.kind === 'parcela') row.n = f.n; if (f.task) row.task = f.task; if (f.pv && f.kind !== 'parcela') { row.pv = f.pv; if (f.pf) row.pf = f.pf; if (f.mao) row.mao = f.mao; } // valor pago por mês e o dia em que chegou, do banco ou digitados ao marcar (payFixed)
   // Parcela criada por compra parcelada (installmentPurchase): mantém o que a conta precisa; mudou o valor, a primeira deixa de ser diferente.
   const was = S.fixed.items.find((x) => x.id === row.id); if (was && row.kind === 'parcela') { if (was.inWeek) row.inWeek = true; if (was.buy) row.buy = was.buy; if (was.total != null && was.v === row.v && was.n === row.n) { row.total = was.total; if (was.v1 != null) row.v1 = was.v1; } }
   return row;
@@ -1245,6 +1245,8 @@ function drawImport() {
       ${r.fix ? `<div class="sec"><span class="tag ok">${r.fix.paid ? `✓ ${esc(r.fix.name)} já está paga` : `Marcar ${esc(r.fix.name)} como paga`}</span><button type="button" class="link" data-a="impnofix" data-i="${i}">Lançar mesmo assim</button></div>` : r.on && r.dir === 'out' ? `<select data-imp="${i}" aria-label="Grupo de ${esc(r.desc || 'Sem descrição')}">${groups().map((g) => `<option value="${esc(g.id)}" ${g.id === r.g ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>` : ''}</div>`).join('')}</div>`,
   foot: `${ent.length && fix.length ? `<p class="small muted" id="imp-fx">${fix.length === 1 ? '1 conta será marcada como paga.' : `${fix.length} contas serão marcadas como pagas.`}</p>` : ''}<button type="button" class="btn primary block" data-a="impgo" ${ent.length || fix.length ? '' : 'disabled'}>${go}</button>` });
 }
+/** Contas marcadas como pagas ao lançar ou pelo extrato, com o valor pago de verdade. A diferença para o normal conta desta semana em diante, como a do banco. */
+const aMao = (pay) => pay.map((p) => ({ ...p, from: chegouEm(C(), p.ym, p.d, today()), mao: 1 }));
 function commitImport() {
   // A regra está em importPlan (extrato.js): linha que paga uma fixa marca a fixa como paga e não vira lançamento.
   const c = S.cfg || (S.cfg = newCfg()); const r = importPlan(SH.rows, { groups: groups().map((g) => g.id), newId: uid, today: today() });
@@ -1252,7 +1254,7 @@ function commitImport() {
   r.entries.forEach((e) => month(mkey(e.d)).entries.push(e));
   // learnAll junta o que foi aprendido (e cancela a marca de uma chave esquecida antes); tidyRules arruma o conjunto.
   c.rules = tidyRules(learnAll(c.rules, r.rules), { today: today() }); if (Object.keys(r.alias).length) c.fixAlias = tidyRules(learnAll(c.fixAlias, r.alias), { today: today(), alias: true });
-  if (r.pay.length) S.fixed.items = payFixed(S.fixed.items, r.pay);
+  if (r.pay.length) S.fixed.items = payFixed(S.fixed.items, aMao(r.pay));
   save('cfg', ...(r.pay.length ? ['fixed'] : []), ...[...yms].map((y) => `m-${y}`)); ofRever(); closeSheet();
   const n = r.entries.length, k = r.pay.length;
   toast([n ? `${n} ${n === 1 ? 'lançamento importado' : 'lançamentos importados'}` : '', k ? `${k} ${k === 1 ? 'conta marcada como paga' : 'contas marcadas como pagas'}` : ''].filter(Boolean).join('\u00a0· ') || 'Nada a lançar.');
@@ -1735,7 +1737,11 @@ const ACT = {
   editentry: (d) => { const e = allEntries().find((x) => x.id === d.id); if (e) openEntry({ ...e, ym: mkey(e.d) }); },
   etype: (d) => { if (entryLocked(SH.e)) return; readEntry(); SH.e.t = d.t; SH.ask = null; drawEntry(); },
   eparc: () => { readEntry(); SH.e.parc = !SH.e.parc; drawEntry(); if (SH.e.parc) $(SH.e.n ? '#e-q' : '#e-n')?.focus(); },
-  fixpay: () => { const h = SH.ask, d = SH.e.d; S.fixed.items = payFixed(S.fixed.items, [{ id: h.id, ym: h.ym, d }]); save('fixed'); closeSheet(); toast(`${h.name} marcada como paga. Nada foi lançado.`); },
+  fixpay: () => { // vale o que está nos campos agora: dá para corrigir o valor com a pergunta aberta
+    readEntry(); const h = SH.ask, e = SH.e, a = moneyField($('#e-v').value);
+    if (!valid([['#e-v', !a.err, a.err], ['#e-d', dateOk(e.d), isDate(e.d) ? dateMsg() : 'Informe uma data que exista.']])) return;
+    S.fixed.items = payFixed(S.fixed.items, aMao([{ id: h.id, ym: h.ym, d: e.d, v: a.v }])); save('fixed'); closeSheet(); toast(`${h.name} marcada como paga. Nada foi lançado.`);
+  },
   fixno: () => { SH.e.asked = true; SH.e.nb = [SH.ask.id]; /* "não é esta conta": não volta como pergunta */ SH.ask = null; commitEntry(); },
   pickg: (d) => { if (SH.kind === 'entry') { if (entryLocked(SH.e)) SH.e.n = $('#e-n').value.trim(); else readEntry(); SH.e.g = d.id; drawEntry(); } else { readPlan(); SH.p.g = d.id; drawPlan(); } },
   delentry: () => {
@@ -1779,11 +1785,11 @@ const ACT = {
   },
   pay: (d) => {
     const f = fixedById(d.id), ym = d.ym || S.fmonth; if (!f || !isYm(ym)) return;
-    const era = clone({ p: f.paid?.[ym], v: f.pv?.[ym], f: f.pf?.[ym], k: f.fica, w: f.was }), task = f.task?.[ym]; f.paid ||= {}; if (f.pv) delete f.pv[ym]; if (f.pf) delete f.pf[ym];
+    const era = clone({ p: f.paid?.[ym], v: f.pv?.[ym], f: f.pf?.[ym], m: f.mao?.[ym], k: f.fica, w: f.was }), task = f.task?.[ym]; f.paid ||= {}; if (f.pv) delete f.pv[ym]; if (f.pf) delete f.pf[ym]; if (f.mao) delete f.mao[ym];
     if (era.p) S.fixed.items = unpayFixed(S.fixed.items, [{ id: f.id, ym }], today(), C().ws); else { f.paid[ym] = today(); if (task) finishTodo(task); }
     if (ABERTO.fx === f.id) ABERTO.fx = ''; save('fixed'); render();
     if (document.activeElement === document.body) $('#main .check, #main [data-a="pagas"]')?.focus({ preventScroll: true }); // a linha mudou de lista
-    toast(era.p ? `${f.name} voltou para as que faltam pagar.` : `${f.name} marcada como paga.${task ? ' A tarefa no Aranda também.' : ''}`, undo(() => { const x = fixedById(d.id); if (!x) return; const poe = (k, v) => { if (v == null) { if (x[k]) delete x[k][ym]; } else (x[k] ||= {})[ym] = v; }; poe('paid', era.p); poe('pv', era.v); poe('pf', era.f); if (era.k) { x.fica = era.k; if (era.w) x.was = era.w; else delete x.was; } save('fixed'); }));
+    toast(era.p ? `${f.name} voltou para as que faltam pagar.` : `${f.name} marcada como paga.${task ? ' A tarefa no Aranda também.' : ''}`, undo(() => { const x = fixedById(d.id); if (!x) return; const poe = (k, v) => { if (v == null) { if (x[k]) delete x[k][ym]; } else (x[k] ||= {})[ym] = v; }; poe('paid', era.p); poe('pv', era.v); poe('pf', era.f); poe('mao', era.m); if (era.k) { x.fica = era.k; if (era.w) x.was = era.w; else delete x.was; } save('fixed'); }));
   },
   duetask: async (d, el) => {
     const f = fixedById(d.id), key = `due:${d.id}:${d.ym}`; if (!f || !isYm(d.ym) || BUSY.has(key) || f.task?.[d.ym]) return; // já pedida: o segundo toque não cria outra tarefa
