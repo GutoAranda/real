@@ -61,8 +61,8 @@ test('BIA-2: lançado à mão depois do mesmo gasto do banco: 956,30 esperando e
   const o = resp(e, 'outro'); assert.deepEqual([sobra(o), jaEntrou(o), o.entries.length], [932.6, [], 2]); inteiro(o); assert.deepEqual(camposDoBanco(o.entries[0]).nb, ['mao'], 'editar não perde a resposta');
   assert.equal(monthPace(ctx(e), '2027-01', H).spent, 23.7); assert.equal(closeWeek(ctx(e), H, { to: 'zero', today: '2027-01-19' }).v, 956.3, 'fechamento');
 });
-test('BIA-2: a regra é a do possível duplicado: mesmo valor, até 3 dias; na virada da semana, responder não muda o número', () => {
-  const n = (v, x) => jaEntrou(lanca(chega(base(), linha(1, 80)), mao(v, x))).length; assert.deepEqual([n(80), n(80.01), n(80, { d: '2027-01-09' }), n(80, { d: '2027-01-08' }), n(80, { t: 'in' })], [1, 0, 1, 0, 0]);
+test('BIA-2 e DECISAO-2: a regra é a da conta: 5% ou R$ 2, até 5 dias; na virada da semana, responder não muda o número', () => {
+  const n = (v, x) => jaEntrou(lanca(chega(base(), linha(1, 80)), mao(v, x))).length; assert.deepEqual([n(80), n(84), n(84.01), n(76), n(75.99), n(80, { d: '2027-01-07' }), n(80, { d: '2027-01-06' }), n(80, { t: 'in' })], [1, 1, 0, 1, 0, 1, 0, 0]);
   const e = lanca(chega(base(), linha(1, 80, { d: '2027-01-11' })), mao(80, { d: '2027-01-10' })), m = resp(e, 'mesmo'); for (const x of [e, m]) assert.deepEqual([sobra(x), sobra(x, '2027-01-10')], [980, 900]);
 });
 test('BIA-2: um lançamento à mão explica um gasto só: dois gastos iguais do banco, lançados ou na fila', () => {

@@ -103,12 +103,13 @@ test('OF-C04 (B3): item na fila + o mesmo gasto lançado depois pelo dono: a per
   assert.deepEqual([apagou.of.fila[0].m, filaNaSemana(apagou.of, ...SEM).conferir], ['grupo', 320]);
 });
 
-test('OF-C04 (B3): item fixado não muda; valor diferente em 1 centavo ou 4 dias de distância não casa', async () => {
+test('OF-C04 (B3): item fixado não muda; valor diferente em 1 centavo ou 4 dias de distância não casa: pergunta (DECISAO-2)', async () => {
   const { casarFila } = await import('./of.js');
   const fila = [{ id: uuid(1), d: '2027-01-19', v: 50, t: 'out', n: 'A', m: 'desfeito', fx: 1, ref: '', tp: 'conta', st: 'ok' }, { id: uuid(3), d: '2027-01-19', v: 70, t: 'out', n: 'LOJA B', m: 'grupo', ref: CARTAO, tp: 'cartao', st: 'ok' }, { id: uuid(4), d: '2027-01-19', v: 80, t: 'out', n: 'LOJA C', m: 'grupo', ref: CARTAO, tp: 'cartao', st: 'ok' }];
   const e = base({ entries: [50, 70.01].map((v, i) => ({ id: `m${i}`, d: '2027-01-19', v, g: 'outros', n: '', t: 'out' })).concat({ id: 'm9', d: '2027-01-15', v: 80, g: 'outros', n: '', t: 'out' }) });
   e.of.fila = fila;
-  assert.equal(casarFila(e, { today: HOJE }), e);
+  assert.deepEqual(casarFila(e, { today: HOJE }).of.fila.map((f) => f.m), ['desfeito', 'dup', 'dup']); assert.equal(casarFila(e, { today: HOJE }).entries, e.entries, 'nada casa sozinho');
+  const longe = { ...e, entries: [{ ...e.entries[1], v: 73.51 }, { ...e.entries[2], d: '2027-01-13' }] }; assert.equal(casarFila(longe, { today: HOJE }), longe, 'fora de 5% ou de 5 dias');
 });
 
 /* ---------- OF-C06 (bloqueio 1 da segurança): o casamento de transferências não trava com milhares de PIX ---------- */
@@ -480,7 +481,7 @@ test('C5-B1: gasto com o dia trocado para antes do início da busca fica em "Esp
 test('C5-B2: trocar o dia refaz a dúvida e o peso: sai de possível duplicado, entra em possível duplicado', () => {
   const meu = { id: 'm1', d: '2027-01-14', v: 50, g: 'compras', n: 'Loja', t: 'out' }, x = L('2027-01-17', 50, 'LOJA D EXEMPLO');
   const e0 = roda(base({ entries: [meu] }), [x]).estado; assert.equal(e0.of.fila[0].m, 'dup');
-  const e1 = mudarDia(e0, x.of, '2027-01-18', { today: HOJE });
+  const e1 = mudarDia(e0, x.of, '2027-01-20', { today: HOJE }); // 6 dias: até 5 ainda pergunta (DECISAO-2)
   assert.equal(e1.of.fila[0].m, 'grupo'); assert.deepEqual(filaNaSemana(e1.of, ...SEM), { conferir: 50, fora: 0, n: 1 });
   const e2 = mudarDia(e1, x.of, '2027-01-14', { today: HOJE });
   assert.equal(e2.of.fila[0].m, 'dup', 'no mesmo dia do lançamento do dono: pergunta, não casa em silêncio'); assert.deepEqual(filaNaSemana(e2.of, '2027-01-11', '2027-01-17'), { conferir: 0, fora: 50, n: 1 });

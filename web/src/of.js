@@ -181,6 +181,8 @@ const docOf = (of) => ({ ini: '', cur: {}, fila: [], visto: {}, esp: {}, rend: {
 const alvoDoPlano = (p) => paidHint(p) || p.v;
 const cents = (v) => Math.round(v * 100);
 const valorDoPlano = (v, p) => Math.abs(cents(v) - cents(alvoDoPlano(p))) <= cents(r2(Math.max(alvoDoPlano(p) * FIX_TOL.pct, FIX_TOL.abs))); // em centavos inteiros: no limite exato a vírgula do computador errava (BIA-7)
+/** O que o banco trouxe e o que o dono lançou à mão se parecem? A mesma tolerância da conta: 5%, no mínimo R$ 2, do valor do banco, e até 5 dias (DECISAO-2). Só pergunta: sozinho, o app só junta valor igual (D3). */
+const parecido = (b, e) => Math.abs(cents(b.v) - cents(e.v)) <= cents(r2(Math.max(b.v * FIX_TOL.pct, FIX_TOL.abs))) && Math.abs(dayDiff(b.d, e.d)) <= FIX_TOL.days;
 const fechada = (cfg, d) => !!cfg?.closes?.[weekStart(d, cfg?.ws ?? 1)]?.to;
 /**
  * O mês `ym` já não tem semana aberta em `today`: a semana de hoje começou depois do último dia dele. Fixa desse mês que
@@ -263,7 +265,13 @@ export function decidir(estado, rows, opts = {}) {
       const pares = entries.filter((e) => !e.of && e.pm?.includes(r.of) && !(r.nb || []).includes(e.id) && !cands.includes(e));
       if (cands.length || pares.length) return fila(r, 'dup', { entries: [...cands, ...pares].map((e) => e.id) });
     }
-    return r.dir === 'in' ? entrada(r) : saida(r);
+    const d = r.dir === 'in' ? entrada(r) : saida(r);
+    // Não é conta, renda nem fatura, e há um lançamento à mão de valor próximo: pode ser o mesmo, e conta uma vez até a resposta (DECISAO-2). O mais próximo vem primeiro.
+    if ((r.nd && !r.nb) || !(['entra', 'plano'].includes(d.destino) || (d.destino === 'fila' && (d.m === 'entrada' ? !d.sug.inc : MOTIVOS[d.m] === 'conferir' && d.m !== 'fixa_valor')))) return d;
+    const longe = (e) => Math.abs(cents(e.v) - cents(r.v)), quase = entries.filter((e) => !e.of && !e.cta && !e.inst && !e.buy && !(r.nb || []).includes(e.id) && !usados.has(e.id) && (e.t === 'in') === (r.dir === 'in') && isDate(e.d) && parecido(r, e)).sort((a, b) => longe(a) - longe(b));
+    if (!quase.length) return d;
+    if (d.destino === 'plano') usadosPlano.delete(d.plan);
+    return fila(r, 'dup', { entries: quase.map((e) => e.id) });
   }
 
   function estorno(r) {
@@ -402,8 +410,8 @@ const daConta = (r) => (REF.test(String(r.ref)) ? { ofc: r.ref } : {});
  */
 const geracao = (of) => (of?.apg > 0 ? { ofg: of.apg } : {});
 const novoLanc = (r, g, agora, of, extra = {}) => ({ id: idDoBanco(r.of), d: r.d, v: r.v, g: r.dir === 'in' ? '' : g, n: maskDocs(r.desc || '').slice(0, 80), t: r.dir === 'in' ? 'in' : 'out', of: r.of, ofa: agora, ...daConta(r), ...geracao(of), ...(r.st === 'pend' ? { ofp: 1 } : {}), ...(r.bd ? { ofd: r.bd } : {}), ...(r.nb ? { nb: r.nb } : {}), ...extra });
-/** O lançamento do dono, agora ligado à transação `r`. Se os dois só se pareciam pela conta (`pm`), vale o valor que o banco cobrou. O que ele já disse que a transação não é vale para o lançamento também. */
-const confirma = ({ pm, ...x }, r, agora, of) => { const nb = junta(x.nb, r.nb); return { ...x, ...(pm?.includes(r.of) ? { v: r.v } : {}), ...(nb ? { nb } : {}), of: r.of, ofa: agora, ofm: 1, ...daConta(r), ...geracao(of), ...(r.st === 'pend' ? { ofp: 1 } : {}) }; };
+/** O lançamento do dono, agora ligado à transação `r`. Se os valores são diferentes (DECISAO-2, ou `pm`), vale o que o banco cobrou. O que ele já disse que a transação não é vale para o lançamento também. */
+const confirma = ({ pm, ...x }, r, agora, of) => { const nb = junta(x.nb, r.nb); return { ...x, v: r.v, ...(nb ? { nb } : {}), of: r.of, ofa: agora, ofm: 1, ...daConta(r), ...geracao(of), ...(r.st === 'pend' ? { ofp: 1 } : {}) }; };
 /** O pagamento do banco que não é o lançamento à mão X (`nb`) quitou a conta: X também não é essa conta. */
 const naoSaoConta = (entries, nb, conta) => (nb?.length ? entries.map((x) => (!x.of && !x.cta && nb.includes(x.id) ? { ...x, nb: junta(x.nb, [conta]) } : x)) : entries);
 const visto = (r, k, agora, extra = {}) => ({ d: r.d, v: r.v, k, n: maskDocs(r.desc || '').slice(0, 80), a: agora, ...(r.tipo === 'cartao' ? { c: 1 } : {}), ...(r.dir === 'in' ? { e: 1 } : {}), ...extra });
@@ -971,17 +979,18 @@ function leitura(estado) {
   };
   ligaDono();
 
-  // 2. o lançamento feito à mão: mesmo valor, até 3 dias (a regra de "possível duplicado", D3)
+  // 2. o lançamento feito à mão: mesmo valor, até 3 dias (a regra de "possível duplicado", D3), ou de valor próximo, até 5 dias, se ele não parece uma conta (`parecido`, DECISAO-2)
   const doLanc = new Map(gs.filter((g) => g.x).map((g) => [g.x, g])), aMao = new Map(), pares = new Map(), jaExplica = new Set(gs.filter((g) => g.x && !g.x.of && g.conta && doBanco.has(`${g.conta.id}|${g.conta.ym}`)).map((g) => g.x)); ar = []; // o que já repete o pagamento de uma conta não explica outro gasto
-  for (const e of lanc) if (!e.of && isDate(e.d) && !jaExplica.has(e) && !doLanc.get(e)?.dentro) { for (const id of e.pm || []) pares.set(id, [...(pares.get(id) || []), e]); const k = `${e.t === 'in' ? 'in' : 'out'}|${cents(e.v)}`; if (!aMao.has(k)) aMao.set(k, []); aMao.get(k).push(e); }
+  for (const e of lanc) if (!e.of && isDate(e.d) && !jaExplica.has(e) && !doLanc.get(e)?.dentro) { for (const id of e.pm || []) pares.set(id, [...(pares.get(id) || []), e]); const k = `${e.t === 'in' ? 'in' : 'out'}|${e.d}`; if (!aMao.has(k)) aMao.set(k, []); aMao.get(k).push(e); }
+  const vizinhos = new Map(), perto = (d) => { if (!vizinhos.has(d)) vizinhos.set(d, Array.from({ length: 2 * FIX_TOL.days + 1 }, (_, i) => addDays(d, i - FIX_TOL.days))); return vizinhos.get(d); }; // por dia, para não varrer a lista inteira a cada gasto (OF-C06)
   for (const g of gs) {
     if (g.conta || g.mao || (g.x && !g.x.of) || !(g.x || g.m === 'dup' || g.m === 'desfeito')) continue;
     if (g.m === 'dup' && !entries) { g.mao = {}; continue; } // sem a lista de lançamentos, vale o que a dúvida diz
-    const iguais = aMao.get(`${g.t}|${cents(g.v)}`) || [], par = pares.get(g.id) || [];
-    for (const e of [...iguais, ...par.filter((x) => !iguais.includes(x))]) {
+    const par = pares.get(g.id) || [], quase = aMao.size ? perto(g.d).flatMap((d) => aMao.get(`${g.t}|${d}`) || []).filter((e) => parecido(g, e)) : [];
+    for (const e of [...quase, ...par.filter((x) => !quase.includes(x))]) {
       const dd = Math.abs(dayDiff(e.d, g.d)), dele = doLanc.get(e)?.conta, nega = !!dele?.id && g.nb.includes(dele.id); // o dono já disse que o do banco não é a conta com que o dele parece
       if (nega && e.cta) continue; // e o dele é essa conta: são dois gastos
-      if ((dd > 3 && !par.includes(e)) || g.nb.includes(e.id) || (g.x?.ofm && e.gem !== g.id) || (g.x && donos.has(g.x.id) && donos.has(e.id))) continue;
+      if ((!par.includes(e) && (cents(e.v) !== cents(g.v) || dd > 3) && (dele || e.cta || e.inst || e.buy)) || g.nb.includes(e.id) || (g.x?.ofm && e.gem !== g.id) || (g.x && donos.has(g.x.id) && donos.has(e.id))) continue;
       ar.push({ g, c: e.id, e, c1: nega ? 1 : 0, dv: Math.abs(cents(e.v) - cents(g.v)), dd });
     }
   }
@@ -989,7 +998,7 @@ function leitura(estado) {
     g.mao = a.e; explica.add(a.e); const m = doLanc.get(a.e); if (!m) continue;
     // Se são o mesmo gasto, o que o dono negou para um vale para o outro: a conta e o plano negados seguem separados, e o gasto pesa (BIA-R2).
     m.nb = [...m.nb, ...g.nb, ...plan.filter((p) => p.nb?.includes(g.id)).map((p) => p.id)]; if (m.conta && !m.dito && m.nb.includes(m.conta.id)) delete m.conta;
-    if (cents(a.e.v) !== cents(g.v)) m.pesa = cents(g.v); // valores diferentes (`pm`): pesa o que o banco cobrou, igual a depois de "É o mesmo"
+    if (cents(a.e.v) !== cents(g.v)) m.pesa = cents(g.v); // valores diferentes: pesa o que o banco cobrou, igual a depois de "É o mesmo"
   }
   // O lançamento só do dono que sobrou e parece uma conta que o banco já explicou, com outro valor ou outro dia: é o mesmo dinheiro até ele dizer que não (KK1-A).
   const soltos0 = doDonoLivre.filter((g) => !g.x.of && !explica.has(g.x)); if (soltos0.some((g) => !g.conta) && [...doBanco.values()].some((p) => !p.meu)) ligaDono(new Set(soltos0));

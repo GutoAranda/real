@@ -213,10 +213,11 @@ test('OF D3, casar com lançamento à mão: só com um candidato e (mesmo dia, o
   // Mesmo dia, um candidato: casa. O lançamento do dono fica como estava (id, grupo, anotação) e ganha a ligação.
   const c = roda(base({ entries: [mao('2027-01-16', 50)] }), [L('2027-01-16', 50, 'POSTO EXEMPLO')]);
   assert.equal(c.resumo.casou, 1); assert.deepEqual(c.estado.entries.map((x) => [x.id, x.g, x.n, x.ofm]), [['m2027-01-16', 'comida', 'à mão', 1]]);
-  // Até 3 dias com o grupo ensinado igual ao do lançamento: casa. Grupo diferente, 4 dias, 1 centavo, sentido contrário: não.
+  // Até 3 dias com o grupo ensinado igual ao do lançamento: casa. 4 dias ou 1 centavo: não casa, pergunta (DECISAO-2). 6 dias, sentido contrário: não.
   assert.equal(um(base({ entries: [mao('2027-01-14', 50, 'transporte')] }), L('2027-01-16', 50, 'POSTO EXEMPLO')).destino, 'casa');
-  assert.equal(um(base({ entries: [mao('2027-01-12', 50, 'transporte')] }), L('2027-01-16', 50, 'POSTO EXEMPLO')).destino, 'entra');
-  assert.equal(um(base({ entries: [mao('2027-01-16', 50.01)] }), L('2027-01-16', 50, 'POSTO EXEMPLO')).destino, 'entra');
+  assert.equal(um(base({ entries: [mao('2027-01-12', 50, 'transporte')] }), L('2027-01-16', 50, 'POSTO EXEMPLO')).m, 'dup');
+  assert.equal(um(base({ entries: [mao('2027-01-10', 50, 'transporte')] }), L('2027-01-16', 50, 'POSTO EXEMPLO')).destino, 'entra');
+  assert.equal(um(base({ entries: [mao('2027-01-16', 50.01)] }), L('2027-01-16', 50, 'POSTO EXEMPLO')).m, 'dup');
   assert.equal(um(base({ entries: [{ ...mao('2027-01-16', 50), t: 'in' }] }), L('2027-01-16', 50, 'POSTO EXEMPLO')).destino, 'entra');
   // Dois candidatos no mesmo dia: pergunta. Duas linhas iguais do banco e um lançamento à mão: a segunda não casa com o mesmo.
   assert.equal(um(base({ entries: [mao('2027-01-16', 50), { ...mao('2027-01-16', 50), id: 'outro' }] }), L('2027-01-16', 50, 'POSTO EXEMPLO')).m, 'dup');

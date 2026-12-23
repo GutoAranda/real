@@ -426,7 +426,7 @@ conta real diz); o app está coberto nos dois casos.
 um plano livre, um custo do Aranda ou uma ida do Manga, da mesma semana e com valor próximo (5%, no mínimo R$ 2,00, a mesma regra da
 fila). Até a resposta pesa só o gasto, em todo lugar (hoje, semana passada, fechamento, o que passa adiante). Vale também para a **conta do mês** criada depois do gasto dela
 (BIA-1: nome, valor e dia pela regra de quando o gasto chega; do gasto pesa só o que passa da conta) e para o **lançamento feito à mão** do mesmo valor,
-até 3 dias (BIA-2: pesa o que o dono lançou). Funções em `web/src/of.js`:
+até 3 dias (BIA-2: pesa o que o dono lançou), ou de valor próximo, a até 5% ou R$ 2 do valor do banco e até 5 dias, se não parece uma conta (DECISAO-2: pesa o do banco; o app nunca junta sozinho). Funções em `web/src/of.js`:
 
 - `jaEntrou(estado)` devolve as perguntas: `[{ plan | conta e ym | mao, id, entry, d, v, n, g, dif, meu? }]` = id do plano, da conta (e o mês) ou do lançamento à mão, id da transação, id do lançamento, e do
   gasto o dia, o valor, a descrição (texto de fora: passar por `esc`), o grupo e quanto passou do plano ou da conta. Uma pergunta por gasto. `meu: 1`: quem lançou foi o
