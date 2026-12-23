@@ -198,13 +198,13 @@ Abri as 72 capturas minhas, em 3 folhas, e 1 das 3 montagens do Aranda (celular)
 | 1 (KK-1) | Pergunta "É o que já entrou?" com a tolerância de hoje, sem depender do nome, da ordem de criação ou do banco ligado. Pesa uma vez até a resposta | fechado |
 | 2 | Sim: a regra vale para conta, lançamento à mão e pix; o caso F muda de 302 para 482; "De qual plano é?" pesa como gasto do banco | fechado |
 | 8, hoje 11 | Limites do `INTEGRACAO.md` aceitos. Vira ordem só se acontecer no uso | sai do quadro |
-| 16, hoje 15 | Manga diz "Buscando seus dados". Próxima rodada, Duda | aberto |
+| 16, hoje 15 | Manga diz "Buscando seus dados" | feito pelo Rafa em 23/12/2026 (Manga `f78cd24`); falta a revisão |
 | 17, hoje 16 | Toque duplo em 350 ms nas duas guardas, se o teste passar | aberto; hoje 500 |
 | 17, hoje 16 | Meta nova com valor já guardado fica sem linha no histórico | vale como está |
 | 17, hoje 16 | CPF de 10 dígitos escondido só em transferência, com o limite no README | fechado: está no README, linhas 148 e 155 |
 | 17, hoje 16 | Guardar além do alvo é permitido | vale como está |
 | 17, hoje 16 | "Guardar" vira botão comum em meta alcançada | aberto; hoje é o principal |
-| 18, hoje 17 | Sair por um app enxuga a cópia dos outros dois. Rafa, com parecer do Léo antes. Obrigatório antes de publicar os três | aberto |
+| 18, hoje 17 | Sair por um app enxuga a cópia dos outros dois. Rafa, com parecer do Léo antes. Obrigatório antes de publicar os três | feito em 23/12/2026 (Real `a38dc2b`, Aranda `d2c6c11` e `20a1c32`, Manga `f72e743` e `ebdf4f9`); falta a revisão do Léo e da Bia |
 | 21, hoje 19 | Nada agora. Ordem: duas edições do mesmo item; data ao concluir tarefa e leitura de 45 dias; valor da conta paga no Aranda; grupo apagado e "Outros" | aberto, sem ordem |
 | 21, hoje 19 | Tirar de meta para cobrir a semana | sai da lista |
 

@@ -10,6 +10,7 @@ Só o que está aberto, depois da auditoria do KK-1 (Kaká, 23/12/2026), sobre b
 
 | Id | Aberto | Dono | Pronto quando | Evidência |
 | --- | --- | --- | --- | --- |
+| MANGA-1 | Manga, tela Hoje no tema escuro: o cartão das calorias tem texto escuro sobre fundo escuro e não dá para ler. Já existia em `47779a7`: em `web/src/styles.css`, `.card` (linha 39) cobre o fundo de `.hero2` (linha 32) | Duda | Texto legível no escuro, 3 tamanhos | Fundo `rgb(28, 51, 44)`, texto `rgb(23, 51, 43)`, medido no navegador |
 | RAFA-4 | Corrigido em `4c56ef1`, na regra da Claudia. `kk1-semana-passada.cjs` sai com 0 | Bia e Kaká revisam | Veredito no `ESTADO.md` | `paga-e-muda.test.js`; `sorteio-semanas.mjs`, "Contas que mudam depois de pagas" |
 
 ## Decisões da Claudia que faltam
@@ -36,10 +37,12 @@ Só o que está aberto, depois da auditoria do KK-1 (Kaká, 23/12/2026), sobre b
 | 12 | OF-R4 e OF-R6 sem revisão registrada. **Terceira vez** | Bia e Theus | Veredito por id no `ESTADO.md` |
 | 13 | Rodada 5 sem revisão registrada: R5-01, R5-02, R5-03a, c e d, R5-05 (Bia); R5-02a e b, R5-05a e b, R5-07e (Léo); R5-06c a e, textos do aviso de saída (Theus). **Terceira vez** | Bia, Léo, Theus | Veredito por id, ou a Claudia encerra as que o visual calmo substituiu |
 | 14 | O roteiro dos três apps só cobre duas abas no Real | Rafa | `node scripts/tres-apps.cjs --so abas` cobre os três |
-| 15 | Manga: com a conta sem responder, a tela abre vazia. **Decidido, próxima rodada** | Duda | A tela diz "Buscando seus dados" |
+| 15 | Manga diz "Buscando seus dados…" com a conta sem responder. **Feito, aguardando revisão.** `node scripts/buscando.cjs`, no Manga. Compras ainda mostra "lista vazia" abaixo do aviso | Duda, Theus e Bia revisam | Veredito no `ESTADO.md` |
 | 16a | Toque duplo: 350 ms nas duas guardas (`app.js:1794` e `toqueRepetido`, em `of-tela.js:87`; hoje 500). **Decidido, se o teste passar** | Duda | Teste do toque duplo passa com 350; se falhar, fica 500 e volta à Claudia |
 | 16b | "Guardar" vira botão comum em meta alcançada (hoje é o principal, `app.js:715`). **Decidido** | Duda | Captura de meta alcançada, 3 tamanhos e 2 temas |
-| 17 | Sair por um app enxuga a cópia dos outros dois. **Decidido. Obrigatório antes de publicar os três** | Rafa, com parecer escrito do Léo antes | Roteiro prova nos três sem abrir os outros dois |
+| 17 | Sair por um app enxuga a cópia dos outros dois. **Feito, aguardando revisão. Obrigatório antes de publicar os três.** `node scripts/tres-apps.cjs --so saida`, com `ARANDA_DIR` na pasta do branch `custo-na-rotina` | Léo e Bia revisam | Veredito no `ESTADO.md` |
+| 17a | Aviso novo antes de sair: "O Manga ainda tem alterações para enviar. Elas ficam neste aparelho até você entrar de novo." Feito como o Léo recomendou | Claudia confirma; Theus olha os textos | Decisão escrita |
+| 17b | Manga: no tablet e no PC, o aviso de saída cobre o botão "Sair mesmo assim" até sumir | Duda | Botão visível junto com o aviso |
 | 18 | Envios dos vizinhos (`integracao-real`) em 22/12 sem hora. **Diverge:** o `ESTADO.md` diz que estão no remoto (`7159e5e` e `2807c74`), mas nos clones daqui nenhum branch remoto os contém. **Quarta vez** | Orquestrador | Hora, ou "não houve envio", no `ESTADO.md` |
 | 19 | **Nada agora.** Ordem da Claudia: (1) duas edições do mesmo item; (2) data ao concluir tarefa e leitura de 45 dias; (3) valor da conta paga no Aranda (OF-R4-A3); (4) grupo apagado e "Outros" | Claudia abre, nessa ordem | Cada um vira ordem |
 | RAFA-2 | Dois aparelhos: `of.visto` vale inteiro o do lado que mudou por último, e a anotação do outro se perde; pode sobrar a diferença entre os dois valores | Rafa; Léo | Mescla por anotação, sem desfazer o Desfazer |
@@ -49,7 +52,10 @@ Só o que está aberto, depois da auditoria do KK-1 (Kaká, 23/12/2026), sobre b
 | RAFA-6 | Conta criada, marcada e apagada na mesma semana sai de vez. Conta apagada, mas já paga, entra em "Contas" no Mês sem linha na tela Contas | Claudia decide; Rafa | Regra escrita e teste |
 | RAFA-7 | Ao pausar conta paga pelo banco na mesma semana, a dica de "Editar conta" pode dizer que a semana aumenta. Só lido no código | Rafa; Theus | A dica diz o que acontece |
 | LEO-10, 11 | Respostas contrárias em dois aparelhos: vale uma sem aviso; a conta pode seguir marcada como paga | Rafa | Vale a mais nova, ou pergunta de novo |
-| LEO-12 | "Apagar o que veio do banco" deixa o id da transação em `gem`. O Rafa mexeu nessa limpeza: conferir se já saiu | Rafa; Léo | Campo sai no apagar |
+| LEO-12 | "Apagar o que veio do banco" deixa o id da transação em `gem`. Segue aberto: o Léo confirmou com teste | Rafa; Léo | Campo sai no apagar, com teste |
+| LEO-14 | O mesmo do LEO-12 com `pm`, se o outro aparelho anota o par depois do apagar: `limparApagados` não limpa. Só sobra o id, sem valor nem nome | Rafa; Léo | Campo sai no apagar, com teste |
+| LEO-15 | `SUMIU` (`web/src/app.js`) não é zerado ao trocar de conta na mesma aba. Só lido pelo Léo; sem efeito visto em número | Rafa | Zerado na troca, com teste |
+| LEO-16 | A marca de saída era gravada antes de a sessão terminar, e outra aba podia apagar sem aviso. **Corrigido** no Real e no Manga, com teste na conferência `saida` | Léo revisa | Veredito |
 | LEO-13 | Conta apagada: o lançamento pode seguir dizendo "já está em Contas". Só lido no código, antes da última correção | Rafa | Rótulo só com a conta existindo |
 | T-1, TELA-1 | Contas diz "Ela ainda não foi paga" e "Falta pagar" enquanto a linha pergunta "é o que já entrou?" | Duda | Textos do Theus (`ESTADO.md`) na tela |
 | T-2, T-3 | "Casa parece a conta “Luz”" usa o grupo como nome; "desta semana" fala da semana passada | Duda | Textos do Theus (`ESTADO.md`) na tela |
