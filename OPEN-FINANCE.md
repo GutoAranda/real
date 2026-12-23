@@ -662,8 +662,10 @@ issue ou arquivo do repositório.**
 
    Pelo painel, o valor não passa pelo histórico do terminal. Se preferir a linha de comando, use
    `supabase secrets set --env-file <arquivo fora do repositório>` e apague o arquivo depois.
-6. **Publicar a função.** Na pasta do Real: `supabase functions deploy pluggy`. (A função existe no branch
-   `open-finance`. Comando **não verificado** aqui: ninguém da equipe tem a ferramenta nem o acesso.)
+6. **Publicar a função.** Na pasta do Real: `supabase functions deploy pluggy`. Antes, confira que a pasta está na
+   versão final do Real: o branch `main`, depois de o app ser publicado (até lá, o branch `calmo`). **Não publique pelo
+   branch `open-finance`:** a função de lá é antiga e não esconde CPF e CNPJ em todos os casos. (Comando **não
+   verificado** aqui: ninguém da equipe tem a ferramenta nem o acesso.)
 7. **Conferir.** Abra o Real → Mês e ajustes → Ajustes → Ligar o banco → "Conferir a ligação". Cada conexão deve aparecer "em dia", com
    a hora da última atualização. Escolha a data de início e toque em "Começar": o que o Real reconhece entra
    sozinho e o resto espera em Do banco. Confira o dia de alguns lançamentos contra o app do banco (dúvida 1). (A tela existe e foi
