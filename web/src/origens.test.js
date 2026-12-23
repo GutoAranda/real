@@ -48,7 +48,7 @@ const TABELA = [
   ['banco', 'banco', GG, GG, GG, 0], ['banco', 'mao', G, G, GG, 1], ['banco', 'confirmado', GG, GG, GG, 0], ['banco', 'plano', G, G, GG, 1], ['banco', 'aranda', G, G, GG, 1], ['banco', 'conta', C, C, CG, 1],
   ['mao', 'mao', GG, GG, GG, 0], ['mao', 'confirmado', GG, GG, GG, 0], ['mao', 'plano', G, G, GG, 1], ['mao', 'aranda', G, G, GG, 1], ['mao', 'conta', C, C, CG, 1],
   ['confirmado', 'confirmado', GG, GG, GG, 0], ['confirmado', 'plano', G, G, GG, 1], ['confirmado', 'aranda', G, G, GG, 1], ['confirmado', 'conta', C, C, CG, 1],
-  ['plano', 'plano', GG, GG, GG, 0], ['plano', 'aranda', GG, GG, GG, 0], ['plano', 'conta', CG, CG, CG, 0], ['aranda', 'aranda', GG, GG, GG, 0], ['aranda', 'conta', CG, CG, CG, 0], ['conta', 'conta', 1050 - 126, 1050 - 126, 1050 - 126, 0],
+  ['plano', 'plano', GG, GG, GG, 0], ['plano', 'aranda', GG, GG, GG, 0], ['plano', 'conta', C, C, CG, 1], ['aranda', 'aranda', GG, GG, GG, 0], ['aranda', 'conta', C, C, CG, 1], ['conta', 'conta', 1050 - 126, 1050 - 126, 1050 - 126, 0],
   ...['banco', 'mao', 'confirmado', 'plano', 'aranda'].flatMap((o) => [['extra', o, 1050, 1050, 1050, 0], ['extraBanco', o, 1050, 1050, 1050, 0]]), ['extra', 'conta', C + V, C + V, C + V, 0], ['extraBanco', 'conta', C + V, C + V, C + V, 0],
   ['extra', 'extra', 1050 + 2 * V, 1050 + 2 * V, 1050 + 2 * V, 0], ['extraBanco', 'extraBanco', 1050 + 2 * V, 1050 + 2 * V, 1050 + 2 * V, 0], ['extra', 'extraBanco', 1050 + V, 1050 + V, 1050 + 2 * V, 1],
 ];

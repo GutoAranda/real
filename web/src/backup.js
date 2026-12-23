@@ -72,6 +72,7 @@ const ITEM = {
     !ou(p.g, (g) => g === '' || idValido(g)) && 'planejado com grupo fora do formato', !ou(p.n, (n) => num(n, 0, 9999)) && 'planejado com contagem fora da faixa',
     !ou(p.ref, p.src === 'manga' ? isDate : idTarefa) && 'planejado ligado a uma tarefa ou data fora do formato', !ou(p.entry, idValido) && 'planejado ligado a um lançamento fora do formato',
     !ou(p.nb, (l) => Array.isArray(l) && l.length <= NB_MAX && l.every(ehUuid)) && 'planejado com a lista de gastos do banco fora do formato', // nb: "é outro", em "É o que já entrou?" (of.js)
+    !ou(p.nc, (l) => Array.isArray(l) && l.length <= NB_MAX && l.every(idValido)) && 'planejado com a lista de contas fora do formato', !ou(p.cta, contaMes) && 'planejado ligado a uma conta fora do formato', // "É outro" e "É o mesmo" entre plano e conta (DECISAO-1)
     !ou(p.so, idValido) && 'planejado com a marca do lançamento de que se soltou fora do formato',
     ['fe', 'se', 'nbu'].some((k) => !ou(p[k], carimboOk)) && 'planejado com a hora em que fechou, se soltou ou foi respondido fora do formato', // ver stampDoc, em logic.js
     !ou(p.adj, (a) => a === 1 || a === true) && 'planejado com marca de ajuste à mão fora do formato'), // adj: ida ao mercado com valor ajustado à mão

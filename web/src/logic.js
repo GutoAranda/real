@@ -180,6 +180,8 @@ export function seguraPaga(f, ym, p) {
   const v = p.v ?? (Number(trocas(f).at(-1)?.v) || f.v), y = f.paid?.[ym] ? f : payFixed([f], [{ id: f.id, ym, ...p }])[0];
   return { ...y, fica: { ...(f.fica || {}), [ym]: v }, was: trocas(f).length ? f.was : [{ d: p.d, ...retrato(f) }] };
 }
+/** A conta já tirava dinheiro de `ym` na semana do dia `d`? Falso se só passou a tirar depois que essa semana terminou. */
+export function valiaNa(f, ym, d, ws = 1) { const w = trocas(f).find((x) => weekStart(x.d, ws) > weekStart(d, ws)); return !w || fixedIn(comRetrato(f, w), ym) > 0; }
 /** O último retrato guardado da conta, inteiro, ou null: o que ela era antes da última troca. */
 export const antesDaTroca = (f) => { const w = trocas(f).at(-1); return w ? { d: w.d, item: comRetrato(f, w) } : null; };
 /** O primeiro dia (1 a 31) de `ym` que pertence à semana do dia `d`; 1 se a semana começou antes do mês. */
@@ -1258,7 +1260,7 @@ export function stampDoc(prev, cur, now) {
         const era = fechado(old), eh = fechado(it), marca = {};
         if (eh && eh !== era) marca.fe = u || now; else if (eh && old.fe) marca.fe = old.fe; // a ligação é a mesma: a hora dela não muda
         if (era && !eh) { marca.so = era; if (old.fe) marca.se = old.fe; }
-        if (old ? canon(old.nb) !== canon(it.nb) : it.nb) marca.nbu = u || now;
+        if (old ? canon([old.nb, old.nc]) !== canon([it.nb, it.nc]) : it.nb || it.nc) marca.nbu = u || now;
         const novo = { ...it, ...marca }; if (era && !eh) { delete novo.fe; if (!old.fe) delete novo.se; }
         return u ? { ...novo, u } : novo;
       });
@@ -1279,7 +1281,7 @@ export function stampDoc(prev, cur, now) {
 /** A resposta "é outro" (`nb`) vale pela hora dela (`nbu`), e não pela do item: o Aranda que muda o valor depois, sem saber, não a apaga (LEO-1b). */
 function comNb(fica, sai) {
   if (!((sai.nbu || 0) > (fica.nbu || 0))) return fica;
-  const { nb, ...resto } = fica; return { ...resto, ...(sai.nb ? { nb: sai.nb } : {}), nbu: sai.nbu };
+  const { nb, nc, ...resto } = fica; return { ...resto, ...(sai.nb ? { nb: sai.nb } : {}), ...(sai.nc ? { nc: sai.nc } : {}), nbu: sai.nbu };
 }
 /**
  * Mescla duas versões do mesmo documento (a deste aparelho e a da conta, em qualquer ordem: o resultado é o mesmo).
