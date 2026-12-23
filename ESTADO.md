@@ -64,7 +64,7 @@ Conferência do Kaká (23/12/2026): os três envios batem. `git branch -r --cont
 
 Conferência do Kaká no fecho (22/12/2026): o histórico local do Real mostra os envios a `origin/inicio` em 22/12 às 03:19:16 UTC (`406e56c`) e 03:29:58 UTC (`d074576`). No remoto, `integracao-real` está em `7159e5e` (Aranda) e `2807c74` (Manga); a hora desses dois envios não está registrada em lugar nenhum. (**Corrigido em 23/12/2026:** os clones não confirmam essa frase; ver a linha seguinte.) Nenhum commit da rodada 5 foi enviado.
 
-Item 18, resposta do orquestrador (23/12/2026): nos clones do Aranda e do Manga não existe branch remoto `integracao-real` nem `custo-na-rotina`; só `origin/main` (Aranda) e `origin/claude/manga-inicial` (Manga). Conferi com `git branch -a`: `7159e5e` e `2807c74` estão só em branches locais, e o registro local não mostra envio nem busca depois da clonagem de 21/12. Isso é o que os clones mostram; não prova o que há no GitHub, que não consultei. A linha da tabela acima sobre envios a `integracao-real` fica, portanto, sem confirmação.
+Item 18, resposta do orquestrador (23/12/2026): nos clones do Aranda e do Manga não existe branch remoto `integracao-real` nem `custo-na-rotina`; só `origin/main` (Aranda) e `origin/claude/manga-inicial` (Manga). (**Corrigido em 23/12/2026, com consulta ao GitHub:** `integracao-real` existe lá, em `7159e5e` no Aranda e `2807c74` no Manga; os clones daqui é que estão desatualizados.) Conferi com `git branch -a`: `7159e5e` e `2807c74` estão só em branches locais, e o registro local não mostra envio nem busca depois da clonagem de 21/12. Isso é o que os clones mostram; não prova o que há no GitHub, que não consultei. A linha da tabela acima sobre envios a `integracao-real` fica, portanto, sem confirmação.
 
 Correção do Theus (22/12/2026): as mudanças de design estão no commit `08d1f78`; o `406e56c` só altera `scripts/conferir-tela.cjs`. O `DESIGN.md` já descreve o desenho atual.
 
@@ -317,3 +317,75 @@ Abri 2 das 6 montagens minhas (celular, DECISAO-1 e DECISAO-2) e 1 captura do RA
 | Saída | Sair por um app enxuga a cópia dos outros dois neste aparelho. Obrigatório antes de publicar os três. Nada não enviado se perde sem aviso |
 
 **Não verificado:** conta, banco e celular de verdade; Safari, Firefox e leitor de tela; endereço publicado; GitHub consultado direto; conta apagada com o nome guardado entre dois aparelhos; a semente 9311 (só a Bia rodou).
+
+## Fecho do escopo (Kaká, 23/12/2026)
+
+**Decisão do dono (23/12/2026):** vai esperar o app completo, **com o banco**. Não haverá versão antecipada sem banco. Palavras dele: "esquece a primeira versão sem banco, vou esperar terminarem". Ele também disse que as rodadas viraram "um loop infinito". Por isso o escopo está fechado: RAFA-11, RAFA-12, SB-1 a SB-3, LEO-6b, LEO-12, LEO-14 e os textos do Theus.
+
+**O escopo está feito e aprovado, mas os três ainda não podem ser publicados.** Consultei o GitHub pela primeira vez: a equipe trabalhou sobre um Manga antigo, e o que está no ar tem 16 commits a mais (PUB-5).
+
+### O que rodei
+
+Clones e builds meus, de Real `8c3f550`, Aranda `750d6dc` e Manga `4fb8522`, com banco fictício.
+
+| Comando | Saída |
+| --- | --- |
+| `npm test` | 583, 202 e 64; 0 falhas |
+| `npm run build` | 0 nos três |
+| `tres-apps.cjs --so atalho,politica` | 0, 2 de 2. O inteiro (10 de 10) é da Bia, nos mesmos commits; li o registro |
+| `mao.cjs` da Bia, com os meus valores (renda 6.300, fevereiro de 2027) | tabela abaixo |
+| `tempo2.cjs` da Bia (SB-3) | 1.320 nas duas vezes em que abre o Real. Os cinco tempos curtos são do `custo.cjs`, que não rodei |
+| `cleanDoc('kitchen', …)` do Manga `4fb8522`, com um documento no formato do que está no ar | sobram só receitas, estoque, produtos e dias; somem `plano`, `meals`, `corpo`, `fdel` e `rt.buy` (PUB-5). Li em `app.js` que a gravação na conta passa por aí; não vi na tela |
+
+| Caso, lançado à mão | Esperado no mês | Obtido |
+| --- | --- | --- |
+| SB-1: Luz de 163, lança 212 "Luz" | 6.300 − 212 = 6.088 | 6.088, e pergunta |
+| SB-1: Plano saúde 214 e celular 76, lança 91 "Plano celular" | 6.300 − 214 − 91 = 5.995 | 5.995, e pergunta |
+| SB-1: Seguros de 205 e 310 já pagos, lança 352 "Seguro carro" | 6.300 − 205 − 352 = 5.743 | 5.743, e pergunta |
+| SB-2: Luz de 163 vence dia 25, lança 163 dia 10 | 6.137; semana 1.534,25 | 6.137; 1.534,25, e pergunta |
+| SB-3: custo de 80 no Aranda e atalho em seguida | 700 − 80 = 620 | 620, nos três momentos |
+| Academia de 109, lança 113,60 e aceita "Marcar como paga" | 6.114,40 | **6.119** (MARCAR-VALOR, no quadro) |
+
+### Vereditos
+
+| Id | Veredito | Commit |
+| --- | --- | --- |
+| RAFA-11, RAFA-12 | Bia: aprovados, com banco fictício e dois meses inteiros na tela. Não refiz | `bcf2ee1`, `77b8af9`, `7d81e29` |
+| SB-1, SB-2 | Bia e Kaká: aprovados | `c492363` |
+| SB-3 | Bia e Kaká: aprovado pelo atalho. Sem o atalho, SB-3-FORA | `0d11a86`; Aranda `750d6dc`; Manga `4fb8522` |
+| LEO-6b, LEO-12, LEO-14 | Léo: aprovados | `471c426`, `8c3f550` |
+| Item 3 (releitura) | Léo: aprovado | `4660dc3`, `aa52482` |
+| LEO-17, item 17 | Léo: aprovado nos três; sobra rara no LEO-19. Lido em Real `a96d2db`, Aranda `fe6a92f` e Manga `0afa9ed` | os mesmos |
+| RAFA-9 | Léo: aprovado; ficam RAFA-9-a e RAFA-9-b | `0720716` |
+| Textos e telas | Theus: aprovado. As montagens de `shots/versao-completa/` valem para `8c3f550`. Aranda só por capturas que já existiam; Manga fora | `0d11a86` |
+
+### Ordem para publicar os três
+
+**Só com a autorização do dono, e só depois do PUB-5 e do PUB-6.** Nada disto foi executado nos repositórios. Quem envia é o orquestrador; cada envio a `main` publica sozinho.
+
+| | Real | Aranda | Manga |
+| --- | --- | --- | --- |
+| Sai de | `calmo` | `custo-na-rotina` | `integracao-real` |
+| No ar hoje | nada (endereço dá 404) | `5a0417f` | `6299acd` |
+| Commit a enviar | `8c3f550` ou o seguinte, só de documentos | **ainda não existe:** a junção de `750d6dc` com `5a0417f` | **ainda não existe:** a junção de `4fb8522` com `6299acd` |
+| Conflitos previstos | nenhum: `main` não existe e nasce de `calmo` | `util.js`, `util.test.js`, `Workout.jsx` (5 trechos): ficam `safeUrl` e `videoSearch` | `web/src/app.js` (16 trechos), mais os campos novos em `docs.js` |
+
+`origin/open-finance` já está dentro de `calmo`. `origin/inicio` tem um commit fora (`dba8772`, gênero do Kaká em textos): não precisa entrar.
+
+1. **Equipe, antes:** juntar o que está no ar. No Aranda: `git fetch --unshallow origin && git merge origin/main`. No Manga: `git fetch --unshallow origin`, `git fetch origin main:refs/remotes/origin/main`, `git merge origin/main`. Resolver, `npm test`, build, commit. O clone raso atrapalha a busca, daí o `--unshallow` (testei no Aranda).
+2. **Equipe:** `ARANDA_DIR=<Aranda> MANGA_DIR=<Manga> node scripts/tres-apps.cjs` inteiro nos três commits finais, com saída 0. Bia e Léo conferem o Manga novo. Anotar aqui os commits. Conferir de novo com `git ls-remote origin main` que ninguém publicou nada no meio.
+3. **Dono, antes do primeiro envio:** PUB-1, PUB-2 e PUB-3 do quadro. No repositório do Real: Settings, Pages, fonte "GitHub Actions". Baixar uma cópia dos dados do Manga e do Aranda e enviar o que estiver pendente nos aparelhos.
+4. **Real primeiro**, senão os atalhos dos outros dois abrem página inexistente: `git push origin calmo:main`. Se o GitHub recusar a publicação por causa do branch, tornar `main` o branch padrão e rodar de novo em Actions.
+5. **Aranda:** `git push origin custo-na-rotina:main`. **Manga**, em seguida: `git push origin integracao-real:main`. São avanços simples: se o GitHub recusar, alguém publicou no meio; parar, nunca forçar.
+6. Esperar as três publicações ficarem verdes. Até lá, não usar nem sair de nenhum app. Depois, fechar e abrir cada um: entrar, ir e voltar pelos atalhos, conferir se o plano e as refeições do Manga continuam lá, pôr um custo no Aranda e ver no Real, sair por um e ver os três fora.
+7. **Banco, por último:** corrigir o LEO-20, criar os segredos (`OPEN-FINANCE.md`, passos 3 a 5), publicar a função a partir de `calmo`, "Conferir a ligação" e só então "Começar".
+
+**Como voltar atrás**
+
+- **Aranda ou Manga:** volta o conteúdo antigo por cima, sem apagar histórico: `git fetch origin && git checkout --detach origin/main && git read-tree -u --reset <antigo> && git commit -m "Volta ao <antigo>" && git push origin HEAD:main`, com `5a0417f` no Aranda e `6299acd` no Manga. Ensaiei no Aranda, sem enviar: os arquivos ficam iguais aos de `5a0417f`.
+- **Real:** não há versão anterior. Em Settings, Pages, despublicar.
+- **Voltar os três juntos.** A versão antiga de um vizinho não limpa a cópia dos outros na saída.
+- **Banco:** no Passport, revogar o acesso; o Real segue manual e com extrato. Os lançamentos já gravados ficam.
+- **Voltar o código não desfaz dado gravado.** Não testei as versões antigas lendo o que as novas gravaram; por isso a cópia do passo 3. A tabela `real_docs` pode ficar.
+
+**Não verifiquei:** Supabase, Pluggy e celular de verdade; as configurações do Pages (sem acesso); a junção do Manga, que só simulei; RAFA-11 e RAFA-12 com números meus.

@@ -1,82 +1,73 @@
 # Pendências do Real
 
-Só o que está aberto, depois da auditoria do Kaká de 23/12/2026 sobre Real `3c2b4c4` (`calmo`), Aranda `fe6a92f` (`custo-na-rotina`) e Manga `0afa9ed` (`integracao-real`). Vereditos, contas e decisões da Claudia: fim do `ESTADO.md`. O quadro anterior está em `git show 3c2b4c4:PENDENCIAS.md`; os números dos itens são os mesmos.
+Só o que está aberto em 23/12/2026, com o que cada item impede. Commits conferidos: Real `8c3f550` (`calmo`), Aranda `750d6dc` (`custo-na-rotina`), Manga `4fb8522` (`integracao-real`). Vereditos, contas e a ordem de publicar: fim do `ESTADO.md`. Quadro anterior: `git show 8c3f550:PENDENCIAS.md`.
 
-**RAFA-12 e RAFA-11 corrigidos pelo Rafa, à espera de Bia e Kaká.** Tabela e contas em `OPEN-FINANCE.md` (CM-01 a CM-16). Nada enviado ao GitHub de `calmo` nem de `custo-na-rotina`, pelo registro local; nada em `main`.
+**Escopo fechado pelo dono:** o app sai completo, com o banco. Nada de melhoria nova; o que está em "Não impede" espera.
 
-## Bloqueia
+## Impede publicar os três
 
-| Id | Aberto | Dono | Pronto quando | Evidência |
-| --- | --- | --- | --- | --- |
-| RAFA-12 | Corrigido, sem revisão. Duas contas com uma palavra igual: o pagamento conta uma vez e o app pergunta pela de nome mais parecido, ou qual | Bia; Kaká | Conferido por outra pessoa em clone próprio | CM-06 a CM-10; `scripts/sorteio-contas.mjs`; `scripts/conferir-conta-do-mes.cjs` |
-| RAFA-11 | Corrigido, sem revisão. Conta não marcada e outro nome no banco: conta uma vez e pergunta; "É uma conta do mês" para o valor muito diferente; atraso de até 20 dias com valor igual | Bia; Kaká. Claudia confirma os 20 dias | O mesmo | CM-01 a CM-05, CM-11, CM-12 |
-
-## Decisões da Claudia que faltam
-
-| Id | Pergunta | Recomendação |
-| --- | --- | --- |
-| RAFA-9 | A conta apagada guarda o nome até o banco trazer o pagamento, no máximo até o fim do mês seguinte. Já está no app. Apagada em versão antiga não tem nome e segue o limite antigo | Sim, depois de o Léo olhar a privacidade |
-| REAL-APAGAR | A folha já avisa que a conta paga à mão sai do mês ao apagar (RAFA-6). Falta: conta apagada, mas já paga, entra em "Contas" no Mês sem linha na tela Contas | Escrever a regra |
-| BIA-S2 | `conferir-revisao-c5.cjs` sai com 1 no caso 3: 50 do banco e 50 à mão, a 4 dias, mostra 700 e pergunta; o roteiro espera 650. É efeito da DECISAO-2 | Confirmar 700; a Bia atualiza o roteiro com o motivo |
-| 17a | Frase sobre os vizinhos na saída: Léo e Theus aprovaram | Confirmar; o diálogo do Real é o modelo |
-
-## Ordens abertas e revisões (não bloqueiam)
-
-| # | Aberto | Dono | Pronto quando |
+| Id | Aberto | Dono | Pronto quando |
 | --- | --- | --- | --- |
-| LEO-17, 17 | A Bia e o Kaká aprovaram a correção da saída. O Léo reprovou antes dela e ainda não releu. **Obrigatório antes de publicar os três** | Léo | Veredito sobre Real `8844536`, Manga `0afa9ed` e Aranda `1498ba8` no `ESTADO.md` |
-| RAFA-9 | Nome da conta apagada guardado (privacidade); passagem entre dois aparelhos não testada | Léo; Bia | Veredito e teste com dois aparelhos |
-| RAFA-13 | Antigo, igual em `a96d2db`: conta apagada **sem estar paga** num mês que já passou. O pagamento atrasado que chega depois conta como gasto, além do valor que o mês passado guarda | Rafa | Regra decidida, com teste |
-| RAFA-14 | Extrato em arquivo: a linha de outro nome não pergunta se é a conta (o dono revisa cada linha antes de gravar). Lido no código, sem medir | Rafa; Bia | Medido na tela |
-| RAFA-15 | "É uma conta do mês" num mês sem semana aberta não mostra antes o efeito na última semana, como a pergunta por nome mostra. Dá para desfazer | Rafa; Theus | A frase do efeito aparece ao escolher |
-| TEXTOS-NOVOS | Os textos do Theus (DIA1-1 a DIA1-4 e TXT-*) estão nas telas, com a saída em diálogo no Aranda `750d6dc` e no Manga `4fb8522`. Falta ele ver | Theus | Visto em `shots/para-o-dono/montagem-textos-*.png`; `scripts/conferir-textos.cjs` |
-| SB-1, SB-2 | Corrigido, sem revisão: lançado à mão com o nome da conta, conta uma vez e pergunta, com outro valor, com outra conta de nome parecido e em qualquer dia do mês | Bia | `web/src/conta-a-mao.test.js`; `node scripts/sorteio-a-mao.mjs --antes <pasta do 7d81e29>` |
-| SB-2-NOME | Sem o nome da conta na anotação ("ENEL" ou vazia, para a Luz) e a mais de 5 dias do vencimento, o lançamento à mão não pergunta, e o gasto do banco adiantado também não (caso que a Duda viu): o app não tem como saber. Também a conta do mês seguinte paga ainda neste mês. Contorno: marcar como paga em Contas | Claudia | Aceito, ou nova ordem |
-| SB-3 | Corrigido, sem revisão: o atalho para o Real envia antes o custo (Aranda) e a lista (Manga); sem envio, pergunta | Bia | `node scripts/tres-apps.cjs --so atalho` em clone próprio |
-| SB-3-FORA | Quem fecha o Aranda sem usar o atalho e abre o Real pelo ícone em menos de uns 5 s ainda pode ver o número sem o custo; ele chega quando o Aranda reabrir | Duda | Aceito, ou nova ordem |
-| 3 | Falta reler `4660dc3` e `aa52482` | Léo (LEO-8, LEO-9, dois aparelhos, campos novos na cópia) | Veredito no `ESTADO.md` |
-| SORTEIO-5 | `sorteio-semanas.mjs --n 4000 --contas 40000 --semente 9311` sai com 1, e com 0 em `2f78689`: dois aparelhos, 1.217,88, certo 1.205,32. Achado da Bia, causa não investigada | Rafa | Causa escrita junto do RAFA-3; a semente passa |
-| 4 | **Antes de ligar o banco:** publicar de novo a função `pluggy`, para a máscara de CPF e CNPJ valer no servidor | Claudia pede ao dono; Rafa | Função publicada e um caso fictício mascarado |
-| 7 | V-2: folhas de antes e depois da C3 e da C4 estão velhas | Duda | Refeitas, "abri N de N, commit X" |
-| 8 | Theus: V-3 ("guia de ligar o banco" duas vezes seguidas), V-4 (linha encostada em "Fechar"), V-5 (nome do plano repetido, opcional); `textos.md`, linhas 74 e 119 | Theus; Duda | Capturas nos 3 tamanhos e 2 temas |
-| 10 | B3 da F6 sem veredito: a descrição do achado não está no repositório (BIA-8). **Segunda vez** | Orquestrador acha o texto; Bia | Veredito no `ESTADO.md` |
-| 12 | OF-R4 e OF-R6 sem revisão registrada. **Terceira vez** | Bia e Theus | Veredito por id no `ESTADO.md` |
-| 13 | Rodada 5 sem revisão registrada: R5-01, R5-02, R5-03a, c e d, R5-05 (Bia); R5-02a e b, R5-05a e b, R5-07e (Léo); R5-06c a e, textos do aviso de saída (Theus). **Terceira vez** | Bia, Léo, Theus | Veredito por id, ou a Claudia encerra as que o visual calmo substituiu |
-| 14 | O roteiro dos três apps só cobre duas abas no Real | Rafa | `node scripts/tres-apps.cjs --so abas` cobre os três |
-| 16a | Toque duplo: 350 ms nas duas guardas (`app.js:1794` e `toqueRepetido`, em `of-tela.js:87`; hoje 500). **Decidido, se o teste passar** | Duda | Teste do toque duplo passa com 350; se falhar, fica 500 e volta à Claudia |
-| 16b | "Guardar" vira botão comum em meta alcançada (hoje é o principal, `app.js:715`). **Decidido** | Duda | Captura de meta alcançada, 3 tamanhos e 2 temas |
-| ARANDA-AJUSTES | Antigo: em conta nova, abrir Ajustes no Aranda grava os ajustes de fábrica. Sem internet, a saída diz que há 1 alteração por enviar, sem a pessoa ter mexido em nada; nada dela se perde | Duda | Ajustes de fábrica fora da conta do aviso |
-| LEO-18 | O aviso sobre os vizinhos é calculado uma vez, antes de sair. O que o vizinho ganhar durante a saída lenta fica guardado, mas sem aviso na hora | Rafa | Aviso na entrada, ou decisão de aceitar |
-| 19 | **Nada agora.** Ordem da Claudia: (1) duas edições do mesmo item; (2) data ao concluir tarefa e leitura de 45 dias; (3) valor da conta paga no Aranda (OF-R4-A3); (4) grupo apagado e "Outros" | Claudia abre, nessa ordem | Cada um vira ordem |
-| LEO-17-3ABAS | A Bia conferiu três abas do mesmo app (Real, Manga e Aranda com "Ficar"): passou. A conferência `saida` de `tres-apps.cjs` só usa duas | Rafa | O caso na conferência `saida`, nos três apps |
-| RAFA-2 | Dois aparelhos: `of.visto` vale inteiro o do lado que mudou por último, e a anotação do outro se perde; pode sobrar a diferença entre os dois valores | Rafa; Léo | Mescla por anotação, sem desfazer o Desfazer |
-| RAFA-3, BIA-S1 | Dois aparelhos: um cria a conta e diz "É o mesmo"; o outro, antes de sincronizar, liga o mesmo lançamento ao banco. O valor digitado fica **para sempre**, sem pergunta (não "até a busca seguinte"). Conta de 400, 420 à mão, 381 no banco: mês 4.230, certo 4.269; semana 910, certo 923. Na ordem inversa a busca corrige. Já existia em `c45ad5f`. É o que derruba `sorteio-semanas.mjs` (sementes 90417, 11 e 4) | Rafa | Teste nas duas ordens; as duas sementes saem com 0 |
-| TEXTO-PERGUNTA | A mesma pergunta tem duas redações: "É o mesmo?" / "Não, é outro" (conta apagada antes da resposta) e "É o que já entrou?" / "É outro" | Duda | Unificada pela segunda |
-| REAL-BANCO | Com banco ligado, a pergunta de plano e conta abre em "Do banco" e termina em "Nada pendente do banco" | Duda | Texto que sirva para as duas origens |
-| MANGA-BUSCANDO | Enquanto busca, Compras mostra "0 de 0" e Hoje "Nada registrado ainda hoje". A faixa usa cor de alerta | Duda | Contagens e vazios escondidos enquanto busca; tom neutro |
-| LEO-10, 11 | Respostas contrárias em dois aparelhos: vale uma sem aviso; a conta pode seguir marcada como paga | Rafa | Vale a mais nova, ou pergunta de novo |
-| LEO-6b, 12, 14 | Corrigido, sem revisão: CPF e CNPJ com espaços soltos, repetidos ou entre todos os algarismos saem escondidos, no app e na cópia da função `pluggy` (não publicada: item 4). "Apagar o que veio do banco" leva também os ids de `gem`, `pm` e `nb`, mesmo anotados depois no outro aparelho | Léo | `extrato-mascara.test.js` e `apagar-dois-aparelhos.test.js` em clone próprio |
-| LEO-12-GEM | Raro, já era assim: o mesmo gasto lançado à mão em dois aparelhos, os dois ligados ao banco e ainda sem resposta. Ao apagar o que veio do banco, os dois passam a contar, sem pergunta | Rafa | Pergunta também sem o banco, ou aceito |
-| LEO-15 | `SUMIU` (`web/src/app.js`) não é zerado ao trocar de conta na mesma aba. Só lido pelo Léo; sem efeito visto em número | Rafa | Zerado na troca, com teste |
-| LEO-13 | Conta apagada: o lançamento pode seguir dizendo "já está em Contas". Só lido no código, antes da última correção | Rafa | Rótulo só com a conta existindo |
-| T-1, TELA-1 | Contas diz "Ela ainda não foi paga" e "Falta pagar" enquanto a linha pergunta "é o que já entrou?" | Duda | Textos do Theus (`ESTADO.md`) na tela |
-| T-2, T-3 | "Casa parece a conta “Luz”" usa o grupo como nome; "desta semana" fala da semana passada | Duda | Textos do Theus (`ESTADO.md`) na tela |
-| T-4, T-5 | "Planos desta semana": nome quebra em 320 px; "Responder" tem 36 px de altura | Duda | Botão na linha de baixo abaixo de 360 px; 44 px |
-| T-6 | `textos.md` sem os textos de "É o que já entrou?" e "É a mesma coisa?" | Theus | Iguais à tela |
+| **PUB-5** | O Manga que está no ar (`main`, `6299acd`) tem 16 commits que o Manga conferido não tem: plano de várias semanas, refeições configuráveis, Corpo com fotos, telas de abertura. Publicar o conferido por cima **perde dado**: ao gravar a cozinha, ele joga fora o plano, as refeições, o Corpo e o período de compras. Juntar dá conflito em `web/src/app.js` (16 trechos), e `docs.js` precisa aceitar os campos novos | Rafa; Bia e Léo conferem | `origin/main` dentro de `integracao-real`; teste em que os campos novos vão e voltam, com dois aparelhos; `npm test`, build e `tres-apps.cjs` inteiro nos commits novos |
+| **PUB-6** | O Aranda no ar (`5a0417f`) tem 1 commit a mais (busca no TikTok). Conflito pequeno em 3 arquivos; ensaiei em cópia: 203 testes, 0 falhas, build com saída 0 | Rafa | Junção feita em `custo-na-rotina`, `npm test` e build |
+| **PUB-1** | Regras de acesso no Supabase: ninguém da equipe viu o banco de verdade | Dono | SQL `2026-12-21-real.sql` rodado; proteção por linha ligada em todas as tabelas; segunda conta de teste vê os três apps vazios |
+| **PUB-2** | Outro site no mesmo endereço leria os dados dos três | Dono | Só Real, Aranda e Manga com Pages ligado; a raiz do endereço dá 404 |
+| **PUB-3** | Cadastro de novos usuários aberto deixaria um estranho gravar no banco e gastar a chave de IA do Manga | Dono | Cadastro desligado em Authentication |
+| **PUB-7** | O Real não tem `main` nem Pages ligado no GitHub | Dono, com a equipe | Passos 3 e 4 da ordem de publicar |
+| **D3** | Aprovação do visual e autorização para publicar | Dono | Resposta dele sobre `shots/versao-completa/` (só nesta máquina) |
 
-## Depende do dono (pela Claudia)
+## Impede ligar o banco (o resto do app funciona)
 
-| # | O quê | Como ele confere |
+| Id | Aberto | Dono | Pronto quando |
+| --- | --- | --- | --- |
+| LEO-20 | `OPEN-FINANCE.md`, linha 665, manda publicar a função pelo branch antigo `open-finance`, sem a máscara nova de CPF e CNPJ | Rafa | A linha aponta para a versão final |
+| 4, BANCO-1 | A função `pluggy` nunca rodou de verdade, e o comando de publicar nunca foi testado | Dono; Rafa | Publicada da versão final; caso fictício sai mascarado; sem login ela recusa |
+| BANCO-2 | Criar o acesso no Pluggy Passport e os segredos direto no Supabase, nunca em conversa | Dono | "Conferir a ligação" mostra cada banco "em dia"; 5 lançamentos batem com o app do banco, um deles de cartão |
+
+## Decisões da Claudia
+
+| Id | Pergunta | O que impede |
 | --- | --- | --- |
-| D1 | Prazo de 30 dias da cópia à espera (suposição nos três apps, `COPY_WAIT_DAYS`); a equipe recomenda manter | Responde sim ou outro número |
-| D2 | Aranda: quando outra conta entra, a fila da primeira fica até 30 dias (Real e Manga descartam) | Escolhe manter ou descartar; README e aviso do Aranda seguem a resposta |
-| D3 | Aprovação visual do app calmo pronto (Mês, Ajustes, Bancos, Lançar, Do banco), do custo na tarefa do Aranda e dos avisos de entrada dos três apps | Montagens em `shots/para-o-dono/` (só nesta máquina, fora do git). As folhas de antes e depois em `entregas/calmo/frontend/folhas/` estão velhas (item 7). No Aranda, `shots/custo/`; avisos nas pastas `frontend/` de cada repositório |
-| D4 | Nenhum outro repositório da conta com Pages ligado (condição 1 do Léo) | 5 minutos: abrir `conta.github.io/` e esperar 404; Settings, Pages de cada repositório |
-| D5 | Regras de acesso do banco nas três tabelas (`real_docs`, `todos`, `manga_docs`) | Entrar com uma segunda conta de teste e ver que não enxerga nada da primeira |
-| D6 | Uso com a conta de verdade, em aparelho de verdade, com extrato do próprio banco. No celular, abrir Lançar, Parcelar, e ver se o campo "O que é" fica acima de Salvar com o teclado aberto | Ninguém da equipe viu: tudo foi provado com banco fictício e navegador de teste |
-| D7 | Os 5 envios antigos a `origin/inicio` (rodadas 1 e 2) foram a pedido dele? Cartão de crédito e dívida com juros entram? | Resposta registrada aqui |
+| **MARCAR-VALOR** | Sem banco: conta "Academia" de 109, a pessoa lança 113,60 e aceita "Marcar Academia como paga", o botão principal. O app guarda 109: o mês mostra 6.119, certo 6.114,40. Vale para diferença de até 5% (conta de 187, de 177,70 a 196,30). Já era assim em `a96d2db`. Contorno: "Lançar mesmo assim" e depois "É o mesmo" | É dinheiro errado, pouco, em situação comum. **Decidir se segura o app.** Recomendo corrigir junto do PUB-5: marcar com o valor digitado |
+| SB-3-FORA | Pôr custo no Aranda, ou lista no Manga, e abrir o Real sem o atalho: ele mostra o número sem o custo (1.400, certo 1.320) até o app de origem voltar ao foco, sem avisar | Nada, se aceito |
+| SB-2-NOME | Lançado à mão sem o nome da conta, a mais de 5 dias do vencimento: conta duas vezes sem perguntar. Contorno: marcar como paga em Contas | Nada, se aceito |
+| RAFA-11 | Confirmar os 20 dias de atraso | Nada |
+| REAL-APAGAR, BIA-S2, 17a | Regra da conta apagada já paga em "Contas"; confirmar 700 no caso 3 da C5; confirmar a frase da saída | Nada |
 
-**Não verificado por ninguém:** se o GitHub tem os branches `integracao-real` e `custo-na-rotina` (os clones daqui não mostram, ver `ESTADO.md`); conta e banco de verdade; endereço publicado; celular, app instalado e leitor de tela; aba congelada em navegador de verdade (só simulação).
+## Não impede: casos raros
+
+| Id | Aberto |
+| --- | --- |
+| MARCADA-MENOR | Conta marcada como paga e lançada de novo por valor menor: "É o mesmo" mantém o valor da conta (5.413, certo 5.450) |
+| MARCADA-LONGE | Conta marcada num dia e lançada à mão a mais de 5 dias dali: conta duas vezes sem perguntar |
+| ATRASO-VIRA-MES-SEGUINTE | Conta do começo do mês paga com mais de 20 dias de atraso, com outro valor: a pergunta vai para a do mês seguinte |
+| SORTEIO-31337 | Duas contas parecidas com o mesmo nome no banco: valor trocado entre meses até responder |
+| RAFA-2, RAFA-3, BIA-S1, SORTEIO-5 | Dois aparelhos: anotação ou valor de um pode se perder ou ficar errado. No RAFA-3 fica para sempre (mês 4.230, certo 4.269). Causa do SORTEIO-5 não investigada |
+| LEO-10, LEO-11 | Respostas contrárias em dois aparelhos: vale uma, sem aviso |
+| LEO-12-GEM | O mesmo gasto lançado em dois aparelhos conta duas vezes depois de "Apagar o que veio do banco" |
+| LEO-19 | Três abas do Real sem envio: um gasto que a pessoa aceitou perder fica no aparelho por até 30 dias e pode voltar (2 em 54) |
+| RAFA-13 | Conta apagada sem estar paga em mês que já passou: o pagamento atrasado conta a mais |
+| RAFA-14, RAFA-15 | Extrato em arquivo não pergunta pela conta de outro nome; "É uma conta do mês" sem semana aberta não mostra o efeito antes |
+| RAFA-9-a, RAFA-9-b | Nome da conta apagada: o prazo pode passar do que o guia diz, e ele vai na cópia baixada mesmo sem banco |
+| LEO-6b, LEO-12 | Número de 9 algarismos com mais dois ao lado é escondido como CPF; o id da transação apagada fica na lista de exclusões, sem valor nem nome |
+| LEO-13, LEO-15, LEO-18, ARANDA-AJUSTES | Rótulo "já está em Contas" de conta apagada; aviso não zerado na troca de conta; ganho do vizinho durante a saída sem aviso; Aranda avisa 1 alteração que a pessoa não fez |
+
+## Não impede: telas, textos, testes e revisões antigas
+
+| Id | Aberto |
+| --- | --- |
+| T-1 a T-6, TELA-1 | Textos do Theus (`ESTADO.md`) ainda fora da tela; nome quebra em 320 px; `textos.md` incompleto |
+| 8, 16a, 16b, TEXTO-PERGUNTA, REAL-BANCO, MANGA-BUSCANDO | Acertos de texto e botão já decididos ou pequenos (detalhe no quadro anterior) |
+| 7, THEUS-V1 | Folhas e montagens antigas; mostrar ao dono só `shots/versao-completa/` |
+| 14, LEO-17-3ABAS | `tres-apps.cjs` cobre duas abas só no Real, e nenhum caso com três |
+| 10, 12, 13 | B3 da F6, OF-R4, OF-R6 e itens da rodada 5 sem revisão registrada. **Quarta vez:** proponho a Claudia encerrar os que o visual calmo substituiu |
+| 19 | Fila da Claudia para depois: edição do mesmo item, data ao concluir tarefa, valor da conta paga no Aranda, grupo apagado |
+
+## Depende do dono, sem impedir
+
+D1: prazo de 30 dias da cópia à espera (a equipe recomenda manter). D2: no Aranda, a fila da primeira conta fica até 30 dias quando outra entra; manter ou descartar. D6: primeiro uso em celular de verdade, com o campo "O que é" acima de Salvar com o teclado aberto. D7: cartão de crédito e dívida com juros entram? Os envios antigos a `origin/inicio` foram a pedido dele?
+
+**Não verificado por ninguém:** Supabase, Pluggy e conta de verdade; endereço publicado; celular, Safari, app instalado e leitor de tela.
 
 ## Diretrizes do dono para as próximas etapas (22/12/2026)
 
