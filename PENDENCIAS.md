@@ -34,10 +34,12 @@ Só o que está aberto, depois da auditoria final da rodada calmo (Kaká, 22/12/
 | --- | --- | --- | --- |
 | DECISAO-1 | Dinheiro, decisão: plano ou custo do Aranda igual a uma conta do mês, sem gasto, pesa os dois sem pergunta (798; se for a mesma coisa, 987) | Claudia. Recomendo perguntar | Resposta no `ESTADO.md` |
 | DECISAO-2 | Dinheiro, decisão: sem conta do mês, banco e à mão com valores diferentes (118 e 116,37), ou a mais de 3 dias, pesam os dois sem pergunta | Claudia. Recomendo a tolerância da conta | Resposta no `ESTADO.md` |
-| RAFA-1 | Dinheiro, só em conta PAUSADA depois de o banco a pagar: o gasto some junto, 1.050 no lugar de 861. Apagada já volta; pausada não, porque retomar precisa devolver a ligação | Claudia decide; Rafa | Teste com pausar e retomar |
 | RAFA-2 | Dois aparelhos: o mapa `of.visto` vale inteiro o do lado que mudou por último, e a anotação do outro se perde. O valor pago fica na conta; o que pode sobrar é a diferença entre os dois valores. Já era assim | Rafa e Léo | Mescla por anotação, sem desfazer o Desfazer |
 | RAFA-3 | Dois aparelhos: um diz "É o mesmo" e o outro edita o lançamento à mão depois, sem saber: a ligação com o banco se perde. O número fica certo | Rafa | Teste nas duas ordens |
 | SORTEIO-1 | Com dois gastos que servem para o mesmo plano, o app escolhe sem perguntar | Claudia; Bia | Decisão |
+| SORTEIO-2 | O sorteio e o oráculo não apagam, pausam nem mudam o começo de uma conta paga. Por ora cobrem `conta-sai.test.js` e `kk1-respostas.cjs` | Rafa; Bia | Os três passos no sorteio |
+| RAFA-4 | Conta paga na semana passada e apagada ou pausada nesta: o gasto fica só no pedaço da conta que a semana passada já levou, e o resto do mês é liberado. É a regra atual ("semana que terminou não muda"), já com teste | Claudia confirma ou muda a regra | Resposta no `ESTADO.md` |
+| T-7 | Textos novos sem o olhar do Theus: "já contado", no lançamento que repete outro; "Se for o mesmo, vale o valor do banco e conta uma vez só." | Theus | Aprovados e em `textos.md` |
 | LEO-10, LEO-11 | Respostas contrárias em dois aparelhos: vale uma sem aviso; a conta pode seguir marcada como paga | Rafa | Vale a mais nova, ou pergunta de novo |
 | LEO-12 | "Apagar o que veio do banco" deixa o id da transação em `gem` | Rafa; Léo | Campo sai no apagar |
 | TELA-1, T-1 | Contas diz "Ela ainda não foi paga" e "Falta pagar" enquanto a linha pergunta "é o que já entrou?" | Theus escreve; Duda | Textos iguais nas duas partes |

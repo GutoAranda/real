@@ -177,3 +177,8 @@ test('KK1-D: a conta fica com o lançamento mais parecido, e não com o que o ba
 test('naConta: o rótulo "já está em Contas" só vale quando a conta existe e explica o gasto', () => {
   const e = conta(lanca(vazio(), { id: 'm' })), m = responderJaEntrou(e, jaEntrou(e)[0], 'mesmo', R); assert.deepEqual([[...naConta(e)], [...naConta(m)], [...naConta({ ...m, fixed: removeFixed(m, 'luz', H) })]], [[], ['m'], []]);
 });
+test('BIA-R2: banco e à mão de 189, e a conta depois: "É outro" para o do banco dá 798, "É o mesmo" que o lançado à mão segue em 798, e a pergunta da conta não volta', () => {
+  for (const o of ['bm', 'mb']) { let e = vazio(); for (const k of o) e = k === 'b' ? chega(e, linha(1)) : lanca(e, { id: 'm', d: '2027-01-11' }); if (e.of.fila.length || e.entries.some((x) => x.ofm)) continue; // o app já juntou os dois ao chegar
+    e = conta(e); assert.deepEqual([sobra(e), jaEntrou(e)[0].conta], [987, 'luz']); const x = responderJaEntrou(e, jaEntrou(e)[0], 'outro', R); assert.deepEqual([sobra(x), jaEntrou(x)[0].mao], [798, 'm']); inteiro(x);
+    const m = responderJaEntrou(x, jaEntrou(x)[0], 'mesmo', R); assert.deepEqual([sobra(m), jaEntrou(m)], [798, []]); inteiro(m); }
+});

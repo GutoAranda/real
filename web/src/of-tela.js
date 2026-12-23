@@ -216,7 +216,8 @@ export function mesclaOf(m, a, b) {
  */
 export function apagarDoBanco(estado, agora = 0) {
   const antes = isObj(estado.of) ? estado.of : {}, apg = agora > 0 ? { apg: Math.max(agora, (antes.apg || 0) + 1) } : {};
-  return { ...estado, ...semBanco(estado, () => true, () => true), of: { ...antes, ...apg, ini: '', ate: '', adi: '', fila: [], cur: {}, topo: {}, cont: {}, visto: {}, esp: {}, rend: {}, nao: {}, plc: {} } };
+  const limpo = semBanco(estado, () => true, () => true), entries = limpo.entries.map((e) => { if (!e.pm) return e; const { pm, ...resto } = e; return resto; }); // `pm` só tem ids do banco
+  return { ...estado, ...limpo, entries, of: { ...antes, ...apg, ini: '', ate: '', adi: '', fila: [], cur: {}, topo: {}, cont: {}, visto: {}, esp: {}, rend: {}, nao: {}, plc: {} } };
 }
 /**
  * Tira do estado o que o banco trouxe ANTES de o dono apagar e que voltou por outro aparelho (lançamento com `ofg` menor que `of.apg`). Roda

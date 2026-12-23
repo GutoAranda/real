@@ -84,7 +84,7 @@ const ITEM = {
     // Open Finance: id da transação no banco, quando entrou, e as marcas pendente, casado com lançamento à mão e "não conferir mais".
     !ou(e.of, ehUuid) && 'lançamento com id do banco fora do formato', !ou(e.ofa, carimbo) && 'lançamento com hora de entrada fora do formato',
     ['ofp', 'ofm', 'ofx'].some((k) => !ou(e[k], um)) && 'lançamento com marca do banco fora do formato', !ou(e.ofc, (r) => REF12.test(r)) && 'lançamento com conta do banco fora do formato',
-    !ou(e.nb, outros) && 'lançamento com a lista do que não é ele fora do formato', !ou(e.nbu, carimboOk) && 'lançamento com a hora da resposta fora do formato', !ou(e.cta, contaMes) && 'lançamento ligado a uma conta fora do formato', !ou(e.rep, um) && 'lançamento com a marca de repetido fora do formato', !ou(e.gem, ehUuid) && 'lançamento parecido com um do banco fora do formato', // "É outro", em "É o que já entrou?"
+    !ou(e.nb, outros) && 'lançamento com a lista do que não é ele fora do formato', !ou(e.nbu, carimboOk) && 'lançamento com a hora da resposta fora do formato', !ou(e.cta, contaMes) && 'lançamento ligado a uma conta fora do formato', !ou(e.rep, um) && 'lançamento com a marca de repetido fora do formato', !ou(e.gem, ehUuid) && 'lançamento parecido com um do banco fora do formato', !ou(e.pm, (l) => Array.isArray(l) && l.length <= NB_MAX && l.every(ehUuid)) && 'lançamento com a lista do que pode ser ele fora do formato', // "É outro", em "É o que já entrou?"
     !ou(e.ofg, carimboOk) && 'lançamento com a vez do banco fora do formato', !ou(e.ofd, isDate) && 'lançamento com o dia do banco fora do formato', !ou(e.ofv, (v) => valor(v) && v > 0) && 'lançamento com o valor do banco fora do formato'),
   // Item da fila de conferência do Open Finance (documento `of`): a transação e as pistas, enquanto espera a resposta.
   fila: (f) => primeiro(
@@ -97,7 +97,7 @@ const ITEM = {
     ['meu', 'amb', 'fx', 'nd'].some((k) => !ou(f[k], um)) && 'item da fila com marca fora do formato',
     !ou(f.nb, outros) && 'item da fila com a lista do que não é ele fora do formato', !ou(f.nbu, carimboOk) && 'item da fila com a hora da resposta fora do formato',
     !ou(f.bd, isDate) && 'item da fila com o dia do banco fora do formato', !ou(f.p, idValido) && 'item da fila ligado a um planejado fora do formato',
-    !ou(f.fi, idValido) && 'item da fila ligado a uma conta fora do formato'),
+    !ou(f.fi, idValido) && 'item da fila ligado a uma conta fora do formato', !ou(f.fc, contaMes) && 'item da fila com a conta que ele pagou fora do formato'),
 };
 /** Ids de contas e lançamentos que o dono disse que não são este gasto (`nb`, em of.js). */
 const outros = (l) => Array.isArray(l) && l.length <= NB_MAX && l.every(idValido);
