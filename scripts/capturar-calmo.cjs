@@ -99,7 +99,7 @@ const TELAS = [
   ['63-guardar', 'demo#metas', toca('[data-a="deposit"]'), 'Guardar na meta', { folha: 1 }],
   ['64-primeiro-uso', 'demo=vazio#semana', null, 'Primeiro uso', { antes: 1 }],
   ['65-primeiro-erro', 'demo=vazio#semana', toca('.first [type="submit"]'), 'Primeiro uso: erro'],
-  ['66-primeiro-depois', 'demo=vazio#semana', seq((p) => p.fill('#pr-v', '3100'), toca('.first [type="submit"]')), 'Depois de Continuar'],
+  ['66-primeiro-depois', 'demo=vazio#semana', seq((p) => p.fill('#pr-v', '3100'), toca('.first [type="submit"]'), (p) => p.evaluate(() => ['pcontas', 'pfim'].forEach((a) => document.querySelector(`[data-a=${a}]`)?.click()))), 'Depois de Continuar'],
   ['67-vencem', 'demo#vencem', null, 'Contas que vencem (sem + Tarefa)', { antes: 1 }],
   ['68-mes', 'demo#mes', null, 'Mês', { antes: 1 }],
   ['69-renda', 'demo#mes', toca('[data-a="income"]'), 'Renda do mês', { folha: 1 }],

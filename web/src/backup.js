@@ -132,6 +132,7 @@ const CAMPOS_CFG = [
   ['ws', (v) => Number.isInteger(v) && v >= 0 && v <= 6, 'o dia em que a semana começa está fora de 0 a 6'],
   ['market', valor, 'o valor típico do mercado não é número ou está fora da faixa'],
   ['uso', isDate, 'o dia em que o uso começou não é uma data'],
+  ['tut', (v) => v === 1, 'a marca de que o tutorial foi visto está fora do formato'],
   ['semc', (v) => v === 1, 'a resposta “Não tenho contas” está fora do formato'],
 ];
 const MAPAS_CFG = [

@@ -534,7 +534,7 @@ span.when { display: flex; align-items: center; }
 /* primeiro uso: uma pergunta, sem barra */
 .primeiro #side, .primeiro #nav { display: none; }
 .first { min-height: calc(100vh - 120px); min-height: calc(100dvh - 120px); display: flex; flex-direction: column; justify-content: center; gap: 22px; }
-.first .brand { display: flex; align-items: center; gap: 8px; font: 500 22px/1 var(--display); color: var(--accent-strong); }
+.first .brand, .tut .brand { display: flex; align-items: center; gap: 8px; font: 500 22px/1 var(--display); color: var(--accent-strong); }
 .first h1 { font-size: 34px; line-height: 1.1; letter-spacing: -.02em; }
 .first h1 + p { margin-top: 10px; font-size: 17px; line-height: 1.45; color: var(--muted); }
 .first .mid { text-align: center; }
@@ -620,3 +620,22 @@ span.when { display: flex; align-items: center; }
 .calmo .doneline .link::after { content: none; }
 .set .pn .rows .ln { padding: 10px 0; }
 .set .pn .rows .ln > .small { margin: 0; flex: none; }
+
+/* ---------- tutorial e perguntas do primeiro acesso (DESIGN.md, seção 17) ---------- */
+.tut { min-height: calc(100dvh - 40px); display: flex; flex-direction: column; gap: 20px; }
+.tut .cima { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.tut .cima .btn { min-height: 44px; padding: 0 12px; margin-right: -12px; color: var(--muted); font-weight: 500; }
+.tut .cima .btn::after { content: none; }
+.tut .meio { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 24px; }
+.tut .ex > .lb { display: block; margin: 0 6px 8px; font-size: 14px; color: var(--muted); }
+.tut .ex .answer { padding: 24px 24px 22px; }
+.tut .ex .answer .big { font-size: 64px; }
+.tut h1 { font-size: 28px; line-height: 1.15; letter-spacing: -.02em; }
+.tut h1 + p { margin-top: 10px; font-size: 17px; line-height: 1.45; color: var(--muted); }
+.tut .pe { display: flex; flex-direction: column; gap: 12px; }
+.tut .pe .btn { min-height: 54px; }
+.tut .pe .row .btn { flex: 1; }
+.tut .passo { text-align: center; font-size: 14px; color: var(--muted); }
+@media (min-width: 760px) { .tut { justify-content: center; gap: 32px; } .tut .meio { flex: none; } }
+@media (min-width: 900px) { .tut { min-height: calc(100dvh - 56px); } }
+@media (min-width: 900px) { .primeiro #app { padding-left: 0; } } /* sem barra lateral, o bloco fica no meio da janela */

@@ -56,7 +56,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const server = () => [...table.entries()].filter(([k]) => k.startsWith('m-')).flatMap(([, r]) => r.data.entries.map((e) => e.v)).sort((a, b) => a - b);
 
   const A = await open('A');
-  await A.page.fill('#pr-v', '3100'); await A.page.click('form[data-f=first] button[type=submit]'); await A.page.waitForSelector('#resposta'); // C4: primeiro uso novo
+  await A.page.click('[data-a=tutsai]'); await A.page.fill('#pr-v', '3100'); await A.page.click('form[data-f=first] button[type=submit]'); await A.page.evaluate(() => ['pcontas', 'pfim'].forEach((a) => document.querySelector(`[data-a=${a}]`)?.click())); await A.page.waitForSelector('#resposta'); // C4: primeiro uso novo
   await add(A, 10); await add(A, 20); await sleep(1200);
   assert.deepEqual(server(), [10, 20], 'A gravou');
   const B = await open('B');

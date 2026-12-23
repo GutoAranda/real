@@ -13,6 +13,7 @@ import { conferirResposta, semSemanaAberta, chegouEm, buscarPaginas, responder, 
 import { livreComFila, difPago, filaAoFechar, fraseAoFechar, semanaQueMuda, problemas, bancoParou, chaveVence, lerErro, fraseErro, avisoBusca, avisoRecusados, toqueRepetido, FALTA_LIGAR, mesclar, apagarDoBanco, limparApagados, semGemeos, retomarBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
 import { filaDaSemana, inteiro, paraDepois, contadoAte, podeFechar } from './fila.js';
 import { AVISOS, avisoAoFechar, avisoDaSemana, avisosEmAjustes, mostrouAviso, entendiAviso, desligaAviso, voltaAviso, religaAviso } from './conselheiro.js';
+import { TELAS, contaVazia, telaTutorial, moldura } from './tutorial.js';
 import { custo, fechaSoma, mudaSemanas, notaApagar } from './calmo-telas.js';
 import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv, conferirDoc, idTarefa } from './backup.js';
 import { IRMAOS } from './irmaos.js';
@@ -73,7 +74,7 @@ const dateMsg = (far) => `Informe uma data entre ${dMin().slice(0, 4)} e ${dMax(
 
 /* ---------- estado ---------- */
 const DEMO = new URLSearchParams(location.search).has('demo');
-const DEMO_EMPTY = new URLSearchParams(location.search).get('demo') === 'vazio'; // ?demo=vazio: demonstração de primeiro uso, sem nada cadastrado
+const DEMO_EMPTY = ['vazio', 'novo'].includes(new URLSearchParams(location.search).get('demo')); // ?demo=novo: o primeiro acesso, desde o tutorial. ?demo=vazio: o mesmo, com o tutorial já visto
 const DEMO_PAID = DEMO && new URLSearchParams(location.search).has('pago'); // ?demo&pago: o Manga simulado traz uma ida já comprada, com o valor pago
 // ?demo&banco: o banco fictício já ligado. Sem valor: a primeira busca. =ligado: já com as primeiras respostas dadas. =vencido: a
 // autorização do banco venceu. =espera: o banco está são, contado até sábado (falta o domingo). =chave: a chave da Pluggy perto de vencer. =erro: a busca falha. =falta: servidor sem configurar.
@@ -602,9 +603,28 @@ const abre = (a, open, txt, id, cls = '') => `<button class="later ${cls}" data-
  * novo e ficaria com duas rendas. PRIM guarda o que foi digitado, porque a tela é refeita quando os outros apps respondem.
  */
 let PRIM = '', SEMCONTA = false;
+/* Tutorial (DESIGN.md, seção 17). TUT: a tela, de 1 a 4. PASSO: a pergunta que vem depois da renda ('contas', 'banco' ou ''). Os dois só na memória: fechou o
+   app no meio das quatro, volta à primeira; fechou numa pergunta, vale "Fazer depois". Na conta fica só cfg.tut, que vale em todos os aparelhos. */
+let TUT = 1, PASSO = '';
+const marcaTopo = () => `<p class="brand">${mark(28)}Real</p>`;
+const vazia = () => contaVazia(S, newCfg(), REJ.some((x) => x.de === 'conta'));
+/** O tutorial abre sozinho? Só depois de a conta responder, e só se ela não tem nada. */
+const comTutorial = () => S.view === 'semana' && !ready() && (DEMO || S.online) && !C().tut && vazia();
+const noTitulo = () => { const h = $('#main h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } };
+/** Troca a tela do primeiro acesso: em cima, com o foco no título. O segundo toque de um toque duplo não pula a tela seguinte. */
+const passa = (fn) => { fn(); render(); scrollTo(0, 0); noTitulo(); trocou(); };
+const vComo = () => telaTutorial(TUT, { marca: marcaTopo(), rever: true });
+function vPerguntas() {
+  const l = contas(), b = (a, txt, cls) => `<button class="btn block ${cls}" data-a="${a}">${txt}</button>`, tit = (h, p) => `<div><h1 tabindex="-1">${h}</h1><p>${p}</p></div>`;
+  if (PASSO === 'banco') return moldura({ marca: marcaTopo(), meio: `${tit('Quer ligar o banco?', 'Os gastos passam a entrar sozinhos, e você só confere as dúvidas. A preparação é feita uma vez, fora do Real.')}<p class="small muted">Quem faz a ponte é a Pluggy, uma empresa de fora. Ela recebe e guarda do lado dela o que o banco entrega, com saldo e dados da conta.</p>`, pe: b('pbanco', 'Ver como ligar', 'primary') + b('pfim', 'Fazer depois', 'ghost') });
+  const itens = l.map((f) => `<li class="ln"><span class="nm">${esc(f.name)}<span class="s">dia ${int(f.day)}</span></span><span class="num">${sai(f.v)}</span></li>`).join('');
+  return moldura({ marca: marcaTopo(), meio: `${tit('Quais contas vencem todo mês?', 'Aluguel, luz, internet. Elas saem do mês antes do dinheiro da semana.')}${l.length ? `<section class="card linhas"><ul class="rows">${itens}</ul></section><button class="addline" data-a="newfixed">${IC.mais}Nova conta</button>` : ''}`,
+    pe: l.length ? b('pcontas', 'Continuar', 'primary') : b('newfixed', 'Pôr uma conta', 'primary') + b('pcontas', 'Fazer depois', 'ghost') });
+}
 function vPrimeiro() {
-  const marca = `<p class="brand">${mark(28)}Real</p>`, ajustes = '<p class="small muted mid">Tem uma cópia dos seus dados? Ela volta por <button class="link" data-a="ajcopia">Ajustes</button>.</p>';
+  const marca = marcaTopo(), ajustes = '<p class="small muted mid">Tem uma cópia dos seus dados? Ela volta por <button class="link" data-a="ajcopia">Ajustes</button>.</p>';
   if (!DEMO && !S.online) return `<div class="first">${marca}<div><h1>${SEMCONTA ? 'Não deu para buscar os seus dados.' : 'Buscando os seus dados…'}</h1><p>${SEMCONTA ? 'Confira a internet e tente de novo. Nada se perdeu.' : 'Só um instante.'}</p></div>${SEMCONTA ? '<button class="btn primary block" data-a="buscaconta">Tentar de novo</button>' : ''}${ajustes}</div>`;
+  if (comTutorial()) return telaTutorial(TUT, { marca });
   return `<form class="first" data-f="first" novalidate>${marca}<div><h1>Vamos começar pelo começo.</h1><p id="pr-t">Quanto entra por mês? Pode ser um valor aproximado. Dá para mudar depois.</p></div>
     <div data-errbox><label class="field1"><small aria-hidden="true">R$</small><input id="pr-v" aria-label="Quanto entra por mês, em reais" aria-describedby="pr-t" inputmode="decimal" placeholder="0" autocomplete="off" value="${esc(PRIM)}"></label></div>
     <button class="btn primary block" type="submit">Continuar</button><p class="small muted mid">Com isso o Real já diz quanto sobra na sua semana.</p>${ajustes}</form>`;
@@ -620,6 +640,7 @@ const marcaUso = (c) => { if (!c.uso && !(c.income || []).length && !S.fixed.ite
 function vSemana() {
   const t = today();
   if (!ready()) return vPrimeiro();
+  if (PASSO) return vPerguntas();
   const w = weekInfo(ctx(), S.week, t), L = doBancoEm(S.week), v = vistaDe(S.week), cur = v.when === 'cur';
   const conta = `${abre('conta', !!ABERTO.conta, 'Ver a conta da semana', 'conta', 'conta-b')}${ABERTO.conta ? contaDaSemana(v, w, L) : ''}`;
   if (!cur) {
@@ -827,7 +848,8 @@ function vAjustes() {
   <section class="card linhas set"><ul class="rows">
     ${abre2('arquivo', 'Trazer gastos de um arquivo do banco', 'pelo extrato, sem precisar ligar o banco', '<p class="small muted">Baixe o extrato no site ou no app do banco (CSV ou OFX) e escolha o arquivo aqui. Ele é lido neste aparelho, e só entra o que você confirmar.</p><div class="acts"><button class="btn sm primary" data-a="pick" data-t="stmt">Escolher o arquivo</button></div>')}
     <li class="col" id="c-rules">${linha('data-a="rules"', 'O que o Real aprendeu', nr ? `${nr === 1 ? '1 nome que ele já sabe' : `${int(nr)} nomes que ele já sabe`} em que grupo pôr` : 'nada ainda')}</li>
-    ${abre2('copia', 'Cópia de segurança', 'baixar tudo ou voltar a um arquivo', '<p class="small muted">O arquivo tem todos os seus valores: guarde em lugar seguro e não envie por mensagem.</p><div class="acts"><button class="btn sm primary" data-a="export">Baixar tudo</button><button class="btn sm" data-a="pick" data-t="bkp">Voltar a um arquivo</button><button class="btn sm" data-a="exportcsv">Baixar os lançamentos em planilha</button></div>')}</ul></section>
+    ${abre2('copia', 'Cópia de segurança', 'baixar tudo ou voltar a um arquivo', '<p class="small muted">O arquivo tem todos os seus valores: guarde em lugar seguro e não envie por mensagem.</p><div class="acts"><button class="btn sm primary" data-a="export">Baixar tudo</button><button class="btn sm" data-a="pick" data-t="bkp">Voltar a um arquivo</button><button class="btn sm" data-a="exportcsv">Baixar os lançamentos em planilha</button></div>')}
+    <li class="col">${linha('data-a="tutabre"', 'Como o Real funciona', 'quatro telas curtas')}</li></ul></section>
   <input type="file" id="stmt" accept=".csv,.ofx,.txt,text/csv" hidden tabindex="-1"><input type="file" id="bkp" accept=".json,application/json" hidden tabindex="-1">
   <section class="card pede" id="c-conta"><h2 class="t">Conta</h2><p class="d">É a mesma conta do Aranda e do Manga. <span id="conta-sit">${contaTxt()}</span></p><div class="acts">${sibs().length ? `<span class="acts0" id="c-apps">${sibs().map((a) => sibLink(a, 'btn sm')).join('')}</span>` : ''}${DEMO ? '' : '<button class="btn ghost sm" data-a="logout">Sair</button>'}</div></section>
   <p class="small muted pad0">O Real organiza o seu dinheiro. Não é consultoria financeira nem de investimentos.</p>`;
@@ -843,9 +865,9 @@ function marketSrc(i) {
   return '<p class="small muted" id="mk-src">Sem estimativa ainda: defina um valor aqui, ou lance uma ida ao mercado para o Real usar o seu histórico.</p>';
 }
 
-const VIEWS = { semana: vSemana, planos: vPlanos, fixas: vFixas, metas: vMetas, mes: vMes, ajustes: vAjustes, bancos: vBancos, ajeitar: vAjeitar, gastos: vGastos, separado: vSeparado, vencem: vVencem, semanas: vSemanas, banco: vBanco };
+const VIEWS = { semana: vSemana, planos: vPlanos, fixas: vFixas, metas: vMetas, mes: vMes, ajustes: vAjustes, bancos: vBancos, ajeitar: vAjeitar, gastos: vGastos, separado: vSeparado, vencem: vVencem, semanas: vSemanas, banco: vBanco, como: vComo };
 // De onde cada tela de dentro pode ter sido aberta (o primeiro é o de costume). O botão de cima volta para lá.
-const PAIS = { ajeitar: ['semana'], gastos: ['semana'], separado: ['semana'], vencem: ['semana'], semanas: ['semana'], banco: ['semana', 'ajustes', 'planos', 'separado', 'fixas'], mes: ['semana', 'planos', 'fixas', 'metas'], ajustes: ['mes', 'semana'], bancos: ['ajustes', 'banco'] };
+const PAIS = { ajeitar: ['semana'], gastos: ['semana'], separado: ['semana'], vencem: ['semana'], semanas: ['semana'], banco: ['semana', 'ajustes', 'planos', 'separado', 'fixas'], mes: ['semana', 'planos', 'fixas', 'metas'], ajustes: ['mes', 'semana'], bancos: ['ajustes', 'banco', 'semana'], como: ['ajustes'] };
 const NOME_PAI = { semana: 'Semana', planos: 'Planos', fixas: 'Contas', metas: 'Metas', mes: 'Mês', ajustes: 'Ajustes', banco: 'Do banco', separado: 'Planos desta semana' };
 let VOLTA = {}, VOLTANDO = 0;
 const pai = (v) => VOLTA[v] || PAIS[v]?.[0] || 'semana';
@@ -854,7 +876,7 @@ const veioDe = (v, de) => { const ok = !!PAIS[v]?.includes(de); VOLTA[v] = ok ? 
 /** A área que fica marcada na barra: a Semana para as telas de dentro dela; Mês, Ajustes e Bancos são uma área só. */
 const raiz = (v) => (v === 'mes' || v === 'ajustes' ? 'mes' : PAIS[v] ? raiz(pai(v)) : v);
 /** Ao trocar de área o que estava aberto fecha. `area`: a de antes. */
-const saiu = (de, para, area) => { if (de === para) return; FEITO = null; CALADO = null; if (area !== raiz(para)) ABERTO = {}; };
+const saiu = (de, para, area) => { if (de === para) return; FEITO = null; CALADO = null; PASSO = ''; if (area !== raiz(para)) ABERTO = {}; };
 // O nome da tela vem de fora (o endereço, #semana) e VIEWS é um objeto comum: `VIEWS['constructor']` e `VIEWS['__proto__']` existem
 // por herança. Só vale o que é do próprio mapa. A mesma regra serve para ACT e FORMS (o nome vem do HTML).
 const isView = (v) => typeof v === 'string' && Object.hasOwn(VIEWS, v);
@@ -863,7 +885,7 @@ let NAV_HTML = '';
 function render() {
   keep(() => {
     const cur = (v) => (raiz(S.view) === v ? 'aria-current="page"' : ''), demo = 'Demonstração com dados fictícios. Nada é salvo.';
-    $('#main').classList.add('calmo'); document.body.classList.toggle('primeiro', S.view === 'semana' && !ready()); // primeiro uso: sem barra, uma pergunta só
+    $('#main').classList.add('calmo'); document.body.classList.toggle('primeiro', S.view === 'como' || (S.view === 'semana' && (!ready() || !!PASSO))); // primeiro uso e tutorial: sem barra, uma coisa só
     $('#main').innerHTML = VIEWS[viewOf(S.view)]() + (DEMO ? `<p class="proto">${demo}</p>` : '');
     const navBtn = ([v, l]) => `<button data-a="go" data-v="${v}" ${cur(v)}><span class="pill">${IC[v]}</span>${l}</button>`;
     // "Lançar" fica no meio da barra de baixo (não flutua): nenhum valor da lista fica coberto.
@@ -884,9 +906,11 @@ function render() {
  */
 // O estado da entrada guarda de onde a tela foi aberta (`de`): é ele que diz se o botão de cima pode ser o "voltar" do navegador, também depois de recarregar.
 function syncHash(push = false, de = '') { if (HSKIP || location.hash.slice(1) === S.view) return; try { history[push ? 'pushState' : 'replaceState'](de ? { de } : null, '', `${location.search}#${S.view}`); } catch (e) { /* sem histórico: a tela muda do mesmo jeito */ } }
-function go(v) { const to = viewOf(v), de = S.view, changed = to !== de, area = raiz(de), ok = changed && veioDe(to, de); saiu(de, to, area); S.view = to; syncHash(changed, ok ? de : ''); render(); scrollTo(0, 0); }
+function go(v) { const to = viewOf(v), de = S.view, changed = to !== de, area = raiz(de), ok = changed && veioDe(to, de); saiu(de, to, area); S.view = to; syncHash(changed, ok ? de : ''); render(); scrollTo(0, 0); saiuDoComo(de); }
+/** Fechou "Como o Real funciona": o foco volta para a linha dele em Ajustes. */
+const saiuDoComo = (de) => { if (de === 'como') $('#main [data-a="tutabre"]')?.focus(); };
 /** Troca de tela pelo endereço ou pelo navegador. */
-function vaiPara(v) { const de = S.view, area = raiz(de); VOLTANDO = 0; veioDe(v, history.state?.de); saiu(de, v, area); S.view = v; render(); scrollTo(0, 0); }
+function vaiPara(v) { const de = S.view, area = raiz(de); VOLTANDO = 0; veioDe(v, history.state?.de); saiu(de, v, area); S.view = v; render(); scrollTo(0, 0); saiuDoComo(de); }
 // O endereço é o da tela atual? (sem nada depois do "#", é a Semana do primeiro carregamento)
 const hashIsView = () => { const h = location.hash.slice(1); return h === S.view || (h === '' && S.view === 'semana'); };
 function fromHash() {
@@ -1737,6 +1761,10 @@ const ACT = {
   avnao: (d, el) => { const a = avisoDe(el); if (!a) return; gravaAvisos(desligaAviso(C(), a)); CALADO = a; render(); $('#main [data-a="avvolta"]')?.focus({ preventScroll: true }); },
   avvolta: () => { const a = CALADO; if (!a) return; CALADO = null; gravaAvisos(voltaAviso(C(), a)); render(); const b = $('#main [data-a="avok"]'); if (b) b.focus({ preventScroll: true }); else focoDepoisDoAviso(a.lugar); },
   avliga: (d) => { const a = AVISOS.find((x) => x.tipo === d.t); if (!a) return; gravaAvisos(religaAviso(C(), a.tipo)); render(); $(`#av-${a.tipo}`)?.focus({ preventScroll: true }); setTimeout(() => { const f = $('#av-fala'); if (f) f.textContent = `${a.nome}: ligado de novo.`; }, 60); },
+  tutmais: () => passa(() => { TUT = Math.min(TELAS.length, TUT + 1); }), tutvolta: () => passa(() => { TUT = Math.max(1, TUT - 1); }),
+  tutsai: () => { if (S.view === 'como') { ACT.volta(); return; } if (!comTutorial()) return; passa(() => { (S.cfg || (S.cfg = newCfg())).tut = 1; TUT = 1; save('cfg'); }); },
+  tutfim: () => ACT.tutsai(), tutabre: () => { TUT = 1; go('como'); noTitulo(); },
+  pcontas: () => passa(() => { PASSO = 'banco'; }), pfim: () => passa(() => { PASSO = ''; }), pbanco: () => { go('bancos'); noTitulo(); trocou(); },
   close: () => closeSheet(),
   sibdemo: (d) => toast(`Na demonstração, o atalho não sai do Real. Na sua conta, ele abre o ${IRMAOS.find((a) => a.id === d.app)?.nome || 'outro app'}.`),
   toastact: () => { const fn = TACT; TACT = null; clearTimeout(tt); $('#toast').hidden = true; fn?.(); },
@@ -1895,7 +1923,7 @@ const FORMS = {
   },
   first: () => {
     const a = moneyField($('#pr-v').value); if (!valid([['#pr-v', !a.err, a.err]], '#main')) return;
-    const c = S.cfg || (S.cfg = newCfg()); marcaUso(c); c.income = setIncome(ctx(), [{ id: uid(), name: 'Renda', v: a.v, day: 0 }], today()); PRIM = ''; save('cfg'); render(); scrollTo(0, 0); const h = $('#main h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+    const nova = vazia(), c = S.cfg || (S.cfg = newCfg()); marcaUso(c); c.income = setIncome(ctx(), [{ id: uid(), name: 'Renda', v: a.v, day: 0 }], today()); PRIM = ''; save('cfg'); passa(() => { PASSO = nova ? 'contas' : ''; });
   },
   income: () => {
     // Toda renda da lista precisa de valor: campo vazio mostra "Informe o valor." e nada é apagado. Para tirar uma renda, o botão é "Remover".
@@ -1963,7 +1991,7 @@ document.addEventListener('change', async (ev) => {
 });
 // Folha aberta: Esc fecha e o Tab dá a volta dentro dela (o resto da página fica inerte).
 addEventListener('keydown', (e) => {
-  if ($('#sheet').hidden) return;
+  if ($('#sheet').hidden) { if (e.key === 'Escape' && !e.repeat && $('#main .tut [data-a="tutsai"]')) { e.preventDefault(); ACT.tutsai(); } return; } // no tutorial, Esc faz o mesmo que "Pular"
   if (e.key === 'Escape') { e.preventDefault(); closeSheet(false, true); return; }
   if (e.key !== 'Tab') return;
   const f = focusables(); if (!f.length) return;
@@ -1976,7 +2004,7 @@ document.addEventListener('visibilitychange', () => { if (started) anotaAvisos()
 
 /* ---------- demonstração (dados fictícios, ?demo) ---------- */
 function buildDemo() {
-  if (DEMO_EMPTY) { S.cfg = newCfg(); S.ext.todos = []; S.ext.shop = []; return; }
+  if (DEMO_EMPTY) { S.cfg = { ...newCfg(), ...(QS.get('demo') === 'vazio' ? { tut: 1 } : {}) }; S.ext.todos = []; S.ext.shop = []; return; }
   const t = today(), ym = mkey(t), ws = weekStart(t, 1), g = (id, d, v, n) => ({ id: uid(), d: addDays(ws, d), v, g: id, n, t: 'out' });
   const soon = addDays(t, 2) > addDays(ws, 6) ? addDays(ws, 6) : addDays(t, 2); // uma conta vencendo nesta semana, para o cartão "Vence nesta semana"
   S.cfg = { ...newCfg(), income: [{ id: 'i', name: 'Salário', v: 6200, day: 5 }], market: 260, rules: { 'padaria exemplo': 'comida', 'posto exemplo': 'transporte', 'farmacia exemplo': 'saude' }, fixAlias: { 'exemplo fit': 'f4' } };
@@ -2048,7 +2076,7 @@ function reset() {
   EPOCH++; clearTimeout(ftimer); col = null; flushing = false; sending = null; dirty.clear(); AT.clear(); Object.keys(SNAP).forEach((k) => delete SNAP[k]); REJ.length = 0; rejSeen = 0;
   Object.assign(S, blank()); OF = novoOF(); SH = null; OPENER = null; TACT = null; USER = null; started = false;
   const sh = $('#sheet'); if (sh && !sh.hidden) { sh.hidden = true; sh.innerHTML = ''; $('#app').inert = false; document.body.classList.remove('locked'); }
-  HIST = false; SHDIRTY = false; BUSY.clear(); PEND_AT = 0; PRONTO = false; CALADO = null;
+  HIST = false; SHDIRTY = false; BUSY.clear(); PEND_AT = 0; PRONTO = false; CALADO = null; TUT = 1; PASSO = ''; PRIM = '';
   const t = $('#toast'); if (t && !t.hidden) { clearTimeout(tt); t.hidden = true; t.innerHTML = ''; } // mensagem de antes ("Gasto registrado.") não fica na tela de entrada nem passa para a conta seguinte
 }
 /**

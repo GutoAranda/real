@@ -25,7 +25,7 @@ const TELAS = { cel: [390, 844], tab: [820, 1180], pc: [1280, 900] }, feitas = [
 (async () => {
   const b = await chromium.launch(), erros = [];
   const pagina = async (caso, tam = 'cel', tema = 'light', d = caso.d) => {
-    const c = await b.newContext({ viewport: { width: TELAS[tam][0], height: TELAS[tam][1] }, colorScheme: tema, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', reducedMotion: 'reduce', serviceWorkers: 'block' }), p = await c.newPage();
+    const c = await b.newContext({ viewport: { width: TELAS[tam][0], height: TELAS[tam][1] }, colorScheme: tema, deviceScaleFactor: OUT ? 2 : 1, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', reducedMotion: 'reduce', serviceWorkers: 'block' }), p = await c.newPage();
     p.setDefaultTimeout(8000); p.on('pageerror', (e) => erros.push(String(e))); p.on('console', (m) => { if (m.type() === 'error') erros.push(m.text()); });
     await p.clock.install({ time: new Date(`${caso.hoje}T10:00:00-03:00`) }); await p.goto(`http://localhost:${P}/?demo#semana`); await p.waitForSelector('#main h1', { state: 'attached' });
     await p.evaluate((x) => window.__realDemo.cru(x), d); return p;

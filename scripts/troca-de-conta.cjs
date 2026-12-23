@@ -75,9 +75,9 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 } });
   await ctx.route('**/*', handler);
   const page = await ctx.newPage(); const errs = []; page.on('pageerror', (e) => errs.push(String(e)));
-  const entrar = async (p, email) => { await p.fill('#lg-e', email); await p.fill('#lg-p', 'senha-ficticia'); await p.click('form[data-f=login] button[type=submit]'); await p.waitForSelector('#side .brand:visible, .first'); await sleep(700); };
+  const entrar = async (p, email) => { await p.fill('#lg-e', email); await p.fill('#lg-p', 'senha-ficticia'); await p.click('form[data-f=login] button[type=submit]'); await p.waitForSelector('#side .brand:visible, .first, .tut'); await sleep(700); };
   // C4: o primeiro uso é uma pergunta na própria tela, sem barra. Fora dele, a renda continua em Mês e ajustes.
-  const renda = async (v) => { await page.waitForSelector('#pr-v'); await page.fill('#pr-v', String(v)); await page.click('form[data-f=first] button[type=submit]'); await page.waitForSelector('#resposta'); };
+  const renda = async (v) => { await page.waitForSelector('.tut, #pr-v'); await page.evaluate(() => document.querySelector('[data-a=tutsai]')?.click()); await page.waitForSelector('#pr-v'); await page.fill('#pr-v', String(v)); await page.click('form[data-f=first] button[type=submit]'); await page.evaluate(() => ['pcontas', 'pfim'].forEach((a) => document.querySelector(`[data-a=${a}]`)?.click())); await page.waitForSelector('#resposta'); };
   const lancar = async (v) => { await page.click('#side [data-a=add]'); await page.fill('#e-v', String(v)); await page.click('form[data-f=entry] button[type=submit]'); };
   const sair = async (p) => { await p.click('#side [data-a=go][data-v=mes]'); await p.click('#main [data-v=ajustes]'); await p.click('[data-a=logout]'); await p.waitForSelector('#lg-e'); };
   const copia = () => page.evaluate(() => localStorage.getItem('real:v1'));
@@ -108,9 +108,9 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   const emB = JSON.stringify([...docs['u-b'].values()]);
   assert.deepEqual([...docs['u-b'].keys()].sort(), ['fixed', 'goals', 'plan'], 'B não ganhou configuração nem mês de A');
   assert.ok([...docs['u-b'].values()].every((r) => r.data.items.length === 0) && !/nuncasubiu|3100|"v":10|"v":20|"v":99/.test(emB), `nada de A foi gravado em B: ${emB}`);
-  await page.click('#side [data-a=go][data-v=semana]'); await page.waitForSelector('.first'); // a aba tinha ficado em Mês e ajustes, de onde A saiu
+  await page.click('#side [data-a=go][data-v=semana]'); await page.waitForSelector('.tut'); // a aba tinha ficado em Mês e ajustes, de onde A saiu
   assert.equal(await page.isVisible('#side'), false, 'primeiro uso: sem barra');
-  assert.match(await page.textContent('#main'), /Quanto entra por mês\?/, 'B vê o primeiro uso, não os dados de A');
+  assert.match(await page.textContent('#main'), /O Real mostra quanto você pode gastar/, 'B vê o primeiro uso, não os dados de A');
   const oB = JSON.parse((await copia()) || '{}');
   assert.ok(!(await copia()) || (oB.uid === 'u-b' && !JSON.stringify(oB).includes('nuncasubiu') && !oB.cfg?.income?.length), 'a cópia do aparelho agora é de B e não tem nada de A');
   await renda(2000); await lancar(7); await sleep(1500);
@@ -120,7 +120,7 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   assert.deepEqual(JSON.parse(await copia()).ext.shop, [], 'a lista do Manga de A não ficou para B');
 
   // 4) SIGNED_OUT que não veio do botão desta aba (a sessão foi encerrada em outra aba): limpa a chave e a memória aqui também.
-  const outra = await ctx.newPage(); await outra.goto(`http://localhost:${PORT}/`); await outra.waitForSelector('#side .brand:visible, .first'); await sleep(500);
+  const outra = await ctx.newPage(); await outra.goto(`http://localhost:${PORT}/`); await outra.waitForSelector('#side .brand:visible, .first, .tut'); await sleep(500);
   await poeVisto('u-b');
   await sair(outra); await page.waitForSelector('#lg-e'); await sleep(300);
   assert.equal(await copia(), null, 'SIGNED_OUT apagou real:v1'); assert.equal(await visto(), null, 'SIGNED_OUT apagou real:of-visto');
@@ -241,7 +241,7 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   // A aba 2 está "em segundo plano": só processa os avisos entre abas 1,5 s depois (como uma aba que o navegador pôs para
   // dormir). Assim a saída chega nela DEPOIS de a aba 1 já ter apagado a cópia, que é quando a cópia poderia ser regravada.
   await aba2.addInitScript(() => { const add = BroadcastChannel.prototype.addEventListener; BroadcastChannel.prototype.addEventListener = function (t, fn, o) { return add.call(this, t, t === 'message' ? (ev) => setTimeout(() => fn.call(this, ev), 1500) : fn, o); }; });
-  await aba2.goto(`http://localhost:${PORT}/`); await aba2.waitForSelector('#side .brand:visible, .first'); await sleep(800);
+  await aba2.goto(`http://localhost:${PORT}/`); await aba2.waitForSelector('#side .brand:visible, .first, .tut'); await sleep(800);
   semRede = true;
   await aba2.click('#side [data-a=add]'); await aba2.fill('#e-v', '93'); await aba2.click('form[data-f=entry] button[type=submit]'); await sleep(1200);
   assert.ok((await copia()).includes('"v":93'), 'a pendência da aba 2 está na cópia do aparelho');
@@ -316,9 +316,9 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   const antes18 = valores('u-b');
   // 18a) Controle: outra aba aberta SEM pendência. Sair não pergunta nada.
   const aba3 = await ctx.newPage(); const errs3 = []; aba3.on('pageerror', (e) => errs3.push(String(e)));
-  await aba3.goto(`http://localhost:${PORT}/`); await aba3.waitForSelector('#side .brand:visible, .first'); await sleep(800);
+  await aba3.goto(`http://localhost:${PORT}/`); await aba3.waitForSelector('#side .brand:visible, .first, .tut'); await sleep(800);
   await noMes(); await page.click('[data-a=logout]'); await page.waitForSelector('#lg-e'); assert.equal(await page.isVisible('#sheet .modal'), false, '18a: outra aba sem pendência, Sair não pergunta');
-  await aba3.waitForSelector('#lg-e'); await sleep(600); await entrar(page, 'b@exemplo.test'); await aba3.waitForSelector('#side .brand:visible, .first'); await sleep(1000);
+  await aba3.waitForSelector('#lg-e'); await sleep(600); await entrar(page, 'b@exemplo.test'); await aba3.waitForSelector('#side .brand:visible, .first, .tut'); await sleep(1000);
   // 18b) A outra aba (acordada) lança sem conseguir enviar. A cópia do aparelho é regravada sem a marca de pendência, como
   //      se a aba do botão tivesse gravado por último: o aviso tem de vir só da resposta da outra aba.
   semRede = true;
@@ -342,7 +342,7 @@ const valores = (uid) => [...docs[uid].entries()].filter(([k]) => k.startsWith('
   //      a tempo. O aviso vem da cópia do aparelho, que guarda a pendência dela. "Sair mesmo assim" perde o que o aviso disse.
   const aba4 = await ctx.newPage(); const errs4 = []; aba4.on('pageerror', (e) => errs4.push(String(e)));
   await aba4.addInitScript(() => { const add = BroadcastChannel.prototype.addEventListener; BroadcastChannel.prototype.addEventListener = function (t, fn, o) { return add.call(this, t, t === 'message' ? (ev) => setTimeout(() => fn.call(this, ev), 1500) : fn, o); }; });
-  await aba4.goto(`http://localhost:${PORT}/`); await aba4.waitForSelector('#side .brand:visible, .first'); await sleep(800);
+  await aba4.goto(`http://localhost:${PORT}/`); await aba4.waitForSelector('#side .brand:visible, .first, .tut'); await sleep(800);
   semRede = true;
   await aba4.click('#side [data-a=add]'); await aba4.fill('#e-v', '97'); await aba4.click('form[data-f=entry] button[type=submit]'); await sleep(1200);
   // R5-04a (achado do Léo): no uso real a aba do botão SEMPRE recebe o evento de foco antes do toque em Sair. Antes ela
