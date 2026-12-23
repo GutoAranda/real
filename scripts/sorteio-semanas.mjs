@@ -4,6 +4,7 @@
 // Antes do sorteio, uma tabela de casos com a conta à mão (semana de 1.260 = 5.580 / 31 x 7; semana de 980 = 4.340 / 31 x 7).
 //   --contas N: quantos sorteios da conta que muda depois de paga (RAFA-4). Padrão: o mesmo de --n.
 //   --pares N: quantos sorteios de gastos do banco e lançamentos à mão de valores próximos, sem conta nem plano (DECISAO-2). Padrão: o mesmo de --n.
+//   SORTEIO-1: além do certo e errado, mede quantas vezes o app escolhe sozinho entre dois gastos que servem para o mesmo plano. Não falha por isso.
 //   REAL_DIR e ARANDA_DIR: outra versão do código (para provar que o roteiro acha o defeito antigo). Padrão: este repositório e ../gutoaranda/treinos-custo.
 //   --sem-abertos: deixa de fora os defeitos já relatados que esperam decisão (ABERTOS, abaixo) e só falha com defeito novo. Hoje não há nenhum: os seis
 //   casos da Bia (BIA-1 a BIA-6) foram corrigidos pelo Rafa e viraram falha comum, com ou sem a opção.
@@ -109,7 +110,7 @@ function roda(S) {
   const donoContas = (e) => { if (paresDe === e.entries && pares) return pares; const m = new Map(), usada = new Set(e.entries.filter((x) => x.cta).map((x) => x.cta.split('|')[0])), doBanco = new Set();
     for (const id of conhecidos(e)) { const t = S.tx[num(id)], x = e.entries.find((y) => y.of === id); if (t.conta != null && !(x && x.ofm)) doBanco.add(S.contas[t.conta].id); }
     const explica = (x) => { const i = qual(x), t = S.tx[i]; return !x.of && !!t && !(t.conta != null && e.fixed.some((f) => f.id === S.contas[t.conta].id)) && conhecidos(e).includes(tx(i)) && !!maoDe(e, i); }; // repete outro gasto do banco, que não é conta (ainda)
-    const cabe = (x, f) => { const y = S.contas.find((z) => z.id === f.id), i = qual(x); return !usada.has(f.id) && !(x.nb || []).includes(f.id) && difDias(x.d, y.dia) <= 5 && (perto(x.v, tira(e, f) / 100) || perto(x.v, y.v)) && (!doBanco.has(f.id) || (!x.of && !explica(x))); }; // o que o banco já explicou aceita também um do dono (KK1-A), menos o que repete outro gasto do banco
+    const cabe = (x, f) => { const y = S.contas.find((z) => z.id === f.id), i = qual(x); return !usada.has(f.id) && !(x.nb || []).includes(f.id) && !e.plan.some((p) => p.entry === x.id && (p.nc || []).includes(f.id)) && difDias(x.d, y.dia) <= 5 && (perto(x.v, tira(e, f) / 100) || perto(x.v, y.v)) && (!doBanco.has(f.id) || (!x.of && !explica(x))); }; // o que o banco já explicou aceita também um do dono (KK1-A), menos o que repete outro gasto do banco
     const vale = banco(e, PASSADA[0], ATUAL[1]).vale, esperaB = new Set([...jaEntrou(e).filter((q) => q.conta && !q.meu).map((q) => q.conta), ...e.of.fila.map((f) => S.tx[num(f.id)]).filter((t) => t.conta != null).map((t) => S.contas[t.conta].id)]);
     for (const q of jaEntrou(e)) if (q.conta && !q.plano) { const x = e.entries.find((y) => y.id === q.entry), f = e.fixed.find((y) => y.id === q.conta); if (!doDono(x)) continue; if (!!q.meu !== true) erra('formato da pergunta', JSON.stringify(q)); if (!cabe(x, f) || [...m.values()].includes(f)) erra('par errado', `${rs(c(x.v))} não pode ser a conta ${f.name}`); m.set(x.id, f); }
     const maior = emparelha(e.fixed, e.entries.filter((x) => doDono(x) && x.t === 'out' && !x.cta && !explica(x)), (f, x) => cabe(x, f));    for (const x of e.entries) if (!x.of && x.t !== 'in' && !x.cta && !m.has(x.id) && vale?.get(x.id) === 0) { const f = e.fixed.find((y) => esperaB.has(y.id) && ![...m.values()].includes(y) && cabe(x, y)); if (f) m.set(x.id, f); } // a pergunta do banco vem antes; a do dono, depois (KK1-B)
@@ -136,7 +137,7 @@ function roda(S) {
     return valorSemana(e, w) - gasto - H.reduce((a, p) => a + c(p.v), 0);
   }
   function confere(k) {
-    pares = null; const e = est(k), C = ctx(e), lugar = new Map(); for (const id of [...e.entries.filter((x) => x.of).map((x) => x.of), ...e.of.fila.filter((f) => !['mudou', 'sumiu'].includes(f.m)).map((f) => f.id), ...Object.keys(e.of.visto)]) lugar.set(id, (lugar.get(id) || 0) + 1);
+    pares = null; const e = est(k); mede(e); pares = null; const C = ctx(e), lugar = new Map(); for (const id of [...e.entries.filter((x) => x.of).map((x) => x.of), ...e.of.fila.filter((f) => !['mudou', 'sumiu'].includes(f.m)).map((f) => f.id), ...Object.keys(e.of.visto)]) lugar.set(id, (lugar.get(id) || 0) + 1);
     for (const id of jaTeve[k]) if (lugar.get(id) !== 1) erra(lugar.get(id) ? 'em dois lugares' : 'sumiu', `o gasto ${rs(c(S.tx[num(id)].v))} está em ${lugar.get(id) || 0} lugares`);
     const p = L.weekInfo(C, PASSADA[0], HOJE), a = L.weekInfo(C, HOJE, HOJE), cp = semanaCerta(e, 0, p), ca = semanaCerta(e, 1, a) + (levou(e) ? cp : 0);
     if (c(p.sobra) !== cp) erra('número da semana', `semana passada: o app diz ${rs(c(p.sobra))}, o certo é ${rs(cp)}`); if (c(a.sobra) !== ca) erra('número da semana', `o app diz ${rs(c(a.sobra))}, o certo é ${rs(ca)}`);
@@ -149,7 +150,13 @@ function roda(S) {
   // --- os acontecimentos ---
   const planoDe = (e, i) => e.plan.find((p) => p.id === idP[i]), temTx = (e, i) => S.tx[i] && conhecidos(e).includes(tx(i));
   function resposta(l) { return { contas: [{ ref: 'aaaaaaaaaaa1', tipo: 'conta', itens: l.map((i) => { const t = S.tx[i]; return { id: tx(i), d: t.d, v: t.v, t: t.entra ? 'in' : 'out', desc: t.nome || LOJAS[t.loja][0], st: 'ok', op: t.loja === 'pix' || t.entra ? 'PIX' : '', parc: null, meu: false, amb: false }; }), lida: true, mais: false, desde: null }], conexoes: [], revistos: [], sumiram: [] }; }
-  function chega(k, i) { const r = O.receber(est(k), resposta([i]), { today: HOJE, agora: agora() }); jaTeve[k].add(tx(i)); guarda(k, r.estado); acerta(k); }
+  // SORTEIO-1, só medida: quantas vezes há DOIS gastos sem dono que servem para o mesmo plano (mesma semana, valor próximo) e o app fica com um sem dizer do outro.
+  // `fechou`: ligou sozinho o gasto que acabou de chegar; `mostrou`: a pergunta do plano fala de um só. `errou`: o escolhido não era o do plano.
+  const M1 = { fechou: new Map(), mostrou: new Map(), planos: new Set() };
+  const servem = (e, p, menos) => { const lig = new Set(e.plan.map((y) => y.entry).filter(Boolean)), ok = (id, d, v) => id !== menos && sem(d) === sem(p.d) && perto(v, p.v) && !(p.nb || []).includes(id); return e.entries.filter((x) => x.t !== 'in' && !x.plan && !x.cta && !lig.has(x.id) && !(x.nb || []).includes(p.id) && ok(x.of || x.id, x.d, x.v) && pesa(e, x) === c(x.v)).length + e.of.fila.filter((f) => f.t !== 'in' && !SEM_PESO.includes(f.m) && ok(f.id, f.d, f.v) && pesaFila(e, f) === c(f.v)).length; };
+  const mede = (e) => { for (const p of e.plan) { M1.planos.add(p.id); if (p.entry || p.skip || !(p.v > 0)) continue; const g = O.gastoDoPlano?.(e, p.id); if (g && servem(e, p, g.id) > 0) M1.mostrou.set(p.id, idP[/^mao/.test(g.id) ? S.mao[Number(g.id.slice(3))].plano || -1 : S.tx[num(g.id)].plano || -1] === p.id); } };
+  const mediu = (antes, depois, id) => { for (const p of depois.plan) if (p.entry && !antes.plan.find((y) => y.id === p.id)?.entry && depois.entries.find((x) => x.id === p.entry)?.of === id && servem(antes, p, id) > 0) M1.fechou.set(p.id, idP[S.tx[num(id)].plano || -1] === p.id); };
+  function chega(k, i) { const antes = est(k), r = O.receber(antes, resposta([i]), { today: HOJE, agora: agora() }); mediu(antes, r.estado, tx(i)); jaTeve[k].add(tx(i)); guarda(k, r.estado); acerta(k); }
   /** O banco fechou sozinho um plano que não era: o dono corrige na hora ("não é este plano") e diz que é gasto. */
   function acerta(k) { for (;;) { const e = est(k), x = e.entries.find((y) => y.of && !y.ofm && e.plan.some((p) => p.entry === y.id && p.id !== idP[S.tx[num(y.of)].plano || -1])); if (!x) return; log.push(`   corrige: ${rs(c(x.v))} não é aquele plano`); const d = O.casarFila(O.desfazer(e, x.of), { today: HOJE }); guarda(k, d); confere(k); const r = O.responder(est(k), x.of, verdade(est(k), num(x.of), {}), { today: HOJE, agora: agora() }); guarda(k, r.estado); } }
   function verdade(e, i, q) { const t = S.tx[i], g = t.nome ? 'casa' : LOJAS[t.loja][1], p = t.plano && planoDe(e, t.plano), m = repete(i) && e.entries.find((x) => x.id === `mao${t.mao}` && !x.of), fx = t.conta != null && e.fixed.find((f) => f.id === S.contas[t.conta].id);
@@ -172,7 +179,7 @@ function roda(S) {
   try {
     for (const { e: [q, ...x], ap: k } of S.ev) { const v = x[0], d = { banco: () => S.tx[v] && `${rs(c(S.tx[v].v))} ${S.tx[v].nome || LOJAS[S.tx[v].loja][0]} ${S.tx[v].d.slice(8)}`, plano: () => `${S.plano[v].src} ${rs(c(valorP[v] ?? S.plano[v].v))} ${S.plano[v].g || 'sem grupo'} ${S.plano[v].d.slice(8)}`, mexe: () => `plano ${v} para ${x[1]}`, mao: () => `${rs(c(S.mao[v].v))}${S.mao[v].entra ? ' entrada' : ''} ${S.mao[v].d.slice(8)}`, conta: () => `${S.contas[v].nome} ${rs(c(S.contas[v].v))}` }[q]?.() || ''; log.push(`${S.dois ? `[${k ? 'B' : 'A'}] ` : ''}${q} ${d}`); faz[q](k, ...x); confere(k); if (falhas.length) break; }
     if (!falhas.length) { // no fim: junta os aparelhos, responde tudo, e cada compra de verdade conta uma vez
-      sinc(0); sinc(1); sinc(0); log.push('junta e responde tudo'); confere(0); for (let g = 0; g < 80 && !falhas.length && responde(0, g); g++) confere(0);
+      sinc(0); sinc(1); sinc(0); sinc(1); sinc(0); log.push('junta e responde tudo'); confere(0); for (let g = 0; g < 80 && !falhas.length && responde(0, g); g++) confere(0);
       const e = est(0); if (!falhas.length && (e.of.fila.length || jaEntrou(e).length)) erra('pergunta sem fim', `${e.of.fila.length} na fila`);
       const total = [0, 0], soma = (w, v) => { if (w >= 0) total[w] += c(v); }, feitas = new Set(S.ev.map((x) => `${x.e[0]}${x.e[1]}`));
       for (const i of new Set([...Object.keys(S.tx), ...Object.keys(S.plano), ...Object.keys(S.mao)].map(Number))) { const t = feitas.has(`banco${i}`) && S.tx[i], p = feitas.has(`plano${i}`) && S.plano[i], m = feitas.has(`mao${i}`) && S.mao[i], ct = (t || m)?.conta, paga = ct != null && e.fixed.some((f) => f.id === S.contas[ct].id), sinal = (t || m)?.entra ? -1 : 1;
@@ -183,7 +190,7 @@ function roda(S) {
       function valorVerdade(w) { const tem = (f) => e.fixed.some((x) => x.id === f.id); let n1 = (c(S.renda) - S.contas.filter((f) => f.antes).reduce((x, f) => x + c(f.v), 0)) * 7 * 21, den = 31 * 21; if (w) S.contas.forEach((f) => { if (!tem(f)) return; if (!f.antes) n1 -= c(f.v) * 217; const pg = (feitas.has(`banco${f.i}`) && S.tx[f.i]) || (feitas.has(`mao${f.i}`) && S.mao[f.i]); if (pg) n1 -= (c(pg.v) - c(f.v)) * 217; }); return Math.sign(n1) * Math.floor((2 * Math.abs(n1) + den) / (2 * den)); }
     }
   } catch (x) { erra('exceção', x.stack.split('\n').slice(0, 3).join(' | ')); }
-  return { falhas, abertos, log };
+  return { falhas, abertos, log, M1 };
 }
 
 /** O que deu errado num sorteio: os defeitos novos (tipo da falha) e os já relatados. No fim, a conta errada só é nova se nenhum relatado a explica. */
@@ -209,9 +216,10 @@ let ruins = 0; {
   diz('dois planos de 50 e um gasto de 50 sem grupo, esperando', 880, com(chega(base(4340, [livre('a', 50, 'lazer')]), g(1, 50, 'LOJA EXEMPLO')), livre('b', 50, 'comida')));
   diz('dois planos de 30 e três gastos de 30, esperando (os três já saíram: 980 - 90)', 890, chega(base(4340, [livre('a', 30, 'comida'), livre('b', 30, 'comida')]), g(1, 30), g(2, 30), g(3, 30)));
 }
-const cont = new Map(), t0 = Date.now(); let certos = 0, passos = 0, perguntas = 0, iguais = 0;
-for (let i = 0; i < N; i++) { const S = sorteia(SEMENTE * 1_000_003 + i), r = roda(S), l = achados(r); passos += r.log.length; perguntas += r.log.filter((x) => x.includes('É o que já entrou')).length; iguais += r.log.filter((x) => x.includes('É a mesma coisa')).length; if (!l.length) certos++; for (const x of l) { if (!cont.has(x)) cont.set(x, []); cont.get(x).push(S); } }
+const cont = new Map(), t0 = Date.now(); let certos = 0, passos = 0, perguntas = 0, iguais = 0; const S1 = { planos: 0, semanas: 0, fechou: 0, fechouErrado: 0, mostrou: 0, mostrouErrado: 0 };
+for (let i = 0; i < N; i++) { const S = sorteia(SEMENTE * 1_000_003 + i), r = roda(S), l = achados(r); passos += r.log.length; { const m = r.M1, e = (x) => [...x.values()].filter((y) => !y).length; S1.planos += m.planos.size; if (m.fechou.size + m.mostrou.size) S1.semanas++; S1.fechou += m.fechou.size; S1.fechouErrado += e(m.fechou); S1.mostrou += m.mostrou.size; S1.mostrouErrado += e(m.mostrou); } perguntas += r.log.filter((x) => x.includes('É o que já entrou')).length; iguais += r.log.filter((x) => x.includes('É a mesma coisa')).length; if (!l.length) certos++; for (const x of l) { if (!cont.has(x)) cont.set(x, []); cont.get(x).push(S); } }
 console.log(`${N} semanas sorteadas (semente ${SEMENTE}), ${passos} passos, ${perguntas} respostas a "É o que já entrou?", ${iguais} a "É a mesma coisa?", ${((Date.now() - t0) / 1000).toFixed(0)} s. Certas: ${certos}. Com erro: ${N - certos}.${SEM_ABERTOS ? ' Os defeitos já relatados ficam de fora.' : ''}`);
+console.log(`SORTEIO-1 (medida, não é falha): ${S1.planos} planos; em ${S1.semanas} de ${N} semanas havia dois gastos ou mais para o mesmo plano. O app fechou o plano sozinho com um deles ${S1.fechou} vezes (${S1.fechouErrado} com o errado) e, esperando a resposta, ficou com um só em ${S1.mostrou} planos (${S1.mostrouErrado} com o errado).`);
 for (const [k, l] of [...cont].sort((a, b) => a[0].startsWith('RELATADO') - b[0].startsWith('RELATADO') || b[1].length - a[1].length)) { console.log(`\n${l.length} x ${k}`); if (!VER) continue; const cur = l.slice(0, 40).map((S) => encolhe(S, k)).sort((a, b) => a.ev.length - b.ev.length || a.dois - b.dois)[0], r = roda(cur); console.log(`  sorteio ${cur.s}, renda ${rs(c(cur.renda))}${cur.dois ? ', dois aparelhos' : ''}\n${r.log.map((x) => `    ${x}`).join('\n')}\n  => ${[...[...r.abertos.values()], ...r.falhas.slice(0, VER).map((f) => `${f.tipo}: ${f.txt}`)].join('\n     ')}`); }
 
 /* ---------- a conta que muda depois de paga (RAFA-4 e SORTEIO-2) ----------
@@ -273,7 +281,7 @@ function rodaConta(S) {
 }
 // --- DECISAO-2: vários gastos do banco e lançamentos à mão, todos de valores próximos, sem conta nem plano ---
 // O certo a cada passo: cada gasto do banco pesa uma vez pelo valor dele, e cada lançamento à mão que sobra de um emparelhamento MÁXIMO (um para um, 5% ou R$ 2, até 5 dias, menos os pares negados).
-// Quando há mais de um emparelhamento máximo, qualquer um deles serve; e o de mesmo valor e mesmo dia, que o app junta sozinho (D3), pode vir antes dos parecidos. No fim, com o dono respondendo a verdade, cada compra uma vez.
+// Quando há mais de um emparelhamento máximo, qualquer um deles serve; e o de mesmo valor e até 3 dias, que é a regra do possível duplicado (D3), pode vir antes dos parecidos. No fim, com o dono respondendo a verdade, cada compra uma vez.
 function sorteiaPar(s) {
   const r = gerador(s), base = r.i(500, 30000), usados = new Set(), livre = (v) => { while (usados.has(v)) v++; usados.add(v); return v; }, ev = [], C = []; const zona = Math.max(400, Math.floor(base * 0.12));
   for (let i = 0, n = r.i(2, 5); i < n; i++) { const v = livre(Math.max(300, base + r.i(-zona, zona))), d = r.i(4, 13), x = { b: null, m: null }, q = r.p(0.45) ? 2 : r.p(0.5) ? 1 : 0; if (q !== 0) x.b = { v, d, loja: r.de(['padaria', 'loja', 'pix']) };
@@ -289,7 +297,7 @@ function rodaPar(S) {
   const confere = () => { for (const x of e.entries) if (x.of && x.ofm) { const i = num(x.of), j = Number(x.id.slice(3)); if (i !== j) erra('par: juntou sozinho o que não é', `${rs(S.C[i].b.v)} e ${rs(S.C[j].m.v)}`); junto.add(i); }
     const bs = [...tem.b].filter((i) => !junto.has(i)), ms = [...tem.m].filter((j) => !junto.has(j)), fixo = [...tem.b].reduce((a, i) => a + S.C[i].b.v, 0); let melhor = -1, certos = new Set();
     const anda = (k, livres, n) => { if (k === bs.length) { const t = fixo + livres.reduce((a, j) => a + S.C[j].m.v, 0); if (n > melhor) { melhor = n; certos = new Set(); } if (n === melhor) certos.add(t); return; } anda(k + 1, livres, n); for (const j of livres) if (pode(bs[k], j)) anda(k + 1, livres.filter((y) => y !== j), n + 1); }; anda(0, ms, 0);
-    { const g0 = bs.filter((i) => ms.includes(i) && !nega.has(`${i}|${i}`) && S.C[i].b.v === S.C[i].m.v && S.C[i].b.d === S.C[i].m.d), l = certos; if (g0.length) { bs.splice(0, bs.length, ...bs.filter((i) => !g0.includes(i))); melhor = -1; certos = new Set(); anda(0, ms.filter((j) => !g0.includes(j)), 0); for (const t of l) certos.add(t); } }
+    { const g0 = bs.filter((i) => ms.includes(i) && !nega.has(`${i}|${i}`) && S.C[i].b.v === S.C[i].m.v && Math.abs(S.C[i].b.d - S.C[i].m.d) <= 3), l = certos; if (g0.length) { bs.splice(0, bs.length, ...bs.filter((i) => !g0.includes(i))); melhor = -1; certos = new Set(); anda(0, ms.filter((j) => !g0.includes(j)), 0); for (const t of l) certos.add(t); } }
     const g = gasto(); if (!certos.has(g)) erra('par: contou errado na espera', `o Mês diz ${rs(g)}, o certo é ${[...certos].map(rs).join(' ou ')}`); };
   const responde = (k) => { const qs = [...e.of.fila.map((f) => ({ f })), ...jaEntrou(e).map((q) => ({ q }))]; if (!qs.length) return false; const { f, q } = qs[k % qs.length]; let y;
     if (q) { const i = num(q.id), j = Number(q.mao.slice(3)), sim = i === j; log.push(`${rs(c(q.v))} e ${rs(S.C[j].m.v)}: ${sim ? 'mesmo' : 'outro'}`); y = O.responderJaEntrou(e, q, sim ? 'mesmo' : 'outro', op()); if (!sim) nega.add(`${i}|${j}`); }

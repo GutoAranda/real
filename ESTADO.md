@@ -185,7 +185,7 @@ Abri as 72 capturas minhas, em 3 folhas, e 1 das 3 montagens do Aranda (celular)
 | LEO-8, LEO-9 | Bia: corrigidos, com dois navegadores. Falta o Léo reler | `4660dc3` |
 | BIA-R1, BIA-R2, RAFA-1 | Bia: corrigidos. `kk1-respostas.cjs` passou também comigo | `aa52482` |
 | Regra do sorteio para plano negado | Bia: concorda | `5264ce9` |
-| **RAFA-4** | **Bia e Kaká: bloqueia** | aberto |
+| **RAFA-4** | **Bia e Kaká: bloqueia.** Depois desta auditoria: corrigido pelo Rafa, sem revisão ainda | `4c56ef1` |
 | LEO-7b, LEO-1b | Léo releu `758e5cd` a `f5dc45d` e não citou os dois. Vale a minha conferência em `19a7234` | `758e5cd` |
 | Telas e textos do KK-1 | Theus: aprovados em `f5dc45d`, com T-1 a T-6 abertos. Telas de `4660dc3` e `aa52482`: não viu (T-7) | `f5dc45d` |
 | "Luz venceu na terça" (item 9) | Fechado | `f5dc45d` |

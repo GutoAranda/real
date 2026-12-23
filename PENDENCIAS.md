@@ -2,7 +2,7 @@
 
 Só o que está aberto, depois da auditoria do KK-1 (Kaká, 23/12/2026), sobre builds meus: Real `c45ad5f` (`calmo`), Aranda `8d9fe30` (`custo-na-rotina`), Manga `47779a7`. Vereditos por id, contas e respostas da Claudia: fim do `ESTADO.md`. O quadro anterior está em `git show c45ad5f:PENDENCIAS.md`; os números dos itens são os mesmos de lá.
 
-**A rodada não fecha ainda: o RAFA-4 é dinheiro errado na tela.** O KK-1 está pronto nos casos pedidos.
+**O RAFA-4 está corrigido e espera a revisão da Bia e do Kaká.** O KK-1 está pronto nos casos pedidos.
 
 **Envios ao GitHub:** nenhum de `calmo` nem de `custo-na-rotina`; nada em `main`. Os três envios de 22/12 estão no `ESTADO.md`.
 
@@ -10,18 +10,18 @@ Só o que está aberto, depois da auditoria do KK-1 (Kaká, 23/12/2026), sobre b
 
 | Id | Aberto | Dono | Pronto quando | Evidência |
 | --- | --- | --- | --- | --- |
-| RAFA-4 | **Dinheiro.** Conta paga na semana passada e pausada ou apagada nesta: o resto do gasto some do mês. Conta de 231, renda de 5.425: a semana vai de 1.148 a 1.263,50, e "Fica para as semanas", de 5.194 a 5.425 | Claudia confirma a regra; Rafa faz; Bia revisa. Bia e eu recomendamos: a semana que terminou não muda, e o que falta do gasto sai das semanas seguintes | `node entregas/calmo/qa/kk1-semana-passada.cjs <porta>` sai com 0; retomar a conta devolve os números; teste com pagamento do banco e à mão; o caso de `conta-sai.test.js` que fixa a regra atual muda junto | Hoje: `FALHOU: 24`, em 3 tamanhos e 2 temas. Já era assim antes do KK-1 |
+| RAFA-4 | Corrigido em `4c56ef1`, na regra da Claudia. `kk1-semana-passada.cjs` sai com 0 | Bia e Kaká revisam | Veredito no `ESTADO.md` | `paga-e-muda.test.js`; `sorteio-semanas.mjs`, "Contas que mudam depois de pagas" |
 
 ## Decisões da Claudia que faltam
 
 | Id | Pergunta | Recomendação |
 | --- | --- | --- |
-| DECISAO-1 | Dinheiro: plano ou custo do Aranda igual a uma conta do mês, sem gasto, pesa os dois sem pergunta (798; se for a mesma coisa, 987) | Perguntar também. O texto do Theus está no `ESTADO.md` |
-| DECISAO-2 | Dinheiro: sem conta do mês, banco e à mão com valores diferentes (118 e 116,37), ou a mais de 3 dias, pesam os dois sem pergunta | Usar a tolerância da conta |
+| DECISAO-1 | Respondida: também pergunta. Feita em `f9a3d6f` | Botões "É o mesmo" e "É outro", da ordem; o Theus tinha escrito "É a mesma" e "São duas" |
+| DECISAO-2 | Respondida: tolerância da conta. Feita em `65d2c26` | Dois gastos diferentes de valor próximo, um do banco e um à mão, em até 5 dias, contam como um até a resposta |
 | LEO-9 | A mesma conta lançada nos dois aparelhos pesa uma vez e pergunta (987). Troca o 798 que um teste fixava | Sim. Já aplicado |
 | KK1-C | Apagar o lançamento ligado deixa a conta paga, com o valor que ele tinha | Manter (Bia) |
 | KAKA-1 | Lançamento um pouco acima da conta: o que passa pesa todo nesta semana até a resposta, e depois se reparte no mês. Conta de 231, 237 à mão: 1.142 esperando, 1.146 em "É o mesmo" | Aceitar: conta uma vez só, e a espera erra para menos. A releitura já tinha aceitado 980 e 984,67 |
-| SORTEIO-1 | Com dois gastos que servem para o mesmo plano, o app escolhe sem perguntar | Sem recomendação: falta medir quantas vezes acontece |
+| SORTEIO-1 | Medido, sem mudar a regra. Em 60.000 semanas inventadas (sementes 1, 5425 e 231237), 9.173 tinham dois gastos ou mais para o mesmo plano. O app fechou o plano sozinho 314 vezes, 96 com o errado; e, esperando a resposta, ficou com um só em 13.874 planos, 4.300 com o errado | O número da semana fica certo nos dois casos: só a ligação muda. O sorteio força valores parecidos: não é a taxa do uso real |
 
 ## Ordens abertas e revisões (não bloqueiam a tela de hoje)
 
@@ -43,8 +43,11 @@ Só o que está aberto, depois da auditoria do KK-1 (Kaká, 23/12/2026), sobre b
 | 18 | Envios dos vizinhos (`integracao-real`) em 22/12 sem hora. **Diverge:** o `ESTADO.md` diz que estão no remoto (`7159e5e` e `2807c74`), mas nos clones daqui nenhum branch remoto os contém. **Quarta vez** | Orquestrador | Hora, ou "não houve envio", no `ESTADO.md` |
 | 19 | **Nada agora.** Ordem da Claudia: (1) duas edições do mesmo item; (2) data ao concluir tarefa e leitura de 45 dias; (3) valor da conta paga no Aranda (OF-R4-A3); (4) grupo apagado e "Outros" | Claudia abre, nessa ordem | Cada um vira ordem |
 | RAFA-2 | Dois aparelhos: `of.visto` vale inteiro o do lado que mudou por último, e a anotação do outro se perde; pode sobrar a diferença entre os dois valores | Rafa; Léo | Mescla por anotação, sem desfazer o Desfazer |
-| RAFA-3 | Um aparelho diz "É o mesmo" e o outro edita depois: a ligação com o banco se perde. O número fica certo | Rafa | Teste nas duas ordens |
-| SORTEIO-2 | O sorteio não apaga, pausa, muda o começo de conta paga nem passa de semana: por isso não pega o RAFA-4 | Rafa; Bia | Os passos entram no sorteio |
+| RAFA-3 | Um aparelho diz "É o mesmo" e o outro edita depois: a ligação com o banco se perde. Desde a DECISAO-2 os dois valores podem ser diferentes: vale o do lançado à mão até a próxima busca, que pergunta de novo | Rafa | Teste nas duas ordens |
+| SORTEIO-2 | Feito em `4c56ef1`: pausar, apagar, valor, vencimento, começo, fim, parcelas e retomar, em três semanas e na virada do mês, num aparelho só | Bia | Veredito |
+| RAFA-5 | Conta marcada como paga à mão, apagada, e o banco traz o pagamento depois: não há conta viva para perguntar, e podem pesar os dois | Rafa | Pergunta também |
+| RAFA-6 | Conta criada, marcada e apagada na mesma semana sai de vez. Conta apagada, mas já paga, entra em "Contas" no Mês sem linha na tela Contas | Claudia decide; Rafa | Regra escrita e teste |
+| RAFA-7 | Ao pausar conta paga pelo banco na mesma semana, a dica de "Editar conta" pode dizer que a semana aumenta. Só lido no código | Rafa; Theus | A dica diz o que acontece |
 | LEO-10, 11 | Respostas contrárias em dois aparelhos: vale uma sem aviso; a conta pode seguir marcada como paga | Rafa | Vale a mais nova, ou pergunta de novo |
 | LEO-12 | "Apagar o que veio do banco" deixa o id da transação em `gem`. O Rafa mexeu nessa limpeza: conferir se já saiu | Rafa; Léo | Campo sai no apagar |
 | LEO-13 | Conta apagada: o lançamento pode seguir dizendo "já está em Contas". Só lido no código, antes da última correção | Rafa | Rótulo só com a conta existindo |
