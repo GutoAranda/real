@@ -149,12 +149,12 @@ Resposta dela: sim para os três, e o KK-1 vira ordem. Ver a seção seguinte.
 
 ## Bloqueios da revisão de 23/12/2026 (Rafa)
 
-Feitos, à espera da revisão. `npm test`: Real 527, Aranda 195, Manga 57, sem falha. `tres-apps.cjs` com os três commits: 9 de 9 (`entregas/rodada-5/tres-apps-214725c.json`).
+Feitos, à espera da revisão. `npm test`: Real 527, Aranda 195, Manga 57, sem falha. `tres-apps.cjs` com os três commits: 9 de 9 (`entregas/rodada-5/tres-apps-8844536.json`).
 
 | Id | Commit | Contra a versão de antes |
 | --- | --- | --- |
 | RAFA-5, RAFA-7 | Real `0ab9531` | sorteio "Contas que mudam", semente 77, 20.000: 311 erros antes; 0 em 60.000 nas sementes 77, 5, 90417 e 442115 |
-| LEO-17 | Real `214725c`, Manga `50c42a3`, Aranda `1498ba8` | os 5 casos de alteração durante a saída lenta falham nos commits de antes, nos três apps |
+| LEO-17 | Real `214725c` e `8844536`, Manga `50c42a3` e `0afa9ed`, Aranda `1498ba8` | os 5 casos de alteração durante a saída lenta falham nos commits de antes, nos três apps |
 | MANGA-1, MANGA-2 | Manga `50c42a3` | o mesmo roteiro dá 39 erros antes, 0 agora |
 
 ## Auditoria do KK-1 (Kaká, 23/12/2026)

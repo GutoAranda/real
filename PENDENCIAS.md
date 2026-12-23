@@ -14,7 +14,7 @@ Só o que está aberto, depois da auditoria do KK-1 (Kaká, 23/12/2026), sobre b
 | MANGA-2 | Corrigido no Manga `50c42a3`: depois de sair, a barra some e nada registra sem conta | Léo e Theus revisam | Veredito no `ESTADO.md` | O mesmo roteiro, 390, 820 e 1280, claro e escuro |
 | RAFA-5 | Corrigido em `0ab9531`: conta (ou parcela) marcada à mão e apagada; quando o banco chega, pesa uma vez e pergunta. Conta mantida com outro valor no banco também | Bia revisa | Veredito no `ESTADO.md` | `conta-apagada.test.js`; `kk1-conta-apagada.cjs`; sorteio, passo "depois" |
 | RAFA-7 | Corrigido em `0ab9531`: a dica de "Editar conta" diz que esta semana diminui 126, e ela vai de 987 a 861 | Bia e Theus revisam | Veredito no `ESTADO.md` | `scripts/conferir-conta-paga-e-muda.cjs`; `entregas/calmo/backend/bloqueios/` |
-| LEO-17 | Corrigido no Real `214725c`, no Manga `50c42a3` e no Aranda `1498ba8` (tinha a mesma causa): a saída só apaga o que o aviso mostrou | Léo revisa | Veredito no `ESTADO.md` | `tres-apps.cjs --so saida`, casos LEO-17; `saida-lenta.test.js` |
+| LEO-17 | Corrigido no Real `214725c` e `8844536`, no Manga `50c42a3` e `0afa9ed` e no Aranda `1498ba8` (tinha a mesma causa): a saída só apaga o que o aviso mostrou | Léo revisa | Veredito no `ESTADO.md` | `tres-apps.cjs --so saida`, casos LEO-17; `saida-lenta.test.js` |
 | RAFA-4 | Corrigido em `4c56ef1`, na regra da Claudia. `kk1-semana-passada.cjs` sai com 0 | Bia e Kaká revisam | Veredito no `ESTADO.md` | `paga-e-muda.test.js`; `sorteio-semanas.mjs`, "Contas que mudam depois de pagas" |
 
 ## Decisões da Claudia que faltam
