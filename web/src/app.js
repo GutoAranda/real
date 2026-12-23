@@ -12,6 +12,7 @@ import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule,
 import { conferirResposta, semSemanaAberta, chegouEm, buscarPaginas, responder, desfazer, corrigir, trocarGrupo, proximosFicamFora, mudarDia, antesDoDono, emDiaAte, pergunta, podeBuscar, bancoNaSemana, bancoNoMes, entrouDesde, jaEntrou, gastoDoPlano, contasEsperando, naConta, repetidos, trocaContas, contaSegue, responderJaEntrou, placar, arrumar, marcarDoBanco, casarFila, contasParaEscolher, placarPartes, camposDoBanco, grupoEnsinado, apagadoPeloDono, JA_NO_BANCO, BUSCA_MS } from './of.js';
 import { livreComFila, difPago, filaAoFechar, fraseAoFechar, semanaQueMuda, problemas, bancoParou, chaveVence, lerErro, fraseErro, avisoBusca, avisoRecusados, toqueRepetido, FALTA_LIGAR, mesclar, apagarDoBanco, limparApagados, semGemeos, retomarBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
 import { filaDaSemana, inteiro, paraDepois, contadoAte, podeFechar } from './fila.js';
+import { AVISOS, avisoAoFechar, avisoDaSemana, avisosEmAjustes, mostrouAviso, entendiAviso, desligaAviso, voltaAviso, religaAviso } from './conselheiro.js';
 import { custo, fechaSoma, mudaSemanas, notaApagar } from './calmo-telas.js';
 import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv, conferirDoc, idTarefa } from './backup.js';
 import { IRMAOS } from './irmaos.js';
@@ -317,13 +318,14 @@ async function initRemote(user) {
   const c = remote(user), ep = EPOCH;
   try { await Promise.race([pull(c), new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout' }), 10000))]); } catch (e) {
     if (ep === EPOCH && (e?.code === 'PGRST205' || e?.code === '42P01')) toast('O Real ainda não foi configurado nesta conta. Veja o README.');
-    if (ep === EPOCH && !ready()) { SEMCONTA = true; if (!SH) render(); }
+    if (ep === EPOCH) { PRONTO = true; if (!ready()) SEMCONTA = true; if (!SH && (SEMCONTA || S.view === 'semana')) render(); }
     return;
   }
   if (ep !== EPOCH) return;
   S.online = true; SEMCONTA = false; col = c; tidyCfg(); ofRever(); cacheLocal(); flush(); if (!SH) render(); warnRejected();
-  await loadExt(); if (ep === EPOCH && !SH) render();
-  if (ep === EPOCH) ofAuto(); // o banco: busca sozinho ao abrir (no máximo uma vez a cada 30 minutos)
+  await loadExt(); if (ep !== EPOCH) return;
+  PRONTO = true; ofAuto(); // o banco: busca sozinho ao abrir (no máximo uma vez a cada 30 minutos). Antes de desenhar: aviso novo espera a busca (avisoNaTela)
+  if (!SH) render();
 }
 addEventListener('online', () => { if (col && dirty.size) flush(); });
 
@@ -522,6 +524,26 @@ const nomeSemana = (v) => (v.start === addDays(weekStart(today(), C().ws), -7) ?
 const ficou = (v, zero) => (v.state === 'sobra' ? `sobrou ${brl0(v.big)}` : v.state === 'pouco' ? `sobrou menos de ${brl0(1)}` : v.state === 'zero' ? zero : `passou ${brl0(v.big)}`);
 /** "A semana passada sobrou R$ 87": título do pedido de fechar, na Semana e em "e mais N". */
 const fechaTit = (v) => `${nomeSemana(v)} ${ficou(v, 'fechou sem sobra')}`;
+/* Avisos do Real (DESIGN.md, seção 16). Quando avisar e com que números é conselheiro.js; aqui só há desenho.
+   PRONTO: a conta já respondeu (ou não há rede). Antes disso, um aviso já visto em outro aparelho piscaria na tela.
+   CALADO: o aviso que acabou de ser desligado, enquanto a linha com "Desfazer" está à vista. Some ao sair da tela. */
+let PRONTO = false, CALADO = null;
+const avisoCom = () => ({ today: today(), esperam: faltamBanco(), ini: S.of?.ini, ate: bancoAte(), ruim: ofRuim() });
+const assuntoDe = (t) => AVISOS.find((a) => a.tipo === t)?.assunto || '';
+/** O aviso desenhado, ou ''. Enquanto o banco busca, só fica o que já estava à vista: os números de um novo ainda podem mudar. */
+function avisoNaTela(lugar, k, acha, cls) {
+  if (CALADO?.lugar === lugar && CALADO.k === k && avisosEmAjustes(C(), today()).avisos.some((a) => a.tipo === CALADO.tipo && !a.ligado))
+    return `${lugar === 'f' ? '<div class="cons">' : ''}<div class="doneline"><span role="status">O Real não avisa mais sobre ${esc(assuntoDe(CALADO.tipo))}. Dá para religar em Ajustes.</span><button class="link" data-a="avvolta">Desfazer</button></div>${lugar === 'f' ? '</div>' : ''}`;
+  const a = PRONTO ? acha() : null; if (!a || (OF.busy && mostrouAviso(C(), a))) return '';
+  return `<section class="${cls}" aria-label="Aviso do Real" data-l="${a.lugar}" data-k="${esc(a.k)}" data-t="${a.tipo}"><span class="lb">Aviso do Real</span><p class="d">${esc(a.texto)}</p><div class="acts"><button class="btn sm" data-a="avok">Entendi</button><button class="btn sm ghost" data-a="avnao">Não avisar mais sobre isso</button></div></section>`;
+}
+const avisoSemana = (k, pedido) => avisoNaTela('s', k, () => avisoDaSemana(ctx(), { ...avisoCom(), pedido }), 'card pede cons');
+const avisoFechar = (k) => avisoNaTela('f', k, () => avisoAoFechar(ctx(), k, { ...avisoCom(), periodo: range }), 'cons');
+const avisoDe = (el) => { const d = el?.closest('.cons')?.dataset; return d ? { lugar: d.l, k: d.k, tipo: d.t } : null; };
+/** Guarda as marcas dos avisos. `l`: a lista que conselheiro.js devolveu (null = nada mudou). Não redesenha. */
+function gravaAvisos(l) { if (!l) return false; (S.cfg || (S.cfg = newCfg())).avisos = l; guarda(['cfg']); return true; }
+/** O aviso que está à vista gasta o limite da semana. */
+function anotaAvisos() { if (!document.hidden) document.querySelectorAll('#main .cons[data-t]').forEach((el) => gravaAvisos(mostrouAviso(C(), avisoDe(el)))); }
 /** Fechar a semana (15.4). O valor é o mesmo do cartão de cima e o que closeWeek move: o gasto do banco sem resposta já saiu dele (15.6). */
 function fechaCard(k) {
   const t = today(), v = vistaDe(k), prox = addDays(v.start, 7) === weekStart(t, C().ws), naTela = prox && weekStart(S.week, C().ws) === weekStart(t, C().ws), dest = naTela ? 'esta semana' : prox ? 'a semana atual' : 'a semana seguinte', K = `data-k="${esc(v.start)}"`;
@@ -533,10 +555,10 @@ function fechaCard(k) {
   if (sit === 'espera') return pedidoCard(`${nomeSemana(v)} fecha hoje`, `Esperando o banco trazer ${oDia(v.endDow)}.${ofRuim() ? '' : ' Você não precisa fazer nada.'}`, '', 'wk-close', 'quieto');
   if (sit === 'atraso') return pedidoCard(`O banco ainda não trouxe ${oDia(v.endDow)}`, `${passou ? '' : `Dá para fechar ${nomeSemana(v).replace('A', 'a')} com o que já chegou. `}Por enquanto, ${ficou(v, 'não sobrou nada')}.${!passou ? '' : v.fix.chosen && v.fix.to === 'next' ? ` ${cap(dest)} já conta com isso.` : ` Se fechar assim, ${dest} não muda.`}${fq?.n ? ` ${plural(fq.n, fq.nEntra ? 'lançamento' : 'gasto', fq.nEntra ? 'lançamentos' : 'gastos')} ainda ${fq.n === 1 ? 'espera' : 'esperam'} você.` : ''}`, `${b(sem ? 'fechawk' : 'closewk', 'Fechar assim mesmo', 'primary')}${adiou() ? '' : b('esperawk', 'Esperar mais', 'ghost')}`, 'wk-close', '', passou ? `<button class="link solo" data-a="ajeita" ${K}>${v.fix.chosen ? 'Trocar' : 'Escolher de onde sai'}</button>` : '');
   if (esperam) return pedidoCard(fechaTit(v), `${esperam} O valor pode mudar quando você responder.`, `<button class="btn sm primary" data-a="offila">${fq.n === 1 ? 'Ver' : `Ver os ${int(fq.n)}`}</button>${b(sem ? 'fechawk' : 'closewk', 'Fechar assim mesmo', 'ghost')}`, 'wk-close');
-  if (passou) return pedidoCard(fechaTit(v), deOnde, b('fechawk', 'Fechar a semana', 'primary') + b('ajeita', 'Trocar', 'ghost'), 'wk-close');
-  if (sem) return pedidoCard(fechaTit(v), 'Você usou exatamente o dinheiro dela. Nada passou.', b('fechawk', 'Fechar a semana', 'primary'), 'wk-close');
+  if (passou) return pedidoCard(fechaTit(v), deOnde, b('fechawk', 'Fechar a semana', 'primary') + b('ajeita', 'Trocar', 'ghost'), 'wk-close', '', avisoFechar(v.start));
+  if (sem) return pedidoCard(fechaTit(v), 'Você usou exatamente o dinheiro dela. Nada passou.', b('fechawk', 'Fechar a semana', 'primary'), 'wk-close', '', avisoFechar(v.start));
   const ate = prox ? bancoAte() : null, trouxe = ate && ate >= v.end ? `O banco já trouxe ${oDia(v.endDow)}. ` : '';
-  return pedidoCard(fechaTit(v), `${trouxe}Quer levar para ${dest}?`, b('levawk', 'Levar', 'primary') + b('closewk', 'Fazer outra coisa', 'ghost'), 'wk-close');
+  return pedidoCard(fechaTit(v), `${trouxe}Quer levar para ${dest}?`, b('levawk', 'Levar', 'primary') + b('closewk', 'Fazer outra coisa', 'ghost'), 'wk-close', '', avisoFechar(v.start));
 }
 /** Plano que já devia ter acontecido (15.5). A data de tarefa do Aranda e de ida do Manga muda lá, não aqui (INTEGRACAO.md). */
 const planoTit = (p) => (p.done || p.gone ? `${esc(p.name)}: quanto custou?` : `${esc(p.name)} era ${p.d === addDays(today(), -1) ? 'ontem' : `${doDia(p.d).slice(3)}, ${dm(p.d)}`}. Aconteceu?`);
@@ -611,9 +633,11 @@ function vSemana() {
   // Estourada: os pedidos esperam atrás de "e mais N", menos o do banco, que diz o que é (C7-05).
   const F = filaDaSemana({ v, past: espera ? null : past, pend: pending(S.plan.items, t).filter((p) => !jaDoPlano(p.id)), banco: faltamBanco(), adiado: past && fechaSit(past.end) === 'atraso' && adiou() }), esp = contasEsperando(ofEstado()), pd = paraDepois(v.dues.filter((f) => !esp.has(`${f.id}|${f.ym}`))), doBancoTopo = F.topo ? F.resto.find((x) => x.tipo === 'banco') : null, resto = F.resto.filter((x) => x !== doBancoTopo), noCartao = espera && !F.pedido && !F.topo, ruim = ofRuim() && !(noCartao && parou()); // o cartão de espera já diz que o banco parou e leva até ele
   const vence = (f) => (f.d === t ? 'vence hoje' : f.d === addDays(t, 1) ? 'vence amanhã' : f.d < t ? `venceu ${doDia(f.d)}` : `vence ${doDia(f.d)}`);
+  const faltaConta = semContas(w);
   return `<header class="top"><h1 class="vh">Semana</h1><button class="when" data-a="go" data-v="semanas" aria-label="${diaLongo(t)}: ver outras semanas">${diaLongo(t)}</button>${mesBtn()}</header>
     ${resposta(v)}
-    ${semContas(w)}
+    ${avisoSemana(w.start, !!(F.topo || F.pedido || noCartao || faltaConta))}
+    ${faltaConta}
     ${F.pedido ? PEDE[F.pedido.tipo].card(F.pedido) : noCartao ? fechaCard(antes) : ''}
     ${doBancoTopo ? `<button class="later" id="pd-banco" ${PEDE.banco.linha(doBancoTopo)[0]}>${PEDE.banco.linha(doBancoTopo)[1]}${chev()}</button>` : ''}
     ${resto.length ? `${abre('mais', !!ABERTO.mais, `e mais ${resto.length}`, 'resto')}${ABERTO.mais ? `<section class="card queue" id="resto"><ul class="rows">${resto.map((x) => { const [a, txt] = PEDE[x.tipo].linha(x); return `<li><button ${a}><span class="nm">${txt}</span>${chev()}</button></li>`; }).join('')}</ul></section>` : ''}` : ''}
@@ -787,15 +811,18 @@ function vMes() {
 }
 /** Uma linha de Ajustes: leva a outra tela, ou abre ali mesmo (`aberto`: { id, on, corpo }). */
 const linha = (a, nome, s = '', aberto = null) => `<button class="ln" ${a} ${aberto ? `aria-expanded="${aberto.on}" ${aberto.on ? `aria-controls="${aberto.id}"` : ''}` : ''}><span class="nm">${nome}${s ? `<span class="s">${s}</span>` : ''}</span>${chev(aberto?.on)}</button>${aberto?.on ? `<div class="pn" id="${aberto.id}">${aberto.corpo}</div>` : ''}`;
+const avisosPainel = (av) => `<p class="small muted">No máximo um ao fechar a semana e um durante ela. Com resposta sua faltando ou banco atrasado, o Real espera.</p>${av.faltam ? '<p class="small muted" id="av-faltam">Ainda faltam semanas para comparar.</p>' : ''}
+  <ul class="rows">${av.avisos.map((a) => `<li class="ln"><span class="nm" id="av-${a.tipo}" tabindex="-1">${a.nome}<span class="s">${a.apoio}</span></span>${a.ligado ? '<span class="small muted">ligado</span>' : `<button class="btn sm" data-a="avliga" data-t="${a.tipo}" aria-label="Religar ${esc(a.nome)}">Religar</button>`}</li>`).join('')}</ul><p class="vh" role="status" id="av-fala"></p>`;
 function vAjustes() {
-  const c = C(), tema = document.documentElement.getAttribute('data-theme') || 'auto', nr = rememberedRules().length + rememberedFixed().length, con = OF.con || [], ate = bancoAte();
+  const c = C(), tema = document.documentElement.getAttribute('data-theme') || 'auto', nr = rememberedRules().length + rememberedFixed().length, con = OF.con || [], ate = bancoAte(), av = avisosEmAjustes(c, today());
   const abre2 = (k, nome, s, corpo) => `<li class="col">${linha(`data-a="${k}"`, nome, s, { id: `aj-${k}`, on: !!ABERTO[k], corpo })}</li>`, dia = `${c.ws === 0 || c.ws === 6 ? 'no' : 'na'}`;
   const banco = ofOn() ? linha('data-a="go" data-v="banco"', con.length === 1 && con[0].banco ? esc(con[0].banco) : 'Banco', ofRuim() ? 'precisa de atenção' : `ligado${ate ? `${DOT}contado até ${WDF[pkey(ate).getDay()]}, ${ddmm(ate)}` : ''}`)
     : linha('data-a="go" data-v="bancos"', 'Ligar o banco', 'para os gastos entrarem sozinhos');
   return `${dentro('Ajustes')}
   <section class="card linhas set"><ul class="rows"><li class="col">${banco}</li>
     ${abre2('grupos', 'Grupos de gasto', plural(groups().length, 'grupo', 'grupos'), `<div class="chips">${groups().map((g) => `<button class="chip" data-a="editgroup" data-id="${esc(g.id)}"><i class="dot" style="--c:var(${gc(g.c)})"></i>${esc(g.name)}</button>`).join('')}<button class="chip line2" data-a="editgroup" data-id="">+ Novo</button></div>`)}
-    ${abre2('diasem', `A semana começa ${dia}`, WDF[c.ws], `<div class="chips" role="group" aria-label="Dia em que a semana começa">${WDS.map((w, i) => `<button class="chip ${c.ws === i ? 'on' : ''}" data-a="ws" data-i="${i}" aria-pressed="${c.ws === i}" aria-label="${WDF[i]}">${w}</button>`).join('')}</div>`)}</ul></section>
+    ${abre2('diasem', `A semana começa ${dia}`, WDF[c.ws], `<div class="chips" role="group" aria-label="Dia em que a semana começa">${WDS.map((w, i) => `<button class="chip ${c.ws === i ? 'on' : ''}" data-a="ws" data-i="${i}" aria-pressed="${c.ws === i}" aria-label="${WDF[i]}">${w}</button>`).join('')}</div>`)}
+    ${abre2('avisos', 'Avisos do Real', av.apoio, avisosPainel(av))}</ul></section>
   <section class="card" id="c-tema"><h2 class="lbl">Aparência</h2><div class="chips" role="group" aria-label="Aparência">${[['auto', 'Automática'], ['light', 'Clara'], ['dark', 'Escura']].map(([k, l]) => `<button class="chip ${tema === k ? 'on' : ''}" data-a="theme" data-t="${k}" aria-pressed="${tema === k}">${l}</button>`).join('')}</div></section>
   <section class="card linhas set"><ul class="rows">
     ${abre2('arquivo', 'Trazer gastos de um arquivo do banco', 'pelo extrato, sem precisar ligar o banco', '<p class="small muted">Baixe o extrato no site ou no app do banco (CSV ou OFX) e escolha o arquivo aqui. Ele é lido neste aparelho, e só entra o que você confirmar.</p><div class="acts"><button class="btn sm primary" data-a="pick" data-t="stmt">Escolher o arquivo</button></div>')}
@@ -827,7 +854,7 @@ const veioDe = (v, de) => { const ok = !!PAIS[v]?.includes(de); VOLTA[v] = ok ? 
 /** A área que fica marcada na barra: a Semana para as telas de dentro dela; Mês, Ajustes e Bancos são uma área só. */
 const raiz = (v) => (v === 'mes' || v === 'ajustes' ? 'mes' : PAIS[v] ? raiz(pai(v)) : v);
 /** Ao trocar de área o que estava aberto fecha. `area`: a de antes. */
-const saiu = (de, para, area) => { if (de === para) return; FEITO = null; if (area !== raiz(para)) ABERTO = {}; };
+const saiu = (de, para, area) => { if (de === para) return; FEITO = null; CALADO = null; if (area !== raiz(para)) ABERTO = {}; };
 // O nome da tela vem de fora (o endereço, #semana) e VIEWS é um objeto comum: `VIEWS['constructor']` e `VIEWS['__proto__']` existem
 // por herança. Só vale o que é do próprio mapa. A mesma regra serve para ACT e FORMS (o nome vem do HTML).
 const isView = (v) => typeof v === 'string' && Object.hasOwn(VIEWS, v);
@@ -847,6 +874,7 @@ function render() {
       <button class="btn block" data-a="add"><span aria-hidden="true">+</span> Lançar</button>
       <div class="foot">${sibs().length ? `<nav class="apps" aria-label="Outros apps">${sibs().map((a) => sibLink(a, 'dest')).join('')}</nav>` : ''}<button class="dest" data-a="go" data-v="mes" ${cur('mes')}>${IC.mes}Mês e ajustes</button><p class="sync" id="sync">${syncText()}</p></div>`;
   });
+  anotaAvisos();
 }
 /**
  * O endereço acompanha a tela (#semana, #planos…) e a tela acompanha o endereço.
@@ -1683,10 +1711,15 @@ function vBancos() {
 
 /* ---------- ações ---------- */
 const planOf = (id) => S.plan.items.find((p) => p.id === id);
+/** Sem o aviso, o foco vai para o que vinha depois dele; no cartão de fechar, para o primeiro botão do cartão. */
+function focoDepoisDoAviso(lugar) {
+  const r = $('#resposta'), b = lugar === 'f' ? $('#wk-close .acts button') : [...document.querySelectorAll('#main button')].find((x) => !r?.contains(x) && r?.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);
+  b?.focus({ preventScroll: true });
+}
 const ACT = {
   go: (d, el) => { if (d.v === 'semana' && el?.closest('#nav,#side')) S.week = today(); go(d.v); }, // pela barra, "Semana" é sempre a de hoje
   volta: () => { const p = pai(S.view); if (Date.now() - VOLTANDO < 600) return; if (!HSKIP && PAIS[S.view] && history.state?.de === p) { VOLTANDO = Date.now(); try { history.back(); return; } catch (e) { VOLTANDO = 0; } } go(p); },
-  ...Object.fromEntries(['conta', 'mais', 'pagas', 'todos', 'mercado', 'grupos', 'diasem', 'arquivo', 'copia', 'ligar'].map((k) => [k, () => { ABERTO[k] = !ABERTO[k]; render(); }])),
+  ...Object.fromEntries(['conta', 'mais', 'pagas', 'todos', 'mercado', 'grupos', 'diasem', 'avisos', 'arquivo', 'copia', 'ligar'].map((k) => [k, () => { ABERTO[k] = !ABERTO[k]; render(); }])),
   abreconta: (d) => { // da Semana, leva à conta em Contas, já aberta
     if (d.t !== 'fora') { ABERTO.fx = ABERTO.fx === d.id ? '' : d.id; render(); return; }
     if (!isYm(d.ym)) return; S.fmonth = d.ym; go('fixas'); ABERTO = { fx: d.id, pagas: !!fixedById(d.id)?.paid?.[d.ym] }; render();
@@ -1700,6 +1733,10 @@ const ACT = {
   deixa: (d) => { if (salvaAjeite(d.k, 'zero')) { render(); $('#resposta [data-a="ajeita"]')?.focus({ preventScroll: true }); } },
   levawk: (d) => fecha(d.k, 'next'), fechawk: (d) => fecha(d.k, ajeite(d.k)?.to || 'zero'),
   pday: (d) => openDay(d.id), enota: () => { readEntry(); SH.e.nota = !SH.e.nota; drawEntry(SH.e.nota ? '#e-n' : ''); },
+  avok: (d, el) => { const a = avisoDe(el); if (!a) return; gravaAvisos(entendiAviso(C(), a)); render(); focoDepoisDoAviso(a.lugar); },
+  avnao: (d, el) => { const a = avisoDe(el); if (!a) return; gravaAvisos(desligaAviso(C(), a)); CALADO = a; render(); $('#main [data-a="avvolta"]')?.focus({ preventScroll: true }); },
+  avvolta: () => { const a = CALADO; if (!a) return; CALADO = null; gravaAvisos(voltaAviso(C(), a)); render(); const b = $('#main [data-a="avok"]'); if (b) b.focus({ preventScroll: true }); else focoDepoisDoAviso(a.lugar); },
+  avliga: (d) => { const a = AVISOS.find((x) => x.tipo === d.t); if (!a) return; gravaAvisos(religaAviso(C(), a.tipo)); render(); $(`#av-${a.tipo}`)?.focus({ preventScroll: true }); setTimeout(() => { const f = $('#av-fala'); if (f) f.textContent = `${a.nome}: ligado de novo.`; }, 60); },
   close: () => closeSheet(),
   sibdemo: (d) => toast(`Na demonstração, o atalho não sai do Real. Na sua conta, ele abre o ${IRMAOS.find((a) => a.id === d.app)?.nome || 'outro app'}.`),
   toastact: () => { const fn = TACT; TACT = null; clearTimeout(tt); $('#toast').hidden = true; fn?.(); },
@@ -1731,7 +1768,7 @@ const ACT = {
   mkclear: () => { if (C().market > 0) { setMarket(0); $('#mk')?.focus({ preventScroll: true }); } }, // apaga o valor típico definido: a estimativa volta a vir do histórico
   canceldel: () => { $('#sheet .confirm').hidden = true; $('#sheet .normal').hidden = false; $('#sheet [data-a="askdel"]').focus(); },
   pick: (d) => $(`#${d.t}`)?.click(),
-  wk: (d) => { const k = +d.n ? addDays(S.week, +d.n) : today(); if (k < dMin() || k > dMax()) return; S.week = k; render(); },
+  wk: (d) => { const k = +d.n ? addDays(S.week, +d.n) : today(); if (k < dMin() || k > dMax()) return; S.week = k; CALADO = null; render(); },
   fm: (d) => { S.fmonth = +d.n ? addMonths(S.fmonth, +d.n) : mkey(today()); ABERTO = {}; render(); },
   add: () => openEntry({ d: (() => { const w = weekInfo(ctx(), S.week, today()); return today() >= w.start && today() <= w.end ? today() : w.start; })() }),
   editentry: (d) => { const e = allEntries().find((x) => x.id === d.id); if (e) openEntry({ ...e, ym: mkey(e.d) }); },
@@ -1934,7 +1971,8 @@ addEventListener('keydown', (e) => {
   if (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
 });
 // Ao voltar para o app: busca o que outro aparelho gravou e relê Aranda e Manga.
-document.addEventListener('visibilitychange', () => { const ep = EPOCH; if (!document.hidden && started && !DEMO && adoptTabs() && !col && !SH) render(); if (!document.hidden && col) pull(col).catch(() => false).then(() => { if (ep !== EPOCH) return null; tidyCfg(); ofRever(); cacheLocal(); flush(); return loadExt(); }).then(() => { if (ep !== EPOCH) return; if (!SH) render(); ofAuto(); }); });
+document.addEventListener('visibilitychange', () => { const ep = EPOCH; if (!document.hidden && started && !DEMO && adoptTabs() && !col && !SH) render(); if (!document.hidden && col) pull(col).catch(() => false).then(() => { if (ep !== EPOCH) return null; tidyCfg(); ofRever(); cacheLocal(); flush(); return loadExt(); }).then(() => { if (ep !== EPOCH) return; ofAuto(); if (!SH) render(); }); });
+document.addEventListener('visibilitychange', () => { if (started) anotaAvisos(); }); // desenhado com o app escondido, o aviso só conta como mostrado quando o app aparece
 
 /* ---------- demonstração (dados fictícios, ?demo) ---------- */
 function buildDemo() {
@@ -2010,7 +2048,7 @@ function reset() {
   EPOCH++; clearTimeout(ftimer); col = null; flushing = false; sending = null; dirty.clear(); AT.clear(); Object.keys(SNAP).forEach((k) => delete SNAP[k]); REJ.length = 0; rejSeen = 0;
   Object.assign(S, blank()); OF = novoOF(); SH = null; OPENER = null; TACT = null; USER = null; started = false;
   const sh = $('#sheet'); if (sh && !sh.hidden) { sh.hidden = true; sh.innerHTML = ''; $('#app').inert = false; document.body.classList.remove('locked'); }
-  HIST = false; SHDIRTY = false; BUSY.clear(); PEND_AT = 0;
+  HIST = false; SHDIRTY = false; BUSY.clear(); PEND_AT = 0; PRONTO = false; CALADO = null;
   const t = $('#toast'); if (t && !t.hidden) { clearTimeout(tt); t.hidden = true; t.innerHTML = ''; } // mensagem de antes ("Gasto registrado.") não fica na tela de entrada nem passa para a conta seguinte
 }
 /**
@@ -2128,9 +2166,9 @@ function start(user) {
   if (started && !DEMO && user !== USER) reset(); // entrou outra conta sem passar pela saída: nada da anterior fica na memória
   if (started) return; reset(); LEFT = HEARD = null; started = true; USER = user; SINCE = Date.now(); shell(true); themeColor();
   if (DEMO) buildDemo(); else { loadLocal(); adoptTabs(); tidyCfg(); ofRever(); applyExt(!!S.ext.todos, !!S.ext.shop); warnRejected(); }
-  S.view = viewOf(location.hash.slice(1)); veioDe(S.view, history.state?.de); if (location.hash.length > 1) syncHash(); render(); window.__hideSplash?.(); // endereço que não é tela (#xyz, #constructor): já abre na Semana, com o endereço acertado
+  S.view = viewOf(location.hash.slice(1)); veioDe(S.view, history.state?.de); if (location.hash.length > 1) syncHash(); PRONTO = DEMO && (!ofOn() || DEMO_BANCO === 'd6'); render(); window.__hideSplash?.(); // endereço que não é tela (#xyz, #constructor): já abre na Semana, com o endereço acertado
   if (!DEMO) { initRemote(user).catch(() => {}); }
-  else if (ofOn() && DEMO_BANCO !== 'd6') ofBuscar(false).then(() => (['vencido', 'erro'].includes(DEMO_BANCO) ? ofBuscar(false) : null)); // demonstração: o banco fictício responde na hora
+  else if (ofOn() && DEMO_BANCO !== 'd6') PRONTO = true, ofBuscar(false).then(() => (['vencido', 'erro'].includes(DEMO_BANCO) ? ofBuscar(false) : null)); // demonstração: o banco fictício responde na hora
 }
 // `cru` põe documentos na memória SEM passar pelo conferente (só existe na demonstração): é como o roteiro prova que a tela
 // escapa o que mostra mesmo se um dado ruim chegasse até ela.

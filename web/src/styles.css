@@ -611,3 +611,12 @@ span.when { display: flex; align-items: center; }
 .of-con { display: flex; flex-direction: column; gap: 4px; }
 .of-con .nm { overflow-wrap: anywhere; }
 #c-bancos .none { padding: 0; } /* sem banco para mostrar ainda: a frase começa onde o nome dele começaria */
+
+/* Avisos do Real (DESIGN.md, 16.3 e 16.5) */
+.cons .lb { display: block; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.cons .d { color: var(--text); margin-top: 4px; }
+.pede .cons { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+.calmo .doneline .link { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; font-weight: 600; }
+.calmo .doneline .link::after { content: none; }
+.set .pn .rows .ln { padding: 10px 0; }
+.set .pn .rows .ln > .small { margin: 0; flex: none; }
