@@ -216,8 +216,7 @@ export function mesclaOf(m, a, b) {
  */
 export function apagarDoBanco(estado, agora = 0) {
   const antes = isObj(estado.of) ? estado.of : {}, apg = agora > 0 ? { apg: Math.max(agora, (antes.apg || 0) + 1) } : {};
-  const limpo = semBanco(estado, () => true, () => true), entries = limpo.entries.map((e) => { if (!e.pm) return e; const { pm, ...resto } = e; return resto; }); // `pm` só tem ids do banco
-  return { ...estado, ...limpo, entries, of: { ...antes, ...apg, ini: '', ate: '', adi: '', fila: [], cur: {}, topo: {}, cont: {}, visto: {}, esp: {}, rend: {}, nao: {}, plc: {} } };
+  return { ...estado, ...semBanco(estado, () => true, () => true), of: { ...antes, ...apg, ini: '', ate: '', adi: '', fila: [], cur: {}, topo: {}, cont: {}, visto: {}, esp: {}, rend: {}, nao: {}, plc: {} } };
 }
 /**
  * Tira do estado o que o banco trouxe ANTES de o dono apagar e que voltou por outro aparelho (lançamento com `ofg` menor que `of.apg`). Roda
@@ -225,7 +224,7 @@ export function apagarDoBanco(estado, agora = 0) {
  */
 export function limparApagados(estado) {
   const g = estado.of?.apg || 0, velho = (e) => !!e.of && (e.ofg || 0) < g, off = !!g && !estado.of.ini;
-  if (!g || !((estado.entries || []).some(velho) || (off && (estado.plan || []).some((p) => p.nb)))) return estado;
+  if (!g || !((estado.entries || []).some(velho) || (off && ((estado.plan || []).some((p) => p.nb) || (estado.entries || []).some((e) => semIds(e, () => true) !== e))))) return estado;
   const ids = new Set(estado.entries.filter(velho).map((e) => e.of));
   return { ...estado, ...semBanco(estado, velho, (tx) => off || ids.has(tx)) };
 }
@@ -318,7 +317,14 @@ export function retomarBanco(estado, agora) {
   const apg = Math.max(agora, (estado.of?.apg || 0) + 1);
   return { ...estado, of: { ...estado.of, apg }, entries: (estado.entries || []).map((e) => (e.of ? { ...e, ofg: apg } : e)) };
 }
-/** Os lançamentos e os planos sem o que `sai(lançamento)` manda tirar. `txSai(id)`: a anotação "é outro" (`nb`) dessa transação sai do plano. */
+/** O lançamento sem os ids de transação que `txSai(id)` manda tirar: `gem`, `pm` e, em `nb`, o lançamento que o banco criou (LEO-12, LEO-14). O mesmo objeto se não há nenhum. */
+function semIds(e, txSai) {
+  const doBanco = (x) => /^of-[0-9a-f]{32}$/.test(x) && txSai(x.slice(3).replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-')); // o id de idDoBanco, de volta ao da transação
+  if (!(e.gem && txSai(e.gem)) && !e.pm?.some(txSai) && !e.nb?.some(doBanco)) return e;
+  const { gem, pm, nb, ...resto } = e, p = (pm || []).filter((x) => !txSai(x)), n = (nb || []).filter((x) => !doBanco(x));
+  return { ...resto, ...(gem && !txSai(gem) ? { gem } : {}), ...(p.length ? { pm: p } : {}), ...(n.length ? { nb: n } : {}) };
+}
+/** Os lançamentos e os planos sem o que `sai(lançamento)` manda tirar. `txSai(id)`: a transação sai do que o dono anotou, nos planos (`nb`) e nos lançamentos (semIds). */
 function semBanco(estado, sai, txSai) {
   const sairam = new Set(), entries = [];
   for (const e of estado.entries || []) {
@@ -328,7 +334,7 @@ function semBanco(estado, sai, txSai) {
   }
   const semNb = (p) => { if (!p.nb?.some(txSai)) return p; const { nb, ...resto } = p, l = nb.filter((x) => !txSai(x)); return l.length ? { ...resto, nb: l } : resto; };
   const plan = (estado.plan || []).map(semNb).map((p) => (p.entry && sairam.has(p.entry) ? (({ entry, ...resto }) => resto)(p) : p));
-  return { entries, plan };
+  return { entries: entries.map((e) => semIds(e, txSai)), plan };
 }
 
 /* ---------- o banco fictício da demonstração ---------- */

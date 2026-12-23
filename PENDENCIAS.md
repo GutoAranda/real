@@ -30,12 +30,13 @@ Só o que está aberto, depois da auditoria do Kaká de 23/12/2026 sobre Real `3
 | RAFA-14 | Extrato em arquivo: a linha de outro nome não pergunta se é a conta (o dono revisa cada linha antes de gravar). Lido no código, sem medir | Rafa; Bia | Medido na tela |
 | RAFA-15 | "É uma conta do mês" num mês sem semana aberta não mostra antes o efeito na última semana, como a pergunta por nome mostra. Dá para desfazer | Rafa; Theus | A frase do efeito aparece ao escolher |
 | TEXTOS-NOVOS | Os textos do Theus (DIA1-1 a DIA1-4 e TXT-*) estão nas telas, com a saída em diálogo no Aranda `750d6dc` e no Manga `4fb8522`. Falta ele ver | Theus | Visto em `shots/para-o-dono/montagem-textos-*.png`; `scripts/conferir-textos.cjs` |
+| SB-1, SB-2 | Corrigido, sem revisão: lançado à mão com o nome da conta, conta uma vez e pergunta, com outro valor, com outra conta de nome parecido e em qualquer dia do mês | Bia | `web/src/conta-a-mao.test.js`; `node scripts/sorteio-a-mao.mjs --antes <pasta do 7d81e29>` |
+| SB-2-NOME | Sem o nome da conta na anotação ("ENEL" ou vazia, para a Luz) e a mais de 5 dias do vencimento, o lançamento à mão não pergunta, e o gasto do banco adiantado também não (caso que a Duda viu): o app não tem como saber. Também a conta do mês seguinte paga ainda neste mês. Contorno: marcar como paga em Contas | Claudia | Aceito, ou nova ordem |
 | SB-3 | Corrigido, sem revisão: o atalho para o Real envia antes o custo (Aranda) e a lista (Manga); sem envio, pergunta | Bia | `node scripts/tres-apps.cjs --so atalho` em clone próprio |
 | SB-3-FORA | Quem fecha o Aranda sem usar o atalho e abre o Real pelo ícone em menos de uns 5 s ainda pode ver o número sem o custo; ele chega quando o Aranda reabrir | Duda | Aceito, ou nova ordem |
 | 3 | Falta reler `4660dc3` e `aa52482` | Léo (LEO-8, LEO-9, dois aparelhos, campos novos na cópia) | Veredito no `ESTADO.md` |
 | SORTEIO-5 | `sorteio-semanas.mjs --n 4000 --contas 40000 --semente 9311` sai com 1, e com 0 em `2f78689`: dois aparelhos, 1.217,88, certo 1.205,32. Achado da Bia, causa não investigada | Rafa | Causa escrita junto do RAFA-3; a semente passa |
 | 4 | **Antes de ligar o banco:** publicar de novo a função `pluggy`, para a máscara de CPF e CNPJ valer no servidor | Claudia pede ao dono; Rafa | Função publicada e um caso fictício mascarado |
-| 5 | LEO-6b: outras escritas de CPF e CNPJ com espaços passam sem máscara. Melhor antes do item 4 | Rafa | Cobertas, ou escritas no README e em `extrato-mascara.test.js` |
 | 7 | V-2: folhas de antes e depois da C3 e da C4 estão velhas | Duda | Refeitas, "abri N de N, commit X" |
 | 8 | Theus: V-3 ("guia de ligar o banco" duas vezes seguidas), V-4 (linha encostada em "Fechar"), V-5 (nome do plano repetido, opcional); `textos.md`, linhas 74 e 119 | Theus; Duda | Capturas nos 3 tamanhos e 2 temas |
 | 10 | B3 da F6 sem veredito: a descrição do achado não está no repositório (BIA-8). **Segunda vez** | Orquestrador acha o texto; Bia | Veredito no `ESTADO.md` |
@@ -54,8 +55,8 @@ Só o que está aberto, depois da auditoria do Kaká de 23/12/2026 sobre Real `3
 | REAL-BANCO | Com banco ligado, a pergunta de plano e conta abre em "Do banco" e termina em "Nada pendente do banco" | Duda | Texto que sirva para as duas origens |
 | MANGA-BUSCANDO | Enquanto busca, Compras mostra "0 de 0" e Hoje "Nada registrado ainda hoje". A faixa usa cor de alerta | Duda | Contagens e vazios escondidos enquanto busca; tom neutro |
 | LEO-10, 11 | Respostas contrárias em dois aparelhos: vale uma sem aviso; a conta pode seguir marcada como paga | Rafa | Vale a mais nova, ou pergunta de novo |
-| LEO-12 | "Apagar o que veio do banco" deixa o id da transação em `gem`. Segue aberto: o Léo confirmou com teste | Rafa; Léo | Campo sai no apagar, com teste |
-| LEO-14 | O mesmo do LEO-12 com `pm`, se o outro aparelho anota o par depois do apagar: `limparApagados` não limpa. Só sobra o id, sem valor nem nome | Rafa; Léo | Campo sai no apagar, com teste |
+| LEO-6b, 12, 14 | Corrigido, sem revisão: CPF e CNPJ com espaços soltos, repetidos ou entre todos os algarismos saem escondidos, no app e na cópia da função `pluggy` (não publicada: item 4). "Apagar o que veio do banco" leva também os ids de `gem`, `pm` e `nb`, mesmo anotados depois no outro aparelho | Léo | `extrato-mascara.test.js` e `apagar-dois-aparelhos.test.js` em clone próprio |
+| LEO-12-GEM | Raro, já era assim: o mesmo gasto lançado à mão em dois aparelhos, os dois ligados ao banco e ainda sem resposta. Ao apagar o que veio do banco, os dois passam a contar, sem pergunta | Rafa | Pergunta também sem o banco, ou aceito |
 | LEO-15 | `SUMIU` (`web/src/app.js`) não é zerado ao trocar de conta na mesma aba. Só lido pelo Léo; sem efeito visto em número | Rafa | Zerado na troca, com teste |
 | LEO-13 | Conta apagada: o lançamento pode seguir dizendo "já está em Contas". Só lido no código, antes da última correção | Rafa | Rótulo só com a conta existindo |
 | T-1, TELA-1 | Contas diz "Ela ainda não foi paga" e "Falta pagar" enquanto a linha pergunta "é o que já entrou?" | Duda | Textos do Theus (`ESTADO.md`) na tela |

@@ -78,6 +78,15 @@ test('F6-L3: quem nunca apagou não muda em nada; campos tortos são recusados; 
   for (const v of ['x', -1, {}, NaN, 1e16]) { assert.equal(conferirDoc('of', { apg: v }).fora.length, 1); assert.equal(conferirDoc('m-2027-01', { entries: [{ id: 'a', d: H, v: 1, g: '', t: 'out', ofg: v }] }).fora.length, 1); }
   const x = { ...e, plan: e.plan.map((p) => ({ ...p, nb: [doBanco(a.docs)[0].of] })) }; assert.equal(limparApagados({ ...x, of: { ...x.of, apg: 9 } }).plan[0].nb, undefined);
 });
+test('LEO-12 e LEO-14: depois de "Apagar o que veio do banco" não sobra id de transação em lançamento nem em plano, também se o outro aparelho anota o par depois', async () => {
+  const { conta, a, b } = await inicio(), t = doBanco(a.docs)[0].of, outro = '00000000-0000-4000-8000-0000000009a9', cola = `of-${t.replace(/-/g, '')}`, sobra = (d) => [t, outro, cola].filter((x) => JSON.stringify([...Object.entries(d).filter(([k]) => k.startsWith('m-')).map(([, m]) => m.entries), d.plan.items, { ...d.of }]).includes(x));
+  const anota = (e) => ({ ...e, entries: e.entries.map((x) => (x.id === 'meu' ? { ...x, gem: t, pm: [t, outro], nb: ['luz', cola] } : x)), plan: e.plan.map((p) => ({ ...p, nb: [t], nc: ['luz'] })) });
+  const e = apagarDoBanco(anota(a.estado()), 1500), m = e.entries.find((x) => x.id === 'meu'); assert.deepEqual([m.gem, m.pm, m.nb, e.plan[0].nb, e.plan[0].nc], [undefined, undefined, ['luz'], undefined, ['luz']], 'o que o dono respondeu sobre as contas dele fica');
+  a.grava(apagarDoBanco(a.estado(), 2000), 2000); a.sinc(2001); b.grava(anota(b.estado()), 3000); // B, sem saber, anota depois
+  b.sinc(3100); a.sinc(3200); b.sinc(3300); a.sinc(3400); for (const d of [conta, a.docs, b.docs]) { assert.deepEqual(sobra(d), []); assert.equal(d.of.ini, ''); }
+  const foto = clone(conta); a.sinc(4000); b.sinc(4100); assert.ok(sameDoc(conta, foto), 'sincronizar de novo não muda nada'); const x = a.estado(); assert.equal(limparApagados(x), x);
+  const r = { ...anota(x), of: { ...x.of, ini: '2027-01-01' } }; assert.equal(limparApagados(r), r, 'com o banco religado, o par novo fica');
+});
 test('F6-L3: na tela, a mescla e a limpeza são estas, e toda leitura passa por ofRever', () => {
   const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
   assert.match(app, /const merge = mesclar;/); assert.match(app, /function ofRever\(\) \{ const est = ofEstado\(\), l = semGemeos\(limparApagados\(est\)(?:, today\(\))?\); if \(l !== est\) ofAdota\(l\);/); assert.match(app, /apagarDoBanco\(ofEstado\(\), Date\.now\(\)\)/);
