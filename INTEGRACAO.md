@@ -318,7 +318,7 @@ Dono: Rafa (dono do contrato entre os apps), a menos que a Claudia nomeie outra 
 de rodada e é condição para publicar** (condição 3 do começo deste arquivo).
 
 ```bash
-node scripts/tres-apps.cjs             # monta os três, serve e confere tudo (cerca de 6 min; a `saida` leva quase 5)
+node scripts/tres-apps.cjs             # monta os três, serve e confere tudo (cerca de 8 min)
 node scripts/tres-apps.cjs --lista     # as conferências
 node scripts/tres-apps.cjs --so copia  # uma só
 node scripts/tres-apps.cjs --servir 4900   # só monta e serve, para abrir no navegador
@@ -341,6 +341,11 @@ que QA e segurança sabem que olharam o mesmo build.
 | `barras` | Manga: a resposta do Open Food Facts (respondida pelo roteiro, com `<img onerror>`, `<script>` e `<b>` no nome, na marca e na quantidade) aparece como texto; nada roda e a política não registra violação | Open Food Facts de verdade; leitura pela câmera |
 | `abas` | Real: duas abas da mesma conta com alteração por enviar numa delas. Aba fechada sem enviar: a outra adota a fila e o lançamento chega à conta (S10). Sair com pendência em outra aba, depois de a aba do botão voltar ao foco: o aviso aparece e, com "Ficar", o lançamento chega (S2). Roteiro completo: `scripts/abas-saida.cjs` | **Manga e Aranda: a mesma causa existe e não está corrigida nem coberta**; aba congelada de verdade |
 | `politica` | nenhuma violação da política de conteúdo em nenhuma página aberta pelo roteiro; nenhum pedido a endereço que não seja o site ou o banco; scripts e folhas de estilo só da pasta do app; a política barra de fato script em linha e pedido a outro endereço | o caminho do código de barras do Manga (Open Food Facts) e as telas que o roteiro não abre |
+
+**Exceções aceitas**, impressas na saída e gravadas no resultado (`EXCECOES`, no roteiro). LEO-21: depois de "Apagar todos
+os meus dados", no Manga, ficam as medidas, as fotos e os pesos do corpo (só peso igual ao da medida do mesmo dia).
+LEO-22: sair pelo Real ou pelo Aranda deixa `manga:corpo:dono`, só com o código da conta. Qualquer outra sobra falha.
+As fotos são conferidas só no aparelho: o banco fictício não tem a área de arquivos.
 
 O roteiro falha com a frase do defeito e a correção esperada. Exemplo, sobre os commits de antes da ordem R5-07
 (Manga `2807c74`, Aranda `7159e5e`): `enderecos` acusa "Manga #constructor: a tela mostra código ou valor quebrado

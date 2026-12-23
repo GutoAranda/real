@@ -59,7 +59,7 @@ const APPS = {
     outraTela: '#/agenda' },
   manga: { nome: 'Manga', pasta: '/manga/', dir: process.env.MANGA_DIR || path.join(RAIZ, '..', 'gutoaranda', 'manga'), prefixo: 'manga-', guardado: ['manga:v1'],
     dentro: '#nav:not([hidden]) button', fora: '#lg-e',
-    atalho: async (p, alvo) => { await p.goto(p.url().replace(/#.*$/, '') + '#voce'); return p.locator(`a.sib[href="${APPS[alvo].pasta}"]`); },
+    atalho: async (p, alvo) => { await p.goto(p.url().replace(/#.*$/, '') + '#ajustes'); return p.locator(`a.sib[href="${APPS[alvo].pasta}"]`); },
     casa: (p) => p.evaluate(() => ({ hash: location.hash, marcada: document.querySelector('#nav [aria-current="page"]')?.dataset.v ?? null, texto: document.getElementById('scroll').innerText })), casaEsperada: { hash: '#hoje', marcada: 'hoje' },
     outraTela: '#compras' },
 };
@@ -348,6 +348,29 @@ conferencia('copia', 'sessão encerrada por fora com alteração por enviar: no 
 /* ---------- 5a. saida: sair por um app enxuga os outros dois, SEM abri-los (item 17) ---------- */
 // Tudo é lido no aparelho logo depois da saída, sem abrir os vizinhos: abrir esconderia a falta, porque cada app também se
 // limpa sozinho. Casos do parecer do Léo; o número do caso está em cada linha.
+/* Exceções aceitas pela Claudia, com nome. Cada uso sai na tela ("exceção") e no resultado. Só vale o que está descrito aqui: o resto falha. */
+const EXCECOES = {
+  'LEO-21': '"Apagar todos os meus dados", no Manga, deixa na conta as medidas do corpo e no aparelho as fotos, e os pesos voltam delas',
+  'LEO-22': 'sair pelo Real ou pelo Aranda deixa no aparelho manga:corpo:dono, só com o código da conta',
+};
+/** LEO-22: tira da cópia do Manga (linhas "chave=valor") só a linha manga:corpo:dono que tem APENAS o código desta conta. */
+function semDonoDoCorpo(copia, uid, excecao) {
+  const aceita = `manga:corpo:dono=${JSON.stringify({ uid })}`, linhas = copia.split('\n').filter(Boolean), resto = linhas.filter((l) => l !== aceita);
+  if (resto.length < linhas.length) excecao('LEO-22');
+  return resto.join('\n');
+}
+/** LEO-21: o que sobrou nos documentos do Manga depois de "Apagar". Aceita só peso igual ao da medida do mesmo dia; devolve o resto, que é falha. */
+function sobrasDoApagar(docs, medidas, excecao) {
+  const vazio = (x) => x == null || x === 0 || (Array.isArray(x) && !x.length), sobras = [];
+  for (const { id, data } of docs) {
+    if (id === 'avisos') { if (!vazio(data.porcoes_na_geladeira) || Object.values(data.dias || {}).some((d) => Object.keys(d.comer || {}).length || !vazio(d.cozinhar) || d.comprar)) sobras.push(`avisos=${JSON.stringify(data)}`); continue; } // o Manga refaz sozinho; sem dado, fica em branco
+    for (const [campo, x] of Object.entries(data || {})) {
+      if (vazio(x) || (id === 'kitchen' && campo === 'corpo' && x === 1)) continue; // corpo: 1 é só a marca de que os pesos já subiram
+      if (id === 'weights' && campo === 'log') { for (const [d, kg] of Object.entries(x)) if (medidas.some((m) => m.date === d && m.weight_kg === kg)) excecao('LEO-21'); else sobras.push(`weights/${d}=${kg}`); continue; }
+      sobras.push(`${id}/${campo}=${JSON.stringify(x)}`); }
+  }
+  return sobras;
+}
 const JA_TEM = { real: 'Salário fictício', manga: String(PESO_NA_CONTA), aranda: REMEDIO_NA_CONTA };
 const PENDENTE = { real: 'Gasto pendente ficticio do Real', manga: 'Item pendente ficticio do Manga', aranda: 'Tarefa pendente ficticia do Aranda' };
 const ALTERA = {
@@ -355,12 +378,12 @@ const ALTERA = {
   manga: async (v, p) => { await v.abrir('manga', '#compras', p); await p.fill('#shop-new', PENDENTE.manga); await p.click('form[data-f=shopadd] button[type=submit]'); await p.waitForTimeout(1000); },
   aranda: async (v, p) => { await v.abrir('aranda', '#/pendencias', p); await p.waitForSelector('form.todo-add input'); await p.fill('form.todo-add input', PENDENTE.aranda); await p.press('form.todo-add input', 'Enter'); await p.waitForTimeout(1200); },
 };
-const AJUSTES = { real: '#ajustes', manga: '#voce', aranda: '#/ajustes' };
+const AJUSTES = { real: '#ajustes', manga: '#ajustes', aranda: '#/ajustes' };
 /** Toca em Sair no app `id`, já aberto em Ajustes; confirma o aviso, se vier. Devolve o texto do aviso ('' sem aviso). */
 async function tocarSair(id, p, prazo = 60000) {
   const fora = p.locator(APPS[id].fora).first(); let aviso = '';
   if (id === 'aranda') { await p.getByRole('button', { name: 'Sair da conta' }).click(); const c = p.locator('.confirm[role=alertdialog]'); await Promise.race([c.waitFor({ timeout: prazo }), fora.waitFor({ timeout: prazo })]).catch(() => {}); if (await c.count()) { aviso = await c.innerText(); await c.locator('button').last().click(); } } else {
-    await p.click('[data-a=logout]'); await p.waitForTimeout(900);
+    await p.click('[data-a=logout]'); await Promise.race([p.locator('[data-a=logoutgo]').waitFor({ timeout: prazo }), fora.waitFor({ timeout: prazo })]).catch(() => {}); // o Manga pode levar uns segundos para perguntar (tenta enviar antes)
     if (id === 'real' && await p.locator('[data-a=logoutgo]').count()) { aviso = await p.locator('#sheet').innerText(); await p.click('[data-a=logoutgo]'); }
     if (id === 'manga' && await p.locator('[data-a=logoutgo]').count()) { aviso = await p.locator('#sheet').innerText(); await p.click('[data-a=logoutgo]'); } }
   await fora.waitFor({ timeout: prazo }); await p.waitForTimeout(500); return aviso.replace(/\s+/g, ' ');
@@ -374,31 +397,32 @@ const NEUTRA = 'manifest.webmanifest';
 const noKv = (p, grava, apaga = []) => p.evaluate(({ grava, apaga }) => new Promise((ok, erro) => { const r = indexedDB.open('treinos'); r.onerror = () => erro(r.error); r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'), s = t.objectStore('kv'); grava.forEach(([k, x]) => s.put(x, k)); apaga.forEach((k) => s.delete(k)); t.oncomplete = () => { r.result.close(); ok(); }; }; }), { grava, apaga });
 const outrosDe = (id) => IDS.filter((x) => x !== id);
 /** Depois da saída: em cada vizinho, o que a conta já tem saiu; e o pendente, se havia, ficou com conta e data. */
-function conferirVizinhos(g, por, comFila, caso) {
-  for (const id of outrosDe(por)) { const t = doApp(g, id), nome = APPS[id].nome;
+function conferirVizinhos(g, por, comFila, caso, excecao) {
+  for (const id of outrosDe(por)) { const t = id === 'manga' ? semDonoDoCorpo(doApp(g, id), 'u-a', excecao) : doApp(g, id), nome = APPS[id].nome;
     assert.ok(!t.includes(JA_TEM[id]), `${caso}: saiu pelo ${APPS[por].nome} e "${JA_TEM[id]}", que a conta já tem, continua na cópia do ${nome}`);
-    if (comFila) { assert.ok(t.includes(PENDENTE[id]), `${caso}: a alteração do ${nome} que faltava enviar sumiu`); assert.ok(t.includes('u-a') && /"at":\d{13}/.test(t), `${caso}: o que ficou do ${nome} não diz a conta e a data`); } else assert.strictEqual(t, '', `${caso}: sobrou cópia do ${nome}`); }
+    if (comFila) { assert.ok(t.includes(PENDENTE[id]), `${caso}: a alteração do ${nome} que faltava enviar sumiu`); assert.ok(t.includes('u-a') && /"at":\d{13}/.test(t), `${caso}: o que ficou do ${nome} não diz a conta e a data`); } else assert.strictEqual(t, '', `${caso}: sobrou cópia do ${nome}`);
+    if (comFila && id === 'manga') assert.deepStrictEqual(t.split('\n').map((l) => l.split('=')[0]).filter((k) => k !== 'manga:v1' && !k.startsWith('manga:pend:')), [], `${caso}: sobrou outra chave do Manga`); }
 }
 const chegou = (v, id) => JSON.stringify(v.banco.tabelas['u-a']).split(PENDENTE[id]).length - 1;
 const semBanco = (v) => v.ctx.route(`https://${BANCO}/**`, (r) => r.abort('internetdisconnected'));
 const comBanco = (v) => v.ctx.unroute(`https://${BANCO}/**`);
 const venceAcesso = (p, em = 1000) => p.evaluate(([k, t]) => { const s = JSON.parse(localStorage.getItem(k)); s.expires_at = t; localStorage.setItem(k, JSON.stringify(s)); }, [CHAVE_SESSAO, em]);
-conferencia('saida', 'sair por um app tira do aparelho o que a conta já tem nos outros dois, sem abri-los, e guarda o que falta enviar', async (ok, falha) => {
+conferencia('saida', 'sair por um app tira do aparelho o que a conta já tem nos outros dois, sem abri-los, e guarda o que falta enviar', async (ok, falha, excecao) => {
   const caso = async (nome, fn, opc = {}) => { const v = await visita({ guardiao: false, ...opc }); try { await fn(v, v.p); } catch (e) { falha(`${nome}: ${msgDe(e).slice(0, 430)}`); } finally { await v.fim(); } };
   if (!A.pronto) { const lidos = IDS.map((id) => fs.readFileSync(path.join(APPS[id].dir, 'web', 'src', 'vizinhos.js'), 'utf8')); if (new Set(lidos).size === 1) ok('vizinhos.js é igual nos três repositórios'); else falha('vizinhos.js divergiu entre os três repositórios'); }
 
   for (const por of IDS) await caso(`1-3, sem fila, pelo ${APPS[por].nome}`, async (v, p) => {
     await osTres(v); const aviso = await sairPor(v, por), g = await noAparelho(p); assert.strictEqual(await v.sessaoGuardada(), null); assert.strictEqual(aviso, '', 'sem nada por enviar, sai sem perguntar');
-    conferirVizinhos(g, por, false, '1-3'); assert.strictEqual(doApp(g, por), '', `sobrou cópia do próprio ${APPS[por].nome}`);
+    conferirVizinhos(g, por, false, '1-3', excecao); assert.strictEqual(doApp(g, por), '', `sobrou cópia do próprio ${APPS[por].nome}`);
     for (const id of outrosDe(por).filter((x) => x !== 'aranda')) assert.ok(!(`${id}:saiu` in g.ls), `gravou ${id}:saiu, que é só do dono`);
-    ok(`1-3: saiu pelo ${APPS[por].nome}, sem fila: nada dos três ficou no aparelho`); });
+    ok(`1-3: saiu pelo ${APPS[por].nome}, sem fila: nada dos três ficou no aparelho${por === 'manga' ? '' : ' (fora a exceção LEO-22)'}`); });
 
   for (const por of IDS) await caso(`4-6, com fila, pelo ${APPS[por].nome}`, async (v, p) => {
     await osTres(v); v.banco.semEnvio = true; for (const id of outrosDe(por)) await ALTERA[id](v, p);
     const aviso = await sairPor(v, por); for (const id of outrosDe(por)) assert.ok(aviso.includes(APPS[id].nome), `o aviso antes de sair não fala do ${APPS[id].nome}: "${aviso}"`);
     assert.match(aviso, por === 'real' ? /ainda têm alterações para enviar\. Elas ficam neste aparelho até você entrar de novo\./ : /O que falta enviar do Real e do \S+ fica guardado neste aparelho\./); // O Aranda, em conta nova, grava os ajustes de fábrica ao abrir Ajustes: sem envio, essa linha DELE conta no aviso, e é verdade. O que não pode é dizer que a dos vizinhos se perde.
     const dele = por === 'aranda' ? 'O Aranda tem 1 alteração que ainda não foi para a conta. Se sair agora, ela se perde.' : ''; assert.ok(!/se perde/i.test(aviso.replace(dele, '')), `o aviso não pode dizer que a alteração dos vizinhos se perde: "${aviso}"`);
-    conferirVizinhos(await noAparelho(p), por, true, '4-6');
+    conferirVizinhos(await noAparelho(p), por, true, '4-6', excecao);
     // 16: fila com 10 dias; entrar e sair de novo pelo mesmo app, sem abrir os vizinhos, não muda a data
     const velha = Date.now() - 10 * 864e5;
     await p.evaluate((at) => { for (const k of ['real:v1', 'manga:v1']) { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o?.wait) { o.at = at; localStorage.setItem(k, JSON.stringify(o)); } } }, velha);
@@ -416,12 +440,24 @@ conferencia('saida', 'sair por um app tira do aparelho o que a conta já tem nos
     assert.match(aviso, /O Aranda ainda tem alterações/); assert.deepStrictEqual(ks, ['u-a:custos', 'u-a:meta', 'u-a:outbox']); ok('7: só custo de tarefa por enviar: a fila de custos fica e as tabelas saem'); });
 
   await caso('8, "apagar os meus dados" pendente no Manga', async (v, p) => {
-    await osTres(v); v.banco.semEnvio = true; await v.abrir('manga', '#voce'); await p.waitForTimeout(600); await p.click('[data-a=wipe]'); await p.click('[data-a=wipe]'); await p.waitForTimeout(700);
+    // A conta tem também refeição, medida e foto do corpo: "Apagar" tira a refeição, a compra, as metas; o corpo é a exceção LEO-21.
+    const conta = v.banco.tabelas['u-a'], corpo = { chest_cm: 91.5 }, fotos = [['fotos:u-a:indice', [{ id: 1, date: dia(-3), pose: 'front' }]], ['fotos:u-a:f:1', 'data:ficticio']];
+    conta.manga_docs.push({ user_id: 'u-a', id: `d-${dia(-1)}`, updated_at: '2026-01-01T00:00:00+00:00', data: { entries: [{ id: 'e1', name: 'Refeicao ficticia', por: '1 prato', meal: 'almoco', g: 100, kcal: 300, p: 10, c: 40, f: 9, fib: 2, na: 5 }], plan: [], water: 500 } });
+    conta.measurements = [{ user_id: 'u-a', date: dia(-3), weight_kg: PESO_NA_CONTA, body_fat: null, waist_cm: 71.5 }]; conta.day_extras = [{ user_id: 'u-a', date: dia(-3), data: { body: corpo } }];
+    await osTres(v); await noKv(p, fotos); v.banco.semEnvio = true; await v.abrir('manga', AJUSTES.manga); await p.waitForTimeout(600); await p.click('[data-a=tg][data-k=dados]'); await p.click('[data-a=wipe]'); await p.click('[data-a=wipe]'); await p.waitForTimeout(700);
     await sairPor(v, 'real'); const o = JSON.parse((await noAparelho(p)).ls['manga:v1']); assert.ok(o.wait && o.pend.includes('weights') && o.wiped.includes('weights') && !JSON.stringify(o).includes(JA_TEM.manga), `ficou: ${JSON.stringify(o)}`);
-    v.banco.semEnvio = false; await entrarPor(v, 'manga'); await p.waitForTimeout(2000); assert.ok(!JSON.stringify(v.banco.tabelas['u-a'].manga_docs).includes(JA_TEM.manga), 'ao entrar de novo, o peso devia ter sido apagado da conta'); ok('8: "apagar os meus dados" ainda não enviado fica guardado e é cumprido ao entrar de novo'); });
+    v.banco.semEnvio = false; await entrarPor(v, 'manga'); await p.waitForTimeout(2000);
+    const local = JSON.parse((await noAparelho(p)).ls['manga:v1']), docsLocais = [{ id: 'profile', data: local.profile }, { id: 'weights', data: { log: local.weights } }, { id: 'kitchen', data: local.kit }, { id: 'shop', data: local.shop }, ...Object.entries(local.days).map(([d, data]) => ({ id: `d-${d}`, data }))];
+    assert.deepStrictEqual(sobrasDoApagar(conta.manga_docs, conta.measurements, excecao), [], 'depois de "Apagar", sobrou na conta algo que não é do corpo');
+    assert.deepStrictEqual(sobrasDoApagar(docsLocais, conta.measurements, excecao), [], 'depois de "Apagar", sobrou no aparelho algo que não é do corpo');
+    if (conta.measurements.length || conta.day_extras.some((l) => Object.keys(l.data.body || {}).length) || Object.keys((await noAparelho(p)).idb).some((k) => k.includes('/fotos:'))) excecao('LEO-21');
+    ok('8: "apagar os meus dados" ainda não enviado fica guardado e é cumprido ao entrar de novo (menos medidas, fotos e pesos do corpo: LEO-21)'); });
 
   for (const por of ['real', 'manga']) await caso(`9, Aranda nunca aberto, pelo ${APPS[por].nome}`, async (v, p) => {
-    await v.entrarPeloReal(); await sairPor(v, por); assert.deepStrictEqual(await p.evaluate(async () => (await indexedDB.databases()).map((d) => d.name)), [], 'a limpeza criou o banco do Aranda');
+    const bancos = () => p.evaluate(async () => (await indexedDB.databases()).map((d) => d.name)); await v.entrarPeloReal();
+    // O Manga, ao abrir, cria ele mesmo o banco "treinos" (é onde ficam as fotos do corpo), com a loja do Aranda. O Real não cria nada.
+    if (por === 'manga') { await v.abrir('manga'); await p.waitForTimeout(900); } await sairPor(v, por); assert.deepStrictEqual(await bancos(), por === 'manga' ? ['treinos'] : [], 'banco local que não devia existir'); assert.deepStrictEqual((await noAparelho(p)).idb, {}, 'o banco local devia estar vazio');
+    if (por === 'manga') assert.deepStrictEqual(await p.evaluate(() => new Promise((fim) => { const r = indexedDB.open('treinos'); r.onsuccess = () => { const l = [...r.result.objectStoreNames]; r.result.close(); fim(l); }; })), ['kv'], 'o banco criado pelo Manga não tem a loja do Aranda');
     await entrarPor(v, por); await ALTERA.aranda(v, p); await p.waitForTimeout(2000); assert.strictEqual(chegou(v, 'aranda'), 1); assert.strictEqual(v.erros.join(' | '), ''); ok(`9: saiu pelo ${APPS[por].nome} sem nunca ter aberto o Aranda; depois o Aranda abriu e gravou`); });
 
   await caso('10, gravação do Aranda durante a limpeza', async (v, p) => {
@@ -434,12 +470,12 @@ conferencia('saida', 'sair por um app tira do aparelho o que a conta já tem nos
 
   await caso('11, abas abertas com pendência', async (v, p) => {
     await osTres(v); v.banco.semEnvio = true; const abas = {}; for (const id of ['real', 'manga']) { abas[id] = await v.ctx.newPage(); await ALTERA[id](v, abas[id]); }
-    await sairPor(v, 'aranda'); await p.waitForTimeout(900); conferirVizinhos(await noAparelho(p), 'aranda', true, '11');
+    await sairPor(v, 'aranda'); await p.waitForTimeout(900); conferirVizinhos(await noAparelho(p), 'aranda', true, '11', excecao);
     for (const id of ['real', 'manga']) { assert.strictEqual(await v.estado(id, abas[id]), 'fora'); const t = await abas[id].textContent('body'); assert.ok(!t.includes(PENDENTE[id]) && !t.includes(JA_TEM[id]), `a aba do ${APPS[id].nome} ainda mostra dado`); } ok('11: abas do Real e do Manga abertas com pendência: a pendência fica e a tela não mostra dado'); });
 
   await Promise.all([false, true].flatMap((vencido) => IDS.map((por) => caso(`12, sem rede, acesso ${vencido ? 'vencido' : 'válido'}, pelo ${APPS[por].nome}`, async (v, p) => {
     await osTres(v); v.banco.semEnvio = true; for (const id of outrosDe(por)) await ALTERA[id](v, p); await v.abrir(por, AJUSTES[por]); await p.waitForTimeout(800); if (vencido) await venceAcesso(p); await semBanco(v); await v.ctx.setOffline(true);
-    const t = Date.now(); await tocarSair(por, p, 90000); const s = ((Date.now() - t) / 1000).toFixed(1); assert.strictEqual(await v.sessaoGuardada(), null); await p.waitForTimeout(500); conferirVizinhos(await noAparelho(p), por, true, '12');
+    const t = Date.now(); await tocarSair(por, p, 90000); const s = ((Date.now() - t) / 1000).toFixed(1); assert.strictEqual(await v.sessaoGuardada(), null); await p.waitForTimeout(500); conferirVizinhos(await noAparelho(p), por, true, '12', excecao);
     ok(`12: sem rede, acesso ${vencido ? 'vencido' : 'válido'}, pelo ${APPS[por].nome}: saiu em ${s} s, enxugou os vizinhos e guardou o pendente`); }))));
 
   for (const por of IDS) await caso(`13, a sessão não encerra, pelo ${APPS[por].nome}`, async (v, p) => {
@@ -451,7 +487,7 @@ conferencia('saida', 'sair por um app tira do aparelho o que a conta já tem nos
 
   for (const por of IDS) await caso(`14, aba fechada no meio, abrindo o ${APPS[por].nome}`, async (v, p) => {
     await osTres(v); await p.goto(v.url(por, NEUTRA)); await p.evaluate((k) => localStorage.removeItem(k), CHAVE_SESSAO); assert.ok(doApp(await noAparelho(p), 'real').includes(JA_TEM.real));
-    assert.strictEqual(await v.abrir(por), 'fora'); await p.waitForTimeout(600); const g = await noAparelho(p); for (const id of IDS) assert.strictEqual(doApp(g, id), '', `sobrou cópia do ${APPS[id].nome}`); ok(`14: sessão encerrada sem limpar (aba fechada no meio): abrir o ${APPS[por].nome} termina a limpeza dos três`); });
+    assert.strictEqual(await v.abrir(por), 'fora'); await p.waitForTimeout(600); const g = await noAparelho(p); for (const id of IDS) assert.strictEqual(id === 'manga' && por !== 'manga' ? semDonoDoCorpo(doApp(g, id), 'u-a', excecao) : doApp(g, id), '', `sobrou cópia do ${APPS[id].nome}`); ok(`14: sessão encerrada sem limpar (aba fechada no meio): abrir o ${APPS[por].nome} termina a limpeza dos três`); });
 
   await Promise.all(IDS.map((por) => caso(`15, sem rede para renovar, abrindo o ${APPS[por].nome}`, async (v, p) => {
     await osTres(v); await p.goto(v.url(por, NEUTRA)); await venceAcesso(p); await semBanco(v); const antes = await noAparelho(p); await p.goto(v.url(por)); await p.waitForSelector(APPS[por].fora, { timeout: 90000 }); await p.waitForTimeout(800);
@@ -513,7 +549,8 @@ conferencia('barras', 'Manga: resposta do Open Food Facts com HTML no nome do pr
     await v.ctx.route('https://world.openfoodfacts.org/**', (route) => { pedidos.push(new URL(route.request().url()).pathname);
       return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ status: 1, product: { product_name: NOME, brands: MARCA, quantity: '<b>200 g</b>', serving_quantity: 30, nutriments: { 'energy-kcal_100g': 480, proteins_100g: 6, carbohydrates_100g: 70, fat_100g: 19 } } }) }); });
     await v.entrarPeloReal(); assert.strictEqual(await v.abrir('manga'), 'dentro'); await p.waitForTimeout(500); const antes = vigia.csp.length;
-    await p.click('[data-a=scan]'); await p.waitForSelector('#ean-in'); await p.fill('#ean-in', '7890000000000'); await p.click('form[data-f=ean] button[type=submit]'); await p.waitForTimeout(1500);
+    await p.click('[data-a=scan]'); await p.waitForFunction(() => document.querySelector('#ean-in') && /Não consegui abrir a câmera|A câmera não foi autorizada/.test(document.querySelector('#sheet').innerText)); // sem câmera, a folha é redesenhada: antes disso, o código digitado some
+    await p.fill('#ean-in', '7890000000000'); await p.click('form[data-f=ean] button[type=submit]'); await p.waitForTimeout(1500);
     assert.deepStrictEqual(pedidos, ['/api/v2/product/7890000000000.json'], 'o Manga consultou o código digitado, uma vez');
     const d = await p.evaluate(() => ({ xss: window.__xss ?? null, imgs: document.querySelectorAll('img[src="x"], #sheet script').length, texto: document.querySelector('#sheet').innerText, campos: [...document.querySelectorAll('#sheet input')].map((i) => i.value).join(' | ') }));
     assert.strictEqual(d.xss, null, 'o código que veio no nome do produto rodou'); assert.strictEqual(d.imgs, 0, 'o nome do produto virou elemento da página');
@@ -571,7 +608,7 @@ conferencia('atalho', 'custo do Aranda e lista do Manga chegam ao Real mesmo abr
       assert.match((await d.innerText()).replace(/\s+/g, ' '), /^Abrir o Real agora\? O custo que você pôs ainda não foi para a conta\. O Real pode abrir sem ele\./); await d.getByRole('button', { name: 'Ficar' }).click(); assert.ok(p.url().includes('/treinos/'), 'com "Ficar", saiu do Aranda'); v.banco.semEnvio = false;
       await vai(p); await noReal(p); assert.strictEqual(naConta(v), 1); ok('SB-3, Aranda sem conseguir enviar: pergunta; com "Ficar" fica; com a rede de volta, o custo chega uma vez'); }),
     caso('Manga', async (v, p) => {
-      await v.abrir('manga', '#compras'); await p.waitForTimeout(1500); await p.fill('#shop-new', 'Compra ficticia de agora'); await p.click('form[data-f=shopadd] button[type=submit]'); await p.evaluate(() => { location.hash = 'voce'; }); await vai(p); await noReal(p);
+      await v.abrir('manga', '#compras'); await p.waitForTimeout(1500); await p.fill('#shop-new', 'Compra ficticia de agora'); await p.click('form[data-f=shopadd] button[type=submit]'); await p.evaluate(() => { location.hash = 'ajustes'; }); await vai(p); await noReal(p);
       assert.ok(v.banco.tabelas['u-a'].manga_docs.find((l) => l.id === 'shop').data.items.some((i) => i.name === 'Compra ficticia de agora'), 'a lista não estava na conta quando o Real abriu'); ok('SB-3, Manga: item na lista e atalho em seguida: a lista já estava na conta quando o Real abriu'); }),
   ]);
 });
@@ -624,17 +661,18 @@ const curta = (m) => { const t = String(m).replace(/\s+/g, ' ').trim(); return t
   const encerra = () => { servidor.close(); servidor.closeAllConnections?.(); if (temporaria) fs.rmSync(temporaria, { recursive: true, force: true }); };
   if (A.servir) { console.log(`servindo em ${IDS.map((id) => `${SITE}${APPS[id].pasta}`).join('  ')}  (banco FICTÍCIO: entrar de verdade não funciona fora do roteiro). Ctrl+C encerra.`); process.on('SIGINT', () => { encerra(); process.exit(0); }); process.on('SIGTERM', () => { encerra(); process.exit(0); }); return; }
   console.log(`servindo em ${SITE} (${((Date.now() - t0) / 1000).toFixed(1)} s para montar); banco fictício ${BANCO}\n`);
-  navegador = await chromium.launch(); const res = [];
+  navegador = await chromium.launch(); const res = [], usos = {};
   for (const c of fila) { const t1 = Date.now(), feitas = [], falhas = [];
-    try { await c.fn((m) => { feitas.push(m); console.log(`ok      ${m}`); }, (m) => { falhas.push(m); console.log(`FALHOU  ${c.id}: ${m}`); }); }
+    try { await c.fn((m) => { feitas.push(m); console.log(`ok      ${m}`); }, (m) => { falhas.push(m); console.log(`FALHOU  ${c.id}: ${m}`); }, (id) => { if (!EXCECOES[id]) throw new Error(`exceção sem nome: ${id}`); usos[id] = (usos[id] || 0) + 1; }); }
     catch (e) { const m = curta(msgDe(e)); falhas.push(m); console.log(`FALHOU  ${c.id}: ${m}`); }
     for (const x of navegador.contexts()) await x.close().catch(() => {});
     res.push({ id: c.id, nome: c.nome, ok: !falhas.length, conferidas: feitas, falhas, s: Math.round((Date.now() - t1) / 100) / 10 }); }
   await navegador.close(); encerra();
+  for (const [id, n] of Object.entries(usos)) console.log(`exceção ${id} (aceita, usada ${n}x): ${EXCECOES[id]}`);
   const ruins = res.filter((r) => !r.ok), total = Math.round((Date.now() - t0) / 100) / 10, commit = (builds[0].commit || 'sem-commit').replace(/\s+/g, '-'), sujo = builds.some((b) => b.alteracoes_fora_de_commit.length);
   fs.mkdirSync(A.saida, { recursive: true });
   const arq = path.join(A.saida, `tres-apps-${commit}${sujo ? '-sujo' : ''}${A.so ? `-so-${A.so.join('-')}` : ''}.json`);
-  fs.writeFileSync(arq, `${JSON.stringify({ roteiro: 'scripts/tres-apps.cjs', inicio, segundos: total, builds, banco: `fictício (${BANCO})`, conferencias: res.length, passaram: res.length - ruins.length, falharam: ruins.length, resultado: res }, null, 1)}\n`);
+  fs.writeFileSync(arq, `${JSON.stringify({ roteiro: 'scripts/tres-apps.cjs', inicio, segundos: total, builds, banco: `fictício (${BANCO})`, conferencias: res.length, passaram: res.length - ruins.length, falharam: ruins.length, excecoes: Object.entries(usos).map(([id, usada]) => ({ id, usada, oQue: EXCECOES[id] })), resultado: res }, null, 1)}\n`);
   console.log(`\nResumo (${builds.map((b) => `${b.app} ${b.commit}${b.alteracoes_fora_de_commit.length ? '+alterações' : ''}`).join(', ')}): ${res.length} conferência(s), ${res.length - ruins.length} passaram, ${ruins.length} falharam, ${total} s`);
   for (const r of res) console.log(`  ${r.ok ? 'PASSOU' : 'FALHOU'}  ${r.id.padEnd(10)} ${r.nome}${r.ok ? '' : r.falhas.map((f) => `\n            - ${curta(f)}`).join('')}`);
   console.log(`Resultado gravado em ${path.relative(RAIZ, arq)}`);

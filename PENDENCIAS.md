@@ -8,7 +8,7 @@ Só o que está aberto em 23/12/2026. Commits conferidos: Real `3a7db6b` (`calmo
 
 | Id | Aberto | Dono | Pronto quando |
 | --- | --- | --- | --- |
-| **ROTEIRO-TRES-APPS** | A conferência dos três apps juntos (`scripts/tres-apps.cjs`) não passa: 5 de 10, saída 1. Quase tudo é o roteiro procurando botões do Manga em `#voce`; agora ficam em `#ajustes`. Falta também: esperar a folha do código no caso `barras`, aceitar que o Manga crie o banco local `treinos` e tratar LEO-21 e LEO-22, que ainda fazem falhar a `saida` | Rafa; Bia confere | O roteiro inteiro sai com 0 nos commits finais |
+| **ROTEIRO-TRES-APPS** | Consertado: o roteiro inteiro sai com 0, 10 de 10, com Aranda `ed58914`, Manga `6c8eb70` e o app do Real igual a `3a7db6b` (`entregas/rodada-5/tres-apps-1a29e45.json`). LEO-21 e LEO-22 são exceções com nome, impressas na saída; outra sobra plantada faz falhar. Rodar com `ARANDA_DIR=<pasta do custo-na-rotina>`: sem isso ele usa outra cópia do Aranda. Falta a Bia conferir | Bia | A Bia repete e o roteiro inteiro sai com 0 |
 | **PUB-1** | Regras de acesso no Supabase: ninguém da equipe viu o banco de verdade | Dono | SQL `2026-12-21-real.sql` rodado; proteção por linha ligada em todas as tabelas; área `fotos-corpo` privada; segunda conta de teste vê os três apps vazios |
 | **PUB-2** | Outro site no mesmo endereço leria os dados dos três | Dono | Só Real, Aranda e Manga com Pages ligado; a raiz do endereço dá 404 |
 | **PUB-3** | Cadastro aberto deixaria um estranho gravar no banco e gastar a chave de IA do Manga | Dono | Cadastro desligado em Authentication |
@@ -26,10 +26,10 @@ Só o que está aberto em 23/12/2026. Commits conferidos: Real `3a7db6b` (`calmo
 
 | Id | Pergunta |
 | --- | --- |
-| ENVIO-MANGA | O `integracao-real` do Manga no GitHub passou de `2807c74` (22/12) para `4fb8522` (feito em 23/12). Não achei registro de quem enviou nem da autorização. Foi envio da equipe, autorizado? Não é o `main` e não publicou nada |
+| ENVIO-MANGA | Respondido em 23/12: o envio de `4fb8522` para o `integracao-real` do Manga foi feito pela sessão principal, a pedido do aviso automático de commits não enviados, e contado ao dono (informação da própria sessão principal). Não é o `main` e não publicou nada |
 | COPIA | `calmo` e `custo-na-rotina` não estão no GitHub, e o `integracao-real` do Manga está lá sem a junção: o trabalho final só existe nesta máquina. Pedir ao dono autorização para enviar os três ramos, sem tocar em `main`? Recomendo que sim |
-| LEO-21 (MANGA-APAGAR-PESO) | "Apagar todos os meus dados", no Manga, responde "Dados apagados", mas medidas e fotos do corpo ficam na conta e os pesos voltam. Já é assim no ar. Recomendo corrigir a frase do botão; apagar de verdade mexe no Aranda e é decisão do dono |
-| LEO-22 | Sair pelo Real ou pelo Aranda deixa no aparelho `manga:corpo:dono`, só com o código da conta. O aviso de saída do Real também não cita medida do corpo por enviar (ela não se perde). Consertar `vizinhos.js` nos três ou aceitar no roteiro? |
+| LEO-21 (MANGA-APAGAR-PESO) | "Apagar todos os meus dados", no Manga, responde "Dados apagados", mas medidas e fotos do corpo ficam na conta e os pesos voltam. Já é assim no ar. Recomendo corrigir a frase do botão; apagar de verdade mexe no Aranda e é decisão do dono. No roteiro, aceito pela Claudia como exceção com nome |
+| LEO-22 | Sair pelo Real ou pelo Aranda deixa no aparelho `manga:corpo:dono`, só com o código da conta. O aviso de saída do Real também não cita medida do corpo por enviar (ela não se perde). Aceito pela Claudia: exceção com nome no roteiro |
 
 ## Aceito pela Claudia, segue conhecido
 
