@@ -2,7 +2,7 @@
 // of-tela.test.js). A regra de "entra sozinho x fila" continua em of.js; aqui só se lê o resultado dela.
 // Também mora aqui o banco FICTÍCIO da demonstração (?demo&banco): nomes, lojas, valores e ids inventados.
 import { soltaDaConta } from './of.js';
-import { r2, mkey, addDays, addMonths, dayDiff, isDate, weekStart, weekDays, weekAllow, payFixed, paidFrom, pad, normalIn, dueDate, installmentNo, mergeDoc, umPorRef, fechadoFica, idDoBanco } from './logic.js';
+import { r2, mkey, addDays, addMonths, dayDiff, isDate, weekStart, weekDays, weekAllow, payFixed, paidFrom, pad, normalIn, fixedIn, dueDate, installmentNo, mergeDoc, umPorRef, fechadoFica, idDoBanco } from './logic.js';
 
 const isObj = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
 
@@ -293,7 +293,7 @@ export function semGemeos(estado0, today = '') {
   const entries = estado.entries || [], visto = isObj(estado.of?.visto) ? estado.of.visto : {}, { sai, solta, fica } = gemeos(entries), ehConta = new Map();
   for (const e of entries) {
     const v = e.of && !sai.has(e) && !solta.has(e) && Object.hasOwn(visto, e.of) ? visto[e.of] : null; if (v?.k !== 'fx' || typeof v.r !== 'string') continue;
-    const [fid, ym] = v.r.split('|'); if ((estado.fixed || []).some((f) => f?.id === fid && !f.x && isObj(f.paid) && Object.hasOwn(f.paid, ym) && f.paid[ym])) { if (e.ofm) ehConta.set(e, v.r); else sai.add(e); }
+    const [fid, ym] = v.r.split('|'); if ((estado.fixed || []).some((f) => f?.id === fid && (!f.x || fixedIn(f, ym) > 0) && isObj(f.paid) && Object.hasOwn(f.paid, ym) && f.paid[ym])) { if (e.ofm) ehConta.set(e, v.r); else sai.add(e); }
   }
   const vivos = new Set(entries.filter((e) => !sai.has(e)).map((e) => e.id)), saiu = new Set([...sai].map((e) => e.id)), orfao = (p) => p.entry && !vivos.has(p.entry) && saiu.has(p.entry);
   // A mescla do mês já tirou o repetido, e o plano ainda aponta para ele: o id do lançamento do banco é sempre o mesmo, e diz a transação.

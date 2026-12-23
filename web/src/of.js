@@ -11,7 +11,7 @@
 // Do banco ficam guardados só o id da transação, a data, o valor e a descrição (com documento, e-mail e telefone de
 // terceiros já escondidos). As pistas (situação, tipo de operação, parcela, "é conta minha") só acompanham o item
 // enquanto ele espera na fila e somem quando ele é resolvido.
-import { r2, mkey, isDate, addDays, addMonths, dayDiff, weekStart, daysInMonth, dateRange, MAX_MONEY, DEFAULT_GROUPS, dueDate, installmentNo, installmentValue, fixedIn, paidValue, payFixed, unpayFixed, setFixed, setIncome, alive, normalIn, holds, paidHint, reservedKey, isTomb, purchaseLocked, idDoBanco } from './logic.js';
+import { r2, mkey, isDate, addDays, addMonths, dayDiff, weekStart, daysInMonth, dateRange, MAX_MONEY, DEFAULT_GROUPS, dueDate, installmentNo, installmentValue, fixedIn, paidValue, payFixed, unpayFixed, setFixed, setIncome, alive, normalIn, holds, paidHint, seguraPaga, antesDaTroca, reservedKey, isTomb, purchaseLocked, idDoBanco } from './logic.js';
 import { classify, ruleKey, aliasKey, matchFixed, personTransfer, words, FIX_TOL, setRule, removeRule } from './extrato.js';
 import { maskDocs, norm, INVISIVEL, semInvisivel } from './mascara.js';
 
@@ -692,10 +692,10 @@ export function responder(estado, id, resp, opts = {}) {
   } else if (t === 'outro') {
     const { sug = {} } = pergunta(estado, id, opts) || {}, nb = junta(f.nb, sug.entries); e.of.fila = [...e.of.fila, { ...f, nd: 1, ...(nb ? { nb } : {}) }]; // não é duplicado: volta para a decisão sem a pergunta
   } else if (t === 'fixa') {
-    const fx = alive(e.fixed).find((x) => x.id === resp.id);
+    const fx = e.fixed.find((x) => x.id === resp.id && (!x.x || x.paid?.[resp.ym]));
     if (r.dir !== 'out' || !fx || !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(resp.ym))) return null;
     const era = pagaAntes(e.fixed, fx.id, resp.ym);
-    if (resp.atualizar && fx.kind !== 'parcela') e.fixed = setFixed(e, { ...fx, v: r.v }, isDate(opts.today) ? opts.today : r.d); // o valor novo não refaz semana que já terminou
+    if (resp.atualizar && !fx.x && fx.kind !== 'parcela') e.fixed = setFixed(e, { ...fx, v: r.v }, isDate(opts.today) ? opts.today : r.d); // o valor novo não refaz semana que já terminou
     e.fixed = payFixed(e.fixed, [{ id: fx.id, ym: resp.ym, d: r.d, v: r.v, from: chegouEm(e.cfg, resp.ym, r.d, opts.today) }]);
     e.entries = naoSaoConta(e.entries, r.nb, fx.id);
     e.of.visto[id] = visto(r, 'fx', agora, { r: `${fx.id}|${resp.ym}`, ...era });
@@ -736,7 +736,7 @@ export function responder(estado, id, resp, opts = {}) {
  * a fixa volta a não paga, a compra estornada volta. A transação vai para a fila, fixada, para o dono dizer o que é.
  * Devolve o estado novo, ou null se não há o que desfazer. Regra já ensinada não é desfeita aqui.
  */
-export function desfazer(estado, id) {
+export function desfazer(estado, id, { today } = {}) {
   const of = docOf(estado.of), e = { ...estado, entries: [...(estado.entries || [])], fixed: [...(estado.fixed || [])], plan: [...(estado.plan || [])], of: { ...of, fila: [...of.fila], visto: { ...of.visto } } };
   const naFila = (x) => { e.of.fila = [...semId(e.of.fila, id), { id, d: x.d, v: x.v, t: x.t === 'in' ? 'in' : 'out', n: x.n || '', m: 'desfeito', ref: '', tp: x.c ? 'cartao' : 'conta', st: x.ofp ? 'pend' : 'ok', fx: 1, ...(x.ofd && !x.ofm ? { bd: x.ofd } : {}), ...(x.nb?.length ? { nb: x.nb } : {}) }]; };
   const i = e.entries.findIndex((x) => x.of === id);
@@ -747,7 +747,7 @@ export function desfazer(estado, id) {
       e.entries.splice(i, 1);
       if (x.cta) { // era uma conta que o banco pagou e o dono pausou (soltaDaConta): ela deixa de estar paga por ele, como a que está em `visto`
         const [fid, ym] = x.cta.split('|'), f = e.fixed.find((y) => y?.id === fid), outro = e.entries.find((y) => y.cta === x.cta);
-        if (f?.paid?.[ym] === x.d) e.fixed = outro ? payFixed(e.fixed, [{ id: fid, ym, d: outro.d, v: outro.v, from: f.pf?.[ym] }]) : unpayFixed(e.fixed, [{ id: fid, ym }]);
+        if (f?.paid?.[ym] === x.d) e.fixed = outro ? payFixed(e.fixed, [{ id: fid, ym, d: outro.d, v: outro.v, from: f.pf?.[ym] }]) : unpayFixed(e.fixed, [{ id: fid, ym }], today, e.cfg?.ws);
         x.nb = junta(x.nb, [fid]);
       }
       const era = e.plan.filter((p) => p.entry === x.id).map((p) => p.id); e.plan = naoEh(e.plan.map((p) => (p.entry === x.id ? (({ entry, ...resto }) => resto)(p) : p)), era, id);
@@ -758,7 +758,7 @@ export function desfazer(estado, id) {
   if (!v) return null;
   // A fixa volta ao que era ANTES do banco (achado B5): se o dono já a tinha marcado como paga, continua paga, no dia e
   // com o valor que ele tinha posto; só volta a "não paga" a que o banco pagou sozinho.
-  if (v.k === 'fx' && typeof v.r === 'string') { const [fid, ym] = v.r.split('|'); e.fixed = isDate(v.pa) ? payFixed(e.fixed, [{ id: fid, ym, d: v.pa, v: v.pv0, from: v.pf0 }]) : unpayFixed(e.fixed, [{ id: fid, ym }]); }
+  if (v.k === 'fx' && typeof v.r === 'string') { const [fid, ym] = v.r.split('|'); e.fixed = isDate(v.pa) ? payFixed(e.fixed, [{ id: fid, ym, d: v.pa, v: v.pv0, from: v.pf0 }]) : unpayFixed(e.fixed, [{ id: fid, ym }], today, e.cfg?.ws); }
   if (v.k === 'es' && v.r) { const c = own(of.visto, v.r); if (c?.k === 'ec') { e.entries.push({ id: idDoBanco(v.r), d: c.d, v: c.v, g: c.g || '', n: c.n || '', t: 'out', of: v.r, ofa: c.a || 0, ...geracao(e.of) }); delete e.of.visto[v.r]; } }
   if (v.k === 'ec') return null; // a compra estornada volta desfazendo o estorno
   delete e.of.visto[id];
@@ -773,7 +773,7 @@ const semChave = (m, k) => { if (!isObj(m) || !Object.hasOwn(m, k)) return m; co
  * Devolve { estado, resumo } ou null se não há o que corrigir ou se a resposta não serve.
  */
 export function corrigir(estado, id, resp, opts = {}) {
-  const x = (estado.entries || []).find((y) => y.of === id), v = own(docOf(estado.of).visto, id) || (x?.cta && !x.ofm ? { k: 'fx', r: x.cta, n: x.n } : undefined), e = desfazer(estado, id); if (!e) return null;
+  const x = (estado.entries || []).find((y) => y.of === id), v = own(docOf(estado.of).visto, id) || (x?.cta && !x.ofm ? { k: 'fx', r: x.cta, n: x.n } : undefined), e = desfazer(estado, id, opts); if (!e) return null;
   if (v) {
     const k = ruleKey(v.n || ''), a = aliasKey(v.n || '');
     if (v.k === 'fx' && own(e.cfg?.fixAlias, a) === String(v.r).split('|')[0]) e.cfg = { ...e.cfg, fixAlias: removeRule(e.cfg.fixAlias, a) };
@@ -843,7 +843,7 @@ const palavras = (s) => { let w = LIDAS.get(s); if (!w) { if (LIDAS.size > 5000)
 /** As contas de cada mês que tiram dinheiro dele: ym -> [{ f, id, v (quanto tira), b (o valor normal), due }]. Montado uma vez por leitura. */
 function contasPorMes(fixed) {
   const m = new Map();
-  return (ym) => { if (!m.has(ym)) m.set(ym, fixed.filter((f) => f?.id && !f.x).map((f) => ({ f, id: f.id, v: fixedIn(f, ym), b: f.kind === 'parcela' ? 0 : normalIn(f, ym), due: dueDate(f, ym) })).filter((k) => k.v > 0)); return m.get(ym); };
+  return (ym) => { if (!m.has(ym)) m.set(ym, fixed.filter((f) => f?.id && (!f.x || f.paid?.[ym])).map((f) => ({ f, id: f.id, v: fixedIn(f, ym), b: f.kind === 'parcela' ? 0 : normalIn(f, ym), due: dueDate(f, ym) })).filter((k) => k.v > 0)); return m.get(ym); };
 }
 /**
  * As contas (e o mês de cada uma) que este gasto pode ter pago, pela mesma regra de quando ele chega (`decidir`): nome ou apelido, até 5 dias do
@@ -858,7 +858,7 @@ function contasDe(g, doMes, cfg, serve) {
   for (const ym of [m, addMonths(m, -1), addMonths(m, 1)]) for (const k of doMes(ym)) {
     const dd = Math.abs(dayDiff(k.due, g.d)); if (dd > FIX_TOL.days || g.nb.includes(k.id)) continue;
     if (alias === undefined) alias = own(cfg?.fixAlias, aliasKey(g.n)) ?? own(cfg?.fixAlias, ruleKey(g.n)) ?? '';
-    const nome = alias === k.id || [...palavras(k.f.name || '')].some((w) => ws.has(w)); const sim = (nome || g.meu) && serve(k, ym, nome); if (!sim) continue;
+    const nome = alias === k.id || [...palavras(k.f.x ? '' : k.f.name || '')].some((w) => ws.has(w)); const sim = (nome || g.meu) && serve(k, ym, nome); if (!sim) continue;
     const c = { id: k.id, ym, v: k.v, dd, sn: nome ? 0 : 1 };
     const cabe = (v) => cents(r2(Math.abs(g.v - v))) <= cents(r2(Math.max(v * FIX_TOL.pct, FIX_TOL.abs)));
     if (cabe(k.v) || (k.b > 0 && cabe(k.b))) perto.push(c);
@@ -866,12 +866,10 @@ function contasDe(g, doMes, cfg, serve) {
   }
   return perto.length ? perto : longe.length === 1 ? longe : [];
 }
-/** Quanto a conta `cta` ("id|AAAA-MM") tira do mês, para o lançamento de `d` que o dono disse que é ela. Conta pausada ou apagada depois: ainda vale na semana que já tinha terminado. null se não tira nada. */
-function contaLigada(cta, d, fixed, ws) {
+/** Quanto a conta `cta` ("id|AAAA-MM") tira do mês, para o que o dono, ou o banco, disse que é ela. Pausada ou apagada depois de paga, segue valendo o que ficou (`fica`, em logic.js). null se não tira nada. */
+function contaLigada(cta, fixed) {
   const [id, ym] = String(cta).split('|'), f = fixed.find((x) => x?.id === id); if (!f || !ym) return null;
-  const v = f.x ? 0 : fixedIn(f, ym); if (v > 0) return { id, ym, v };
-  const era = Array.isArray(f.was) ? f.was.at(-1) : null; if (!era || !isDate(era.d) || weekStart(d, ws) >= weekStart(era.d, ws)) return null;
-  return { id, ym, v: paidValue(f, ym) ?? (Number(era.v) || 0) };
+  const v = fixedIn(f, ym); return v > 0 ? { id, ym, v } : null;
 }
 /** O mesmo dinheiro, pela regra de "possível duplicado" (D3): mesmo valor e até 3 dias, sem o dono ter dito que não é. `b`: { id, d, v, nb }; `e`: o lançamento à mão. */
 const mesmoDinheiro = (b, e) => cents(b.v) === cents(e.v) && Math.abs(dayDiff(b.d, e.d)) <= 3 && !(b.nb || []).includes(e.id);
@@ -884,6 +882,22 @@ export function contaSegue(estado, antes, depois) {
   if (!f || !depois || f.kind === 'parcela' || f.paid?.[ym] !== antes.d || cents(paidValue(f, ym) ?? normalIn(f, ym)) !== cents(antes.v) || (antes.d === depois.d && cents(antes.v) === cents(depois.v))) return fixed;
   if (Object.values(docOf(estado.of).visto).some((v) => v?.k === 'fx' && v.r === antes.cta)) return fixed;
   return payFixed(fixed, [{ id, ym, d: depois.d, v: depois.v, from: f.pf?.[ym] || depois.d }]);
+}
+/** O reparo do RAFA-4: conta paga que não tira mais nada do mês e cujo pagamento não pesa em nenhum lançamento volta a tirar o que foi pago. O mesmo estado se não há nenhuma. */
+function seguraPagas(e, today, ws) {
+  const pagos = new Map(), poe = (r, p) => { if (!pagos.has(r) && isDate(p.d)) pagos.set(r, p); };
+  for (const v of Object.values(docOf(e.of).visto)) if (v?.k === 'fx' && typeof v.r === 'string') poe(v.r, { d: v.d, v: v.v, from: v.d, dela: 1 });
+  for (const x of e.entries) if (x.cta) poe(x.cta, { d: x.d, v: x.v, from: x.d, lanc: 1 });
+  for (const f of e.fixed || []) for (const [ym, d] of Object.entries(f?.paid || {})) poe(`${f.id}|${ym}`, { d, v: f.pv?.[ym] });
+  let fixed = e.fixed || [];
+  for (const [r, { dela, lanc, ...p }] of pagos) {
+    const [id, ym] = r.split('|'), f = fixed.find((x) => x?.id === id);
+    if (!f || !(ym >= mkey(today)) || fixedIn(f, ym) > 0 || (f.fica && Object.hasOwn(f.fica, ym) && f.paid?.[ym]) || (f.kind === 'parcela' && f.inWeek && installmentNo(f, ym) === 1)) continue;
+    const era = antesDaTroca(f), depois = !!era && weekStart(p.d, ws) < weekStart(era.d, ws) && fixedIn({ ...era.item, pv: undefined }, ym) > 0; // já tinha pesado em semana que terminou quando a conta mudou
+    if (lanc ? !depois : !depois && !dela && f.pv?.[ym] == null) continue; // o lançamento da mesma semana já pesa inteiro
+    const y = seguraPaga(f, ym, p); fixed = fixed.map((x) => (x === f ? y : x));
+  }
+  return fixed === (e.fixed || []) || fixed === e.fixed ? e : { ...e, fixed };
 }
 const LEITURAS = new WeakMap();
 /**
@@ -914,10 +928,11 @@ function leitura(estado) {
   // Dois lançamentos ligados à mesma conta (um em cada aparelho): o primeiro é ela, o outro pesa junto e pergunta (`rep`: o dono já disse que é o mesmo; LEO-9).
   // Dois pagamentos do banco são dois gastos: o segundo pesa inteiro.
   const chefe = new Map(); for (const g of gs.filter((y) => y.x?.cta && y.t === 'out').sort((a, b) => (a.x.of ? 0 : 1) - (b.x.of ? 0 : 1) || (a.x.ofm ? 1 : 0) - (b.x.ofm ? 1 : 0) || (a.x.rep ? 1 : 0) - (b.x.rep ? 1 : 0) || (a.x.id < b.x.id ? -1 : 1))) {
-    const k = g.x.cta, v = g.x.of && doBanco.has(k) && doBanco.get(k).id !== g.id ? null : contaLigada(k, g.d, fixed, ws), um = chefe.get(k); if (!um) chefe.set(k, g);
+    const k = g.x.cta, v = g.x.of && doBanco.has(k) && doBanco.get(k).id !== g.id ? null : contaLigada(k, fixed), um = chefe.get(k); if (!um) chefe.set(k, g);
     if (!v) { // a conta foi apagada ou pausada: o gasto volta a pesar, uma vez só por conta, porque o dono já disse que são o mesmo (BIA-R1)
       if (um && !g.x.of) { if (g.x.rep || (um.x.of && !um.x.ofm && !doDono.has(k))) { g.dentro = 1; g.igual = 1; } else g.mao = um.x; }
       if (!g.x.of || g.x.ofm) doDono.set(k, doDono.get(k) || g.x.id);
+      if (fixed.some((f) => f?.id === k.split('|')[0] && !f.x)) g.deOutra = 1; // o dono já disse de que conta ele é, e ela só está pausada: não é outra conta nem um plano
       continue;
     }
     const doApp = g.x.of && !g.x.ofm; // o banco pagou e o dono tinha pausado: vale como a anotação em `visto`
@@ -928,7 +943,7 @@ function leitura(estado) {
   const deQuem = (k, ym) => { const c = `${k.id}|${ym}`, por = doBanco.get(c); return { c, por, dela: !!por && (!!por.t || !!k.f.paid?.[ym]) }; }; // `dela`: outra transação do banco já é esta conta
   let ar = [];
   for (const g of gs) { // só do banco: já lançado, ou na fila
-    if (g.t !== 'out' || g.conta || g.parc || g.meu) continue;
+    if (g.t !== 'out' || g.conta || g.parc || g.meu || g.deOutra) continue;
     let l = [];
     if (g.m === 'fixa_valor' && g.f.fi) {
       const fx = fixed.find((x) => x?.id === g.f.fi && !x.off && x.kind !== 'parcela' && x.v > 0);
@@ -942,7 +957,7 @@ function leitura(estado) {
   const chave = (g) => `${g.conta.id}|${g.conta.ym}`, anota = () => { for (const g of gs) if (g.conta?.id && !g.dito && (!g.x || g.x.of) && !doBanco.has(chave(g))) doBanco.set(chave(g), g); }; anota();
   // Do dono, confirmado ou não pelo banco, todos juntos: a conta fica com o mais parecido. Conta que o banco já explicou serve só para o que não tem banco, e se for o
   // mesmo dinheiro ou tiver o nome dela. Com `resto` (depois do passo 2), serve também para o que só é parecido com ela (KK1-A), sem tirar o lugar de quem casou melhor.
-  const doDonoLivre = gs.filter((g) => g.meu && g.t === 'out' && !g.conta && !g.parc && !g.mao && !g.dentro);
+  const doDonoLivre = gs.filter((g) => g.meu && g.t === 'out' && !g.conta && !g.parc && !g.mao && !g.dentro && !g.deOutra);
   const ligaDono = (resto) => {
     for (const g of doDonoLivre) { if (g.conta && doBanco.get(chave(g)) === g) doBanco.delete(chave(g)); delete g.conta; }
     const l = [], conta = (g, solto) => contasDe(g, doMes, cfg, (y, ym, nome) => {
@@ -983,7 +998,7 @@ function leitura(estado) {
   // 3. o plano da mesma semana, de valor próximo (valorDoPlano), ou o que a pergunta da fila já mostra (`p`)
   const abertos = plan.filter((p) => holds(p) && isDate(p.d)); ar = [];
   if (abertos.length) {
-    const soltos = gs.filter((g) => g.t === 'out' && !g.conta && !g.mao && !g.dentro && (g.x ? !g.parc && !g.x.plan && !donos.has(g.x.id) : MOTIVOS[g.m] === 'conferir' || g.m === 'dup' || g.m === 'fixa_qual'));
+    const soltos = gs.filter((g) => g.t === 'out' && !g.conta && !g.mao && !g.dentro && !g.deOutra && (g.x ? !g.parc && !g.x.plan && !donos.has(g.x.id) : MOTIVOS[g.m] === 'conferir' || g.m === 'dup' || g.m === 'fixa_qual'));
     for (const p of abertos) {
       const s = weekStart(p.d, ws), fim = addDays(s, 6);
       for (const g of soltos) { const eh = g.f?.p === p.id; if (g.d >= s && g.d <= fim && (eh || valorDoPlano(g.v, p)) && !(p.nb || []).includes(g.id) && !g.nb.includes(p.id)) ar.push({ g, c: p.id, p, c1: eh ? 0 : 1, dv: Math.abs(cents(g.v) - cents(alvoDoPlano(p))), dd: Math.abs(dayDiff(g.d, p.d)) }); }
@@ -1036,7 +1051,8 @@ export function trocaContas(estado, fixed) {
  *   conta PAUSADA, ou que passou a valer em outros meses: vira lançamento do banco, sem pergunta, ligado a ela por `cta`: se ela voltar, o número de antes volta junto (RAFA-1);
  *   conta APAGADA que o dono também lançou à mão (`cta`): o mesmo, e pesa uma vez só (BIA-R1);
  *   conta apagada com um lançamento à mão parecido, sem resposta: volta para a fila e pergunta "é o mesmo?" (`pm`); sem nenhum, volta para a fila.
- * Só o que é da semana de `today` em diante: semana que terminou não muda. `estado.apagados`: ids com marca de exclusão; conta que
+ * Só o que é da semana de `today` em diante. Paga em semana que já terminou, a conta segue tirando do mês o que foi pago (`fica`, em logic.js; RAFA-4):
+ * a semana passada não muda, e o que falta do gasto sai das seguintes. Quem grava é setFixed; aqui se repara o que veio de outro aparelho. `estado.apagados`: ids com marca de exclusão; conta que
  * só ainda não chegou de outro aparelho não conta como apagada. Devolve o MESMO estado se não há nada.
  */
 export function soltaDaConta(estado, today) {
@@ -1056,14 +1072,14 @@ export function soltaDaConta(estado, today) {
   for (const [id, v] of Object.entries(docOf(estado.of).visto)) {
     if (v?.k !== 'fx' || typeof v.r !== 'string' || weekStart(v.d, ws) < weekStart(today, ws)) continue;
     const [fid, ym] = v.r.split('|'), f = fixed.find((x) => x?.id === fid), some = f ? !!f.x : !!apagados?.has(fid);
-    if ((!f && !some) || contaLigada(v.r, v.d, fixed, ws) || (f?.kind === 'parcela' && f.inWeek && !f.off && installmentNo(f, ym) === 1)) continue; // a 1ª parcela da compra lançada já pesa no lançamento dela
+    if ((!f && !some) || contaLigada(v.r, fixed) || (f?.kind === 'parcela' && f.inWeek && !f.off && installmentNo(f, ym) === 1)) continue; // a 1ª parcela da compra lançada já pesa no lançamento dela
     const dono = doDono(v.r); if (!some || dono) { viraLanc(id, v, dono); continue; }
     const perto = (x) => !x.of && !x.cta && x.t !== 'in' && !x.inst && !x.buy && isDate(x.d) && !(x.nb || []).includes(fid) && Math.abs(dayDiff(x.d, v.d)) <= FIX_TOL.days && Math.abs(cents(x.v) - cents(v.v)) <= cents(r2(Math.max(v.v * FIX_TOL.pct, FIX_TOL.abs)));
     let par = e.entries.filter((x) => !x.of && x.pm?.includes(id)); if (!par.length) par = e.entries.filter(perto).sort((a, b) => Math.abs(a.v - v.v) - Math.abs(b.v - v.v) || (a.id < b.id ? -1 : 1)).slice(0, 1);
-    e = desfazer(e, id) || e;
+    e = desfazer(e, id, { today }) || e;
     e = { ...e, entries: par.length ? e.entries.map((x) => (par.includes(x) && !x.pm?.includes(id) ? { ...x, pm: junta(x.pm, [id]) } : x)) : e.entries, of: { ...e.of, fila: e.of.fila.map((y) => { if (y.id !== id) return y; const { fx, ...z } = y; return par.length ? { ...z, m: 'dup', fc: v.r } : { ...y, fc: v.r }; }) } };
   }
-  return e;
+  return estado.entries ? seguraPagas(e, today, ws) : e;
 }
 /**
  * A resposta a "É o que já entrou?". `q`: uma pergunta de jaEntrou. `resp`: 'mesmo' ou 'outro' (os dois pesam, e a pergunta deste par não volta).

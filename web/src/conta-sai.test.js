@@ -44,6 +44,7 @@ test('RAFA-1: conta paga só pelo banco e pausada, ou valendo em outros meses: 8
     assert.equal(sobra(apaga(s)), 860.1, 'pausada e depois apagada');
   }
   const depois = '2027-01-20', p = { ...e, fixed: setFixed(e, { ...e.fixed[0], off: true }, depois) }; assert.equal(semGemeos(p, depois), p, 'semana que terminou não muda');
+  for (const k of [H, depois, '2027-01-27']) assert.equal(weekInfo(p, k, depois).sobra, 986.7, 'e o que falta do gasto sai das seguintes (RAFA-4): antes, 1.050 em cada uma');
   const parc = conta(vazio(), { id: 'p', kind: 'parcela', name: 'Curso', n: 3, inWeek: true }), i = { ...parc, of: { ...parc.of, visto: { [TX]: { d: D, v: 189, k: 'fx', n: 'CURSO', a: 1, r: 'p|2027-01' } } } }; assert.equal(semGemeos(i, H), i, 'a 1ª parcela da compra já pesa no lançamento dela');
 });
 test('BIA-R1: dois lançamentos à mão ligados à mesma conta (um em cada aparelho), e a conta sai: pesam uma vez, com a resposta dada ou não', () => {

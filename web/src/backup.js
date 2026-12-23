@@ -38,7 +38,7 @@ const mapa = (m, chaveOk, valorOk, nome) => {
 const primeiro = (...motivos) => motivos.find(Boolean) || '';
 
 /** `was`: o que o item valia antes de cada troca à mão (ver setFixed, logic.js). `x`: item apagado, que ficou só para a conta das semanas passadas. */
-const SO_WAS = { d: isDate, v: valor, off: (b) => typeof b === 'boolean', kind: (k) => KINDS.includes(k), first: isYm, end: isYm, n: (n) => num(n, 0, 420), v1: valor, inWeek: (b) => typeof b === 'boolean', target: valor, pm: valor, due: isDate };
+const SO_WAS = { d: isDate, v: valor, off: (b) => typeof b === 'boolean', kind: (k) => KINDS.includes(k), first: isYm, end: isYm, n: (n) => num(n, 0, 420), v1: valor, inWeek: (b) => typeof b === 'boolean', target: valor, pm: valor, due: isDate, fica: (m) => !mapa(m, isYm, valor, '') };
 const historia = (i, nome) => primeiro(
   !ou(i.was, (l) => Array.isArray(l) && l.length <= WAS_MAX && l.every((w) => isObj(w) && isDate(w.d) && Object.entries(w).every(([k, v]) => Object.hasOwn(SO_WAS, k) && SO_WAS[k](v)))) && `${nome} com histórico de valor fora do formato`,
   !ou(i.x, um) && `${nome} com marca de apagada fora do formato`);
@@ -59,7 +59,7 @@ const ITEM = {
     f.kind !== 'parcela' && !ou(f.n, (n) => num(n, 0, 420)) && 'conta com número de parcelas fora da faixa',
     !ou(f.total, valor) && 'parcela com total que não é número', !ou(f.v1, valor) && 'parcela com primeira parcela que não é número',
     historia(f, 'conta'), !ou(f.buy, idValido) && 'parcela com id de compra fora do formato',
-    mapa(f.paid, isYm, isDate, 'conta com "pago"'), mapa(f.pv, isYm, valor, 'conta com valor pago'), mapa(f.pf, isYm, isDate, 'conta com o dia em que o valor pago chegou'), mapa(f.task, isYm, idTarefa, 'conta com tarefa')),
+    mapa(f.paid, isYm, isDate, 'conta com "pago"'), mapa(f.pv, isYm, valor, 'conta com valor pago'), mapa(f.pf, isYm, isDate, 'conta com o dia em que o valor pago chegou'), mapa(f.fica, isYm, valor, 'conta com o que segue pesando depois de paga'), mapa(f.task, isYm, idTarefa, 'conta com tarefa')),
   meta: (g) => primeiro(
     !idValido(g.id) && 'meta com id fora do formato', !ou(g.name, texto) && 'meta com nome longo demais ou que não é texto',
     historia(g, 'meta'), !valor(g.target) && 'meta com valor que não é número ou fora da faixa', !ou(g.saved, valor) && 'meta com "já guardado" que não é número ou é negativo',

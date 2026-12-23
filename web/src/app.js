@@ -3,7 +3,7 @@
 import { supabase } from './supabase.js';
 import {
   dkey, pkey, addDays, mkey, r2, addMonths, monthsBetween, money, DEFAULT_GROUPS, isDate, isYm, monthDocId, MAX_MONEY, fixedIn, installmentNo, installmentLeft,
-  goalMonthly, goalMonthRest, goalSetSaved, monthPlan, weekInfo, closeWeek, reopenWeek, monthPace, reconcile, idDaTarefa, pending, paidHint, marketEstimate, marketInfo, marketField, applyMarket, weekStart, payFixed, stampDoc, sameDoc,
+  goalMonthly, goalMonthRest, goalSetSaved, monthPlan, weekInfo, closeWeek, reopenWeek, monthPace, reconcile, idDaTarefa, pending, paidHint, marketEstimate, marketInfo, marketField, applyMarket, weekStart, payFixed, unpayFixed, stampDoc, sameDoc,
   weekDues, dueDate, dueDay, installmentPurchase, installmentProblem, purchasePair, purchaseLocked, editPurchase, moneyField, parseIntIn, parseDay, parseTimes,
   weekView, weekFix, setWeekFix, alive, setFixed, removeFixed, setGoal, removeGoal, setIncome, dateRange, ymInRange, fileProblem, goalEta, goalDeposit, isDocId, waitingCopy, pendingElsewhere, TAB_COPY, tabCopy, tabCopies, leftByButton,
 } from './logic.js';
@@ -1530,7 +1530,7 @@ function ofResponde(id, resp) {
   const item = (S.of?.fila || []).find((f) => f.id === id);
   const falta = x.tipo === 'falta', lista = falta ? faltam() : sozinhos(), pos = lista.findIndex((y) => y.id === id), foto = ofFoto(), est = ofEstado(), o = { today: today(), agora: Date.now() }, antes = (S.of?.fila || []).length, parece = resp.tipo === 'ja' ? { nome: resp.q.plan ? planOf(resp.q.plan)?.name : resp.q.conta ? fixedById(resp.q.conta)?.name : '', ...resp.q } : null;
   if (resp.tipo === 'grupo' && (x.tipo === 'entra' || x.tipo === 'casa') && x.g === resp.g) { ABERTO.of = ''; render(); return; } // já é deste grupo
-  const sep = resp.tipo === 'separar' ? desfazer(est, id) : null, ja = resp.tipo === 'ja' ? responderJaEntrou(est, resp.q, resp.r, o) : null, r = resp.tipo === 'ja' ? ja && { estado: ja } : falta ? responder(est, id, resp, o) : sep ? { estado: casarFila(sep, o) } : resp.tipo === 'grupo' && (x.tipo === 'entra' || x.tipo === 'casa') ? trocarGrupo(est, id, resp.g, o) : corrigir(est, id, resp, o);
+  const sep = resp.tipo === 'separar' ? desfazer(est, id, o) : null, ja = resp.tipo === 'ja' ? responderJaEntrou(est, resp.q, resp.r, o) : null, r = resp.tipo === 'ja' ? ja && { estado: ja } : falta ? responder(est, id, resp, o) : sep ? { estado: casarFila(sep, o) } : resp.tipo === 'grupo' && (x.tipo === 'entra' || x.tipo === 'casa') ? trocarGrupo(est, id, resp.g, o) : corrigir(est, id, resp, o);
   if (!r) { toast('Essa resposta não serve para este lançamento. Escolha outra.'); return; }
   const fora = resp.tipo === 'nao' && proximosFicamFora(r.estado.of, item || { n: x.n }); // só promete o que a regra gravada faz (L5)
   ofAdota(r.estado); trocou();
@@ -1697,11 +1697,11 @@ const ACT = {
   },
   pay: (d) => {
     const f = fixedById(d.id), ym = d.ym || S.fmonth; if (!f || !isYm(ym)) return;
-    const era = clone({ p: f.paid?.[ym], v: f.pv?.[ym], f: f.pf?.[ym] }), task = f.task?.[ym]; f.paid ||= {}; if (f.pv) delete f.pv[ym]; if (f.pf) delete f.pf[ym];
-    if (era.p) delete f.paid[ym]; else { f.paid[ym] = today(); if (task) finishTodo(task); }
+    const era = clone({ p: f.paid?.[ym], v: f.pv?.[ym], f: f.pf?.[ym], k: f.fica, w: f.was }), task = f.task?.[ym]; f.paid ||= {}; if (f.pv) delete f.pv[ym]; if (f.pf) delete f.pf[ym];
+    if (era.p) S.fixed.items = unpayFixed(S.fixed.items, [{ id: f.id, ym }], today(), C().ws); else { f.paid[ym] = today(); if (task) finishTodo(task); }
     if (ABERTO.fx === f.id) ABERTO.fx = ''; save('fixed'); render();
     if (document.activeElement === document.body) $('#main .check, #main [data-a="pagas"]')?.focus({ preventScroll: true }); // a linha mudou de lista
-    toast(era.p ? `${f.name} voltou para as que faltam pagar.` : `${f.name} marcada como paga.${task ? ' A tarefa no Aranda também.' : ''}`, undo(() => { const x = fixedById(d.id); if (!x) return; const poe = (k, v) => { if (v == null) { if (x[k]) delete x[k][ym]; } else (x[k] ||= {})[ym] = v; }; poe('paid', era.p); poe('pv', era.v); poe('pf', era.f); save('fixed'); }));
+    toast(era.p ? `${f.name} voltou para as que faltam pagar.` : `${f.name} marcada como paga.${task ? ' A tarefa no Aranda também.' : ''}`, undo(() => { const x = fixedById(d.id); if (!x) return; const poe = (k, v) => { if (v == null) { if (x[k]) delete x[k][ym]; } else (x[k] ||= {})[ym] = v; }; poe('paid', era.p); poe('pv', era.v); poe('pf', era.f); if (era.k) { x.fica = era.k; if (era.w) x.was = era.w; else delete x.was; } save('fixed'); }));
   },
   duetask: async (d, el) => {
     const f = fixedById(d.id), key = `due:${d.id}:${d.ym}`; if (!f || !isYm(d.ym) || BUSY.has(key) || f.task?.[d.ym]) return; // já pedida: o segundo toque não cria outra tarefa

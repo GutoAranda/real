@@ -140,7 +140,7 @@ export const DEFAULT_GROUPS = [
 // começo da semana da troca até o fim do mês (ver monthShifts). Item sem `was` (todo dado antigo) vale como sempre valeu.
 // Quem grava passa por setFixed, removeFixed, setIncome, setGoal e removeGoal; escrever o campo direto perde a proteção.
 
-const CAMPOS_VALOR = ['v', 'off', 'kind', 'first', 'end', 'n', 'v1', 'inWeek', 'target', 'pm', 'due'];
+const CAMPOS_VALOR = ['v', 'off', 'kind', 'first', 'end', 'n', 'v1', 'inWeek', 'target', 'pm', 'due', 'fica'];
 /** Trocas guardadas por item. Passando disso, as mais antigas saem. */
 export const WAS_MAX = 60;
 /** Só os campos que fazem o valor, sem os vazios (desligado, sem mês, sem prazo): serve para guardar e para comparar. */
@@ -156,7 +156,32 @@ export function inForce(item, ym) {
   const { was, ...out } = item; return out;
 }
 /** O valor normal do item em `ym`: o que estava cadastrado naquele mês, e não o de hoje. */
-export const normalIn = (item, ym) => Number(inForce(item, ym)?.v) || 0;
+export const normalIn = (item, ym) => { const it = inForce(item, ym); return ficou(it, ym) || Number(it?.v) || 0; };
+/**
+ * O que a conta já paga em `ym` segue tirando dele, mesmo pausada, apagada ou com outro valor (RAFA-4): `fica[ym]`, ou null. O dinheiro saiu: a semana que
+ * terminou não muda, e o que falta do gasto sai das semanas seguintes. 0 = o pagamento já pesou inteiro como lançamento. Desmarcar o pagamento tira (unpayFixed).
+ */
+const ficou = (item, ym) => (item?.fica && Object.hasOwn(item.fica, ym) && Number.isFinite(item.fica[ym]) ? item.fica[ym] : null);
+/** O `fica` de uma conta que passa de `prev` a `novo` em `today`. Mês anterior ao de hoje não precisa: vale o que estava em vigor nele (`was`). */
+function oQueFica(prev, novo, today, ws) {
+  const out = {}, { fica, was, ...solto } = novo;
+  for (const ym of Object.keys(prev.paid || {}).sort()) {
+    const d = prev.paid[ym]; if (!isYm(ym) || !isDate(d) || ym < mkey(today) || !novo.paid?.[ym]) continue;
+    const era = fixedIn(prev, ym), vai = fixedIn(solto, ym), veio = paidValue(solto, ym) != null, normal = (it) => fixedIn({ ...it, pv: undefined }, ym), nesta = weekStart(d, ws) >= weekStart(today, ws);
+    if (era === vai && (nesta || !veio || !era || normal(prev) === normal(solto))) continue; // com valor pago, fica também o normal dele: é a referência de "veio acima do normal"
+    // Paga nesta semana: corrigir o valor vale; com valor pago, há um gasto por trás dela, e ele volta a pesar como lançamento (soltaDaConta, em of.js).
+    if (nesta && (veio || vai > 0)) continue;
+    out[ym] = era > 0 && veio ? normal(prev) : era;
+  }
+  return Object.keys(out).length ? out : null;
+}
+/** A conta que não tira mais nada de `ym`, mas foi paga: o pagamento `p` ({ d, v?, from? }) segue nela (reparo de soltaDaConta, em of.js, para o que veio de outro aparelho ou de antes desta regra). */
+export function seguraPaga(f, ym, p) {
+  const v = p.v ?? (Number(trocas(f).at(-1)?.v) || f.v), y = f.paid?.[ym] ? f : payFixed([f], [{ id: f.id, ym, ...p }])[0];
+  return { ...y, fica: { ...(f.fica || {}), [ym]: v }, was: trocas(f).length ? f.was : [{ d: p.d, ...retrato(f) }] };
+}
+/** O último retrato guardado da conta, inteiro, ou null: o que ela era antes da última troca. */
+export const antesDaTroca = (f) => { const w = trocas(f).at(-1); return w ? { d: w.d, item: comRetrato(f, w) } : null; };
 /** O primeiro dia (1 a 31) de `ym` que pertence à semana do dia `d`; 1 se a semana começou antes do mês. */
 const diaAberto = (d, ym, ws) => { const ini = weekStart(d, ws); return ini <= `${ym}-01` ? 1 : Number(ini.slice(8)); };
 /**
@@ -168,7 +193,7 @@ export const alive = (items = []) => items.filter((i) => !i?.x);
 const emUso = (cfg) => Object.values(cfg?.closes || {}).some((c) => c?.to);
 /** `novo` com a história de `prev` mais esta troca. Duas trocas na mesma semana contam como uma; desfazer a troca a apaga. */
 function comHistoria(prev, novo, today, ws) {
-  const { was, ...out } = novo, h = trocas(prev), u = h.at(-1);
+  const { was, fica, ...out } = novo, h = trocas(prev), u = h.at(-1), pagas = isDate(today) ? oQueFica(prev, out, today, ws) : null; if (pagas) out.fica = pagas;
   if (JSON.stringify(retrato(prev)) !== JSON.stringify(retrato(out)) && isDate(today)) {
     if (!(u && (u.d >= today || (mkey(u.d) === mkey(today) && weekStart(u.d, ws) === weekStart(today, ws))))) h.push({ d: today, ...retrato(prev) });
     else { const { d, ...era } = u; if (JSON.stringify(era) === JSON.stringify(retrato(out))) h.pop(); }
@@ -177,7 +202,7 @@ function comHistoria(prev, novo, today, ws) {
 }
 function guarda(items = [], cfg, novo, today) {
   const ws = cfg?.ws ?? 1, i = items.findIndex((x) => x.id === novo.id);
-  const prev = i >= 0 ? items[i] : emUso(cfg) ? { ...novo, was: undefined, off: true } : null;
+  const prev = i >= 0 ? items[i] : emUso(cfg) ? { ...novo, was: undefined, paid: undefined, off: true } : null;
   const it = prev ? comHistoria(prev, novo, today, ws) : novo;
   return i >= 0 ? items.map((x, j) => (j === i ? it : x)) : [...items, it];
 }
@@ -186,7 +211,8 @@ function tira(items = [], cfg, id, today, nome) {
   const prev = items.find((x) => x.id === id);
   if (!prev || prev.x) return items;
   const { name, task, buy, total, g, ...resto } = prev, it = comHistoria(prev, { ...resto, name: nome, off: true, x: 1 }, today, cfg?.ws ?? 1);
-  const valeu = !prev.off || trocas(prev).length ? trocas(it).some((w) => !w.off) : false;
+  const ws = cfg?.ws ?? 1, seguiu = Object.entries(it.fica || {}).some(([ym, v]) => v > 0 && isDate(it.paid?.[ym]) && weekStart(it.paid[ym], ws) < weekStart(today, ws)); // paga em semana que terminou: segue no mês
+  const valeu = seguiu || (!prev.off || trocas(prev).length ? trocas(it).some((w) => !w.off || Object.values(w.fica || {}).some((v) => v > 0)) : false);
   return valeu ? items.map((x) => (x.id === id ? it : x)) : items.filter((x) => x.id !== id);
 }
 /**
@@ -235,6 +261,7 @@ export function installmentValue(item, i) {
  */
 export function fixedIn(fixa, ym) {
   const item = inForce(fixa, ym); // o que valia naquele mês
+  const fica = ficou(item, ym); if (fica != null) return fica && (paidValue(item, ym) ?? fica); // já paga: o que se fez com ela depois não mexe neste mês
   if (item.off) return 0;
   if (item.kind === 'parcela') { const i = installmentNo(item, ym); return !i || (i === 1 && item.inWeek) ? 0 : installmentValue(item, i); }
   if (item.first && ym < item.first) return 0;
@@ -418,17 +445,17 @@ export function payFixed(fixed, pay) {
     return out;
   });
 }
-/** Desmarca o pagamento de fixas (o desfazer de payFixed): tira a data, o valor pago e o "desde quando" do mês. unpay: [{ id, ym }]. Devolve uma lista nova. */
-export function unpayFixed(fixed, unpay) {
+/** Desmarca o pagamento de fixas (o desfazer de payFixed): tira a data, o valor pago e o "desde quando" do mês. unpay: [{ id, ym }]. Com `today`, o que uma conta fora do mês ainda tirava dele (`fica`) sai só da semana de hoje em diante. Devolve uma lista nova. */
+export function unpayFixed(fixed, unpay, today, ws = 1) {
   return fixed.map((f) => {
     const mine = unpay.filter((p) => p.id === f.id);
     if (!mine.length) return f;
-    const paid = { ...(f.paid || {}) }, pv = { ...(f.pv || {}) }, pf = { ...(f.pf || {}) };
-    for (const p of mine) { delete paid[p.ym]; delete pv[p.ym]; delete pf[p.ym]; }
-    const out = { ...f, paid };
+    const paid = { ...(f.paid || {}) }, pv = { ...(f.pv || {}) }, pf = { ...(f.pf || {}) }, fica = { ...(f.fica || {}) };
+    for (const p of mine) { delete paid[p.ym]; delete pv[p.ym]; delete pf[p.ym]; delete fica[p.ym]; }
+    const out = { ...f, paid }; if (Object.keys(fica).length) out.fica = fica; else delete out.fica;
     if (Object.keys(pv).length) out.pv = pv; else delete out.pv;
     if (Object.keys(pf).length) out.pf = pf; else delete out.pf;
-    return out;
+    return today && mine.some((p) => ficou(f, p.ym) != null) ? comHistoria(f, out, today, ws) : out;
   });
 }
 
