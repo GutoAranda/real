@@ -15,6 +15,7 @@ import { filaDaSemana, inteiro, paraDepois, contadoAte, podeFechar } from './fil
 import { custo, fechaSoma, mudaSemanas } from './calmo-telas.js';
 import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv, conferirDoc, idTarefa } from './backup.js';
 import { IRMAOS } from './irmaos.js';
+import { avisoDosVizinhos, enxugarVizinhos, filaNosVizinhos, sessaoGuardada } from './vizinhos.js';
 import MARK from './assets/real-mark.svg?raw';
 import MARK_S from './assets/real-mark-small.svg?raw';
 
@@ -1128,11 +1129,13 @@ function commitFixed() {
 }
 
 /* aviso de saída com alteração por enviar: `n` nesta aba, `fora` em outras abas (ver pendingElsewhere, logic.js) */
-function askLeave(n, fora, grew = false) {
-  SH = { kind: 'msg', out: { n, fora } };
+function askLeave(n, fora, grew = false, viz = SH?.out?.viz || '') {
+  SH = { kind: 'msg', out: { n, fora, viz } };
+  const botoes = '<button type="button" class="btn primary block" data-a="close">Ficar</button><button type="button" class="btn danger block" data-a="logoutgo">Sair mesmo assim</button>', linha = viz ? `<p class="small" id="out-viz">${esc(viz)}</p>` : '';
+  // Só o vizinho tem o que enviar: nada se perde, mas a pessoa fica sabendo antes (item 17).
+  if (!n && !fora) return sheet({ title: 'Sair agora?', focus: '#sheet [data-a="close"].btn', body: linha, foot: botoes.replace('Sair mesmo assim', 'Sair') });
   const oque = fora ? (n ? 'Há alterações, nesta aba e em outra aba do Real, que ainda não foram' : fora === 1 ? 'Há uma alteração em outra aba do Real que ainda não foi' : `Há ${int(fora)} alterações em outra aba do Real que ainda não foram`) : n === 1 ? 'Há uma alteração que ainda não foi' : `Há ${int(n)} alterações que ainda não foram`;
-  sheet({ title: 'Sair sem enviar?', focus: '#sheet [data-a="close"].btn', body: `<div class="banner warn" role="alert">${grew ? 'Apareceu mais uma alteração enquanto este aviso estava aberto. ' : ''}${oque} para a conta. Sair apaga a cópia deste aparelho: o que não foi enviado se perde.</div><p class="small muted">${fora ? 'Sair aqui também sai da outra aba. ' : ''}Com internet, espere aparecer “Tudo salvo” e saia depois. Para garantir, exporte os dados antes de sair.</p>`,
-    foot: '<button type="button" class="btn primary block" data-a="close">Ficar</button><button type="button" class="btn danger block" data-a="logoutgo">Sair mesmo assim</button>' });
+  sheet({ title: 'Sair sem enviar?', focus: '#sheet [data-a="close"].btn', body: `<div class="banner warn" role="alert">${grew ? 'Apareceu mais uma alteração enquanto este aviso estava aberto. ' : ''}${oque} para a conta. Sair apaga a cópia deste aparelho: o que não foi enviado se perde.</div><p class="small muted">${fora ? 'Sair aqui também sai da outra aba. ' : ''}Com internet, espere aparecer “Tudo salvo” e saia depois. Para garantir, exporte os dados antes de sair.</p>${linha}`, foot: botoes });
 }
 
 /* metas */
@@ -1740,11 +1743,11 @@ const ACT = {
     if (el) { el.disabled = true; el.setAttribute('aria-busy', 'true'); }
     const ep = EPOCH, before = localCopy(); // a cópia do aparelho antes de esta aba regravar: pode ter pendência de outra aba
     if (col && dirty.size) await flush().catch(() => {});
-    const fora = await pendingInOtherTabs(before);
+    const fora = await pendingInOtherTabs(before), viz = avisoDosVizinhos(await filaNosVizinhos('real', USER));
     if (el?.isConnected) { el.disabled = false; el.removeAttribute('aria-busy'); }
     if (ep !== EPOCH || !started) return; // saiu por fora enquanto perguntava: não há mais o que encerrar aqui
-    if (!dirty.size && !fora) return signOut();
-    askLeave(dirty.size, fora);
+    if (!dirty.size && !fora && !viz) return signOut();
+    askLeave(dirty.size, fora, false, viz);
   },
   // "Sair mesmo assim" pergunta de novo às abas: se, com o aviso aberto, apareceu mais coisa por enviar (aqui ou em outra
   // aba), o aviso é refeito com a contagem nova em vez de sair. Só sai quando o que a pessoa leu ainda é verdade.
@@ -1949,13 +1952,15 @@ function dropIdleCopy() {
  * - Por fora (outra aba, outro app do mesmo endereço, sessão vencida): se há alteração por enviar, fica no aparelho só
  *   o que falta enviar (dropIdleCopy), marcado com o id da conta e a data; é enviado quando a mesma conta voltar
  *   (loadLocal + pull), descartado se outra entrar (loadLocal) e descartado depois de 30 dias. Sem nada por enviar, tudo é apagado.
- * O Real só mexe na própria chave (real:v1): não toca em manga:v1 nem no IndexedDB do Aranda.
+ * Depois da própria cópia, enxuga a do Aranda e a do Manga (vizinhos.js): sai do aparelho o que a conta já tem e fica o
+ * que falta enviar. Não segura a tela de entrada, e só acontece com a sessão de fato encerrada.
  */
 function leave(msg, byButton = false) {
+  if (LEAVING) { sayByButton(USER); leavingUi(false); }
   if (!byButton && USER && dirty.size) cacheLocal();
   reset();
   if (byButton) wipeLocal(); else dropIdleCopy();
-  showLogin(msg);
+  showLogin(msg); enxugarVizinhos('real');
 }
 let LEAVING = false; // o botão Sair desta aba está em andamento: o SIGNED_OUT que vier é dele
 // Outra aba do Real aberta na mesma conta recebe a saída "por fora" e, se tiver alteração por enviar, guardaria a cópia à
@@ -1964,7 +1969,10 @@ let LEAVING = false; // o botão Sair desta aba está em andamento: o SIGNED_OUT
 // O aviso vale para a saída que vem logo atrás dele (até 15 s, contados de quando foi enviado) e é gasto nela; uma entrada
 // nova também o apaga. Se chegar depois de esta aba já ter saído e regravado a cópia, a cópia é apagada na hora.
 const BYE = (() => { try { return new BroadcastChannel('real:saida'); } catch (e) { return null; } })();
-// A marca da saída pelo botão: id da conta e hora, sem dado nenhum, gravada no aparelho ANTES de encerrar a sessão. A aba
+// A marca da saída pelo botão: id da conta e hora, sem dado nenhum, gravada no aparelho assim que a sessão TERMINA, nunca
+// antes: gravada antes, se a aba do botão fechasse no meio de uma saída lenta, a marca ficava com a sessão de pé, e outra
+// aba tomava uma saída por fora, muito depois, como "foi pelo botão" e apagava a fila sem aviso (LEO-16). A aba que recebe
+// a saída um instante antes da marca guarda a fila à espera e a apaga ao ouvir o aviso 'botao', que vem logo atrás. A aba
 // que recebe a saída (na hora ou ao acordar, muito depois) lê a marca: se já estava dentro quando ela foi gravada, a saída
 // foi pelo botão e nada fica no aparelho (leftByButton, logic.js). Substitui a janela de 15 s, que deixava a aba que
 // acordava depois guardar de novo o que a pessoa mandou apagar.
@@ -1973,6 +1981,8 @@ let SINCE = 0; // quando esta aba entrou na conta
 const readMark = () => { try { return JSON.parse(localStorage.getItem(MK) || 'null'); } catch (e) { return null; } };
 const byButtonMark = () => leftByButton(readMark(), USER, SINCE, Date.now());
 const byeSayMsg = (m) => { try { BYE?.postMessage(m); } catch (e) { /* sem canal: vale só a cópia do aparelho */ } };
+/** A saída pelo botão terminou: grava a marca e só então avisa as outras abas do Real. */
+function sayByButton(uid) { try { if (uid) localStorage.setItem(MK, JSON.stringify({ uid, t: Date.now() })); } catch (e) { /* sem armazenamento: não há cópia para apagar */ } byeSay('botao'); }
 const byeSay = (by) => { try { BYE?.postMessage({ by, t: Date.now() }); } catch (e) { /* sem canal: vale o comportamento de saída por fora */ } };
 // Antes de sair, a aba do botão pergunta às outras se têm algo por enviar ('pergunta'); cada aba que está dentro da conta
 // responde com quantos documentos tem na fila ('resposta'). Sem isso, a aba do botão, sem nada pendente, sairia sem
@@ -1994,21 +2004,29 @@ BYE?.addEventListener('message', (ev) => {
   if (DEMO) return;
   if (ev.data?.by === 'pergunta') { if (started && typeof ev.data.q === 'string') byeSayMsg({ by: 'resposta', q: ev.data.q, tab: TAB, n: dirty.size }); return; }
   if (ev.data?.by === 'resposta') { if (ASK && ev.data.q === ASK.q && typeof ev.data.tab === 'string') ASK.got.set(ev.data.tab, ev.data.n); return; }
-  if (ev.data?.by !== 'botao' || started) return; // ainda dentro: a saída vem a seguir e a marca do aparelho (MK) diz que foi pelo botão
+  if (ev.data?.by !== 'botao' || started) return; // ainda dentro: a marca do aparelho (MK), já gravada, diz que a saída foi pelo botão
   wipeLocal(); $('#lg-wait')?.remove(); // já saiu (e pode ter guardado a cópia à espera): apaga, e o aviso da entrada sai junto
 });
+/**
+ * Sem internet e com o acesso vencido, a biblioteca leva até meio minuto para sair. Nesse tempo a tela fica parada: o que
+ * a pessoa digitasse seria apagado junto, sem aviso. Se demorar, diz "Saindo…".
+ */
+let leavingT = null;
+function leavingUi(on) {
+  clearTimeout(leavingT); $('#app').inert = on; const t = $('#toast');
+  if (on) leavingT = setTimeout(() => { clearTimeout(tt); t.textContent = 'Saindo…'; t.classList.remove('multi'); TACT = null; t.hidden = false; }, 300); else if (t.textContent === 'Saindo…') t.hidden = true;
+}
 /**
  * Encerra a sessão neste aparelho. A saída local não depende de internet. Se mesmo assim ela falhar e a sessão continuar
  * de pé, nada é apagado: a pessoa segue dentro, com os dados no aparelho, e é avisada.
  */
 async function signOut() {
-  let still = false;
+  if (LEAVING) return; let still = false; const uid = USER;
   const alive = async () => { try { return !!(await supabase.auth.getSession()).data?.session; } catch (e) { return true; } };
-  let prev = null; try { prev = localStorage.getItem(MK); if (USER) localStorage.setItem(MK, JSON.stringify({ uid: USER, t: Date.now() })); } catch (e) { /* sem armazenamento: não há cópia para apagar */ }
-  LEAVING = true; byeSay('botao');
+  LEAVING = true; leavingUi(true);
   try { const { error } = await supabase.auth.signOut({ scope: 'local' }); if (error) still = await alive(); } catch (e) { still = await alive(); }
-  if (still) { LEAVING = false; try { if (prev == null) localStorage.removeItem(MK); else localStorage.setItem(MK, prev); } catch (e) { /* sem armazenamento */ } toast('Não foi possível sair agora. Nada foi apagado deste aparelho. Tente de novo.'); return; }
-  if (started) leave(undefined, true); else wipeLocal();
+  if (started && USER === uid && (still || sessaoGuardada())) { LEAVING = false; leavingUi(false); toast('Não foi possível sair agora. Nada foi apagado deste aparelho. Tente de novo.'); return; }
+  if (started && USER === uid) leave(undefined, true); // o normal é já ter saído, no SIGNED_OUT
   LEAVING = false;
 }
 function start(user) {
@@ -2023,4 +2041,4 @@ function start(user) {
 // escapa o que mostra mesmo se um dado ruim chegasse até ela.
 if (DEMO) { window.__realDemo = { tarefas: () => clone(S.ext.todos || []), regras: rememberedRules, descartados: rejected, cru: (docs) => { Object.entries(docs).forEach(([id, b]) => put(id, b)); render(); } }; start(null); } // só na demonstração: deixa o roteiro de conferência ver o Aranda simulado
 else if (!supabase) { shell(false); $('#main').innerHTML = `<div class="login-wrap"><div class="card login"><div class="brand">${mark(64)}<h1>Falta um passo</h1></div><p class="muted">O Real ainda não foi ligado à conta. O passo a passo vem com o projeto do Real.</p></div></div>`; window.__hideSplash?.(); }
-else supabase.auth.onAuthStateChange((ev, s) => { if (s) start(s.user.id); else if (ev === 'SIGNED_OUT') { const botao = LEAVING || byButtonMark(); leave(undefined, botao); } else if (ev === 'INITIAL_SESSION') { dropIdleCopy(); showLogin(); } }); // abriu sem sessão: cópia sem nada por enviar é apagada
+else supabase.auth.onAuthStateChange((ev, s) => { if (s) start(s.user.id); else if (ev === 'SIGNED_OUT') { const botao = LEAVING || byButtonMark(); leave(undefined, botao); } else if (ev === 'INITIAL_SESSION') { dropIdleCopy(); showLogin(); enxugarVizinhos('real'); } }); // abriu sem sessão: cópia sem nada por enviar é apagada, aqui e nos vizinhos

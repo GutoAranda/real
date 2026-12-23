@@ -55,9 +55,17 @@ Confirmado pelo dono em 21/12/2026: Real, Aranda e Manga serão publicados no me
     é descartada e, em saída vinda de fora, fica só o que falta enviar (seção 3). Conferência `copia`.
 
 - Os três compartilham o armazenamento do navegador e a sessão: sair de um encerra a sessão dos outros dois.
-- **Cada app limpa só o que é dele.** O Real mexe apenas em `localStorage["real:v1"]`, nas chaves `real:pend:<aba>` e `real:saiu` (seção 3) e nos caches `real-*`. Ele
-  **não apaga** `manga:v1` nem o IndexedDB `treinos` do Aranda: cada um desses tem dado que pode não ter sido enviado,
-  e só o dono sabe dizer. O que o Real faz com a própria cópia em cada caso está na seção 3.
+- **Quem sai, enxuga os três (item 17).** Terminada a sessão, o app apaga a própria cópia e tira dos outros dois, neste
+  aparelho, o que a conta já tem. O que falta enviar fica, com dono e data, até a mesma conta entrar. A regra está em
+  `web/src/vizinhos.js`, **igual byte a byte nos três repositórios** (mudou em um, muda nos três). Travas:
+  - só mexe sem sessão no aparelho (`sb-…-auth-token`), conferindo antes de cada app; na dúvida, não apaga: texto
+    ilegível, documento desconhecido, fila vencida ou de outra conta ficam como estão, e a data da espera não é renovada;
+  - não grava a marca `real:saiu` nem `manga:saiu` do vizinho, não fala no canal dele e não toca em `real:pend:*`,
+    `manga:pend:*`, fotos, temas, preferências nem caches;
+  - abre o IndexedDB `treinos` sem criar, e lê a fila, decide e apaga na mesma transação;
+  - repete na saída por fora e ao abrir qualquer um dos três sem sessão, para o caso de a aba fechar no meio.
+  Se a sessão não terminar, nada é apagado em nenhum dos três e o app diz isso. Se um vizinho tem algo por enviar, o
+  aviso antes de sair diz qual e que fica guardado (texto e aviso à espera da confirmação da Claudia).
 - O service worker de cada app, ao ativar, apaga só os caches com o prefixo dele (`real-`, no Real:
   `web/public/sw.js`). Cache Storage é um só por endereço; apagar "tudo que não é meu" derrubaria os vizinhos.
 - Uma falha que permita executar código em um app alcança os dados dos três. Validação e escape de tudo que entra de fora valem com o mesmo rigor nos três.
@@ -184,7 +192,7 @@ ficam só os documentos de `pend`, com `wait` e `at`. Em `web/src/app.js`:
 | Botão Sair do Real | Tenta enviar antes. Se sobrar algo, pergunta ("Sair sem enviar?"). Saindo, a cópia é **apagada** | ação `logout`, `signOut`, `leave(msg, true)` |
 | Sessão encerrada por fora (outra aba, Aranda ou Manga no mesmo endereço, sessão vencida), **sem** nada por enviar | **apagada** | `leave` → `dropIdleCopy` |
 | Sessão encerrada por fora, **com** alteração por enviar | **fica só o que falta enviar**: os documentos pendentes, `uid`, `pend`, `wait` e a data (`at`). O resto da cópia (o que a conta já tem, tarefas do Aranda, compras do Manga) é apagado. A memória é zerada e a tela de entrada não mostra dado nenhum | `leave` (chama `cacheLocal` antes de `reset`) → `dropIdleCopy` → `waitingCopy` |
-| Outra aba do Real saiu pelo botão Sair (inclusive "Sair mesmo assim") e esta aba tinha alteração por enviar | **apagada** (cópia e filas `real:pend:*`): a pessoa já foi avisada, na aba do botão, de que o que não foi enviado se perde. A aba do botão grava a marca `real:saiu` antes de encerrar a sessão; a aba que recebe a saída, na hora ou ao acordar muito depois, lê a marca e apaga em vez de guardar (antes era uma janela de 15 s) | `signOut`; `leftByButton`; `onAuthStateChange` (`SIGNED_OUT`) |
+| Outra aba do Real saiu pelo botão Sair (inclusive "Sair mesmo assim") e esta aba tinha alteração por enviar | **apagada** (cópia e filas `real:pend:*`): a pessoa já foi avisada, na aba do botão, de que o que não foi enviado se perde. A aba do botão grava a marca `real:saiu` depois que a sessão termina (LEO-16: se ela não terminar, a outra aba não pode apagar nada); a aba que recebe a saída, na hora ou ao acordar muito depois, lê a marca e apaga em vez de guardar (antes era uma janela de 15 s) | `signOut`; `leftByButton`; `onAuthStateChange` (`SIGNED_OUT`) |
 | Duas abas do Real na mesma conta, uma com alteração por enviar | cada aba guarda a própria fila em `real:pend:<aba>`; a outra aba regravar `real:v1` não apaga essa fila. O botão Sair conta as filas das outras abas e as respostas delas antes de sair; "Sair mesmo assim" pergunta de novo e refaz o aviso se apareceu mais coisa | `tabCache`; `pendingInOtherTabs`; ações `logout` e `logoutgo` |
 | Aba fechada sem enviar | a fila dela fica no aparelho; a próxima aba do Real que abrir ou voltar ao foco, na mesma conta, adota e envia | `start` e `visibilitychange` → `adoptTabs` |
 | Cópia à espera há mais de 30 dias | **apagada** na próxima vez que o Real for aberto, com ou sem sessão. A alteração que não foi enviada se perde | `dropIdleCopy`, `loadLocal`, `copyPending` → `waitingCopy` |
@@ -198,7 +206,7 @@ Limites conhecidos: com o Real aberto em duas abas da mesma conta, a última aba
 por isso o que decide é a fila por aba (`real:pend:<aba>`), não esse campo. Sem espaço no aparelho para gravar a fila, a
 pendência da aba segue só na memória dela (o botão Sair ainda a enxerga pela resposta da aba, se ela estiver acordada). O prazo
 de 30 dias só é conferido quando o Real é aberto: se ninguém abrir o Real nesse navegador, a cópia à espera continua lá
-(o Aranda e o Manga não mexem nela). O relógio é o do aparelho. Se ele for atrasado para antes da data gravada, a espera
+(o Aranda e o Manga tiram dela só o que a conta já tem; o que falta enviar, vencido ou não, fica para o Real decidir). O relógio é o do aparelho. Se ele for atrasado para antes da data gravada, a espera
 recomeça de "agora" e o prazo de 30 dias é renovado, na cópia e na fila por aba (limite aceito, igual no Manga e no
 Aranda: tratar data no futuro como vencida apagaria alteração não enviada de quem só acertou o relógio). O aviso entre abas depende de `BroadcastChannel`; em
 navegador sem ele vale só o que está gravado no aparelho (as filas e a marca `real:saiu`). Conferido com abas de verdade
@@ -310,7 +318,7 @@ Dono: Rafa (dono do contrato entre os apps), a menos que a Claudia nomeie outra 
 de rodada e é condição para publicar** (condição 3 do começo deste arquivo).
 
 ```bash
-node scripts/tres-apps.cjs             # monta os três, serve e confere tudo (cerca de 1 min e meio)
+node scripts/tres-apps.cjs             # monta os três, serve e confere tudo (cerca de 6 min; a `saida` leva quase 5)
 node scripts/tres-apps.cjs --lista     # as conferências
 node scripts/tres-apps.cjs --so copia  # uma só
 node scripts/tres-apps.cjs --servir 4900   # só monta e serve, para abrir no navegador
@@ -328,7 +336,8 @@ que QA e segurança sabem que olharam o mesmo build.
 | `caches` | cada cache tem o prefixo do dono e só arquivos da pasta dele; três guardiões, cada um valendo para a própria pasta; ativar um não apaga cache de outro nem de quem não é dos três; nada na raiz | o que acontece com um quarto site no mesmo domínio (condição 1) |
 | `enderecos` | `#constructor`, `#__proto__`, `#toString` e `#nada` em cada app, abrindo direto e trocando com o app aberto: tela inicial, sem erro de página nem de console, sem código na tela | outros nomes; endereço estranho na tela de entrada (cada vizinho tem roteiro próprio) |
 | `manifesto` | depois de abrir `manifest.webmanifest` e `icon.svg` na barra de endereço, sem rede o app abre a tela dele | instalado no celular |
-| `copia` | sessão encerrada por outro app (Sair no Real, para o Manga e o Aranda; Sair no Manga, para o Real) com alteração por enviar: no aparelho fica a alteração pendente, com o id da conta, e some o que a conta já tem (renda, peso, remédio); a tela de entrada não mostra dado | a data e o prazo de 30 dias; o aviso da tela de entrada; cópia quando o app dono não é aberto depois da saída. Esses estão nos roteiros `troca-de-conta.cjs` de cada app |
+| `copia` | sessão encerrada por outro app (Sair no Real, para o Manga e o Aranda; Sair no Manga, para o Real) com alteração por enviar: no aparelho fica a alteração pendente, com o id da conta, e some o que a conta já tem (renda, peso, remédio); a tela de entrada não mostra dado | a data e o prazo de 30 dias; o aviso da tela de entrada; a cópia quando o app dono não é aberto (é a `saida`). A data, o prazo e o aviso estão nos roteiros `troca-de-conta.cjs` de cada app |
+| `saida` | item 17, nos três: sair por um app, com e sem fila, tira dos outros dois o que a conta já tem **sem abri-los** e guarda o que falta enviar, que chega à conta quando ela volta; o aviso diz qual app tem algo por enviar; sem rede, com acesso válido e vencido; sessão que não termina (nada é apagado); aba fechada no meio; Aranda gravando durante a limpeza; cópia ilegível, vencida ou de outra conta; fotos, temas e caches inteiros; `vizinhos.js` igual nos três | celular de verdade, Safari e Firefox, Supabase de verdade; app instalado com armazenamento separado (iPhone) |
 | `barras` | Manga: a resposta do Open Food Facts (respondida pelo roteiro, com `<img onerror>`, `<script>` e `<b>` no nome, na marca e na quantidade) aparece como texto; nada roda e a política não registra violação | Open Food Facts de verdade; leitura pela câmera |
 | `abas` | Real: duas abas da mesma conta com alteração por enviar numa delas. Aba fechada sem enviar: a outra adota a fila e o lançamento chega à conta (S10). Sair com pendência em outra aba, depois de a aba do botão voltar ao foco: o aviso aparece e, com "Ficar", o lançamento chega (S2). Roteiro completo: `scripts/abas-saida.cjs` | **Manga e Aranda: a mesma causa existe e não está corrigida nem coberta**; aba congelada de verdade |
 | `politica` | nenhuma violação da política de conteúdo em nenhuma página aberta pelo roteiro; nenhum pedido a endereço que não seja o site ou o banco; scripts e folhas de estilo só da pasta do app; a política barra de fato script em linha e pedido a outro endereço | o caminho do código de barras do Manga (Open Food Facts) e as telas que o roteiro não abre |

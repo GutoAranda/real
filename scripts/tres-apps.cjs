@@ -28,6 +28,8 @@
 //  manifesto  abrir o manifesto pela barra de endereço não troca a página guardada; sem rede, o app abre (e não um texto)
 //  copia      sessão encerrada por OUTRO app (Sair no Real, para o Manga e o Aranda; Sair no Manga, para o Real) com alteração
 //             por enviar: no aparelho fica só o que falta enviar, com o dono; o que a conta já tem (renda, peso, remédio) sai
+//  saida      sair por um app (Real, Aranda, Manga) e ler o aparelho SEM abrir os outros dois: o que a conta já tem sai, o que
+//             falta enviar fica com conta e data; com e sem rede, com aba aberta, com aba fechada no meio e com a saída falhando
 //  barras     Manga: a resposta do Open Food Facts (de mentira, com HTML no nome do produto) aparece como texto e nada roda
 //  abas       Real: duas abas da mesma conta com alteração por enviar numa delas (S10 e S2 do roteiro de abas); Manga e
 //             Aranda têm a mesma causa e ainda NÃO estão cobertos
@@ -49,7 +51,7 @@ const APPS = {
     casa: (p) => p.evaluate(() => ({ hash: location.hash, marcada: document.querySelector('#nav [aria-current="page"]')?.dataset.v ?? null, texto: document.getElementById('main').innerText })), casaEsperada: { hash: '#semana', marcada: 'semana' },
     outraTela: '#fixas' },
   aranda: { nome: 'Aranda', pasta: '/treinos/', dir: process.env.ARANDA_DIR || path.join(RAIZ, '..', 'gutoaranda', 'treinos'), prefixo: 'aranda-', guardado: [],
-    dentro: '#app-main', fora: 'input[type="password"]',
+    dentro: '#app-main', fora: '.login-card', // Ajustes também tem campo de senha
     atalho: async (p, alvo, tam) => { await p.goto(p.url().replace(/#.*$/, '') + '#/agenda'); await p.waitForSelector('#app-main'); return p.locator(`${tam === 'pc' ? '.nav' : '.apps-foot'} a.sib[href="${APPS[alvo].pasta}"]`); },
     casa: (p) => p.evaluate(() => ({ marcada: document.querySelector('.nav-inner a.on')?.textContent.trim() ?? null, texto: document.getElementById('app-main').innerText })), casaEsperada: { marcada: 'Hoje' },
     outraTela: '#/agenda' },
@@ -342,6 +344,138 @@ conferencia('copia', 'sessão encerrada por fora com alteração por enviar: no 
       ok(`${app.nome}: depois de Sair no ${por} com alteração por enviar, o aparelho guarda só a alteração pendente, com o dono; ${caso.oQue} que a conta já tem saiu (cópia de ${antes.length} para ${depois.length} caracteres)`);
     } catch (e) { falha(`${app.nome}: ${msgDe(e).slice(0, 460)}`); } finally { await v.fim(); }
   }
+});
+
+/* ---------- 5a. saida: sair por um app enxuga os outros dois, SEM abri-los (item 17) ---------- */
+// Tudo é lido no aparelho logo depois da saída, sem abrir os vizinhos: abrir esconderia a falta, porque cada app também se
+// limpa sozinho. Casos do parecer do Léo; o número do caso está em cada linha.
+const JA_TEM = { real: 'Salário fictício', manga: String(PESO_NA_CONTA), aranda: REMEDIO_NA_CONTA };
+const PENDENTE = { real: 'Gasto pendente ficticio do Real', manga: 'Item pendente ficticio do Manga', aranda: 'Tarefa pendente ficticia do Aranda' };
+const ALTERA = {
+  real: async (v, p) => { await v.abrir('real', '#semana', p); await p.waitForTimeout(600); await p.locator('[data-a="add"]:visible').first().click(); await p.fill('#e-v', '12,34'); await p.click('[data-a="enota"]'); await p.fill('#e-n', PENDENTE.real); await p.click('#sheet button[type=submit]'); await p.waitForTimeout(1300); },
+  manga: async (v, p) => { await v.abrir('manga', '#compras', p); await p.fill('#shop-new', PENDENTE.manga); await p.click('form[data-f=shopadd] button[type=submit]'); await p.waitForTimeout(1000); },
+  aranda: async (v, p) => { await v.abrir('aranda', '#/pendencias', p); await p.waitForSelector('form.todo-add input'); await p.fill('form.todo-add input', PENDENTE.aranda); await p.press('form.todo-add input', 'Enter'); await p.waitForTimeout(1200); },
+};
+const AJUSTES = { real: '#ajustes', manga: '#voce', aranda: '#/ajustes' };
+/** Toca em Sair no app `id`, já aberto em Ajustes; confirma o aviso, se vier. Devolve o texto do aviso ('' sem aviso). */
+async function tocarSair(id, p, prazo = 60000) {
+  const fora = p.locator(APPS[id].fora).first(); let aviso = '';
+  if (id === 'aranda') { await p.getByRole('button', { name: 'Sair da conta' }).click(); const c = p.locator('.confirm[role=alertdialog]'); await Promise.race([c.waitFor({ timeout: prazo }), fora.waitFor({ timeout: prazo })]).catch(() => {}); if (await c.count()) { aviso = await c.innerText(); await c.locator('button').last().click(); } } else {
+    await p.click('[data-a=logout]'); await p.waitForTimeout(900);
+    if (id === 'real' && await p.locator('[data-a=logoutgo]').count()) { aviso = await p.locator('#sheet').innerText(); await p.click('[data-a=logoutgo]'); }
+    if (id === 'manga' && await p.locator('[data-a=logout][data-sure]').count()) { aviso = await p.locator('#toast').innerText(); await p.click('[data-a=logout]'); } }
+  await fora.waitFor({ timeout: prazo }); await p.waitForTimeout(500); return aviso.replace(/\s+/g, ' ');
+}
+const sairPor = async (v, id, p = v.p) => { assert.strictEqual(await v.abrir(id, AJUSTES[id], p), 'dentro'); await p.waitForTimeout(500); return tocarSair(id, p); };
+const doApp = (g, id) => (id === 'aranda' ? Object.entries(g.idb).filter(([k]) => !k.includes('fotos:')) : Object.entries(g.ls).filter(([k]) => k.startsWith(`${id}:`) && !k.endsWith(':saiu'))).map(([k, x]) => `${k}=${x}`).join('\n');
+const osTres = async (v) => { await v.entrarPeloReal(); for (const id of ['aranda', 'manga']) { assert.strictEqual(await v.abrir(id), 'dentro'); await v.p.waitForTimeout(900); } const g = await noAparelho(v.p); for (const id of IDS) assert.ok(doApp(g, id).includes(JA_TEM[id]), `preparo: a cópia do ${APPS[id].nome} tem o que veio da conta`); };
+const entrarPor = async (v, id, p = v.p) => { assert.strictEqual(await v.abrir(id, '', p), 'fora'); await p.fill('input[type=email]', 'a@exemplo.test'); await p.fill('input[type=password]', 'senha-ficticia'); await p.click('button[type=submit], button.primary'); await p.waitForSelector(APPS[id].dentro); await p.waitForTimeout(900); };
+/** Lê e grava no aparelho a partir de uma página do endereço que não é nenhum dos apps. */
+const NEUTRA = 'manifest.webmanifest';
+const noKv = (p, grava, apaga = []) => p.evaluate(({ grava, apaga }) => new Promise((ok, erro) => { const r = indexedDB.open('treinos'); r.onerror = () => erro(r.error); r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'), s = t.objectStore('kv'); grava.forEach(([k, x]) => s.put(x, k)); apaga.forEach((k) => s.delete(k)); t.oncomplete = () => { r.result.close(); ok(); }; }; }), { grava, apaga });
+const outrosDe = (id) => IDS.filter((x) => x !== id);
+/** Depois da saída: em cada vizinho, o que a conta já tem saiu; e o pendente, se havia, ficou com conta e data. */
+function conferirVizinhos(g, por, comFila, caso) {
+  for (const id of outrosDe(por)) { const t = doApp(g, id), nome = APPS[id].nome;
+    assert.ok(!t.includes(JA_TEM[id]), `${caso}: saiu pelo ${APPS[por].nome} e "${JA_TEM[id]}", que a conta já tem, continua na cópia do ${nome}`);
+    if (comFila) { assert.ok(t.includes(PENDENTE[id]), `${caso}: a alteração do ${nome} que faltava enviar sumiu`); assert.ok(t.includes('u-a') && /"at":\d{13}/.test(t), `${caso}: o que ficou do ${nome} não diz a conta e a data`); } else assert.strictEqual(t, '', `${caso}: sobrou cópia do ${nome}`); }
+}
+const chegou = (v, id) => JSON.stringify(v.banco.tabelas['u-a']).split(PENDENTE[id]).length - 1;
+const semBanco = (v) => v.ctx.route(`https://${BANCO}/**`, (r) => r.abort('internetdisconnected'));
+const comBanco = (v) => v.ctx.unroute(`https://${BANCO}/**`);
+const venceAcesso = (p, em = 1000) => p.evaluate(([k, t]) => { const s = JSON.parse(localStorage.getItem(k)); s.expires_at = t; localStorage.setItem(k, JSON.stringify(s)); }, [CHAVE_SESSAO, em]);
+conferencia('saida', 'sair por um app tira do aparelho o que a conta já tem nos outros dois, sem abri-los, e guarda o que falta enviar', async (ok, falha) => {
+  const caso = async (nome, fn, opc = {}) => { const v = await visita({ guardiao: false, ...opc }); try { await fn(v, v.p); } catch (e) { falha(`${nome}: ${msgDe(e).slice(0, 430)}`); } finally { await v.fim(); } };
+  if (!A.pronto) { const lidos = IDS.map((id) => fs.readFileSync(path.join(APPS[id].dir, 'web', 'src', 'vizinhos.js'), 'utf8')); if (new Set(lidos).size === 1) ok('vizinhos.js é igual nos três repositórios'); else falha('vizinhos.js divergiu entre os três repositórios'); }
+
+  for (const por of IDS) await caso(`1-3, sem fila, pelo ${APPS[por].nome}`, async (v, p) => {
+    await osTres(v); const aviso = await sairPor(v, por), g = await noAparelho(p); assert.strictEqual(await v.sessaoGuardada(), null); assert.strictEqual(aviso, '', 'sem nada por enviar, sai sem perguntar');
+    conferirVizinhos(g, por, false, '1-3'); assert.strictEqual(doApp(g, por), '', `sobrou cópia do próprio ${APPS[por].nome}`);
+    for (const id of outrosDe(por).filter((x) => x !== 'aranda')) assert.ok(!(`${id}:saiu` in g.ls), `gravou ${id}:saiu, que é só do dono`);
+    ok(`1-3: saiu pelo ${APPS[por].nome}, sem fila: nada dos três ficou no aparelho`); });
+
+  for (const por of IDS) await caso(`4-6, com fila, pelo ${APPS[por].nome}`, async (v, p) => {
+    await osTres(v); v.banco.semEnvio = true; for (const id of outrosDe(por)) await ALTERA[id](v, p);
+    const aviso = await sairPor(v, por); for (const id of outrosDe(por)) assert.ok(aviso.includes(APPS[id].nome), `o aviso antes de sair não fala do ${APPS[id].nome}: "${aviso}"`);
+    assert.match(aviso, /ainda têm alterações para enviar\. Elas ficam neste aparelho até você entrar de novo\./); assert.ok(!/se perde/i.test(aviso), 'o aviso não pode dizer que se perde');
+    conferirVizinhos(await noAparelho(p), por, true, '4-6');
+    // 16: fila com 10 dias; entrar e sair de novo pelo mesmo app, sem abrir os vizinhos, não muda a data
+    const velha = Date.now() - 10 * 864e5;
+    await p.evaluate((at) => { for (const k of ['real:v1', 'manga:v1']) { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o?.wait) { o.at = at; localStorage.setItem(k, JSON.stringify(o)); } } }, velha);
+    if (por !== 'aranda') await noKv(p, [['u-a:meta', { pulledAt: 0, blocked: null, errors: [], wait: 1, at: velha }]]);
+    const antes = await noAparelho(p); await entrarPor(v, por); await sairPor(v, por); const depois = await noAparelho(p);
+    for (const id of outrosDe(por)) { assert.strictEqual(doApp(depois, id), doApp(antes, id), `16: a cópia do ${APPS[id].nome} à espera mudou na segunda saída`); assert.ok(doApp(depois, id).includes(String(velha))); }
+    // entrar de novo envia cada alteração uma vez
+    v.banco.semEnvio = false; await entrarPor(v, por); for (const id of outrosDe(por)) { await v.abrir(id); await p.waitForTimeout(2500); assert.strictEqual(chegou(v, id), 1, `ao entrar de novo, a alteração do ${APPS[id].nome} devia chegar à conta uma vez`); }
+    assert.ok(JSON.stringify(v.banco.tabelas['u-a']).includes(JA_TEM.manga) && JSON.stringify(v.banco.tabelas['u-a']).includes(JA_TEM.real), 'o que a conta já tinha continua lá');
+    ok(`4-6 e 16: saiu pelo ${APPS[por].nome} com fila nos outros dois: avisou, ficou só o pendente, a data de 10 dias não mudou, e entrar de novo enviou cada um uma vez`); });
+
+  await caso('7, só custo de tarefa', async (v, p) => {
+    await osTres(v); await v.abrir('real', AJUSTES.real); await noKv(p, [['u-a:custos', { 101: { v: 45, name: 'Tarefa fictícia de hoje', d: dia(0), at: Date.now() } }]]);
+    const aviso = await sairPor(v, 'real'), ks = Object.keys((await noAparelho(p)).idb).map((k) => k.split('/')[2]).sort();
+    assert.match(aviso, /O Aranda ainda tem alterações/); assert.deepStrictEqual(ks, ['u-a:custos', 'u-a:meta', 'u-a:outbox']); ok('7: só custo de tarefa por enviar: a fila de custos fica e as tabelas saem'); });
+
+  await caso('8, "apagar os meus dados" pendente no Manga', async (v, p) => {
+    await osTres(v); v.banco.semEnvio = true; await v.abrir('manga', '#voce'); await p.waitForTimeout(600); await p.click('[data-a=wipe]'); await p.click('[data-a=wipe]'); await p.waitForTimeout(700);
+    await sairPor(v, 'real'); const o = JSON.parse((await noAparelho(p)).ls['manga:v1']); assert.ok(o.wait && o.pend.includes('weights') && o.wiped.includes('weights') && !JSON.stringify(o).includes(JA_TEM.manga), `ficou: ${JSON.stringify(o)}`);
+    v.banco.semEnvio = false; await entrarPor(v, 'manga'); await p.waitForTimeout(2000); assert.ok(!JSON.stringify(v.banco.tabelas['u-a'].manga_docs).includes(JA_TEM.manga), 'ao entrar de novo, o peso devia ter sido apagado da conta'); ok('8: "apagar os meus dados" ainda não enviado fica guardado e é cumprido ao entrar de novo'); });
+
+  for (const por of ['real', 'manga']) await caso(`9, Aranda nunca aberto, pelo ${APPS[por].nome}`, async (v, p) => {
+    await v.entrarPeloReal(); await sairPor(v, por); assert.deepStrictEqual(await p.evaluate(async () => (await indexedDB.databases()).map((d) => d.name)), [], 'a limpeza criou o banco do Aranda');
+    await entrarPor(v, por); await ALTERA.aranda(v, p); await p.waitForTimeout(2000); assert.strictEqual(chegou(v, 'aranda'), 1); assert.strictEqual(v.erros.join(' | '), ''); ok(`9: saiu pelo ${APPS[por].nome} sem nunca ter aberto o Aranda; depois o Aranda abriu e gravou`); });
+
+  await caso('10, gravação do Aranda durante a limpeza', async (v, p) => {
+    await osTres(v); await v.abrir('real', AJUSTES.real); const aba = await v.ctx.newPage(); await aba.goto(v.url('aranda', NEUTRA));
+    // Uma transação de escrita segura a loja por 2,5 s e grava um item da fila no fim: a limpeza espera e tem de ver o item.
+    const segura = aba.evaluate((texto) => new Promise((fim) => { const r = indexedDB.open('treinos'); r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'), s = t.objectStore('kv'), ate = Date.now() + 2500; t.oncomplete = () => { r.result.close(); fim(); };
+      const roda = () => { if (Date.now() < ate) s.get('u-a:meta').onsuccess = roda; else s.put([{ n: 'z', table: 'todos', type: 'upsert', key: { id: 5 }, row: { id: 5, text: texto } }], 'u-a:outbox'); }; roda(); }; }), PENDENTE.aranda);
+    await p.evaluate((k) => localStorage.removeItem(k), CHAVE_SESSAO); await p.reload(); await p.waitForSelector('#lg-e'); await segura; await p.waitForTimeout(600); // sem a sessão, o Real abre na entrada e limpa
+    const g = await noAparelho(p); assert.ok(doApp(g, 'aranda').includes(PENDENTE.aranda), 'o item gravado durante a limpeza sumiu'); assert.ok(!doApp(g, 'aranda').includes(JA_TEM.aranda)); ok('10: item gravado no Aranda enquanto a limpeza esperava a vez continua na fila'); });
+
+  await caso('11, abas abertas com pendência', async (v, p) => {
+    await osTres(v); v.banco.semEnvio = true; const abas = {}; for (const id of ['real', 'manga']) { abas[id] = await v.ctx.newPage(); await ALTERA[id](v, abas[id]); }
+    await sairPor(v, 'aranda'); await p.waitForTimeout(900); conferirVizinhos(await noAparelho(p), 'aranda', true, '11');
+    for (const id of ['real', 'manga']) { assert.strictEqual(await v.estado(id, abas[id]), 'fora'); const t = await abas[id].textContent('body'); assert.ok(!t.includes(PENDENTE[id]) && !t.includes(JA_TEM[id]), `a aba do ${APPS[id].nome} ainda mostra dado`); } ok('11: abas do Real e do Manga abertas com pendência: a pendência fica e a tela não mostra dado'); });
+
+  await Promise.all([false, true].flatMap((vencido) => IDS.map((por) => caso(`12, sem rede, acesso ${vencido ? 'vencido' : 'válido'}, pelo ${APPS[por].nome}`, async (v, p) => {
+    await osTres(v); v.banco.semEnvio = true; for (const id of outrosDe(por)) await ALTERA[id](v, p); await v.abrir(por, AJUSTES[por]); await p.waitForTimeout(800); if (vencido) await venceAcesso(p); await semBanco(v); await v.ctx.setOffline(true);
+    const t = Date.now(); await tocarSair(por, p, 90000); const s = ((Date.now() - t) / 1000).toFixed(1); assert.strictEqual(await v.sessaoGuardada(), null); await p.waitForTimeout(500); conferirVizinhos(await noAparelho(p), por, true, '12');
+    ok(`12: sem rede, acesso ${vencido ? 'vencido' : 'válido'}, pelo ${APPS[por].nome}: saiu em ${s} s, enxugou os vizinhos e guardou o pendente`); }))));
+
+  for (const por of IDS) await caso(`13, a sessão não encerra, pelo ${APPS[por].nome}`, async (v, p) => {
+    await osTres(v); await v.abrir(por, AJUSTES[por]); await p.waitForTimeout(900); const antes = await noAparelho(p);
+    await p.evaluate(() => { const tira = Storage.prototype.removeItem; Storage.prototype.removeItem = function (k) { if (/auth-token$/.test(k)) throw new Error('falha simulada'); return tira.call(this, k); }; });
+    if (por === 'aranda') await p.getByRole('button', { name: 'Sair da conta' }).click(); else await p.click('[data-a=logout]');
+    await p.waitForFunction(() => /Não foi possível sair agora\.\s+Nada foi apagado deste aparelho\./.test(document.body.innerText), null, { timeout: 15000 }); const g = await noAparelho(p); assert.strictEqual(await v.sessaoGuardada(), 'u-a');
+    for (const id of IDS) assert.strictEqual(doApp(g, id).includes(JA_TEM[id]) && doApp(g, id).length >= doApp(antes, id).length * 0.9, true, `a cópia do ${APPS[id].nome} foi mexida`); assert.ok(!(`${por}:saiu` in g.ls)); assert.strictEqual(await v.estado(por), 'dentro'); ok(`13: a sessão não encerrou pelo ${APPS[por].nome}: avisou e não apagou nada nos três`); });
+
+  for (const por of IDS) await caso(`14, aba fechada no meio, abrindo o ${APPS[por].nome}`, async (v, p) => {
+    await osTres(v); await p.goto(v.url(por, NEUTRA)); await p.evaluate((k) => localStorage.removeItem(k), CHAVE_SESSAO); assert.ok(doApp(await noAparelho(p), 'real').includes(JA_TEM.real));
+    assert.strictEqual(await v.abrir(por), 'fora'); await p.waitForTimeout(600); const g = await noAparelho(p); for (const id of IDS) assert.strictEqual(doApp(g, id), '', `sobrou cópia do ${APPS[id].nome}`); ok(`14: sessão encerrada sem limpar (aba fechada no meio): abrir o ${APPS[por].nome} termina a limpeza dos três`); });
+
+  await Promise.all(IDS.map((por) => caso(`15, sem rede para renovar, abrindo o ${APPS[por].nome}`, async (v, p) => {
+    await osTres(v); await p.goto(v.url(por, NEUTRA)); await venceAcesso(p); await semBanco(v); const antes = await noAparelho(p); await p.goto(v.url(por)); await p.waitForSelector(APPS[por].fora, { timeout: 90000 }); await p.waitForTimeout(800);
+    const g = await noAparelho(p); assert.ok(g.ls[CHAVE_SESSAO], 'a sessão continua guardada'); for (const id of outrosDe(por)) assert.strictEqual(doApp(g, id), doApp(antes, id), `a cópia do ${APPS[id].nome} foi mexida`); ok(`15: sessão guardada que não se renova por falta de rede: abrir o ${APPS[por].nome} não toca nos vizinhos`); })));
+
+  await caso('17, na dúvida', async (v, p) => {
+    await osTres(v); const novidade = JSON.stringify({ uid: 'u-a', pend: ['novidade'], profile: { x: 1 } }), fila = [{ n: '1', table: 'todos', type: 'upsert', key: { id: 1 }, row: { id: 1 } }], marca = { pulledAt: 0, blocked: null, errors: [], wait: 1, at: Date.now() - 40 * 864e5 };
+    await v.abrir('real', AJUSTES.real); await p.evaluate((x) => localStorage.setItem('manga:v1', x), novidade); await noKv(p, [['u-z:outbox', fila], ['u-z:meta', marca]]);
+    await sairPor(v, 'real'); let g = await noAparelho(p); assert.strictEqual(g.ls['manga:v1'], novidade); assert.deepStrictEqual([JSON.parse(g.idb['treinos/kv/u-z:outbox']), JSON.parse(g.idb['treinos/kv/u-z:meta'])], [fila, marca]);
+    await entrarPor(v, 'aranda'); await v.abrir('aranda', AJUSTES.aranda); await p.evaluate(() => localStorage.setItem('real:v1', '{torto')); await tocarSair('aranda', p); g = await noAparelho(p); assert.strictEqual(g.ls['real:v1'], '{torto'); assert.strictEqual(g.ls['manga:v1'], novidade);
+    ok('17: texto ilegível, documento desconhecido, fila vencida e de outra conta ficam como estão'); });
+
+  await caso('18, o que não é cópia da conta', async (v, p) => {
+    await osTres(v); await v.guardiaoPronto(); await v.abrir('aranda', AJUSTES.aranda); await v.guardiaoPronto();
+    await p.evaluate(() => { const o = { 'real:saiu': '{"uid":"u-a","t":5}', 'manga:saiu': '{"uid":"u-a","t":6}', 'real.theme': 'dark', 'manga.theme': 'dark', 'treinos.theme': 'dark', 'treinos.unit': 'kg', 'treinos.lembretes': '{}' }; Object.entries(o).forEach(([k, x]) => localStorage.setItem(k, x)); }); await noKv(p, [['fotos:u-a:indice', [{ id: 1, date: dia(0) }]], ['fotos:u-a:f:1', 'data:ficticio']]);
+    const resto = async () => { const g = await noAparelho(p); return { ls: Object.fromEntries(Object.entries(g.ls).filter(([k]) => /\.|:saiu$/.test(k)).sort()), fotos: Object.entries(g.idb).filter(([k]) => k.includes('fotos:')), caches: await p.evaluate(async () => { const o = {}; for (const k of (await caches.keys()).sort()) o[k] = (await (await caches.open(k)).keys()).map((r) => r.url); return o; }) }; };
+    const antes = await resto(); await tocarSair('aranda', p); const depois = await resto(); for (const [k, urls] of Object.entries(antes.caches)) { assert.ok(urls.every((u) => depois.caches[k]?.includes(u)), `o cache ${k} perdeu arquivo`); depois.caches[k] = urls; } // a tela de entrada pode guardar mais um arquivo do site
+    for (const k of Object.keys(antes)) assert.strictEqual(JSON.stringify(depois[k]), JSON.stringify(antes[k]), `${k} mudou: ${JSON.stringify(antes[k])} para ${JSON.stringify(depois[k])}`); ok(`18: fotos, temas, preferências, marcas de saída e ${Object.keys(antes.caches).length} caches seguem inteiros`); }, { guardiao: true });
+
+  // LEO-16: a aba do botão fecha no meio de uma saída lenta. A outra aba segue usando; a saída por fora, depois, não pode apagar a fila dela.
+  await Promise.all([['real', 'manga'], ['manga', 'real']].map(([id, por]) => caso(`LEO-16, ${APPS[id].nome}`, async (v, p) => {
+    await osTres(v); const a = await v.ctx.newPage(); await v.abrir(id, '', p); await v.abrir(id, AJUSTES[id], a); await a.waitForTimeout(700); await venceAcesso(a); await semBanco(v); await a.click('[data-a=logout]'); await a.waitForTimeout(1500); await a.close();
+    assert.ok(await v.sessaoGuardada(), 'preparo: a sessão ainda estava de pé quando a aba fechou'); await venceAcesso(p, 4102444800); await comBanco(v); v.banco.semEnvio = true; await ALTERA[id](v, p);
+    const c = await v.ctx.newPage(); await sairPor(v, por, c); await c.waitForTimeout(700); assert.ok(doApp(await noAparelho(c), id).includes(PENDENTE[id]), `a alteração do ${APPS[id].nome} foi apagada sem aviso`); ok(`LEO-16: ${APPS[id].nome}: a aba do botão fechou no meio da saída lenta; depois, sair pelo ${APPS[por].nome} guarda a alteração da outra aba`); })));
 });
 
 /* ---------- 5b. barras: o único dado de terceiros que entra nos três apps (R5-02b, achado do Léo) ---------- */
