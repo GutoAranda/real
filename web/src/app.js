@@ -1976,18 +1976,20 @@ function dropIdleCopy() {
  * que falta enviar. Não segura a tela de entrada, e só acontece com a sessão de fato encerrada.
  */
 function leave(msg, byButton = false) {
-  let docs = [];
-  if (LEAVING) { docs = ACCEPTED.docs; sayByButton(USER, ACCEPTED.de); leavingUi(false); }
+  let docs = [], say = null;
+  if (LEAVING) { docs = ACCEPTED.docs; markByButton(USER, ACCEPTED.de); say = { by: 'botao', uid: USER, t: Date.now(), de: ACCEPTED.de, docs }; leavingUi(false); }
   else if (byButton) { // a outra aba apertou Sair: o que esta alterou depois do aviso de lá fica (LEO-17)
     const m = readMark(), { antes, depois } = separaPelaHora(porEnviar(), AT, m?.de ?? m?.t);
-    docs = antes.map((id) => [id, canon(body(id))]); dirty.clear(); sending = null; depois.forEach((id) => dirty.add(id)); tabCache();
+    docs = [...antes.map((id) => [id, canon(body(id))]), ...(HEARD?.uid === USER ? HEARD.docs : [])]; dirty.clear(); sending = null; depois.forEach((id) => dirty.add(id)); tabCache();
   } else if (USER && porEnviar().size) { cacheLocal(); LEFT = new Map(AT); }
-  const left = LEFT; reset(); LEFT = left;
+  const left = LEFT; reset(); LEFT = left; HEARD = null;
   if (byButton) wipeAccepted(docs); else dropIdleCopy();
+  if (say) byeSayMsg(say); // só depois de apagar: outra aba que tenha lido a cópia antes e regravado agora limpa também
   showLogin(msg); enxugarVizinhos('real');
 }
 let ACCEPTED = { de: 0, docs: [] }; // o retrato do que a pessoa aceitou perder nesta saída
 let LEFT = null; // saiu por fora: quando cada documento da fila desta aba tinha sido alterado, para o aviso 'botao' que vier atrás
+let HEARD = null; // o aviso 'botao' que chegou com esta aba ainda dentro da conta: vale para a saída que vem logo atrás
 let LEAVING = false; // o botão Sair desta aba está em andamento: o SIGNED_OUT que vier é dele
 // Outra aba do Real aberta na mesma conta recebe a saída "por fora" e, se tiver alteração por enviar, guardaria a cópia à
 // espera. Mas quando a saída veio do botão Sair, a pessoa já foi avisada de que o que não foi enviado se perde: nada pode
@@ -2007,8 +2009,8 @@ let SINCE = 0; // quando esta aba entrou na conta
 const readMark = () => { try { return JSON.parse(localStorage.getItem(MK) || 'null'); } catch (e) { return null; } };
 const byButtonMark = () => leftByButton(readMark(), USER, SINCE, Date.now());
 const byeSayMsg = (m) => { try { BYE?.postMessage(m); } catch (e) { /* sem canal: vale só a cópia do aparelho */ } };
-/** A saída pelo botão terminou: grava a marca (`t`, a hora do fim; `de`, a do aviso que a pessoa leu) e só então avisa as outras abas do Real. */
-function sayByButton(uid, de) { const t = Date.now(); try { if (uid) localStorage.setItem(MK, JSON.stringify({ uid, t, de })); } catch (e) { /* sem armazenamento: não há cópia para apagar */ } byeSayMsg({ by: 'botao', t, de }); }
+/** A saída pelo botão terminou: grava a marca (`t`, a hora do fim; `de`, a do aviso que a pessoa leu). As outras abas do Real são avisadas em `leave`, depois de a cópia ser apagada. */
+function markByButton(uid, de) { try { if (uid) localStorage.setItem(MK, JSON.stringify({ uid, t: Date.now(), de })); } catch (e) { /* sem armazenamento: não há cópia para apagar */ } }
 // Antes de sair, a aba do botão pergunta às outras se têm algo por enviar ('pergunta'); cada aba que está dentro da conta
 // responde com quantos documentos tem na fila ('resposta'). Sem isso, a aba do botão, sem nada pendente, sairia sem
 // aviso e a pendência da outra aba seria apagada junto. A espera é curta (ASK_MS): aba que não responde a tempo (dormindo,
@@ -2029,10 +2031,12 @@ BYE?.addEventListener('message', (ev) => {
   if (DEMO) return;
   if (ev.data?.by === 'pergunta') { if (started && typeof ev.data.q === 'string') byeSayMsg({ by: 'resposta', q: ev.data.q, tab: TAB, n: porEnviar().size }); return; }
   if (ev.data?.by === 'resposta') { if (ASK && ev.data.q === ASK.q && typeof ev.data.tab === 'string') ASK.got.set(ev.data.tab, ev.data.n); return; }
-  if (ev.data?.by !== 'botao' || started) return; // ainda dentro: a marca do aparelho (MK), já gravada, diz que a saída foi pelo botão
+  if (ev.data?.by !== 'botao') return;
+  const vistos = Array.isArray(ev.data.docs) ? ev.data.docs.filter(Array.isArray) : []; // o retrato do aviso, só em memória entre abas do Real
+  if (started) { HEARD = { uid: ev.data.uid, docs: vistos }; return; } // ainda dentro: a marca do aparelho (MK), já gravada, diz que a saída foi pelo botão
   // Já saiu, e pode ter guardado a cópia à espera: apaga o que estava no aviso. O que esta aba alterou depois dele fica.
   const minha = tabKeys(true).filter(([k]) => k === PK), docs = LEFT ? tabCopies(minha, '', Date.now()).keep.flatMap((c) => separaPelaHora(c.pend, LEFT, ev.data.de ?? ev.data.t).antes.map((id) => [id, canon(c.docs[id])])) : [];
-  wipeAccepted(docs); if (!copyPending()) $('#lg-wait')?.remove();
+  wipeAccepted([...docs, ...vistos]); if (!copyPending()) $('#lg-wait')?.remove();
 });
 /**
  * Sem internet e com o acesso vencido, a biblioteca leva até meio minuto para sair. Nesse tempo a tela fica parada: o que
@@ -2058,7 +2062,7 @@ async function signOut(ret = retrato()) {
 }
 function start(user) {
   if (started && !DEMO && user !== USER) reset(); // entrou outra conta sem passar pela saída: nada da anterior fica na memória
-  if (started) return; reset(); LEFT = null; started = true; USER = user; SINCE = Date.now(); shell(true); themeColor();
+  if (started) return; reset(); LEFT = HEARD = null; started = true; USER = user; SINCE = Date.now(); shell(true); themeColor();
   if (DEMO) buildDemo(); else { loadLocal(); adoptTabs(); tidyCfg(); ofRever(); applyExt(!!S.ext.todos, !!S.ext.shop); warnRejected(); }
   S.view = viewOf(location.hash.slice(1)); veioDe(S.view, history.state?.de); if (location.hash.length > 1) syncHash(); render(); window.__hideSplash?.(); // endereço que não é tela (#xyz, #constructor): já abre na Semana, com o endereço acertado
   if (!DEMO) { initRemote(user).catch(() => {}); }
