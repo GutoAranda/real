@@ -108,7 +108,7 @@ function medir([raiz, topo]) {
     if (/só observando|ensine|aprovar|pergunta \d/i.test(await texto('#main'))) falha(`${onde0} 04`, 'sobrou texto do fluxo antigo');
     if ((await p.locator('#main .rows > li').count()) !== 6) falha(`${onde0} 04`, 'as listas fechadas não têm 3 linhas cada');
     await p.click('[data-a="ofaviso"]'); if (await p.locator('#of-aviso').count()) falha(`${onde0} 04`, '"Entendi" não tirou o aviso');
-    await abreLinha('falta', 'TED CORRETORA'); await confere('05-falta-voce-aberta', { alvo: '#c-falta-voce' }); await espera(`${onde0} 05`, '.pn', /Mercado .*Não é gasto Dia da compra .*sexta, 18.*Parece transferência entre contas suas/);
+    await abreLinha('falta', 'TED CORRETORA'); await confere('05-falta-voce-aberta', { alvo: '#c-falta-voce' }); await espera(`${onde0} 05`, '.pn', /Mercado .*Não é gasto É uma conta do mês Dia da compra .*sexta, 18.*Parece transferência entre contas suas/);
     await p.locator('.pn .chip', { hasText: 'Não é gasto' }).click(); await passa(); await espera(`${onde0} 05`, '#feito', /não é gasto\. Ficou fora da semana\. Os próximos iguais ficam fora\. Desfazer$/); if ((await contagem('falta')) !== 14) falha(`${onde0} 05`, 'a contagem não desceu para 14');
     if (!(await p.evaluate(() => !!document.activeElement?.closest('#feito')))) falha(`${onde0} 05`, 'o foco não foi para o Desfazer da confirmação');
     await p.click('[data-a="ofdesf"]'); await passa(); if ((await contagem('falta')) !== 15 || (await contagem('auto')) !== 20) falha(`${onde0} 05`, 'Desfazer não devolveu as contagens');

@@ -8,8 +8,8 @@ import {
   weekView, weekFix, setWeekFix, alive, setFixed, removeFixed, setGoal, removeGoal, setIncome, dateRange, ymInRange, fileProblem, goalEta, goalDeposit, isDocId, waitingCopy, pendingElsewhere, TAB_COPY, tabCopy, tabCopies, leftByButton, retratoDaSaida, semOsAceitos, separaPelaHora, canon,
 } from './logic.js';
 import { semVirada } from './mascara.js';
-import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames } from './extrato.js';
-import { conferirResposta, semSemanaAberta, buscarPaginas, responder, desfazer, corrigir, trocarGrupo, proximosFicamFora, mudarDia, antesDoDono, emDiaAte, pergunta, podeBuscar, bancoNaSemana, bancoNoMes, entrouDesde, jaEntrou, gastoDoPlano, contasEsperando, naConta, repetidos, trocaContas, contaSegue, responderJaEntrou, placar, arrumar, marcarDoBanco, casarFila, placarPartes, camposDoBanco, grupoEnsinado, apagadoPeloDono, JA_NO_BANCO, BUSCA_MS } from './of.js';
+import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames, personTransfer } from './extrato.js';
+import { conferirResposta, semSemanaAberta, buscarPaginas, responder, desfazer, corrigir, trocarGrupo, proximosFicamFora, mudarDia, antesDoDono, emDiaAte, pergunta, podeBuscar, bancoNaSemana, bancoNoMes, entrouDesde, jaEntrou, gastoDoPlano, contasEsperando, naConta, repetidos, trocaContas, contaSegue, responderJaEntrou, placar, arrumar, marcarDoBanco, casarFila, contasParaEscolher, placarPartes, camposDoBanco, grupoEnsinado, apagadoPeloDono, JA_NO_BANCO, BUSCA_MS } from './of.js';
 import { GUIA, livreComFila, difPago, filaAoFechar, fraseAoFechar, semanaQueMuda, problemas, bancoParou, chaveVence, lerErro, fraseErro, avisoBusca, avisoRecusados, toqueRepetido, FALTA_LIGAR, mesclar, apagarDoBanco, limparApagados, semGemeos, retomarBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
 import { filaDaSemana, inteiro, paraDepois, contadoAte, podeFechar } from './fila.js';
 import { custo, fechaSoma, mudaSemanas } from './calmo-telas.js';
@@ -1114,6 +1114,11 @@ function fixedHint() {
   const row = fixedRow(f), txt = [p ? `A última cai em <b>${mesNome(addMonths(f.first, f.n - 1))}</b>.` : '', !f.id && !f.off ? `Entra nas contas a partir de ${mesNome(f.first && f.first > now ? f.first : now)}.` : '', efeitoTxt(ctxDe(comContas(setFixed(ctx(), row, today()))), mesDefinitivo(row))];
   return txt.filter(Boolean).join(' ');
 }
+/** Apagar esta conta tira do mês um valor que o dono já marcou como pago à mão? Acontece com a criada, marcada e apagada na mesma semana (RAFA-6). O que veio do banco ou foi lançado segue contando como gasto. */
+function saiDeVez(id) {
+  const f = fixedById(id); if (!f) return false; const g = removeFixed(ctx(), id, today()).find((x) => x.id === id);
+  return Object.keys(f.paid || {}).some((ym) => f.pv?.[ym] == null && fixedIn(f, ym) > 0 && !(g && fixedIn(g, ym) > 0) && !allEntries().some((e) => e.cta === `${id}|${ym}`));
+}
 function drawFixed(focus = '') {
   const f = SH.f, lock = fixedLocked(f), p = f.kind === 'parcela', ro = lock ? 'readonly aria-describedby="f-lock"' : ''; // compra parcelada: só nome e dia do vencimento mudam
   const inicio = `<label class="field">${p ? 'Mês da primeira parcela' : 'Vale a partir de'}<input class="inp" id="f-f" type="month" value="${esc(f.first || '')}" ${ro}></label>`;
@@ -1125,7 +1130,7 @@ function drawFixed(focus = '') {
     ${p ? `<label class="field"><span id="f-ql">${parcTxt(f)}</span><input class="inp" id="f-q" type="number" inputmode="numeric" min="1" max="420" value="${int(f.n) || ''}" ${ro}></label>` : ''}
     <p class="result" id="f-res" aria-live="polite"></p>
     ${lock ? inicio : recolhe('Mais opções', `${inicio}${p ? '' : checkRow('fass', f.kind === 'assinatura', 'É uma assinatura')}${f.id && !p ? checkRow('foff', f.off, 'Pausada: não entra no mês') : ''}`)}`,
-  foot: saveFoot(f.id ? (lock ? { a: 'delfixed', label: 'Apagar a compra', q: 'Apagar esta compra parcelada?', note: 'Saem as parcelas e o lançamento da 1ª parcela, que está na semana da compra.' } : { a: 'delfixed', q: 'Apagar esta conta?' }) : null) });
+  foot: saveFoot(f.id ? (lock ? { a: 'delfixed', label: 'Apagar a compra', q: 'Apagar esta compra parcelada?', note: 'Saem as parcelas e o lançamento da 1ª parcela, que está na semana da compra.' } : { a: 'delfixed', q: 'Apagar esta conta?', ...(saiDeVez(f.id) ? { note: 'Ela já está paga. Se você apagar, o valor dela deixa de contar no mês. Para continuar contando, use “Pausada”, em “Mais opções”.' } : {}) }) : null) });
   $('#f-res').innerHTML = fixedHint();
 }
 function readFixed() { const f = SH.f; SH.more = !!$('#sheet details')?.open; f.name = $('#f-n').value.trim(); f.v = money($('#f-v').value); f.day = parseDay($('#f-d').value) ?? 0; f.first = $('#f-f').value || ''; if ($('#f-q')) f.n = parseIntIn($('#f-q').value, 1, 420) ?? 0; }
@@ -1469,11 +1474,18 @@ function bancoRow(x) {
 function bancoPainel(x, pn, nome) {
   const P = ofPainel(x.id), id = `data-id="${esc(x.id)}"`; if (!P) return '';
   const chip = (a, on, txt, cls = '') => `<button class="chip ${cls} ${on ? 'on' : ''}" ${a} ${id} aria-pressed="${!!on}">${txt}</button>`;
+  const ehConta = P.chips && x.dir === 'out' && x.tipo !== 'casa'; // toda pergunta de grupo tem o caminho para a conta do mês
   const btns = P.btns.map((b, i) => [b, i]), grandes = btns.filter(([b]) => !b.chip), chips = btns.filter(([b]) => b.chip);
   const sem = weekStart(x.d, C().ws), dia = podeDia(x) ? `<div class="pn-dia"><span class="small muted">${x.dir === 'in' ? 'Dia' : 'Dia da compra'}</span><span class="stp"><button class="ico" data-a="ofdia" data-n="-1" ${id} aria-label="Dia anterior">${IC.prev}</button><b aria-live="polite">${diaBanco(x.d, false)}</b><button class="ico" data-a="ofdia" data-n="1" ${id} aria-label="Dia seguinte" ${x.d >= today() ? 'disabled' : ''}>${IC.next}</button></span></div>${sem === weekStart(today(), C().ws) ? '' : `<p class="small muted">Conta na semana de ${esc(range(sem, addDays(sem, 6)))}.</p>`}` : '';
   return `<div class="pn" id="${pn}">${P.q ? `<p class="pq">${P.q}</p>` : ''}${grandes.length ? `<div class="acts">${grandes.map(([b, i]) => `<button class="btn sm ${b.p ? 'primary' : ''}" data-a="ofr" data-i="${i}" ${id}>${esc(b.l)}</button>`).join('')}</div>` : ''}
-    ${P.chips || chips.length ? `<div class="chips" role="group" aria-label="${P.chips ? 'Grupo de' : 'O que é'} ${nome}">${P.chips ? groups().map((g) => chip(`data-a="ofg" data-g="${esc(g.id)}"`, P.on === g.id, esc(g.name))).join('') : ''}${chips.map(([b, i]) => chip(`data-a="ofr" data-i="${i}"`, b.on, esc(b.l), 'line2')).join('')}</div>` : ''}
-    ${dia}${P.nota ? `<p class="small muted">${P.nota}</p>` : ''}</div>`;
+    ${P.chips || chips.length ? `<div class="chips" role="group" aria-label="${P.chips ? 'Grupo de' : 'O que é'} ${nome}">${P.chips ? groups().map((g) => chip(`data-a="ofg" data-g="${esc(g.id)}"`, P.on === g.id, esc(g.name))).join('') : ''}${chips.map(([b, i]) => chip(`data-a="ofr" data-i="${i}"`, b.on, esc(b.l), 'line2')).join('')}${ehConta ? `<button class="chip line2 ${ABERTO.ofconta === x.id ? 'on' : ''}" data-a="ofconta" ${id} aria-expanded="${ABERTO.ofconta === x.id}" ${ABERTO.ofconta === x.id ? `aria-controls="ct-${esc(x.id)}"` : ''}>É uma conta do mês</button>` : ''}</div>` : ''}
+    ${ehConta ? contasDoGasto(x) : ''}${dia}${P.nota && !(ehConta && ABERTO.ofconta === x.id) ? `<p class="small muted">${P.nota}</p>` : ''}</div>`;
+}
+/** "É uma conta do mês": as contas que este gasto pode ter pago, com qualquer valor (RAFA-11). O mês só aparece quando não é o do gasto. */
+function contasDoGasto(x) {
+  if (ABERTO.ofconta !== x.id) return ''; const l = contasParaEscolher(ofEstado(), x.id), tem = alive(S.fixed.items).length > 0;
+  if (!l.length) return `<div class="contas-do-gasto" id="ct-${esc(x.id)}"><p class="small muted">${tem ? 'Nenhuma conta sua está esperando pagamento perto deste dia.' : 'Você ainda não cadastrou contas do mês. Cadastre em Contas e volte aqui.'}</p><button class="btn sm" data-a="go" data-v="fixas">Ver Contas</button></div>`;
+  return `<div class="contas-do-gasto" id="ct-${esc(x.id)}"><p class="pq">Qual conta é?</p><div class="chips" role="group" aria-label="Qual conta é ${esc(x.n || 'este gasto')}">${l.map((c) => `<button class="chip" data-a="ofcta" data-id="${esc(x.id)}" data-c="${esc(c.id)}" data-ym="${c.ym}">${c.apagada ? 'Conta apagada' : esc(c.name)}, ${brl(c.v)}${c.ym === mkey(x.d) ? '' : `, de ${ymTxt(c.ym)}`}</button>`).join('')}</div><p class="small muted">A conta fica paga com ${brl(x.v)} e conta uma vez só.${personTransfer(x.n || '') ? '' : ' O Real lembra deste nome nas próximas.'}</p></div>`;
 }
 const LEMBRA = 'O Real lembra da escolha nas próximas. “Não é gasto” serve para dinheiro que só mudou de lugar, como transferência entre contas suas, ou para estorno.';
 /**
@@ -1521,8 +1533,10 @@ function ofPerguntaDe(id) {
   } else if (m === 'fixa_qual') {
     const foi = (sug.fixas || []).map((x) => ({ ...x, fx: fixedById(x.id) })).filter((x) => x.fx && (x.fx.x || x.fx.paid?.[x.ym])); // já paga, em uso ou não (RAFA-5, RAFA-8)
     if (foi.length === 1 && sug.fixas.length === 1) { out.q = `É a conta ${foi[0].fx.x ? 'que você apagou' : esc(foi[0].fx.name)}, de ${brl(fixedIn(foi[0].fx, foi[0].ym))}?`; gasto(); bt('É a conta', { tipo: 'fixa', id: foi[0].id, ym: foi[0].ym }, 1); out.nota = 'Ela já estava paga: se for a mesma, conta uma vez só. Se for outro gasto, escolha o grupo.'; return out; }
+    const l = (sug.fixas || []).map((x) => ({ ...x, fx: fixedById(x.id) })).filter((x) => x.fx), mes = l.some((x) => x.ym !== l[0].ym);
+    if (l.length === 1) { out.q = `É a conta ${esc(l[0].fx.name)}, de ${brl(fixedIn(l[0].fx, l[0].ym))}${l[0].ym === mkey(f.d) ? '' : `, de ${ymTxt(l[0].ym)}`}?`; gasto(); bt('É a conta', { tipo: 'fixa', id: l[0].id, ym: l[0].ym }, 1); out.nota = 'Se for, a conta fica paga e conta uma vez só. Se for outro gasto, escolha o grupo.'; return out; } // ainda aberta, com outro nome no banco (RAFA-11)
     out.q = 'Qual conta este pagamento quita?'; gasto();
-    (sug.fixas || []).forEach((x) => { const fx = fixedById(x.id); if (fx) bt(fx.x ? `Conta apagada, de ${brl(fixedIn(fx, x.ym))}` : `${fx.name}, de ${ymTxt(x.ym)}`, { tipo: 'fixa', id: fx.id, ym: x.ym }); });
+    l.forEach(({ fx, ym }) => bt(`${fx.x ? 'Conta apagada' : fx.name}, de ${brl(fixedIn(fx, ym))}${mes ? `, ${ymTxt(ym)}` : ''}`, { tipo: 'fixa', id: fx.id, ym }));
   } else if (m === 'plano_valor' && planOf(sug.plan)) {
     const pl = planOf(sug.plan); out.q = `É o plano “${esc(pl.name)}”?${sug.dif ? ` Veio ${acimaAbaixo(sug.dif)} do previsto.` : ''}`; gasto(); bt('É o plano', { tipo: 'plano', plan: pl.id, g: sug.g }, 1);
   } else if (m === 'plano_qual') {
@@ -1563,7 +1577,7 @@ function ofResponde(id, resp) {
   const msg = resp.tipo === 'ja' ? (resp.r === 'mesmo' ? `${nome}: ${parece.plano ? `é a conta “${parece.nome}”` : parece.plan ? `era o plano “${parece.nome}”` : parece.conta ? (parece.sumiu ? 'era a conta que você apagou' : `era a conta “${parece.nome}”`) : 'é o que você lançou'}.` : `${nome}: é outro. ${parece.plan ? `O plano “${parece.nome}” fica separado` : 'Os dois contam'}.`) : resp.tipo === 'grupo' ? `${nome} ficou em ${grp(resp.g).name}.${mais}` : resp.tipo === 'nao' ? `${nome}: não é gasto. Ficou fora da semana.${mais}${fora ? ' Os próximos iguais ficam fora.' : ''}`
     : resp.tipo === 'renda' ? `${nome}: ${{ extra: 'entrada extra', ignorar: 'não entra na conta' }[resp.modo] || 'renda do mês'}.` : { mesmo: `${nome}: é o que você lançou.`, separar: `${nome} voltou para “Esperam você”.`, outro: `${nome}: é outro.`, fixa: `${nome}: conta paga.`, plano: `${nome}: era o plano.`, estorno: `${nome}: compra desfeita.`, apagar: `${nome} saiu do Real.`, atualizar: `${nome} atualizado.`, manter: `${nome} ficou como estava.` }[resp.tipo];
   FEITO = { id, msg, foto, lista: falta ? 'falta' : 'auto', pos: pos + (!falta && sozinhos()[pos]?.id === id ? 1 : 0) };
-  ABERTO.of = ''; render(); $('#feito button')?.focus({ preventScroll: true });
+  ABERTO.of = ABERTO.ofconta = ''; render(); $('#feito button')?.focus({ preventScroll: true });
 }
 function bancoLista(k, l) {
   const f = FEITO?.lista === k ? FEITO : null, n = ABERTO[k] ? l.length : Math.min(l.length, Math.max(LISTA_N, l.findIndex((x) => x.id === ABERTO.of) + 1, f ? f.pos : 0)), li = l.slice(0, n).map(bancoRow), resta = l.length - n;
@@ -1660,9 +1674,11 @@ const ACT = {
   esperawk: () => { S.of = { ...S.of, adi: today() }; save('of'); S.week = today(); render(); scrollTo(0, 0); $('[data-a="mais"]')?.focus({ preventScroll: true }); },
   ofja: (d) => { go('banco'); ABERTO.falta = true; ABERTO.of = d.id; render(); const b = document.querySelector('#l-falta [aria-expanded="true"]'); b?.closest('li').scrollIntoView({ block: 'center' }); b?.focus({ preventScroll: true }); },
   ofaviso: () => { S.of = { ...S.of, avi: 1 }; save('of'); render(); $('#main [data-a="ofabre"]')?.focus({ preventScroll: true }); },
-  ofabre: (d) => { FEITO = null; ABERTO.of = ABERTO.of === d.id ? '' : d.id; render(); },
+  ofabre: (d) => { FEITO = null; ABERTO.ofconta = ''; ABERTO.of = ABERTO.of === d.id ? '' : d.id; render(); },
   ofmais: (d) => { const k = d.t === 'falta' ? 'falta' : 'auto'; ABERTO[k] = true; render(); document.querySelectorAll(`#l-${k} [data-a="ofabre"]`)[int(d.n)]?.focus({ preventScroll: true }); },
   ofr: (d) => { const b = ofPainel(d.id)?.btns[int(d.i)]; if (b) ofResponde(d.id, b.r); },
+  ofconta: (d) => { ABERTO.ofconta = ABERTO.ofconta === d.id ? '' : d.id; render(); refocus(`#main [data-a="ofconta"][data-id="${d.id}"]`); },
+  ofcta: (d) => { const c = contasParaEscolher(ofEstado(), d.id).find((x) => x.id === d.c && x.ym === d.ym); if (c) ofResponde(d.id, { tipo: 'fixa', id: c.id, ym: c.ym }); },
   ofg: (d) => { if (groups().some((g) => g.id === d.g)) ofResponde(d.id, { tipo: 'grupo', g: d.g }); },
   ofdia: (d) => { const x = doBanco(d.id), e = x && mudarDia(ofEstado(), d.id, addDays(x.d, +d.n), { today: today() }); if (!e) return; ofAdota(e); render(); },
   ofdesf: () => { if (!FEITO) return; const id = FEITO.id; ofVolta(FEITO.foto); FEITO = null; render(); refocus(`#main [data-a="ofabre"][data-id="${id}"]`); },
