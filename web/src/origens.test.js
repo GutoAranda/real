@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { weekInfo, weekView, monthPace, setFixed, removeFixed, closeWeek, installmentPurchase } from './logic.js';
-import { aplicar, decidir, casarFila, bancoNaSemana, bancoNoMes, jaEntrou, responderJaEntrou, responder, desfazer, corrigir, camposDoBanco } from './of.js';
+import { aplicar, decidir, casarFila, bancoNaSemana, bancoNoMes, jaEntrou, contasEsperando, responderJaEntrou, responder, desfazer, corrigir, camposDoBanco } from './of.js';
 import { mesclar, apagarDoBanco, semGemeos } from './of-tela.js';
 import { conferirDoc } from './backup.js';
 
@@ -130,4 +130,10 @@ test('KK-1: num aparelho o do banco virou a conta, no outro se ligou ao lançame
 test('KK-1: a leitura de três anos de lançamentos com vinte contas não trava a tela', () => {
   const v = vazio(), dia = (i) => new Date(Date.UTC(2025, 0, 1 + (i % 740))).toISOString().slice(0, 10), e = { ...v, fixed: Array.from({ length: 20 }, (_, i) => ({ id: `c${i}`, kind: 'conta', name: `Conta ${i}`, v: 50 + i * 37, day: 1 + i, first: '2025-01', paid: {} })), entries: Array.from({ length: 3000 }, (_, i) => ({ id: `m${i}`, d: dia(i), v: 10 + (i * 7.31) % 700, g: 'casa', n: '', t: 'out' })) };
   const t = performance.now(); jaEntrou(e); const ms = performance.now() - t; assert.ok(ms < 1500, `${ms.toFixed(0)} ms`);
+});
+test('KK-1: enquanto a pergunta espera, a conta não aparece como vencida; depois de "É outro", volta; em "É o mesmo", está paga', () => {
+  const nomes = (e) => [...contasEsperando(e).keys()], e = conta(lanca(vazio(), { id: 'm' })), sem = conta(vazio()); assert.deepEqual([nomes(sem), nomes(e)], [[], ['luz|2027-01']]);
+  assert.deepEqual(nomes(responderJaEntrou(e, jaEntrou(e)[0], 'outro', R)), []); const m = responderJaEntrou(e, jaEntrou(e)[0], 'mesmo', R); assert.deepEqual([nomes(m), m.fixed[0].paid], [[], { '2027-01': D }]);
+  const duas = conta(e, { id: 'agua', name: 'Agua', v: 60 }); assert.deepEqual(nomes(duas), ['luz|2027-01'], 'a outra conta vencida continua avisando');
+  const f = chega(conta(vazio()), linha(1, { v: 220 })); assert.equal(f.of.fila[0].m, 'fixa_valor'); assert.deepEqual(nomes(f), ['luz|2027-01'], 'na fila, "É a conta Luz?"');
 });

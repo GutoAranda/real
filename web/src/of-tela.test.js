@@ -191,6 +191,7 @@ test('OF-R6: o aviso de antes de fechar conta só a fila da semana e soma saída
   assert.deepEqual(misto, { n: 2, nSai: 1, sai: 84.9, nEntra: 1, entra: 200 });
   assert.equal(fraseAoFechar(misto, brl), 'Há 2 lançamentos do banco desta semana para conferir, somando R$ 84,90 em saídas e R$ 200,00 em entradas.');
   assert.equal(fraseAoFechar(filaAoFechar({ fila: [{ id: 'b', d: '2026-12-16', v: 200, t: 'in' }] }, '2026-12-14', '2026-12-20'), brl), 'Há 1 lançamento do banco desta semana para conferir, de R$ 200,00 em entradas.');
+  assert.equal(fraseAoFechar(a, brl, false), 'Há 2 lançamentos desta semana para conferir, somando R$ 630,00.'); // só o que o dono lançou: não fala em banco
   // nada na semana, documento vazio ou estragado: sem aviso
   for (const of of [null, {}, { fila: null }, { fila: [null, { d: 'x', v: 1 }, { d: '2026-12-15', v: NaN }, { d: '2026-12-15' }] }, { fila: [fila[2]] }]) {
     const z = filaAoFechar(of, '2026-12-14', '2026-12-20'); assert.equal(z.n, 0); assert.equal(fraseAoFechar(z, brl), '');

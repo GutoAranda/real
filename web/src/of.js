@@ -964,6 +964,8 @@ export function jaEntrou(estado) {
 }
 /** O gasto do banco que parece este plano, e por isso o plano não está separado: { id, n, fila (espera na fila, e não já lançado) }, ou null. */
 export function gastoDoPlano(estado, plan) { const g = leitura(estado).find((x) => x.plano?.id === plan); return g ? { id: g.id, n: g.n, fila: !g.x } : null; }
+/** As contas do mês que um gasto, na fila ou já lançado, parece ter pago, à espera da resposta: Map de "id|AAAA-MM" para o id da pergunta. Enquanto isso, a tela não diz que venceram. */
+export const contasEsperando = (estado) => new Map(leitura(estado).filter((g) => g.conta?.id && !g.dito).map((g) => [`${g.conta.id}|${g.conta.ym}`, g.id]));
 /**
  * A resposta a "É o que já entrou?". `q`: uma pergunta de jaEntrou. `resp`: 'mesmo' ou 'outro' (os dois pesam, e a pergunta deste par não volta).
  * 'mesmo': o plano fecha com o valor pago, e o grupo do gasto não muda; a conta fica paga com o valor que veio (o Real aprende o nome), e o gasto

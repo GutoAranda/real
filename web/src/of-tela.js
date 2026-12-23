@@ -35,11 +35,13 @@ export function filaAoFechar(of, start, end) {
 /**
  * A frase do aviso: "Há N para conferir desta semana, somando R$ X." `brl` é o formatador de dinheiro da tela.
  * Com entradas, diz as duas somas separadas (entrada não é gasto e não se soma com saída). Vazio se não há nada.
+ * `banco`: falso quando só espera o que o dono lançou à mão (KK-1), para a frase não dizer que veio do banco.
  */
-export function fraseAoFechar(a, brl) {
+export function fraseAoFechar(a, brl, banco = true) {
   if (!a?.n) return '';
   const soma = a.nSai && a.nEntra ? `${brl(a.sai)} em saídas e ${brl(a.entra)} em entradas` : a.nEntra ? `${brl(a.entra)} em entradas` : brl(a.sai);
-  return a.n === 1 ? `Há 1 lançamento do banco desta semana para conferir, de ${soma}.` : `Há ${a.n} lançamentos do banco desta semana para conferir, somando ${soma}.`;
+  const de = banco ? ' do banco' : '';
+  return a.n === 1 ? `Há 1 lançamento${de} desta semana para conferir, de ${soma}.` : `Há ${a.n} lançamentos${de} desta semana para conferir, somando ${soma}.`;
 }
 
 /** Quanto a fixa paga neste mês ficou acima (positivo) ou abaixo (negativo) do valor normal dela; 0 se igual ou sem valor pago. */

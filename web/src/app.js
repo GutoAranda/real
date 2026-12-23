@@ -9,7 +9,7 @@ import {
 } from './logic.js';
 import { semVirada } from './mascara.js';
 import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames } from './extrato.js';
-import { conferirResposta, semSemanaAberta, buscarPaginas, responder, desfazer, corrigir, trocarGrupo, proximosFicamFora, mudarDia, antesDoDono, emDiaAte, pergunta, podeBuscar, bancoNaSemana, bancoNoMes, entrouDesde, jaEntrou, gastoDoPlano, responderJaEntrou, placar, arrumar, marcarDoBanco, casarFila, placarPartes, camposDoBanco, grupoEnsinado, apagadoPeloDono, JA_NO_BANCO, BUSCA_MS } from './of.js';
+import { conferirResposta, semSemanaAberta, buscarPaginas, responder, desfazer, corrigir, trocarGrupo, proximosFicamFora, mudarDia, antesDoDono, emDiaAte, pergunta, podeBuscar, bancoNaSemana, bancoNoMes, entrouDesde, jaEntrou, gastoDoPlano, contasEsperando, responderJaEntrou, placar, arrumar, marcarDoBanco, casarFila, placarPartes, camposDoBanco, grupoEnsinado, apagadoPeloDono, JA_NO_BANCO, BUSCA_MS } from './of.js';
 import { GUIA, livreComFila, difPago, filaAoFechar, fraseAoFechar, semanaQueMuda, problemas, bancoParou, chaveVence, lerErro, fraseErro, avisoBusca, avisoRecusados, toqueRepetido, FALTA_LIGAR, mesclar, apagarDoBanco, limparApagados, semGemeos, retomarBanco, respostaDemo, demoD6, DEMO_ENSINADO, DEMO_REGRAS } from './of-tela.js';
 import { filaDaSemana, inteiro, paraDepois, contadoAte, podeFechar } from './fila.js';
 import { custo, fechaSoma, mudaSemanas } from './calmo-telas.js';
@@ -458,6 +458,8 @@ const jaDoPlano = (id) => jaEntrou(ofEstado()).find((q) => q.plan === id) || nul
 const filaDoPlano = (p) => { const g = ofOn() ? gastoDoPlano(ofEstado(), p.id) : null; return g?.fila ? g : null; };
 /** O que espera resposta e cai na semana, para o aviso de antes de fechar: a fila e as perguntas "É o que já entrou?". */
 const aoFechar = (ini, fim) => (faltamBanco() ? filaAoFechar({ fila: [...(S.of?.fila || []), ...jaPerguntas().map((q) => ({ d: q.d, v: q.v, t: 'out' }))] }, ini, fim) : null);
+/** Algo do que espera veio do banco? Falso quando é só o que o dono lançou à mão: aí a tela não fala em banco (KK-1). */
+const esperaBanco = () => (ofOn() && (S.of.fila || []).length > 0) || jaPerguntas().some((q) => !q.meu);
 /** Até que dia o banco está contado, ou null. A última hora conhecida fica em `of.ate`: vale antes da primeira busca e sem rede. */
 const bancoAte = () => (ofOn() ? contadoAte(emDiaAte(OF.con) || S.of.ate, today()) : null);
 const ateTxt = (ate) => (ate ? `O banco está contado até ${WDF[pkey(ate).getDay()]}, ${ddmm(ate)}.${ate === addDays(today(), -1) && !parou() ? ' O de hoje chega amanhã.' : ''}` : '');
@@ -503,7 +505,7 @@ function fechaCard(k) {
   const t = today(), v = vistaDe(k), prox = addDays(v.start, 7) === weekStart(t, C().ws), naTela = prox && weekStart(S.week, C().ws) === weekStart(t, C().ws), dest = naTela ? 'esta semana' : prox ? 'a semana atual' : 'a semana seguinte', K = `data-k="${esc(v.start)}"`;
   const fq = aoFechar(v.start, v.end), passou = v.state === 'passou', sem = passou || v.state === 'zero', sit = fechaSit(v.end);
   const b = (a, txt, cls) => `<button class="btn sm ${cls}" data-a="${a}" ${K}>${txt}</button>`;
-  const esperam = fq?.n ? `${plural(fq.n, fq.nEntra ? 'lançamento' : 'gasto', fq.nEntra ? 'lançamentos' : 'gastos')} do banco dessa semana ainda ${fq.n === 1 ? 'espera' : 'esperam'} você.` : '';
+  const esperam = fq?.n ? `${plural(fq.n, fq.nEntra ? 'lançamento' : 'gasto', fq.nEntra ? 'lançamentos' : 'gastos')}${esperaBanco() ? ' do banco' : ''} dessa semana ainda ${fq.n === 1 ? 'espera' : 'esperam'} você.` : '';
   const deOnde = passou ? (!v.fix.chosen ? `Você não escolheu de onde sai, então fica “Deixar assim”: ${dest} não muda.` : v.fix.to === 'next' ? (naTela ? 'Você escolheu tirar desta semana. O número de cima já conta com isso.' : `Você escolheu tirar d${dest}. Ela já conta com isso.`) : `Você deixou assim: ${dest} não muda.`) : '';
   if (sit === 'espera' && parou()) return pedidoCard(`${nomeSemana(v)} ainda não fechou`, `O banco parou de enviar. Renove a ligação para ${oDia(v.endDow)} chegar, ou feche amanhã com o que já tem.`, '<button class="btn sm primary" data-a="go" data-v="banco">Ver o banco</button>', 'wk-close');
   if (sit === 'espera') return pedidoCard(`${nomeSemana(v)} fecha hoje`, `Esperando o banco trazer ${oDia(v.endDow)}.${ofRuim() ? '' : ' Você não precisa fazer nada.'}`, '', 'wk-close', 'quieto');
@@ -535,7 +537,7 @@ const jaSo = (n) => { const j = jaPerguntas(); return n === 1 && j.length === 1 
 const PEDE = {
   fechar: { card: (x) => fechaCard(x.v.start), linha: (x) => [`data-a="verwk" data-k="${esc(x.v.start)}"`, fechaTit(x.v)] },
   plano: { card: (x) => planoCard(x.p), linha: (x) => ['data-a="go" data-v="planos"', planoTit(x.p)] },
-  banco: { card: (x) => { const q = jaSo(x.n); return q ? `<button class="card pede tap" id="pd-banco" data-a="ofja" data-id="${esc(q.id)}"><span><span class="t">É o que já entrou?</span><span class="d">${esc(nomeJa(q))} parece ${pareceCom(q)}.</span></span>${chev()}</button>` : `<button class="card pede tap" id="pd-banco" data-a="go" data-v="banco"><span><span class="t">${ofOn() ? 'Do banco' : 'É o que já entrou?'}</span><span class="d">${bancoTxt(x.n)}</span></span>${chev()}</button>`; }, linha: (x) => [jaSo(x.n) ? `data-a="ofja" data-id="${esc(jaSo(x.n).id)}"` : 'data-a="go" data-v="banco"', `${ofOn() ? 'Do banco: ' : ''}${plural(x.n, 'espera você', 'esperam você')}`] },
+  banco: { card: (x) => { const q = jaSo(x.n); return q ? `<button class="card pede tap" id="pd-banco" data-a="ofja" data-id="${esc(q.id)}"><span><span class="t">É o que já entrou?</span><span class="d">${esc(nomeJa(q))} parece ${pareceCom(q)}.</span></span>${chev()}</button>` : `<button class="card pede tap" id="pd-banco" data-a="go" data-v="banco"><span><span class="t">${esperaBanco() ? 'Do banco' : 'É o que já entrou?'}</span><span class="d">${bancoTxt(x.n)}</span></span>${chev()}</button>`; }, linha: (x) => [jaSo(x.n) ? `data-a="ofja" data-id="${esc(jaSo(x.n).id)}"` : 'data-a="go" data-v="banco"', `${esperaBanco() ? 'Do banco: ' : 'É o que já entrou? '}${plural(x.n, 'espera você', 'esperam você')}`] },
 };
 
 /** "Ver a conta da semana": os centavos moram aqui. Todos os valores vêm de weekView().detail. O que sai leva o sinal de menos: as linhas somam o total. */
@@ -577,7 +579,7 @@ function vSemana() {
   const antes = addDays(w.start, -7), nela = (e) => e.d >= antes && e.d < w.start, past = ctx().entries.some(nela) || (ofOn() && (S.of.fila || []).some(nela)) ? vistaDe(antes) : null;
   const espera = past && !past.closed && fechaSit(past.end) === 'espera';
   // Estourada: os pedidos esperam atrás de "e mais N", menos o do banco, que diz o que é (C7-05).
-  const F = filaDaSemana({ v, past: espera ? null : past, pend: pending(S.plan.items, t).filter((p) => !jaDoPlano(p.id)), banco: faltamBanco(), adiado: past && fechaSit(past.end) === 'atraso' && adiou() }), pd = paraDepois(v.dues), doBancoTopo = F.topo ? F.resto.find((x) => x.tipo === 'banco') : null, resto = F.resto.filter((x) => x !== doBancoTopo), noCartao = espera && !F.pedido && !F.topo, ruim = ofRuim() && !(noCartao && parou()); // o cartão de espera já diz que o banco parou e leva até ele
+  const F = filaDaSemana({ v, past: espera ? null : past, pend: pending(S.plan.items, t).filter((p) => !jaDoPlano(p.id)), banco: faltamBanco(), adiado: past && fechaSit(past.end) === 'atraso' && adiou() }), esp = contasEsperando(ofEstado()), pd = paraDepois(v.dues.filter((f) => !esp.has(`${f.id}|${f.ym}`))), doBancoTopo = F.topo ? F.resto.find((x) => x.tipo === 'banco') : null, resto = F.resto.filter((x) => x !== doBancoTopo), noCartao = espera && !F.pedido && !F.topo, ruim = ofRuim() && !(noCartao && parou()); // o cartão de espera já diz que o banco parou e leva até ele
   const vence = (f) => (f.d === t ? 'vence hoje' : f.d === addDays(t, 1) ? 'vence amanhã' : f.d < t ? `venceu ${doDia(f.d)}` : `vence ${doDia(f.d)}`);
   return `<header class="top"><h1 class="vh">Semana</h1><button class="when" data-a="go" data-v="semanas" aria-label="${diaLongo(t)}: ver outras semanas">${diaLongo(t)}</button>${mesBtn()}</header>
     ${resposta(v)}
@@ -619,9 +621,9 @@ function vSeparado() {
     ${q.length ? `<section class="card" id="c-duvida"><h2>${q.length === 1 ? 'Espera você' : 'Esperam você'}</h2><p class="small muted">${q.length === 1 ? `Parece um gasto que ${quem}. O valor não está separado.` : `Parecem gastos que ${quem}. O valor não está separado.`}</p><div class="list">${q.map(planRow).join('')}</div></section>` : ''}`;
 }
 function vVencem() {
-  const dues = weekDues(S.fixed.items, S.week, C().ws);
+  const dues = weekDues(S.fixed.items, S.week, C().ws), esp = contasEsperando(ofEstado());
   return `${dentro('Contas que vencem', 'Elas já saíram do mês: pagar não muda o dinheiro da semana.')}
-    <section class="card" id="c-due"><h2>Vence nesta semana</h2>${dues.length ? `<ul class="rows">${dues.map((d) => contaRow(fixedById(d.id), d.ym, true)).join('')}</ul>` : '<p class="none">Nenhuma conta vence nesta semana.</p>'}</section>`;
+    <section class="card" id="c-due"><h2>Vence nesta semana</h2>${dues.length ? `<ul class="rows">${dues.map((d) => contaRow(fixedById(d.id), d.ym, esp, true)).join('')}</ul>` : '<p class="none">Nenhuma conta vence nesta semana.</p>'}</section>`;
 }
 function vSemanas() {
   const t = today(), ini = weekStart(t, C().ws), ks = Array.from({ length: 12 }, (_, i) => addDays(ini, (3 - i) * 7)).filter((k) => k >= dMin() && k <= dMax());
@@ -644,16 +646,16 @@ function venceTxt(f, ym) {
   if (f.paid?.[ym]) return `paga${DOT}dia ${n}`;
   return d < t ? `venceu ${d === addDays(t, -1) ? 'ontem' : mkey(d) === mkey(t) ? `dia ${n}` : `em ${dm(d)}`}` : d === t ? 'vence hoje' : d === addDays(t, 1) ? 'amanhã' : d < addDays(t, 7) ? `${WDF[pkey(d).getDay()]}, ${n}` : `dia ${n}`;
 }
-/** Uma conta na lista. Em Contas, tocar no nome abre as ações ali mesmo; na Semana (`fora`), leva a ela em Contas. */
-function contaRow(f, ym, fora = false) {
+/** Uma conta na lista. Em Contas, tocar no nome abre as ações ali mesmo; na Semana (`fora`), leva a ela em Contas. `esp`: as que esperam a resposta "É o que já entrou?" (contasEsperando). */
+function contaRow(f, ym, esp, fora = false) {
   const ok = !!f.paid?.[ym], open = !fora && ABERTO.fx === f.id, id = `data-id="${esc(f.id)}" data-ym="${esc(ym)}"`, pn = `pn-${esc(f.id)}`, task = f.task?.[ym] && !ok, no = f.kind === 'parcela' ? int(installmentNo(f, ym)) : 0;
-  const s = [venceTxt(f, ym), no ? `${no} de ${int(f.n)}` : f.kind === 'assinatura' ? 'assinatura' : '', task ? 'tarefa no Aranda' : ''].filter(Boolean).join(DOT);
-  return `<li class="col ${ok ? 'done' : ''}"><div class="ln"><button class="check ${ok ? 'on' : ''}" data-a="pay" ${id} role="checkbox" aria-checked="${ok}" aria-label="Paga: ${esc(f.name)}">${ok ? '✓' : ''}</button><button class="nm" data-a="abreconta" ${id} ${fora ? 'data-t="fora"' : `aria-expanded="${open}" aria-controls="${pn}"`}><span class="n">${esc(f.name)}</span><span class="s">${s}</span></button><span class="num">${sai(fixedIn(f, ym))}</span></div>${open ? contaPainel(f, ym, ok, id, pn) : ''}</li>`;
+  const s = [!ok && esp.has(`${f.id}|${ym}`) ? 'é o que já entrou?' : venceTxt(f, ym), no ? `${no} de ${int(f.n)}` : f.kind === 'assinatura' ? 'assinatura' : '', task ? 'tarefa no Aranda' : ''].filter(Boolean).join(DOT);
+  return `<li class="col ${ok ? 'done' : ''}"><div class="ln"><button class="check ${ok ? 'on' : ''}" data-a="pay" ${id} role="checkbox" aria-checked="${ok}" aria-label="Paga: ${esc(f.name)}">${ok ? '✓' : ''}</button><button class="nm" data-a="abreconta" ${id} ${fora ? 'data-t="fora"' : `aria-expanded="${open}" aria-controls="${pn}"`}><span class="n">${esc(f.name)}</span><span class="s">${s}</span></button><span class="num">${sai(fixedIn(f, ym))}</span></div>${open ? contaPainel(f, ym, ok, id, pn, esp.get(`${f.id}|${ym}`)) : ''}</li>`;
 }
-function contaPainel(f, ym, ok, id, pn) {
-  const t = today(), due = dueDate(f, ym), pode = !ok && !f.task?.[ym], x = f.kind === 'parcela' ? installmentLeft(f, ym) : null;
+function contaPainel(f, ym, ok, id, pn, q) {
+  const t = today(), due = dueDate(f, ym), pode = !ok && !q && !f.task?.[ym], x = f.kind === 'parcela' ? installmentLeft(f, ym) : null;
   const notas = [foraDoNormal(f, ym), x ? `Termina em ${mesNome(x.end)}.${x.left > 0 ? ` Faltam ${sai(x.left)}.` : ''}` : '', pode ? `“Lembrar no Aranda” cria a tarefa “Pagar ${esc(f.name)}” para ${relDate(due < t ? t : due)}.` : f.task?.[ym] && !ok ? 'A tarefa de pagar já está no Aranda.' : ''].filter(Boolean);
-  return `<div class="pn" id="${pn}"><div class="acts">${pode ? `<button class="btn sm" data-a="duetask" ${id} ${busyAttr(`due:${f.id}:${ym}`)}>Lembrar no Aranda</button>` : ''}<button class="btn sm" data-a="editfixed" data-id="${esc(f.id)}" aria-label="Editar ${esc(f.name)}">Editar</button></div>${notas.length ? `<p class="small muted">${notas.join(' ')}</p>` : ''}</div>`;
+  return `<div class="pn" id="${pn}"><div class="acts">${q && !ok ? `<button class="btn sm primary" data-a="ofja" data-id="${esc(q)}" aria-label="Responder: ${esc(f.name)} é o que já entrou?">Responder</button>` : ''}${pode ? `<button class="btn sm" data-a="duetask" ${id} ${busyAttr(`due:${f.id}:${ym}`)}>Lembrar no Aranda</button>` : ''}<button class="btn sm" data-a="editfixed" data-id="${esc(f.id)}" aria-label="Editar ${esc(f.name)}">Editar</button></div>${notas.length ? `<p class="small muted">${notas.join(' ')}</p>` : ''}</div>`;
 }
 const linhaMais = (a, txt) => `<button class="addline" data-a="${a}">${IC.mais}${txt}</button>`;
 const secao = (titulo, v = '') => `<div class="sec"><h2>${titulo}</h2>${v ? `<span class="num">${v}</span>` : ''}</div>`;
@@ -691,13 +693,13 @@ function vPlanos() {
 function vFixas() {
   const t = today(), ym = S.fmonth, cur = ym === mkey(t), its = contas().filter((f) => fixedIn(f, ym) > 0).sort((a, b) => dueDay(a, ym) - dueDay(b, ym)), pagas = its.filter((f) => f.paid?.[ym]), falta = its.filter((f) => !f.paid?.[ym]);
   const soma = (l) => r2(l.reduce((a, f) => a + fixedIn(f, ym), 0)), n = its.length, np = pagas.length, venceu = falta.some((f) => dueDate(f, ym) < t), semMarca = n > 0 && !np && ym < mkey(t); // mês passado sem nenhuma marca: pode ser de antes do app, então não vira dívida
-  const bate = [falta, pagas].every((l) => fechaSoma(l.map((f) => custo(fixedIn(f, ym))), custo(soma(l)))) && fechaSoma([custo(soma(falta)), custo(soma(pagas))], custo(soma(its)));
+  const esp = contasEsperando(ofEstado()), bate = [falta, pagas].every((l) => fechaSoma(l.map((f) => custo(fixedIn(f, ym))), custo(soma(l)))) && fechaSoma([custo(soma(falta)), custo(soma(pagas))], custo(soma(its)));
   const total = n ? `<p class="small muted pad" id="ct-total">${n === 1 ? `A conta do mês é de ${sai(soma(its))}.` : `As ${n} contas do mês somam ${sai(soma(its))}.`}</p>` : '';
   const frase = semMarca ? 'Nada foi marcado neste mês.' : !n ? (contas().length ? 'Nenhuma conta neste mês.' : 'Aluguel, luz, internet, parcelas: o que vence todo mês.') : np === n ? (n === 1 ? 'Já está paga.' : `As ${n} já estão pagas.`) : np ? `${np} de ${n} já ${np === 1 ? 'está paga' : 'estão pagas'}.` : n === 1 ? 'Ela ainda não foi paga.' : `Nenhuma das ${n} foi paga ainda.`;
   return `<header class="top">${cur ? `<span class="when">${cap(MONF[+ym.slice(5) - 1])} de ${ym.slice(0, 4)}</span>` : `<button class="back" data-a="fm" data-n="0">${IC.prev}Este mês</button>`}<span class="row"><button class="ico" data-a="fm" data-n="-1" aria-label="Mês anterior">${IC.prev}</button><button class="ico" data-a="fm" data-n="1" aria-label="Próximo mês">${IC.next}</button></span></header>
   <div class="headline"><h1>${cur ? 'Contas do mês' : `Contas de ${mesNome(ym)}`}</h1><p>${frase}</p>${n ? `<div class="bar" role="img" aria-label="${np} de ${n} pagas"><i style="width:${pct((np / n) * 100)}%"></i></div>` : ''}</div>
-  ${falta.length ? `${secao(semMarca ? 'Sem marcação' : venceu ? 'Falta pagar' : 'Ainda vão vencer', sai(soma(falta)))}<section class="card linhas" id="c-falta"><ul class="rows">${falta.map((f) => contaRow(f, ym)).join('')}</ul></section>` : ''}
-  ${np ? `${abre('pagas', !!ABERTO.pagas, `<span>Já pagas (${np})${DOT}<span class="num">${sai(soma(pagas))}</span></span>`, 'c-pagas', 'conta-b')}${ABERTO.pagas ? `<section class="card linhas" id="c-pagas"><ul class="rows">${pagas.map((f) => contaRow(f, ym)).join('')}</ul></section>${total}` : ''}` : total}
+  ${falta.length ? `${secao(semMarca ? 'Sem marcação' : venceu ? 'Falta pagar' : 'Ainda vão vencer', sai(soma(falta)))}<section class="card linhas" id="c-falta"><ul class="rows">${falta.map((f) => contaRow(f, ym, esp)).join('')}</ul></section>` : ''}
+  ${np ? `${abre('pagas', !!ABERTO.pagas, `<span>Já pagas (${np})${DOT}<span class="num">${sai(soma(pagas))}</span></span>`, 'c-pagas', 'conta-b')}${ABERTO.pagas ? `<section class="card linhas" id="c-pagas"><ul class="rows">${pagas.map((f) => contaRow(f, ym, esp)).join('')}</ul></section>${total}` : ''}` : total}
   ${bate || (np && !ABERTO.pagas && fechaSoma(falta.map((f) => custo(fixedIn(f, ym))), custo(soma(falta)))) ? '' : VARIA}
   ${linhaMais('newfixed', 'Nova conta')}
   ${contas().length ? `<button class="later" data-a="allfixed">Ver todas as contas${chev()}</button>` : ''}`;
@@ -783,7 +785,7 @@ function marketSrc(i) {
 
 const VIEWS = { semana: vSemana, planos: vPlanos, fixas: vFixas, metas: vMetas, mes: vMes, ajustes: vAjustes, bancos: vBancos, ajeitar: vAjeitar, gastos: vGastos, separado: vSeparado, vencem: vVencem, semanas: vSemanas, banco: vBanco };
 // De onde cada tela de dentro pode ter sido aberta (o primeiro é o de costume). O botão de cima volta para lá.
-const PAIS = { ajeitar: ['semana'], gastos: ['semana'], separado: ['semana'], vencem: ['semana'], semanas: ['semana'], banco: ['semana', 'ajustes', 'planos', 'separado'], mes: ['semana', 'planos', 'fixas', 'metas'], ajustes: ['mes', 'semana'], bancos: ['ajustes', 'banco'] };
+const PAIS = { ajeitar: ['semana'], gastos: ['semana'], separado: ['semana'], vencem: ['semana'], semanas: ['semana'], banco: ['semana', 'ajustes', 'planos', 'separado', 'fixas'], mes: ['semana', 'planos', 'fixas', 'metas'], ajustes: ['mes', 'semana'], bancos: ['ajustes', 'banco'] };
 const NOME_PAI = { semana: 'Semana', planos: 'Planos', fixas: 'Contas', metas: 'Metas', mes: 'Mês', ajustes: 'Ajustes', banco: 'Do banco', separado: 'Planos desta semana' };
 let VOLTA = {}, VOLTANDO = 0;
 const pai = (v) => VOLTA[v] || PAIS[v]?.[0] || 'semana';
@@ -1253,7 +1255,7 @@ function drawClose(err = '', focus = '') {
   const opt = (to, title, sub, dis = false) => `<button type="button" class="o ${SH.to === to ? 'on' : ''}" data-a="closeto" data-t="${to}" role="radio" aria-checked="${SH.to === to}" ${dis ? 'disabled' : ''}><span class="r" aria-hidden="true"></span><span class="x"><span class="t">${title}</span><span class="d">${sub}</span></span></button>`;
   // Decisão 7 (OF-R6): o que veio do banco com data nesta semana e ainda espera o dono. Avisa antes: a resposta pode mudar o valor.
   const fq = aoFechar(v.start, v.end);
-  const aviso = fq?.n ? `<div class="banner warn" id="cl-fila" role="status"><span><b>${fraseAoFechar(fq, brl)}</b> O valor pode mudar quando você responder.</span><span class="acts"><button type="button" class="btn sm" data-a="closefila">Conferir antes</button></span></div>` : '';
+  const aviso = fq?.n ? `<div class="banner warn" id="cl-fila" role="status"><span><b>${fraseAoFechar(fq, brl, esperaBanco())}</b> O valor pode mudar quando você responder.</span><span class="acts"><button type="button" class="btn sm" data-a="closefila">Conferir antes</button></span></div>` : '';
   sheet({ cls: 'lan', title: pouco ? 'O que fazer com o que sobrou?' : v.big === 1 ? `O que fazer com ${brl0(1)}?` : `O que fazer com os ${brl0(v.big)}?`, form: 'close', focus, body: `
     <p class="small muted">É o que sobrou da semana de ${esc(range(v.start, v.end))}.</p>${aviso}
     <div class="pick" role="radiogroup" aria-label="Destino do que sobrou">
@@ -1538,7 +1540,7 @@ function bancoLista(k, l) {
 const soGrupo = (F) => F.every((x) => ['grupo', 'pessoa'].includes(x.m) && !ofPainel(x.id)?.q);
 function vBanco() {
   if (!ofOn() && (faltam().length || FEITO)) { const F = faltam(); // sem banco, a pergunta sobre o que foi lançado à mão aparece aqui do mesmo jeito (KK-1)
-    return `${dentro('Esperam você')}<section class="card linhas" id="c-falta-voce">${F.length ? `<p class="small muted">${F.length === 1 ? 'Falta uma resposta sua. Toque e responda.' : 'Falta uma resposta sua em cada um. Toque e responda.'}</p>` : '<p class="okline">Tudo conferido.</p>'}${bancoLista('falta', F)}</section>`; }
+    return `${dentro(!F.length ? 'Tudo conferido' : F.length === 1 ? 'Espera você' : 'Esperam você')}<section class="card linhas" id="c-falta-voce">${F.length ? `<p class="small muted">${F.length === 1 ? 'Falta uma resposta sua. Toque e responda.' : 'Falta uma resposta sua em cada um. Toque e responda.'}</p>` : ''}${bancoLista('falta', F)}</section>`; }
   if (!ofOn()) return `${dentro('Do banco')}<p class="none">O banco não está ligado. Lançar à mão funciona do mesmo jeito.</p><button class="btn block" data-a="go" data-v="bancos">Ligar o banco</button>`;
   const F = faltam(), A = sozinhos(), con = OF.con || [], sec = (t, n, corpo, id) => `<div class="sec"><h2>${t}</h2><span class="cnt">${int(n)}</span></div><section class="card linhas" id="${id}">${corpo}</section>`;
   const prob = problemas(con).map((p) => `<div class="banner warn of-prob"><span>${['venceu', 'revogado', 'reconectar'].includes(p.tipo) ? '' : `<b>${esc(p.banco)}</b>: `}${esc(fraseCon(con.find((x) => x.con === p.con)))}</span></div>`).join('');
