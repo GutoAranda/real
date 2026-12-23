@@ -1200,6 +1200,42 @@ export function tabCopies(items, uid, now) {
 export function leftByButton(mark, uid, since, now) {
   return isObj(mark) && typeof uid === 'string' && !!uid && mark.uid === uid && Number.isFinite(mark.t) && Number.isFinite(since) && mark.t >= since && mark.t <= now;
 }
+/**
+ * LEO-17: sair pelo botão apaga do aparelho só o que a pessoa viu no aviso e aceitou perder. Sem internet a saída pode
+ * levar meio minuto; o que outra aba guardar nesse tempo não estava no aviso e fica à espera da conta.
+ * `aceitos` são pares [id do documento, texto canônico dele]: o retrato do que esperava envio na hora do aviso.
+ */
+const porEnviar = (copy, items, uid, now) => {
+  const w = waitingCopy(copy, now), out = [];
+  if (w && w.uid === uid) for (const id of w.pend) out.push([id, canon(id.startsWith('m-') ? w.months[id.slice(2)] : w[id])]);
+  for (const c of tabCopies(items, uid, now).keep) for (const id of c.pend) out.push([id, canon(c.docs[id])]);
+  return out;
+};
+/** O retrato: tudo o que espera envio no aparelho agora (a cópia inteira `copy` e as filas `items` de cada aba), da conta `uid`. */
+export function retratoDaSaida(copy, items, uid, now) { return typeof uid === 'string' && uid ? porEnviar(copy, items, uid, now) : []; }
+/**
+ * O que sobra no aparelho depois da saída pelo botão. Devolve { copy, items }: `copy` é a cópia enxuta só com o que não
+ * foi aceito perder (ou null: apagar); `items`, as filas que mudam, [chave, valor novo ou null para apagar]. Fila que não
+ * aparece em `items` fica como está. Documento com o mesmo id e outro conteúdo não foi aceito: fica. Não altera nada.
+ */
+export function semOsAceitos(copy, items, aceitos, now) {
+  const viu = new Set((aceitos || []).map(([id, t]) => `${id} ${t}`)), foi = (id, b) => viu.has(`${id} ${canon(b)}`);
+  const w = waitingCopy(copy, now), { keep, drop } = tabCopies(items, '', now), out = drop.map((k) => [k, null]);
+  if (w) for (const id of [...w.pend]) { const mes = id.startsWith('m-'), k = mes ? id.slice(2) : id, de = mes ? w.months : w; if (foi(id, de[k])) { w.pend.splice(w.pend.indexOf(id), 1); delete de[k]; } }
+  for (const c of keep) {
+    const fica = c.pend.filter((id) => !foi(id, c.docs[id])); if (fica.length === c.pend.length) continue;
+    out.push([c.key, fica.length ? { uid: c.uid, at: c.at, pend: fica, docs: Object.fromEntries(fica.map((id) => [id, c.docs[id]])) } : null]);
+  }
+  return { copy: w?.pend.length ? w : null, items: out };
+}
+/**
+ * A aba que sai porque OUTRA apertou Sair separa a própria fila pela hora do retrato (`de`): o que foi alterado até ali
+ * estava no aviso; o que veio depois, não. `at` diz quando cada documento foi alterado (Map id -> ms); sem hora, fica.
+ */
+export function separaPelaHora(ids, at, de) {
+  const antes = [], depois = []; for (const id of ids) (Number.isFinite(at?.get(id)) && at.get(id) <= de ? antes : depois).push(id);
+  return { antes, depois };
+}
 /** Maior número de alterações "em outra aba" que o aviso de saída mostra. Uma conta de verdade tem poucas dezenas de documentos. */
 export const ASK_MAX = 500;
 /**

@@ -468,6 +468,32 @@ conferencia('saida', 'sair por um app tira do aparelho o que a conta já tem nos
     const antes = await resto(); await tocarSair('aranda', p); const depois = await resto(); for (const [k, urls] of Object.entries(antes.caches)) { assert.ok(urls.every((u) => depois.caches[k]?.includes(u)), `o cache ${k} perdeu arquivo`); depois.caches[k] = urls; } // a tela de entrada pode guardar mais um arquivo do site
     for (const k of Object.keys(antes)) assert.strictEqual(JSON.stringify(depois[k]), JSON.stringify(antes[k]), `${k} mudou: ${JSON.stringify(antes[k])} para ${JSON.stringify(depois[k])}`); ok(`18: fotos, temas, preferências, marcas de saída e ${Object.keys(antes.caches).length} caches seguem inteiros`); }, { guardiao: true });
 
+  // LEO-17: acesso vencido e sem rede, sair leva perto de meio minuto. O que a outra aba do MESMO app guarda nesse tempo não
+  // estava no aviso: continua no aparelho, a tela de entrada avisa e a mesma conta, ao voltar, recebe uma vez.
+  const LISTA = { real: '#semana', manga: '#compras', aranda: '#/pendencias' }, NA_ENTRADA = /esperando a (mesma )?conta|esperam a conta|conta voltar/i;
+  const escreve = async (id, p, txt) => {
+    if (id === 'real') { await p.locator('[data-a="add"]:visible').first().click(); await p.fill('#e-v', '12,34'); await p.click('[data-a="enota"]'); await p.fill('#e-n', txt); await p.click('#sheet button[type=submit]'); }
+    if (id === 'manga') { await p.fill('#shop-new', txt); await p.click('form[data-f=shopadd] button[type=submit]'); }
+    if (id === 'aranda') { await p.fill('form.todo-add input', txt); await p.press('form.todo-add input', 'Enter'); }
+    await p.waitForTimeout(900); };
+  await Promise.all(IDS.flatMap((id) => [false, true].filter((visto) => visto || id !== 'aranda').map((visto) => caso(`LEO-17, ${APPS[id].nome}${visto ? ', com aviso' : ''}`, async (v, p) => {
+    const nome = APPS[id].nome, VISTO = 'Item ficticio visto no aviso'; await osTres(v); await v.abrir(id, LISTA[id], p); await p.waitForTimeout(800); if (visto) { v.banco.semEnvio = true; await escreve(id, p, VISTO); }
+    const a = await v.ctx.newPage(); await v.abrir(id, AJUSTES[id], a); await a.waitForTimeout(900); const cai = async () => { await venceAcesso(a); await semBanco(v); await v.ctx.setOffline(true); }; if (!visto) await cai(); // com aviso, a rede cai com ele aberto
+    if (id === 'aranda') await a.getByRole('button', { name: 'Sair da conta' }).click(); else await a.click('[data-a=logout]');
+    if (visto) { // o aviso fala do que já esperava; a pessoa aceita
+      const bt = id === 'aranda' ? a.locator('.confirm[role=alertdialog] button').last() : id === 'real' ? a.locator('[data-a=logoutgo]') : a.locator('[data-a=logout][data-sure]'); await bt.waitFor({ timeout: 90000 }); await a.waitForTimeout(600); await cai(); await bt.click(); await a.waitForTimeout(3000); } else await a.waitForTimeout(6000);
+    assert.strictEqual(await v.sessaoGuardada(a), 'u-a', 'preparo: a saída ainda está em andamento'); await escreve(id, p, PENDENTE[id]); assert.ok(doApp(await noAparelho(a), id).includes(PENDENTE[id]), 'preparo: a outra aba guardou');
+    await a.locator(APPS[id].fora).first().waitFor({ timeout: 90000 }); await p.locator(APPS[id].fora).first().waitFor({ timeout: 30000 }); await a.waitForTimeout(1200);
+    assert.strictEqual(await v.sessaoGuardada(a), null); const g = doApp(await noAparelho(a), id); assert.ok(g.includes(PENDENTE[id]), 'o que a outra aba guardou durante a saída sumiu do aparelho'); assert.ok(!g.includes(JA_TEM[id]), 'sobrou o que a conta já tem');
+    for (const [q, x] of [['a do botão', a], ['a outra', p]]) assert.match(await x.evaluate(() => document.body.innerText), NA_ENTRADA, `a tela de entrada da aba ${q} não avisa que há algo esperando`);
+    await a.close(); await v.ctx.setOffline(false); await comBanco(v); v.banco.semEnvio = false; await entrarPor(v, id, p); await p.waitForTimeout(3000); assert.strictEqual(chegou(v, id), 1, 'devia chegar à conta uma vez');
+    ok(`LEO-17: ${nome}${visto ? ', com o que já esperava aceito no aviso' : ''}: o que a outra aba guardou durante a saída lenta ficou no aparelho, a entrada avisou e a conta recebeu uma vez`); }))));
+  // O contrário: visto no aviso e aceito, sem nada novo depois, some do aparelho, também com a outra aba aberta.
+  await Promise.all(IDS.map((id) => caso(`LEO-17, visto e aceito, ${APPS[id].nome}`, async (v, p) => {
+    await osTres(v); v.banco.semEnvio = true; await v.abrir(id, LISTA[id], p); await p.waitForTimeout(800); await escreve(id, p, PENDENTE[id]); const a = await v.ctx.newPage(), aviso = await sairPor(v, id, a); assert.match(aviso, /se perde|PERDIDAS/);
+    await p.locator(APPS[id].fora).first().waitFor({ timeout: 30000 }); await a.waitForTimeout(1200); assert.strictEqual(doApp(await noAparelho(a), id), '', 'o que a pessoa aceitou perder ficou no aparelho'); assert.doesNotMatch(await p.evaluate(() => document.body.innerText), NA_ENTRADA);
+    ok(`LEO-17: ${APPS[id].nome}: visto no aviso e aceito, com a outra aba aberta: não fica nada`); })));
+
   // LEO-16: a aba do botão fecha no meio de uma saída lenta. A outra aba segue usando; a saída por fora, depois, não pode apagar a fila dela.
   await Promise.all([['real', 'manga'], ['manga', 'real']].map(([id, por]) => caso(`LEO-16, ${APPS[id].nome}`, async (v, p) => {
     await osTres(v); const a = await v.ctx.newPage(); await v.abrir(id, '', p); await v.abrir(id, AJUSTES[id], a); await a.waitForTimeout(700); await venceAcesso(a); await semBanco(v); await a.click('[data-a=logout]'); await a.waitForTimeout(1500); await a.close();

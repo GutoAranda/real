@@ -5,7 +5,7 @@ import {
   dkey, pkey, addDays, mkey, r2, addMonths, monthsBetween, money, DEFAULT_GROUPS, isDate, isYm, monthDocId, MAX_MONEY, fixedIn, installmentNo, installmentLeft,
   goalMonthly, goalMonthRest, goalSetSaved, monthPlan, weekInfo, closeWeek, reopenWeek, monthPace, reconcile, idDaTarefa, pending, paidHint, marketEstimate, marketInfo, marketField, applyMarket, weekStart, payFixed, unpayFixed, stampDoc, sameDoc,
   weekDues, dueDate, dueDay, installmentPurchase, installmentProblem, purchasePair, purchaseLocked, editPurchase, moneyField, parseIntIn, parseDay, parseTimes,
-  weekView, weekFix, setWeekFix, alive, setFixed, removeFixed, setGoal, removeGoal, setIncome, dateRange, ymInRange, fileProblem, goalEta, goalDeposit, isDocId, waitingCopy, pendingElsewhere, TAB_COPY, tabCopy, tabCopies, leftByButton,
+  weekView, weekFix, setWeekFix, alive, setFixed, removeFixed, setGoal, removeGoal, setIncome, dateRange, ymInRange, fileProblem, goalEta, goalDeposit, isDocId, waitingCopy, pendingElsewhere, TAB_COPY, tabCopy, tabCopies, leftByButton, retratoDaSaida, semOsAceitos, separaPelaHora, canon,
 } from './logic.js';
 import { semVirada } from './mascara.js';
 import { parseStatement, prepare, importPlan, matchFixed, listRules, removeRule, clearRules, tidyRules, setRule, learnAll, personNames } from './extrato.js';
@@ -104,13 +104,16 @@ const ready = () => rendas().length > 0;
 /* ---------- guardar: cópia no aparelho + conta (um documento por assunto em real_docs) ---------- */
 // Dois aparelhos podem mexer no mesmo documento. Por isso nada é sobrescrito inteiro: cada gravação lê o que está na
 // conta, mescla por item (mergeDoc, em logic.js) e só então grava; a exclusão viaja como marca. Ver logic.js.
-let col = null; const dirty = new Set(); let flushing = false, ftimer = null;
+let col = null; const dirty = new Set(), AT = new Map(); // AT: quando cada documento da fila foi alterado (LEO-17)
+const enfila = (id) => { dirty.add(id); AT.set(id, Date.now()); };
+let sending = null; // o documento que está a caminho da conta: saiu de `dirty`, mas só está salvo quando a conta responde
+const porEnviar = () => new Set(sending ? [sending, ...dirty] : dirty); let flushing = false, ftimer = null;
 const SNAP = {}; // cada documento como estava no último carimbo, para saber o que mudou desde então
 const DOCS = ['cfg', 'fixed', 'goals', 'plan', 'of']; // `of`: o que veio do banco e ainda não é lançamento (fila, carimbos, anotações)
 const merge = mesclar; // a mescla de dois aparelhos, com o ajuste de cada documento (of-tela.js)
 // `pend` são os documentos com alteração que ainda não chegou à conta: é o que decide se a cópia pode ser apagada sem perda.
 const docId = isDocId;
-function cacheLocal() { if (DEMO || !USER) return false; try { localStorage.setItem(LS, JSON.stringify({ uid: USER, pend: [...dirty], cfg: S.cfg, fixed: S.fixed, goals: S.goals, plan: S.plan, of: S.of, months: S.months, ext: S.ext })); } catch (e) { /* sem espaço: segue só na conta */ } return tabCache(); }
+function cacheLocal() { if (DEMO || !USER) return false; try { localStorage.setItem(LS, JSON.stringify({ uid: USER, pend: [...porEnviar()], cfg: S.cfg, fixed: S.fixed, goals: S.goals, plan: S.plan, of: S.of, months: S.months, ext: S.ext })); } catch (e) { /* sem espaço: segue só na conta */ } return tabCache(); }
 // A cópia inteira (real:v1) é uma só para todas as abas, e a última que grava vence. Por isso o que ESTA aba tem por enviar
 // (lista e documentos) vai também numa chave só dela, real:pend:<aba>: outra aba que regrave a cópia inteira não apaga a
 // pendência desta. A chave some quando a fila esvazia. As regras estão em tabCopy e tabCopies (logic.js).
@@ -119,8 +122,8 @@ let PEND_AT = 0; // desde quando a fila desta aba espera (a adoção herda a dat
 function tabCache() {
   if (DEMO || !USER) return false;
   try {
-    if (!dirty.size) PEND_AT = 0; else if (!PEND_AT) PEND_AT = Date.now();
-    const c = tabCopy(USER, dirty, body, PEND_AT);
+    const ids = porEnviar(); if (!ids.size) PEND_AT = 0; else if (!PEND_AT) PEND_AT = Date.now();
+    const c = tabCopy(USER, ids, body, PEND_AT);
     if (c) localStorage.setItem(PK, JSON.stringify(c)); else localStorage.removeItem(PK);
     return true;
   } catch (e) { return false; } // sem espaço: a fila desta aba segue só na memória
@@ -134,6 +137,15 @@ function tabKeys(mine = false) {
 const dropKeys = (ks) => ks.forEach((k) => { try { localStorage.removeItem(k); } catch (e) { /* sem armazenamento */ } });
 /** Apaga do aparelho tudo o que é do Real e guarda dado: a cópia inteira e a fila de cada aba. Só chaves do Real. */
 const wipeLocal = () => dropKeys([LS, 'real:of-visto', ...tabKeys(true).map(([k]) => k)]);
+/** O que espera envio no aparelho agora, com a hora: o retrato do que o aviso de saída vai dizer que se perde (LEO-17). */
+const retrato = () => ({ de: Date.now(), docs: retratoDaSaida(localCopy(), tabKeys(true), USER, Date.now()) });
+/** Fim da saída pelo botão: sai do aparelho o que a conta já tem e o que a pessoa aceitou perder; o que veio depois espera a conta. */
+function wipeAccepted(docs) {
+  const f = semOsAceitos(localCopy(), tabKeys(true), docs, Date.now());
+  try { if (f.copy) localStorage.setItem(LS, JSON.stringify(f.copy)); else dropKeys([LS]); } catch (e) { dropKeys([LS]); }
+  for (const [k, v] of f.items) if (v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* fica a fila inteira: nada se perde */ } } else dropKeys([k]);
+  if (!copyPending()) dropKeys(['real:of-visto']);
+}
 /**
  * Adota as filas que outras abas deixaram no aparelho (aba fechada sem enviar, ou aba que ficou para trás): mescla cada
  * documento com o que está na memória (mergeDoc, a mesma mescla de dois aparelhos), põe na fila desta aba, grava a chave
@@ -145,7 +157,7 @@ function adoptTabs() {
   if (DEMO || !USER) return false;
   const { keep, drop } = tabCopies(tabKeys(), USER, Date.now()); let changed = false;
   for (const c of keep) {
-    for (const id of c.pend) { const d = vet(id, c.docs[id], 'aparelho'); if (!d) continue; const cur = body(id), m = merge(id, cur ? clone(cur) : null, d); if (m && adopt(id, m)) changed = true; if (body(id)) dirty.add(id); }
+    for (const id of c.pend) { const d = vet(id, c.docs[id], 'aparelho'); if (!d) continue; const cur = body(id), m = merge(id, cur ? clone(cur) : null, d); if (m && adopt(id, m)) changed = true; if (body(id)) enfila(id); }
     PEND_AT = Math.min(PEND_AT || c.at, c.at);
   }
   const safe = keep.length ? cacheLocal() : true; // primeiro a chave desta aba, depois apagar a da outra
@@ -194,7 +206,7 @@ function loadLocal() {
     S.months = {}; for (const [k, m] of Object.entries(o.months && typeof o.months === 'object' ? o.months : {})) put(`m-${k}`, vet(`m-${k}`, m, 'aparelho'));
     S.ext = cleanExt(o.ext);
     // O que ficou por enviar na última vez (rede caída, sessão encerrada por fora) volta para a fila desta conta.
-    (Array.isArray(o.pend) ? o.pend : []).forEach((id) => { if (docId(id) && body(id)) dirty.add(id); });
+    (Array.isArray(o.pend) ? o.pend : []).forEach((id) => { if (docId(id) && body(id)) enfila(id); });
   } catch (e) { /* cópia ilegível: começa da conta */ }
   localIds().forEach(snap);
 }
@@ -231,7 +243,7 @@ function save(...ids) {
 }
 function guarda(ids) {
   if (DEMO) return; const now = Date.now();
-  ids.forEach((id) => { const b = body(id); if (!b) return; put(id, stampDoc(SNAP[id] ?? (id === 'cfg' ? newCfg() : undefined), b, now)); snap(id); dirty.add(id); });
+  ids.forEach((id) => { const b = body(id); if (!b) return; put(id, stampDoc(SNAP[id] ?? (id === 'cfg' ? newCfg() : undefined), b, now)); snap(id); enfila(id); });
   cacheLocal(); if (col) { clearTimeout(ftimer); ftimer = setTimeout(flush, 500); }
 }
 const saveMonth = (ym) => save(`m-${ym}`);
@@ -241,7 +253,7 @@ function adopt(id, merged) { const cur = body(id); if (cur && sameDoc(cur, merge
 async function flush() {
   if (flushing || !col) return; flushing = true; let redraw = false; const ep = EPOCH; // trocou de conta no meio: para sem tocar em nada
   while (dirty.size && col) {
-    const id = dirty.values().next().value; dirty.delete(id);
+    const id = dirty.values().next().value; dirty.delete(id); sending = id;
     try {
       // Lê, mescla, grava só se ninguém gravou no meio (confere updated_at). Se gravaram, repete com o que está lá.
       for (let tries = 0; body(id); tries++) {
@@ -251,18 +263,18 @@ async function flush() {
         // Enquanto a rede respondia, a pessoa pode ter mexido de novo: o que está na memória entra na conta seguinte.
         const fin = merge(id, clone(body(id)), merged);
         if (adopt(id, fin)) redraw = true;
-        if (!sameDoc(fin, merged)) dirty.add(id);
+        if (!sameDoc(fin, merged)) dirty.add(id); else AT.delete(id);
         break;
       }
     } catch (e) {
       if (ep !== EPOCH) return;
-      dirty.add(id);
+      dirty.add(id); sending = null;
       if (e?.code === 'unavailable') setTimeout(flush, 5000);
       else toast(e?.code === 'PGRST205' || e?.code === '42P01' ? 'O Real ainda não foi configurado nesta conta. Veja o README.' : 'Não deu para salvar na conta agora. Os dados seguem neste aparelho.');
       break;
     }
   }
-  flushing = false;
+  flushing = false; sending = null;
   cacheLocal(); // a lista do que falta enviar (pend) acompanha a fila
   if (redraw) ofRever(); // conta criada em outro aparelho e gasto do banco recebido neste
   if (redraw && !SH) render();
@@ -1131,8 +1143,8 @@ function commitFixed() {
 }
 
 /* aviso de saída com alteração por enviar: `n` nesta aba, `fora` em outras abas (ver pendingElsewhere, logic.js) */
-function askLeave(n, fora, grew = false, viz = SH?.out?.viz || '') {
-  SH = { kind: 'msg', out: { n, fora, viz } };
+function askLeave(n, fora, ret, grew = false, viz = SH?.out?.viz || '') {
+  SH = { kind: 'msg', out: { n, fora, viz, ret } };
   const botoes = '<button type="button" class="btn primary block" data-a="close">Ficar</button><button type="button" class="btn danger block" data-a="logoutgo">Sair mesmo assim</button>', linha = viz ? `<p class="small" id="out-viz">${esc(viz)}</p>` : '';
   // Só o vizinho tem o que enviar: nada se perde, mas a pessoa fica sabendo antes (item 17).
   if (!n && !fora) return sheet({ title: 'Sair agora?', focus: '#sheet [data-a="close"].btn', body: linha, foot: botoes.replace('Sair mesmo assim', 'Sair') });
@@ -1749,22 +1761,23 @@ const ACT = {
     if (el) { el.disabled = true; el.setAttribute('aria-busy', 'true'); }
     const ep = EPOCH, before = localCopy(); // a cópia do aparelho antes de esta aba regravar: pode ter pendência de outra aba
     if (col && dirty.size) await flush().catch(() => {});
+    const ret = retrato(); // antes de contar: o que chegar depois daqui não foi visto e não se apaga
     const fora = await pendingInOtherTabs(before), viz = avisoDosVizinhos(await filaNosVizinhos('real', USER));
     if (el?.isConnected) { el.disabled = false; el.removeAttribute('aria-busy'); }
     if (ep !== EPOCH || !started) return; // saiu por fora enquanto perguntava: não há mais o que encerrar aqui
-    if (!dirty.size && !fora && !viz) return signOut();
-    askLeave(dirty.size, fora, false, viz);
+    const n = porEnviar().size; if (!n && !fora && !viz) return signOut(ret);
+    askLeave(n, fora, ret, false, viz);
   },
   // "Sair mesmo assim" pergunta de novo às abas: se, com o aviso aberto, apareceu mais coisa por enviar (aqui ou em outra
   // aba), o aviso é refeito com a contagem nova em vez de sair. Só sai quando o que a pessoa leu ainda é verdade.
   logoutgo: async (d, el) => {
     const sh = SH, shown = sh?.out, ep = EPOCH; if (!shown) { closeSheet(); return signOut(); }
     if (el) { el.disabled = true; el.setAttribute('aria-busy', 'true'); }
-    const fora = await pendingInOtherTabs(null), n = dirty.size;
+    const ret = retrato(), fora = await pendingInOtherTabs(null), n = porEnviar().size;
     if (el?.isConnected) { el.disabled = false; el.removeAttribute('aria-busy'); }
     if (ep !== EPOCH || !started || SH !== sh) return; // fechou o aviso ou saiu por fora enquanto perguntava
-    if (n > shown.n || fora > shown.fora) return askLeave(n, fora, true);
-    closeSheet(); return signOut();
+    if (n > shown.n || fora > shown.fora) return askLeave(n, fora, ret, true);
+    closeSheet(); return signOut(shown.ret); // o retrato é o do aviso que a pessoa leu
   },
   // Tela de entrada: descartar a cópia que espera a conta voltar (só a chave do Real, real:v1).
   waitask: () => redrawWait(true, '#lg-wait [data-a="waitkeep"]'), waitkeep: () => redrawWait(false, '#lg-wait [data-a="waitask"]'),
@@ -1930,7 +1943,7 @@ try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', them
 let started = false;
 /** Zera tudo o que está na memória: dados, fila de envio, carimbos, folha aberta. Não mexe no aparelho. */
 function reset() {
-  EPOCH++; clearTimeout(ftimer); col = null; flushing = false; dirty.clear(); Object.keys(SNAP).forEach((k) => delete SNAP[k]); REJ.length = 0; rejSeen = 0;
+  EPOCH++; clearTimeout(ftimer); col = null; flushing = false; sending = null; dirty.clear(); AT.clear(); Object.keys(SNAP).forEach((k) => delete SNAP[k]); REJ.length = 0; rejSeen = 0;
   Object.assign(S, blank()); OF = novoOF(); SH = null; OPENER = null; TACT = null; USER = null; started = false;
   const sh = $('#sheet'); if (sh && !sh.hidden) { sh.hidden = true; sh.innerHTML = ''; $('#app').inert = false; document.body.classList.remove('locked'); }
   HIST = false; SHDIRTY = false; BUSY.clear(); PEND_AT = 0;
@@ -1954,7 +1967,8 @@ function dropIdleCopy() {
 }
 /**
  * Saiu da conta: zera a memória e volta para a entrada, que nunca mostra dado nenhum.
- * - Pelo botão Sair desta aba (`byButton`): apaga a cópia do aparelho. A pessoa já foi avisada se havia algo por enviar.
+ * - Pelo botão Sair, desta aba ou de outra (`byButton`): sai do aparelho o que a conta já tem e o que a pessoa leu no
+ *   aviso e aceitou perder. O que outra aba guardou depois do aviso fica à espera da conta (LEO-17).
  * - Por fora (outra aba, outro app do mesmo endereço, sessão vencida): se há alteração por enviar, fica no aparelho só
  *   o que falta enviar (dropIdleCopy), marcado com o id da conta e a data; é enviado quando a mesma conta voltar
  *   (loadLocal + pull), descartado se outra entrar (loadLocal) e descartado depois de 30 dias. Sem nada por enviar, tudo é apagado.
@@ -1962,12 +1976,18 @@ function dropIdleCopy() {
  * que falta enviar. Não segura a tela de entrada, e só acontece com a sessão de fato encerrada.
  */
 function leave(msg, byButton = false) {
-  if (LEAVING) { sayByButton(USER); leavingUi(false); }
-  if (!byButton && USER && dirty.size) cacheLocal();
-  reset();
-  if (byButton) wipeLocal(); else dropIdleCopy();
+  let docs = [];
+  if (LEAVING) { docs = ACCEPTED.docs; sayByButton(USER, ACCEPTED.de); leavingUi(false); }
+  else if (byButton) { // a outra aba apertou Sair: o que esta alterou depois do aviso de lá fica (LEO-17)
+    const m = readMark(), { antes, depois } = separaPelaHora(porEnviar(), AT, m?.de ?? m?.t);
+    docs = antes.map((id) => [id, canon(body(id))]); dirty.clear(); sending = null; depois.forEach((id) => dirty.add(id)); tabCache();
+  } else if (USER && porEnviar().size) { cacheLocal(); LEFT = new Map(AT); }
+  const left = LEFT; reset(); LEFT = left;
+  if (byButton) wipeAccepted(docs); else dropIdleCopy();
   showLogin(msg); enxugarVizinhos('real');
 }
+let ACCEPTED = { de: 0, docs: [] }; // o retrato do que a pessoa aceitou perder nesta saída
+let LEFT = null; // saiu por fora: quando cada documento da fila desta aba tinha sido alterado, para o aviso 'botao' que vier atrás
 let LEAVING = false; // o botão Sair desta aba está em andamento: o SIGNED_OUT que vier é dele
 // Outra aba do Real aberta na mesma conta recebe a saída "por fora" e, se tiver alteração por enviar, guardaria a cópia à
 // espera. Mas quando a saída veio do botão Sair, a pessoa já foi avisada de que o que não foi enviado se perde: nada pode
@@ -1987,9 +2007,8 @@ let SINCE = 0; // quando esta aba entrou na conta
 const readMark = () => { try { return JSON.parse(localStorage.getItem(MK) || 'null'); } catch (e) { return null; } };
 const byButtonMark = () => leftByButton(readMark(), USER, SINCE, Date.now());
 const byeSayMsg = (m) => { try { BYE?.postMessage(m); } catch (e) { /* sem canal: vale só a cópia do aparelho */ } };
-/** A saída pelo botão terminou: grava a marca e só então avisa as outras abas do Real. */
-function sayByButton(uid) { try { if (uid) localStorage.setItem(MK, JSON.stringify({ uid, t: Date.now() })); } catch (e) { /* sem armazenamento: não há cópia para apagar */ } byeSay('botao'); }
-const byeSay = (by) => { try { BYE?.postMessage({ by, t: Date.now() }); } catch (e) { /* sem canal: vale o comportamento de saída por fora */ } };
+/** A saída pelo botão terminou: grava a marca (`t`, a hora do fim; `de`, a do aviso que a pessoa leu) e só então avisa as outras abas do Real. */
+function sayByButton(uid, de) { const t = Date.now(); try { if (uid) localStorage.setItem(MK, JSON.stringify({ uid, t, de })); } catch (e) { /* sem armazenamento: não há cópia para apagar */ } byeSayMsg({ by: 'botao', t, de }); }
 // Antes de sair, a aba do botão pergunta às outras se têm algo por enviar ('pergunta'); cada aba que está dentro da conta
 // responde com quantos documentos tem na fila ('resposta'). Sem isso, a aba do botão, sem nada pendente, sairia sem
 // aviso e a pendência da outra aba seria apagada junto. A espera é curta (ASK_MS): aba que não responde a tempo (dormindo,
@@ -1998,7 +2017,7 @@ const ASK_MS = 400;
 let ASK = null; // { q, got: Map(aba -> quantos) } enquanto esta aba espera as respostas
 const localCopy = () => { try { return JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { return null; } };
 async function pendingInOtherTabs(before) {
-  const mine = [...dirty], ask = BYE && !DEMO ? { q: `${TAB}-${Date.now()}`, got: new Map() } : null;
+  const mine = [...porEnviar()], ask = BYE && !DEMO ? { q: `${TAB}-${Date.now()}`, got: new Map() } : null;
   if (ask) { ASK = ask; byeSayMsg({ by: 'pergunta', q: ask.q }); await new Promise((r) => setTimeout(r, ASK_MS)); if (ASK === ask) ASK = null; }
   // Depois da espera: a fila que cada outra aba deixou no aparelho (real:pend:*), mais a cópia inteira como estava antes.
   // A fila de outra aba conta inteira, mesmo quando é do mesmo documento que esta aba tem na fila (são alterações diferentes).
@@ -2008,10 +2027,12 @@ async function pendingInOtherTabs(before) {
 }
 BYE?.addEventListener('message', (ev) => {
   if (DEMO) return;
-  if (ev.data?.by === 'pergunta') { if (started && typeof ev.data.q === 'string') byeSayMsg({ by: 'resposta', q: ev.data.q, tab: TAB, n: dirty.size }); return; }
+  if (ev.data?.by === 'pergunta') { if (started && typeof ev.data.q === 'string') byeSayMsg({ by: 'resposta', q: ev.data.q, tab: TAB, n: porEnviar().size }); return; }
   if (ev.data?.by === 'resposta') { if (ASK && ev.data.q === ASK.q && typeof ev.data.tab === 'string') ASK.got.set(ev.data.tab, ev.data.n); return; }
   if (ev.data?.by !== 'botao' || started) return; // ainda dentro: a marca do aparelho (MK), já gravada, diz que a saída foi pelo botão
-  wipeLocal(); $('#lg-wait')?.remove(); // já saiu (e pode ter guardado a cópia à espera): apaga, e o aviso da entrada sai junto
+  // Já saiu, e pode ter guardado a cópia à espera: apaga o que estava no aviso. O que esta aba alterou depois dele fica.
+  const minha = tabKeys(true).filter(([k]) => k === PK), docs = LEFT ? tabCopies(minha, '', Date.now()).keep.flatMap((c) => separaPelaHora(c.pend, LEFT, ev.data.de ?? ev.data.t).antes.map((id) => [id, canon(c.docs[id])])) : [];
+  wipeAccepted(docs); if (!copyPending()) $('#lg-wait')?.remove();
 });
 /**
  * Sem internet e com o acesso vencido, a biblioteca leva até meio minuto para sair. Nesse tempo a tela fica parada: o que
@@ -2026,8 +2047,8 @@ function leavingUi(on) {
  * Encerra a sessão neste aparelho. A saída local não depende de internet. Se mesmo assim ela falhar e a sessão continuar
  * de pé, nada é apagado: a pessoa segue dentro, com os dados no aparelho, e é avisada.
  */
-async function signOut() {
-  if (LEAVING) return; let still = false; const uid = USER;
+async function signOut(ret = retrato()) {
+  if (LEAVING) return; ACCEPTED = ret; let still = false; const uid = USER;
   const alive = async () => { try { return !!(await supabase.auth.getSession()).data?.session; } catch (e) { return true; } };
   LEAVING = true; leavingUi(true);
   try { const { error } = await supabase.auth.signOut({ scope: 'local' }); if (error) still = await alive(); } catch (e) { still = await alive(); }
@@ -2037,7 +2058,7 @@ async function signOut() {
 }
 function start(user) {
   if (started && !DEMO && user !== USER) reset(); // entrou outra conta sem passar pela saída: nada da anterior fica na memória
-  if (started) return; reset(); started = true; USER = user; SINCE = Date.now(); shell(true); themeColor();
+  if (started) return; reset(); LEFT = null; started = true; USER = user; SINCE = Date.now(); shell(true); themeColor();
   if (DEMO) buildDemo(); else { loadLocal(); adoptTabs(); tidyCfg(); ofRever(); applyExt(!!S.ext.todos, !!S.ext.shop); warnRejected(); }
   S.view = viewOf(location.hash.slice(1)); veioDe(S.view, history.state?.de); if (location.hash.length > 1) syncHash(); render(); window.__hideSplash?.(); // endereço que não é tela (#xyz, #constructor): já abre na Semana, com o endereço acertado
   if (!DEMO) { initRemote(user).catch(() => {}); }

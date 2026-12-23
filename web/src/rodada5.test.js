@@ -463,14 +463,14 @@ test('R5-04a: a marca da saída pelo botão (leftByButton) vale para a aba que j
   for (const lixo of [null, undefined, 7, 'x', [], {}, { uid: 'u-b' }, { uid: 'u-b', t: '5' }, { uid: 'u-b', t: NaN }, { uid: 7, t: now }, { t: now }]) assert.equal(leftByButton(lixo, 'u-b', 0, now), false, JSON.stringify(lixo));
   assert.equal(leftByButton(m, '', now - 60000, now), false); assert.equal(leftByButton(m, null, now - 60000, now), false); assert.equal(leftByButton(m, 'u-b', NaN, now), false);
 });
-test('R5-04a: o app (app.js) grava a fila por aba, adota ao abrir e ao voltar ao foco, e a saída pelo botão apaga todas', () => {
+test('R5-04a: o app (app.js) grava a fila por aba, adota ao abrir e ao voltar ao foco, e a saída pelo botão apaga o que estava no aviso', () => {
   const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
   assert.match(app, /return tabCache\(\); \}/, 'toda gravação da cópia grava também a fila da aba');
   assert.match(app, /loadLocal\(\); adoptTabs\(\);/, 'adota ao abrir');
   assert.match(app, /visibilitychange[^\n]*adoptTabs\(\)/, 'adota ao voltar ao foco');
-  assert.match(app, /if \(byButton\) wipeLocal\(\); else dropIdleCopy\(\);/);
+  assert.match(app, /if \(byButton\) wipeAccepted\(docs\); else dropIdleCopy\(\);/, 'só o que foi visto no aviso (LEO-17)');
   assert.doesNotMatch(app, /byeRecent|BYE_AT|15000/, 'a janela de 15 s saiu');
-  assert.match(app, /if \(n > shown\.n \|\| fora > shown\.fora\) return askLeave\(n, fora, true\);/, '"Sair mesmo assim" refaz a pergunta');
+  assert.match(app, /if \(n > shown\.n \|\| fora > shown\.fora\) return askLeave\(n, fora, ret, true\);/, '"Sair mesmo assim" refaz a pergunta');
 });
 
 // Achados do Theus na revisão da R5-06 (tela). A medição na tela, em 4 larguras e 2 temas, é scripts/medir-achados-360.cjs.
