@@ -1,5 +1,5 @@
 // Auditoria final da rodada calmo (Kaká, 22/12/2026): contas refeitas à mão com números diferentes dos testes, do sorteio e dos roteiros. Dados fictícios.
-// Uso: node entregas/calmo/projetos/G-fecho-sonda.mjs [pasta do Real]     Sai com 1 se houver ERRADO. "LIMITE" é o caso aberto KK-1: só informa.
+// Uso: node entregas/calmo/projetos/G-fecho-sonda.mjs [pasta do Real]     Sai com 1 se houver ERRADO. Os dois casos do KK-1, antes "LIMITE", agora são falha comum.
 // Semana de 1.190 = 5.270 / 31 x 7. Semana de 1.050 = 4.650 / 31 x 7. Conta de 189 criada em 13/01, dia 12: cai nos 21 dias de 11 a 31: 189 / 21 x 7 = 63.
 import path from 'node:path'; import { pathToFileURL, fileURLToPath } from 'node:url';
 const R = path.resolve(process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), '../../..')), imp = (f) => import(pathToFileURL(path.join(R, 'web/src', f)));
@@ -13,7 +13,7 @@ const ctx = (e) => ({ ...e, conferir: (a, b) => (O.bancoNaSemana ? O.bancoNaSema
 const com = (e, ...p) => rev({ ...e, plan: [...e.plan, ...p] }), mao = (v, x = {}) => ({ id: 'mao', d: D, v, g: 'comida', n: 'Pão', t: 'out', ...x }), livre = (id, v, gr = 'lazer') => ({ id, src: 'livre', name: id, d: '2027-01-14', v, g: gr }), ar = (v, n = 5) => ({ id: `ar-${n}`, src: 'aranda', ref: n, name: 'Tarefa', d: '2027-01-14', v });
 const conta = (e, v = 189) => rev({ ...e, fixed: L.setFixed(e, { id: 'luz', kind: 'conta', name: 'Luz', v, day: 12, first: '2027-01', off: false, paid: {} }, H) });
 const resp = (e, r) => { const q = O.jaEntrou(e)[0]; return q ? O.responderJaEntrou(e, q, r, o) : null; };
-let ruim = 0; const diz = (n, certo, v, limite) => { let x; try { x = typeof v === 'function' ? v() : v; if (x && typeof x === 'object') x = sobra(x); } catch (e) { x = `erro: ${e.message}`; } if (x === null) x = 'sem pergunta'; const ok = x === certo; if (!ok && !limite) ruim++; console.log(`${ok ? 'ok    ' : limite ? 'LIMITE' : 'ERRADO'} ${n} | esperado ${certo} | obtido ${x}`); };
+let ruim = 0; const diz = (n, certo, v) => { let x; try { x = typeof v === 'function' ? v() : v; if (x && typeof x === 'object') x = sobra(x); } catch (e) { x = `erro: ${e.message}`; } if (x === null) x = 'sem pergunta'; const ok = x === certo; if (!ok) ruim++; console.log(`${ok ? 'ok    ' : 'ERRADO'} ${n} | esperado ${certo} | obtido ${x}`); };
 const tres = (n, e, a, b, c) => { diz(`${n}: esperando`, a, e); diz(`${n}: é o mesmo`, b, () => resp(e(), 'mesmo')); diz(`${n}: é outro`, c, () => resp(e(), 'outro')); };
 tres('item 1, gasto 31,90 e depois custo do Aranda 31,90', () => com(chega(base(5270), g(1, 31.9)), ar(31.9)), 1158.1, 1158.1, 1126.2);
 tres('item 1, gasto 52,40 e depois plano livre 50', () => com(chega(base(5270), g(1, 52.4)), livre('p', 50)), 1137.6, 1137.6, 1087.6);
@@ -30,8 +30,8 @@ diz('BIA-7, plano 271,80 e gasto 285,39 (diferença 13,59, no limite)', 904.61, 
 diz('caso F, planos de 210 e 206, gasto de 210', 774, () => chega(base(5270, { plan: [livre('a', 210), livre('b', 206)] }), g(1, 210, LOJA)));
 for (const [v, c] of [[203, 987], [120, 1070]]) diz(`casos G e H, grupo ensinado, plano de 210 e gasto de ${v}`, c, () => chega(base(5270, { plan: [livre('a', 210, 'comida')] }), g(1, v)));
 { const e = chega(base(5270, { cfg: { ...base(5270).cfg, closes: {} } }), g(1, 88.15, { ...LOJA, d: '2027-01-06' })); diz('gasto sem resposta sai da semana passada', 1101.85, () => sobra(e, '2027-01-06')); diz('e do fechamento dela', 1101.85, () => L.closeWeek(ctx(e), '2027-01-06', { to: 'zero', today: H }).v); }
-// O que a correção declarou como limite: medido aqui.
-diz('limite: Luz 189 só à mão e a conta criada depois', 987, () => conta(base(4650, { entries: [mao(189, { n: 'Luz', g: 'casa' })] })), 1);
-diz('limite: Luz 189 à mão, confirmada pelo banco, e a conta criada depois', 987, () => conta(chega(base(4650, { entries: [mao(189, { n: 'Luz', g: 'casa' })] }), g(1, 189, LUZ))), 1);
+// KK-1: o que o dono lançou à mão e a conta criada depois.
+diz('KK-1: Luz 189 só à mão e a conta criada depois', 987, () => conta(base(4650, { entries: [mao(189, { n: 'Luz', g: 'casa' })] })));
+diz('KK-1: Luz 189 à mão, confirmada pelo banco, e a conta criada depois', 987, () => conta(chega(base(4650, { entries: [mao(189, { n: 'Luz', g: 'casa' })] }), g(1, 189, LUZ))));
 diz('controle: conta já existe, Luz 189 à mão e depois o banco', 987, () => chega({ ...conta(base(4650)), entries: [mao(189, { n: 'Luz', g: 'casa' })] }, g(1, 189, LUZ)), 1);
-console.log(ruim ? `${ruim} ERRADO` : 'nenhum ERRADO; o LIMITE é o item 1 do quadro (KK-1)'); process.exit(ruim ? 1 : 0);
+console.log(ruim ? `${ruim} ERRADO` : 'nenhum ERRADO'); process.exit(ruim ? 1 : 0);

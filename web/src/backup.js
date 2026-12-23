@@ -84,7 +84,7 @@ const ITEM = {
     // Open Finance: id da transação no banco, quando entrou, e as marcas pendente, casado com lançamento à mão e "não conferir mais".
     !ou(e.of, ehUuid) && 'lançamento com id do banco fora do formato', !ou(e.ofa, carimbo) && 'lançamento com hora de entrada fora do formato',
     ['ofp', 'ofm', 'ofx'].some((k) => !ou(e[k], um)) && 'lançamento com marca do banco fora do formato', !ou(e.ofc, (r) => REF12.test(r)) && 'lançamento com conta do banco fora do formato',
-    !ou(e.nb, outros) && 'lançamento com a lista do que não é ele fora do formato', !ou(e.nbu, carimboOk) && 'lançamento com a hora da resposta fora do formato', !ou(e.gem, ehUuid) && 'lançamento parecido com um do banco fora do formato', // "É outro", em "É o que já entrou?"
+    !ou(e.nb, outros) && 'lançamento com a lista do que não é ele fora do formato', !ou(e.nbu, carimboOk) && 'lançamento com a hora da resposta fora do formato', !ou(e.cta, contaMes) && 'lançamento ligado a uma conta fora do formato', !ou(e.gem, ehUuid) && 'lançamento parecido com um do banco fora do formato', // "É outro", em "É o que já entrou?"
     !ou(e.ofg, carimboOk) && 'lançamento com a vez do banco fora do formato', !ou(e.ofd, isDate) && 'lançamento com o dia do banco fora do formato', !ou(e.ofv, (v) => valor(v) && v > 0) && 'lançamento com o valor do banco fora do formato'),
   // Item da fila de conferência do Open Finance (documento `of`): a transação e as pistas, enquanto espera a resposta.
   fila: (f) => primeiro(
@@ -101,6 +101,7 @@ const ITEM = {
 };
 /** Ids de contas e lançamentos que o dono disse que não são este gasto (`nb`, em of.js). */
 const outros = (l) => Array.isArray(l) && l.length <= NB_MAX && l.every(idValido);
+const contaMes = (v) => { const [id, ym, ...mais] = typeof v === 'string' ? v.split('|') : []; return idValido(id) && isYm(ym) && !mais.length; }; // `cta`: "id da conta|AAAA-MM"
 const carimboOk = (v) => num(v, 0, 1e15);
 const REF12 = /^[0-9a-f]{12}$/, ISO_MS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const um = (v) => v === 1 || v === true;

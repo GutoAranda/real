@@ -286,6 +286,7 @@ Nenhum deles entra em código, commit, `.env` versionado, log ou navegador. Os v
 | lançamento, campo `id` | derivado do id da Pluggy (`of-` + 32 hex), não sorteado | dois aparelhos que recebem a mesma transação geram o **mesmo** lançamento e a mescla junta, em vez de duplicar (teste) |
 | plano (`plan`) | `nb`: os ids das transações que o dono disse que NÃO são este plano ("É outro", em "É o que já entrou?", ou ao desfazer a ligação); até 50. Sai em "Apagar o que veio do banco" | a pergunta deste par não volta, em nenhum aparelho |
 | lançamento do banco e item da fila | `nb`: os ids das contas e dos lançamentos à mão que o dono disse que NÃO são este gasto; até 50. `gem`, no lançamento à mão: a transação que outro lançamento à mão já tem, quando cada aparelho ligou a um | a pergunta deste par não volta; e a mesma transação fica num lançamento só, sem apagar o que o dono fez (`semGemeos`, em `of-tela.js`, BIA-6) |
+| lançamento do dono, confirmado ou não pelo banco | `nb` guarda também os ids dos planos. `cta`: a conta do mês que o dono disse que ele é (`id\|AAAA-MM`). Ficam em "Apagar o que veio do banco" e na edição | o lançamento continua na lista e só pesa o que passa da conta (KK-1). Conta apagada: volta a pesar, menos em semana que já tinha terminado |
 | plano e lançamento | `nbu`: a hora da última mudança de `nb` | o valor mudado no Aranda depois, sem saber da resposta, não a apaga (LEO-1b) |
 | conta fixa (`fixed`) | `pv`: por mês, o valor realmente pago quando difere do cadastrado (decisão D4) | o livre do mês usa o que saiu de verdade |
 | conta fixa (`fixed`) | `pf`: por mês, o dia em que esse valor pago chegou (ordem OF-R4) | a diferença só conta da semana desse dia em diante: semana que já passou não muda sozinha |
@@ -425,8 +426,9 @@ fila). Até a resposta pesa só o gasto, em todo lugar (hoje, semana passada, fe
 (BIA-1: nome, valor e dia pela regra de quando o gasto chega; do gasto pesa só o que passa da conta) e para o **lançamento feito à mão** do mesmo valor,
 até 3 dias (BIA-2: pesa o que o dono lançou). Funções em `web/src/of.js`:
 
-- `jaEntrou(estado)` devolve as perguntas: `[{ plan | conta e ym | mao, id, entry, d, v, n, g, dif }]` = id do plano, da conta (e o mês) ou do lançamento à mão, id da transação, id do lançamento, e do
-  gasto o dia, o valor, a descrição (texto de fora: passar por `esc`), o grupo e quanto passou do plano ou da conta. Uma pergunta por gasto.
+- `jaEntrou(estado)` devolve as perguntas: `[{ plan | conta e ym | mao, id, entry, d, v, n, g, dif, meu? }]` = id do plano, da conta (e o mês) ou do lançamento à mão, id da transação, id do lançamento, e do
+  gasto o dia, o valor, a descrição (texto de fora: passar por `esc`), o grupo e quanto passou do plano ou da conta. Uma pergunta por gasto. `meu: 1`: quem lançou foi o
+  dono; `n` é a anotação dele e pode ser vazia, e `id` é o id do lançamento quando ele não tem transação.
 - `responderJaEntrou(estado, pergunta, 'mesmo' | 'outro')` devolve o estado novo (gravar com `ofAdota`), ou `null` se a pergunta já não vale.
   'mesmo' liga o gasto ao plano, marca a conta como paga com o valor que veio, ou deixa só o lançamento do dono, ligado ao banco. 'outro' anota em `nb` (no
   plano, os gastos; no lançamento do banco e no item da fila, as contas e os lançamentos à mão), e os dois pesam.
@@ -435,6 +437,27 @@ até 3 dias (BIA-2: pesa o que o dono lançou). Funções em `web/src/of.js`:
 | Semana de R$ 980,00, gasto e custo de R$ 23,70 | esperam você | "É o mesmo" | "É outro" |
 |---|---|---|---|
 | sobra | 956,30 | 956,30 | 932,60 |
+
+**O que o dono lançou à mão também pergunta (KK-1).** Lançamento à mão, confirmado ou não pelo banco, com valor (5%, no mínimo R$ 2,00) e vencimento (5 dias) próximos dos de uma conta
+do mês: o nome não precisa bater, a ordem de criação não importa, e vale com o banco desligado. A mesma pergunta serve para o plano da semana. "É o mesmo" não apaga o que o dono lançou:
+ele fica ligado à conta (`cta`), que fica paga. Compra parcelada não entra nisso: já anda junto com a parcela em Contas.
+
+**Tabela das combinações.** Renda 4.650 (semana de 1.050); cada origem vale 189; a conta é criada em 13/01 e tira 63 por semana. Provada nas duas ordens de chegada, com o banco ligado e
+desligado, em `web/src/origens.test.js`; as mesmas combinações estão em `scripts/sorteio-semanas.mjs`. Custo do Aranda e plano livre dão o mesmo.
+
+| Par | esperam você | "É o mesmo" | "É outro" |
+|---|---|---|---|
+| conta + banco, à mão ou à mão confirmado | 987 | 987 | 798 |
+| plano ou custo do Aranda + banco, à mão ou à mão confirmado | 861 | 861 | 672 |
+| banco + à mão | 861 | 861 | 672 |
+| entrada extra do banco + entrada extra à mão | 1.239 | 1.239 | 1.428 |
+| dois do banco (inclusive um já confirmado); dois à mão; à mão + à mão confirmado; dois planos ou custos | 672, sem pergunta: são dois | | |
+| plano ou custo + conta, sem gasto nenhum | 798, sem pergunta: contam os dois | | |
+| duas contas | 924, sem pergunta | | |
+| entrada extra + gasto ou plano | 1.050, sem pergunta (1.050 + 189 - 189) | | |
+| entrada extra + conta | 1.176, sem pergunta | | |
+| duas entradas extras do banco, ou duas à mão | 1.428, sem pergunta | | |
+| banco + à mão + conta, os três do mesmo dinheiro | 987 | 987 | |
 
 **Invariantes com teste:** cada transação termina em exatamente um destino; rodar duas vezes a mesma busca não muda
 nada; entrou + casou + fixas + renda + não-gasto + estornos + fila + ignorado + espera = recebido, no centavo;

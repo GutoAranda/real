@@ -250,7 +250,7 @@ function gemeos(entries) {
   }
   return { sai, solta, fica };
 }
-const semLigacao = (e) => { const { of, ofa, ofm, ofp, ofx, ofc, ofd, ofv, ofg, nb, nbu, ...resto } = e; return resto; };
+const semLigacao = (e) => { const { of, ofa, ofm, ofp, ofx, ofc, ofd, ofv, ofg, ...resto } = e; return resto; }; // `nb` e `cta` ficam: são respostas do dono sobre o lançamento dele
 /** gemeos dentro de um mês, na mescla. O que sai ganha marca em `del`. Devolve o mesmo documento quando não há repetido. */
 export function umPorTx(doc) {
   if (!Array.isArray(doc?.entries)) return doc;
@@ -262,22 +262,24 @@ export function umPorTx(doc) {
  * O que a mescla por documento não vê, no estado inteiro, depois de juntar dois aparelhos (roda junto de limparApagados):
  * - os dois lançamentos da mesma transação estão em meses diferentes (o dono corrigiu o dia num deles, ou lançou à mão na véspera da virada);
  * - num aparelho a transação pagou uma conta, e no outro entrou como gasto: vale a conta, que é a resposta mais certa (BIA-1);
+ * - o mesmo, mas o lançamento é do dono: ele não sai, fica ligado à conta (`cta`, KK-1), e a anotação do banco sai, para a transação ficar num lugar só;
  * - o plano fechado pelo lançamento que saiu passa para o que ficou; se não ficou nenhum, volta a ficar separado.
  * Devolve o MESMO estado quando não há nada a fazer.
  */
 export function semGemeos(estado) {
-  const entries = estado.entries || [], visto = isObj(estado.of?.visto) ? estado.of.visto : {}, { sai, solta, fica } = gemeos(entries);
+  const entries = estado.entries || [], visto = isObj(estado.of?.visto) ? estado.of.visto : {}, { sai, solta, fica } = gemeos(entries), ehConta = new Map();
   for (const e of entries) {
-    const v = e.of && !e.ofm && !sai.has(e) && Object.hasOwn(visto, e.of) ? visto[e.of] : null; if (v?.k !== 'fx' || typeof v.r !== 'string') continue;
-    const [fid, ym] = v.r.split('|'); if ((estado.fixed || []).some((f) => f?.id === fid && !f.x && isObj(f.paid) && Object.hasOwn(f.paid, ym) && f.paid[ym])) sai.add(e);
+    const v = e.of && !sai.has(e) && !solta.has(e) && Object.hasOwn(visto, e.of) ? visto[e.of] : null; if (v?.k !== 'fx' || typeof v.r !== 'string') continue;
+    const [fid, ym] = v.r.split('|'); if ((estado.fixed || []).some((f) => f?.id === fid && !f.x && isObj(f.paid) && Object.hasOwn(f.paid, ym) && f.paid[ym])) { if (e.ofm) ehConta.set(e, v.r); else sai.add(e); }
   }
   const vivos = new Set(entries.filter((e) => !sai.has(e)).map((e) => e.id)), saiu = new Set([...sai].map((e) => e.id)), orfao = (p) => p.entry && !vivos.has(p.entry) && saiu.has(p.entry);
   // A mescla do mês já tirou o repetido, e o plano ainda aponta para ele: o id do lançamento do banco é sempre o mesmo, e diz a transação.
   const doBanco = new Map(entries.filter((e) => e.ofm && e.of).map((e) => [`of-${e.of.replace(/-/g, '')}`, e.id])), novo = (p) => (p.entry && !vivos.has(p.entry) ? (vivos.has(fica.get(p.entry)) ? fica.get(p.entry) : doBanco.get(p.entry)) : undefined);
   const plan = (estado.plan || []).map((p) => { const n = novo(p); if (n) return { ...p, entry: n }; if (!orfao(p)) return p; const { entry, ...resto } = p; return resto; });
-  const mudou = plan.some((p, i) => p !== estado.plan[i]); if (!sai.size && !solta.size && !mudou) return estado;
+  const mudou = plan.some((p, i) => p !== estado.plan[i]); if (!sai.size && !solta.size && !ehConta.size && !mudou) return estado;
   const ligou = new Map(plan.filter((p, i) => p !== estado.plan[i] && p.entry).map((p) => [p.entry, p.src || 'livre']));
-  return { ...estado, plan, entries: entries.filter((e) => !sai.has(e)).map((e) => (solta.has(e) ? { ...semLigacao(e), gem: e.of } : ligou.has(e.id) && !e.plan ? { ...e, plan: ligou.get(e.id) } : e)) };
+  const txs = new Set([...ehConta.keys()].map((e) => e.of)), of = txs.size ? { ...estado.of, visto: Object.fromEntries(Object.entries(visto).filter(([id]) => !txs.has(id))) } : estado.of;
+  return { ...estado, ...(txs.size ? { of } : {}), plan, entries: entries.filter((e) => !sai.has(e)).map((e) => (ehConta.has(e) && !e.cta ? { ...e, cta: ehConta.get(e) } : e)).map((e) => (solta.has(e) ? { ...semLigacao(e), gem: e.of } : ligou.has(e.id) && !e.plan ? { ...e, plan: ligou.get(e.id) } : e)) };
 }
 /** Mescla de um mês: o mesmo lançamento do banco em duas vezes diferentes (apagado e buscado de novo): vale o da vez mais nova, não o carimbo. */
 export function semVezAntiga(a, b) {
