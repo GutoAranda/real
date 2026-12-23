@@ -128,7 +128,7 @@ export function respostaDoDono(q) {
   if (m === 'meu') return { tipo: 'nao', k: 'tr' };
   if (m === 'fatura') return { tipo: 'nao', k: 'fa' };
   if (m === 'fixa_valor' || m === 'fixa_fechada') return { tipo: 'fixa', id: sug.id, ym: sug.ym };
-  if (m === 'fixa_qual') return { tipo: 'fixa', id: sug.fixas[0].id, ym: sug.fixas[0].ym };
+  if (m === 'fixa_qual') return GRUPO[k] ? { tipo: 'grupo', g } : { tipo: 'fixa', id: sug.fixas[0].id, ym: sug.fixas[0].ym }; // a corrida de R$ 23,40 não é a Música de R$ 22 (RAFA-11)
   if (m === 'plano_valor') return { tipo: 'plano', plan: sug.plan, g: sug.g };
   if (m === 'plano_qual') return { tipo: 'plano', plan: sug.planos[0], g: sug.g };
   if (m === 'estorno') return sug.entries?.length ? { tipo: 'estorno', entry: sug.entries[0] } : { tipo: 'renda', modo: 'ignorar' };

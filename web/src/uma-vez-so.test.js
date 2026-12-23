@@ -33,8 +33,8 @@ test('BIA-1: valor diferente: pesa só o que passa da conta, como na ordem inver
   for (const [v, pesa] of [[250, 10], [296.4, 56.4], [200, 0]]) { const e = conta(chega(base(3100), linha(1, v, LUZ))); assert.equal(sobra(e), Math.round((620 - pesa) * 100) / 100, String(v)); inteiro(e); }
   const inversa = chega(conta(base(3100)), linha(1, 296.4, LUZ)); assert.equal(sobra(inversa), 563.6);
   const paga = conta(chega(base(3100), linha(1, 240, LUZ)), { paid: { '2027-01': D } }); assert.deepEqual([sobra(paga), jaEntrou(paga).length, sobra(resp(paga, 'mesmo'))], [620, 1, 620]);
-  // Longe do vencimento, ou de outro nome: não é a conta.
-  assert.deepEqual([conta(chega(base(3100), linha(1, 240, LUZ)), { day: 25 }), conta(chega(base(3100), linha(1, 240)))].map((e) => jaEntrou(e).length), [0, 0]);
+  // Longe do vencimento, ou de outro nome e outro valor: não é a conta. De outro nome, com o valor e o dia dela, pergunta (RAFA-11).
+  assert.deepEqual([conta(chega(base(3100), linha(1, 240, LUZ)), { day: 25 }), conta(chega(base(3100), linha(1, 200))), conta(chega(base(3100), linha(1, 240)))].map((e) => jaEntrou(e).length), [0, 0, 1]);
 });
 test('BIA-1: dois pagamentos e uma conta: um está na conta, o outro pesa inteiro (lançados e na fila)', () => {
   const e = conta(chega(base(3100), linha(1, 240, LUZ), linha(2, 240, LUZ))); assert.deepEqual([sobra(e), jaEntrou(e).length], [380, 1]); assert.equal(sobra(resp(e, 'mesmo')), 380);

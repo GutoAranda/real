@@ -377,7 +377,8 @@ test('OF-R2-04: CPF que a função já escondeu continua sendo pessoa: fila semp
     const d = mascara(`FULANO DE TAL ${cpf}`), e = roda(base(), [L('2027-01-19', 70, d)]).estado;
     assert.ok(!/456/.test(d) || cpf.startsWith('*'), d); assert.equal(ehPessoa(d), true, d); assert.equal(e.of.fila[0]?.m, 'pessoa', d);
     const r = responder(e, e.of.fila[0].id, { tipo: 'grupo', g: 'lazer' }, { today: HOJE, agora: 1 }).estado;
-    assert.deepEqual(r.cfg.rules, base().cfg.rules, d); assert.equal(decidir(r, [L('2027-01-20', 250, d)], { today: HOJE })[0].m, 'pessoa');
+    assert.deepEqual(r.cfg.rules, base().cfg.rules, d); assert.equal(decidir(r, [L('2027-01-20', 90, d)], { today: HOJE })[0].m, 'pessoa');
+    assert.equal(decidir(r, [L('2027-01-20', 250, d)], { today: HOJE })[0].m, 'fixa_qual', 'perto do valor e do dia da Luz: pergunta se é ela (RAFA-11)');
   }
   const regra = { ...base(), cfg: REG() };
   assert.equal(decidir(regra, [L('2027-01-19', 70, mascara('MERCADO EXEMPLO 123.456.789-00'))], { today: HOJE })[0].m, 'pessoa', 'loja ensinada com CPF na descrição');

@@ -40,12 +40,14 @@ for (const modo of ['pausada', 'encerrada', 'apagada']) test(`mesma causa: conta
   }
 });
 test('RAFA-8: o banco traz ENEL e só depois o dono marca a Luz como paga: já lançado ou na fila, conta uma vez e pergunta', () => {
-  const naFila = chega(base(), S1, { v: 310, desc: 'ENEL EXEMPLO' }), dentro = rev(responder(naFila, TX, { tipo: 'grupo', g: 'casa' }, op(S1)).estado, S1);
+  // `dentro`: respondido antes de a conta existir. Com a conta cadastrada o app pergunta por ela (RAFA-11), e "Casa" quer dizer que não é a Luz.
+  const naFila = chega(base(), S1, { v: 310, desc: 'ENEL EXEMPLO' }), dentro = { ...rev(responder(chega({ ...base(), fixed: [] }, S1, { v: 310, desc: 'ENEL EXEMPLO' }), TX, { tipo: 'grupo', g: 'casa' }, op(S1)).estado, S1), fixed: base().fixed };
+  const casa = rev(responder(naFila, TX, { tipo: 'grupo', g: 'casa' }, op(S1)).estado, S1); assert.equal(resta(rev(marca(casa), S1)), 5580);
   assert.equal(resta(rev(marca(naFila), S1)), 5890); const e = rev(marca(dentro), S1); assert.equal(resta(e), 5890); const [q] = jaEntrou(e); assert.equal(q.conta, 'luz');
   assert.equal(resta(rev(responderJaEntrou(e, q, 'mesmo', op(S1)), S1)), 5890); assert.equal(resta(rev(responderJaEntrou(e, q, 'outro', op(S1)), S1)), 5580);
 });
-test('RAFA-8: paga com atraso, o dia em que o dono marcou também vale para o gasto com o nome dela; sem o nome, só o vencimento', () => {
-  const e = marca(base(), S2); for (const [x, certo] of [[{ v: 310 }, 5890], [{ v: 340 }, 5860], [{ v: 310, desc: 'ENEL EXEMPLO' }, 5580]]) assert.equal(resta(chega(e, S2, { d: S2, ...x }), S2), certo, JSON.stringify(x));
+test('RAFA-8: paga com atraso, o dia em que o dono marcou também vale para o gasto com o nome dela; sem o nome, só com o valor igual no centavo', () => {
+  const e = marca(base(), S2); for (const [x, certo] of [[{ v: 310 }, 5890], [{ v: 340 }, 5860], [{ v: 310, desc: 'ENEL EXEMPLO' }, 5890], [{ v: 312, desc: 'ENEL EXEMPLO' }, 5578]]) assert.equal(resta(chega(e, S2, { d: S2, ...x }), S2), certo, JSON.stringify(x));
 });
 test('o que não é a conta: já paga pelo banco, valor longe sem o nome, e outra linha da mesma leitura com o nome dela', () => {
   const paga = chega(base(), S1, { v: 310 }); assert.equal(resta(paga), 5890);

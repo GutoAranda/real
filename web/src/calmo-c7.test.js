@@ -29,11 +29,13 @@ test('C7-B1: conta criada depois do gasto do banco: sobram R$ 620, e não R$ 380
 });
 
 test('C7-B1: conta editada: nome ou valor que passa a servir tira a contagem em dobro; que deixa de servir, devolve o peso', () => {
-  const outra = poe(base(), luz({ name: 'Academia' })); assert.equal(sobra(outra), 380, 'conta sem relação com o gasto: são dois gastos');
+  const longe = poe(base(), luz({ name: 'Academia', v: 180 })); assert.equal(sobra(longe), 400, 'conta sem relação com o gasto (outro nome e outro valor): são dois gastos');
+  // RAFA-11: outro nome, com o valor e o dia da conta, também pergunta e pesa uma vez.
+  const outra = poe(base(), luz({ name: 'Academia' })); assert.deepEqual(duv(outra), ['fixa_qual', undefined, undefined]); assert.equal(sobra(outra), 620);
   assert.equal(sobra(poe(outra, luz())), 620, 'o nome virou Luz');
   const menor = poe(base(), luz({ v: 180 })); assert.deepEqual(duv(menor), ['fixa_valor', 'luz', undefined]); assert.equal(sobra(menor), 580, '700 - 180/3 - os 60 que passam');
   const certa = poe(menor, luz()); assert.deepEqual(duv(certa), ['fixa_qual', undefined, undefined]); assert.equal(sobra(certa), 620);
-  assert.equal(sobra(poe(certa, luz({ name: 'Academia' }))), 380); assert.equal(sobra(poe(certa, luz({ off: true }))), 460, 'pausada: só o gasto pesa');
+  assert.equal(sobra(poe(certa, luz({ name: 'Academia', v: 180 }))), 400); assert.equal(sobra(poe(certa, luz({ off: true }))), 460, 'pausada: só o gasto pesa');
 });
 
 test('C7-B1: conta apagada: o gasto volta a pesar inteiro, também em semana já fechada com o grupo ensinado', () => {

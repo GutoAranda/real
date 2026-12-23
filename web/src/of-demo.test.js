@@ -13,8 +13,9 @@ test('OF-05 dois meses fictícios: o validador aceita tudo, as contas fecham no 
   for (const m of [jan, fev]) { assert.equal(m.recebidos, m.sozinho + m.perguntas); assert.equal(m.centavos.recebido, m.centavos.sozinho + m.centavos.fila); }
   assert.equal(jan.recebidos + fev.recebidos, transacoes().length, 'nenhuma transação se perde');
   // Os números medidos (scripts/medir-of.mjs). Mudou a regra ou o conjunto, muda aqui e no relato: nunca em silêncio.
-  assert.deepEqual([jan.recebidos, jan.sozinho, jan.perguntas, jan.respostas], [50, 31, 19, 21]);
-  assert.deepEqual([fev.recebidos, fev.sozinho, fev.perguntas, fev.respostas], [53, 43, 10, 10]);
+  // RAFA-11: uma pergunta a mais em cada mês. O gasto de valor e dia parecidos com os de uma conta aberta pergunta por ela, mesmo com o grupo já ensinado.
+  assert.deepEqual([jan.recebidos, jan.sozinho, jan.perguntas, jan.respostas], [50, 30, 20, 22]);
+  assert.deepEqual([fev.recebidos, fev.sozinho, fev.perguntas, fev.respostas], [53, 42, 11, 11]);
   assert.ok(fev.perguntas / fev.recebidos < jan.perguntas / jan.recebidos);
   // Tudo o que o roteiro gravou passa no validador de documentos.
   assert.equal(conferirDoc('of', estado.of).fora.length, 0); assert.equal(conferirDoc('fixed', { items: estado.fixed }).fora.length, 0); assert.equal(conferirDoc('cfg', estado.cfg).fora.length, 0);
