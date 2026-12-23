@@ -1,0 +1,31 @@
+// RAFA-5 e RAFA-7, pela tela: a pergunta sobre a conta apagada depois de paga, com as respostas; e a dica de "Editar conta" contra o que a Semana mostra depois de salvar.
+// Uso: node scripts/conferir-conta-paga-e-muda.cjs <porta de um build do Real> [pasta das capturas]. Dados fictícios. Sai com 1 se algo falhar.
+const { chromium } = require('playwright'), path = require('path'), P = process.argv[2], OUT = process.argv[3], T = (s) => s.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ');
+if (!P) { console.error('Diga a porta.'); process.exit(2); }
+const HOJE = '2027-01-13', TX = '00000000-0000-4000-8000-000000000001', of = (x = {}) => ({ ini: '2027-01-01', avi: 1, ate: '', bus: 0, cur: {}, fila: [], visto: {}, esp: {}, rend: {}, nao: {}, plc: {}, ...x });
+const base = (fixed, o) => ({ cfg: { income: [{ id: 'i', name: 'Salário', v: 4650, day: 5 }], ws: 1, market: 0, rules: {}, closes: { '2027-01-04': { to: 'zero', at: '2027-01-11', v: 0 } } }, fixed: { items: fixed }, goals: { items: [] }, plan: { items: [] }, 'm-2027-01': { entries: [] }, 'm-2026-12': { entries: [] }, of: of(o) });
+// Conta de 189, dia 12. Criada em 13/01 pesa 63 por semana (987); desde 2026, já apagada depois de marcada como paga (`fica`).
+const LUZ = { id: 'luz', kind: 'conta', name: 'Luz', v: 189, day: 12, first: '2027-01', off: false, was: [{ d: HOJE, v: 189, off: true, kind: 'conta', first: '2027-01' }] };
+const PAGA = base([{ ...LUZ, paid: { '2027-01': HOJE }, pv: { '2027-01': 189 }, pf: { '2027-01': HOJE } }], { visto: { [TX]: { d: HOJE, v: 189, k: 'fx', n: 'LUZ EXEMPLO', a: 1, r: 'luz|2027-01' } } });
+const APAGADA = base([{ id: 'luz', kind: 'conta', name: 'Conta apagada', v: 189, day: 12, first: '2026-01', off: true, x: 1, paid: { '2027-01': HOJE }, fica: { '2027-01': 189 }, was: [{ d: HOJE, v: 189, kind: 'conta', first: '2026-01' }] }], { fila: [{ id: TX, d: HOJE, v: 189, t: 'out', n: 'LUZ EXEMPLO', m: 'fixa_qual', ref: 'aaaaaaaaaaa1', tp: 'conta', st: 'ok' }] });
+(async () => { const b = await chromium.launch(); let ruim = 0; const diz = (ok, t) => { if (!ok) ruim++; console.log(`${ok ? 'ok    ' : 'ERRADO'} ${t}`); };
+  for (const [w, h, nome] of [[390, 844, 'cel'], [820, 1180, 'tab'], [1280, 800, 'pc']]) for (const tema of ['light', 'dark']) {
+    const abre = async (docs, hash) => { const c = await b.newContext({ viewport: { width: w, height: h }, colorScheme: tema, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', serviceWorkers: 'block' }), p = await c.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', (e) => diz(false, `erro na página: ${e.message}`));
+      await p.clock.install({ time: new Date(`${HOJE}T10:00:00-03:00`) }); await p.goto(`http://localhost:${P}/?demo#semana`); await p.waitForSelector('#main h1', { state: 'attached' }); await p.evaluate((x) => window.__realDemo.cru(x), docs); await vai(p, hash); return p; };
+    const vai = async (p, x) => { await p.evaluate((y) => { location.hash = y; }, x); await p.waitForTimeout(400); }, texto = async (p, q = '#main') => T(await p.locator(q).innerText());
+    const resta = async (p) => { await vai(p, 'mes'); return (await texto(p)).match(/Ainda restam R\$ (\d+(?:\.\d{3})*)/)?.[1]; }, semana = async (p) => { await vai(p, 'semana'); if (!(await p.locator('#conta').count())) await p.locator('[data-a="conta"]').click(); await p.waitForTimeout(300); return [...(await texto(p, '#conta dl')).matchAll(/R\$ ?([\d.]+,\d\d)/g)].at(-1)[1]; }; // a última linha de "Ver a conta"
+    const foto = async (p, n) => { if (OUT) { await p.waitForTimeout(350); await p.screenshot({ path: path.join(OUT, `${n}-${nome}-${tema === 'dark' ? 'escuro' : 'claro'}.png`) }); } }, q = `${w} ${tema}`;
+    const sobra = async (p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    // RAFA-5
+    for (const [r, certo] of [['É a conta', '4.461'], ['Casa', '4.272']]) {
+      const p = await abre(APAGADA, 'mes'); if (r === 'Casa') diz((await resta(p)) === '4.461', `${q}: esperando a resposta, restam 4.461`); await vai(p, 'banco'); await p.locator('[data-a="ofabre"]').first().click(); await p.waitForTimeout(300);
+      if (r !== 'Casa') { const t = await texto(p); diz(t.includes('É a conta que você apagou, de R$ 189,00?') && !t.includes('“Conta apagada”'), `${q}: a pergunta fala da conta apagada`); diz(await sobra(p) <= 0, `${q}: sem rolagem para o lado`); await foto(p, 'apagada-pergunta'); }
+      await p.locator('.pn button', { hasText: new RegExp(`^${r}$`) }).click(); await p.waitForTimeout(300); const v = await resta(p); diz(v === certo, `${q}: "${r}", restam ${v}, certo ${certo}`); await p.context().close();
+    }
+    // RAFA-7: pausar a conta paga pelo banco nesta semana, e retomar
+    const p = await abre(PAGA, 'semana'), antes = await semana(p); const edita = async () => { await vai(p, 'fixas'); const ja = p.getByText(/Já pagas \(1\)/).first(); if (await ja.count()) { await ja.click(); await p.waitForTimeout(250); } if (!(await p.locator('[data-a="editfixed"]:visible').count())) { const l = p.locator('[data-a="abreconta"]:visible'); if (await l.count()) await l.first().click(); else await p.locator('[data-a="allfixed"]').click(); await p.waitForTimeout(250); } await p.locator('[data-a="editfixed"]:visible').first().click(); await p.waitForTimeout(250); if (!(await p.locator('#sheet details[open]').count())) await p.locator('#sheet summary').click(); await p.locator('#sheet [data-a="foff"]').click(); await p.waitForTimeout(200); };
+    diz(antes === '987,00', `${q}: antes de pausar, a semana mostra ${antes}`); await edita();
+    const dica = await texto(p, '#f-res'); diz(/^Esta semana diminui uns R\$ 126,/.test(dica) && dica.includes('outras semanas aumenta uns R$ 63 por semana até o fim de janeiro. Depois, uns R$ 47'), `${q}: dica: ${dica}`); await p.locator('#f-res').scrollIntoViewIfNeeded(); await foto(p, 'pausar-dica');
+    await p.locator('#sheet [type="submit"]').click(); await p.waitForTimeout(400); const depois = await semana(p); diz(depois === '861,00', `${q}: depois de pausar, ${depois}: diminuiu os 126 da dica`); await p.context().close();
+  }
+  await b.close(); console.log(ruim ? `FALHOU: ${ruim}` : 'PASSOU'); process.exit(ruim ? 1 : 0); })().catch((e) => { console.error(e.message); process.exit(2); });

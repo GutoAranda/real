@@ -2,7 +2,7 @@
 // Confere que nada pesa duas vezes nem some. Sem tela e sem rede: chama as funções dos dois apps, como a tela chama. Dados inventados.
 // Uso: node scripts/sorteio-semanas.mjs [--n 20000] [--semente 1] [--sem-abertos] [--ver 5]
 // Antes do sorteio, uma tabela de casos com a conta à mão (semana de 1.260 = 5.580 / 31 x 7; semana de 980 = 4.340 / 31 x 7).
-//   --contas N: quantos sorteios da conta que muda depois de paga (RAFA-4). Padrão: o mesmo de --n.
+//   --contas N: quantos sorteios da conta que muda depois de paga (RAFA-4), com o pagamento do banco antes ou depois de o dono marcar e apagar (RAFA-5). Padrão: o mesmo de --n.
 //   --pares N: quantos sorteios de gastos do banco e lançamentos à mão de valores próximos, sem conta nem plano (DECISAO-2). Padrão: o mesmo de --n.
 //   SORTEIO-1: além do certo e errado, mede quantas vezes o app escolhe sozinho entre dois gastos que servem para o mesmo plano. Não falha por isso.
 //   REAL_DIR e ARANDA_DIR: outra versão do código (para provar que o roteiro acha o defeito antigo). Padrão: este repositório e ../gutoaranda/treinos-custo.
@@ -231,7 +231,7 @@ const DIAS = [['2027-01-13', 11], ['2027-01-20', 18], ['2027-01-27', 25], ['2027
 function sorteiaConta(s) {
   const r = gerador(s ^ 0x5bd1e995), S = { s, renda: r.i(300000, 900000) / 100, contas: [], ev: [] };
   CONTAS.slice(0, r.i(1, 3)).forEach(([no, nome], j) => S.contas.push({ id: `f${j}`, no, nome, v: r.i(4000, 40000) / 100, dia: r.i(11, 28), antes: r.p(0.5), parc: r.p(0.2) ? r.i(2, 6) : 0 }));
-  let w = 0; for (let k = r.i(3, 10); k > 0; k--) { if (w < 3 && r.p(0.35)) S.ev.push(['passa', ++w]); const j = r.i(0, S.contas.length - 1), q = r.de(['banco', 'banco', 'marca', 'lanca', 'pausa', 'pausa', 'volta', 'volta', 'apaga', 'valor', 'vence', 'fevereiro', 'janeiro', 'fim', 'parcelas', 'desmarca']); S.ev.push([q, j, q === 'valor' ? r.i(4000, 40000) / 100 : q === 'vence' ? r.i(1, 28) : q === 'parcelas' ? r.i(1, 6) : r.i(-150, 150)]); }
+  let w = 0; for (let k = r.i(3, 10); k > 0; k--) { if (w < 3 && r.p(0.35)) S.ev.push(['passa', ++w]); const j = r.i(0, S.contas.length - 1), q = r.de(['banco', 'banco', 'marca', 'lanca', 'pausa', 'pausa', 'volta', 'volta', 'apaga', 'valor', 'vence', 'fevereiro', 'janeiro', 'fim', 'parcelas', 'desmarca']); S.ev.push([q, j, q === 'valor' ? r.i(4000, 40000) / 100 : q === 'vence' ? r.i(1, 28) : q === 'parcelas' ? r.i(1, 6) : r.i(-150, 150)]); if (['marca', 'pausa', 'apaga'].includes(q) && r.p(0.5)) { if (q !== 'apaga' && r.p(0.6)) S.ev.push(['apaga', j, 0]); if (w < 3 && r.p(0.3)) S.ev.push(['passa', ++w]); S.ev.push(['depois', j, r.p(0.7) ? r.i(-150, 150) : r.i(-3000, 9000)]); } }
   return S;
 }
 function rodaConta(S) {
@@ -248,10 +248,10 @@ function rodaConta(S) {
   const app = () => SEMS.map(([d]) => c(L.weekInfo(ctx(e), d, hoje()).sobra));
   const paga = (m, valor) => { m.pg = { w, valor }; revê(m); }, aberta = (m) => w < 3 && vale(m) && !m.pg;
   const troca = (x) => { const fixed = L.setFixed(e, x, hoje()); e = rev({ ...O.trocaContas(e, fixed) }); }, dela = (j) => e.fixed.find((f) => f.id === S.contas[j].id);
-  const faz = { passa: (x) => { w = x; e = rev(e); return true; },
+  const faz = { passa: (x) => { for (const m of M) if (m.t > 0) m.valeu = 1; w = x; e = rev(e); return true; },
     volta: (j) => { const m = M[j]; if (!m.viva) { if (sumiu.has(S.contas[j].id)) return false; troca(cad(S.contas[j])); if (!e.fixed.length) return false; m.viva = true; } else if (!m.off) return false; else { troca({ ...dela(j), off: false }); m.off = false; } revê(m); return true; },
     pausa: (j) => { const m = M[j]; if (!m.viva || m.off) return false; troca({ ...dela(j), off: true }); m.off = true; revê(m); return true; },
-    apaga: (j) => { const m = M[j], id = S.contas[j].id; if (!m.viva) return false; const criada = !S.contas[j].antes && m.criada === w && m.pg?.w === w; if (criada || (m.pg?.w === w && m.pg.valor != null)) return false; // apagada na semana do pagamento: o do banco volta para a fila e pergunta (conta-sai.test.js); criada, marcada e apagada na mesma semana sai de vez
+    apaga: (j) => { const m = M[j], id = S.contas[j].id; if (!m.viva) return false; const criada = !S.contas[j].antes && !m.valeu && m.pg?.w === w; if (criada || (m.pg?.w === w && m.pg.valor != null)) return false; // apagada na semana do pagamento: o do banco volta para a fila e pergunta (conta-sai.test.js); criada (ou retomada antes de ter valido em alguma semana), marcada e apagada na mesma semana sai de vez (RAFA-6)
       sumiu.add(id); e = rev({ ...O.trocaContas(e, L.removeFixed(e, id, hoje())) }); m.viva = false; revê(m); return true; },
     valor: (j, v) => { const m = M[j]; if (!m.viva) return false; troca({ ...dela(j), v }); m.v = c(v); revê(m); return true; },
     vence: (j, d) => { const m = M[j]; if (!m.viva) return false; troca({ ...dela(j), day: d }); m.dia = d; return true; },
@@ -263,9 +263,16 @@ function rodaConta(S) {
     desmarca: (j) => { const m = M[j], id = S.contas[j].id; if (!m.viva || !m.pg || m.pg.valor != null || m.pg.banco || w === 3) return false; e = rev({ ...e, fixed: L.unpayFixed(e.fixed, [{ id, ym: YM }], hoje(), 1) }); m.pg = null; revê(m); return true; },
     banco: (j, x) => { const m = M[j], f = S.contas[j], d = DIAS[w][0]; if (!aberta(m) || Math.abs(m.dia - Number(d.slice(8))) > 5) return false; const v = m.parc ? m.v : m.v + x, id = tx(900 + ++n); e = rev(O.receber(e, { contas: [{ ref: 'aaaaaaaaaaa1', tipo: 'conta', itens: [{ id, d, v: v / 100, t: 'out', desc: f.no, st: 'ok', op: '', parc: null, meu: false, amb: false }], lida: true, mais: false, desde: null }], conexoes: [], revistos: [], sumiram: [] }, op()).estado);
       if (e.of.fila.some((y) => y.id === id)) e = rev(O.responder(e, id, { tipo: 'fixa', id: f.id, ym: YM }, op()).estado); if (e.of.visto[id]?.r !== `${f.id}|${YM}`) { erra('o banco não pagou a conta', `${rs(v)} ${f.nome}`); return true; } paga(m, m.parc ? null : v); m.pg.banco = 1; return true; },
+    depois: (j, x) => { // RAFA-5: a conta marcada à mão, mantida ou apagada, e só então o banco traz o pagamento, com o dia de hoje ou o da semana em que ela foi marcada
+      const m = M[j], f = S.contas[j]; if (w === 3 || !m.pg || m.pg.valor != null || m.pg.banco || (m.viva && !vale(m)) || m.t <= 0) return false; if ((!m.viva || m.parc) && Math.abs(x) > 150) return false; // apagada, ela não tem nome: só o valor próximo pergunta
+      const d = DIAS[x % 2 ? m.pg.w : w][0]; if (Math.abs(m.dia - Number(d.slice(8))) > 5) return false; const v = Math.max(100, m.t + x), id = tx(900 + ++n), resta = () => c(L.monthPace(ctx(e), YM, hoje()).left), total = c(S.renda) - M.reduce((y, z) => y + z.t + z.g, 0);
+      e = rev(O.receber(e, { contas: [{ ref: 'aaaaaaaaaaa1', tipo: 'conta', itens: [{ id, d, v: v / 100, t: 'out', desc: f.no, st: 'ok', op: '', parc: null, meu: false, amb: false }], lida: true, mais: false, desde: null }], conexoes: [], revistos: [], sumiram: [] }, op()).estado);
+      if (!e.of.visto[id]) { const q = O.pergunta(e, id, { today: hoje() }); if (!q || !(q.sug.id === f.id || q.sug.fixas?.some((y) => y.id === f.id))) { erra('marcada à mão, e o banco depois: não pergunta se é ela', `${rs(v)} ${f.nome}`); return true; }
+        if (!(q.sug.fixas?.length > 1) && resta() !== total - Math.max(0, v - m.t)) erra('marcada à mão, e o banco depois: pesa duas vezes', `resta ${rs(resta())}, o certo é ${rs(total - Math.max(0, v - m.t))}`); e = rev(O.responder(e, id, { tipo: 'fixa', id: f.id, ym: YM }, op()).estado); }
+      m.pg.banco = 1; if (!(x % 2)) m.pg.w = w; if (!m.parc) { m.pg.valor = v; poeT(m, v); } return true; }, // vale o dia que o banco deu
     lanca: (j) => { const m = M[j], id = `mao${++n}`, d = DIAS[w][0]; if (!aberta(m) || m.parc || Math.abs(m.dia - Number(d.slice(8))) > 5) return false; e = rev({ ...e, entries: [...e.entries, { id, d, v: m.v / 100, g: 'casa', n: S.contas[j].nome, t: 'out' }] }); const q = jaEntrou(e).find((y) => y.entry === id); if (q?.conta !== S.contas[j].id) { e = { ...e, entries: e.entries.filter((y) => y.id !== id) }; return false; } e = rev(O.responderJaEntrou(e, q, 'mesmo', op())); paga(m, m.v); return true; } };
   try {
-    let era = app(); for (const [q, ...x] of S.ev) { const w0 = w; if (!faz[q](...x)) continue; if (q === 'volta') M[x[0]].criada ??= w; log.push(`${hoje().slice(5)} ${q} ${q === 'passa' ? '' : `${S.contas[x[0]].nome} ${x[1] ?? ''}`}`); if (falhas.length) break;
+    let era = app(); for (const [q, ...x] of S.ev) { const w0 = w; if (!faz[q](...x)) continue; log.push(`${hoje().slice(5)} ${q} ${q === 'passa' ? '' : `${S.contas[x[0]].nome} ${x[1] ?? ''}`}`); if (falhas.length) break;
       const a = app(), certo = SEMS.map((_, i) => semana(i)); if (a.join() !== certo.join()) erra('conta que mudou: número da semana', `o app diz ${a.map(rs).join(' | ')}, o certo é ${certo.map(rs).join(' | ')}`);
       const fim = w === 3 ? 4 : w + 1; if (w0 === w && a.slice(0, fim).join() !== era.slice(0, fim).join()) erra('conta que mudou: semana terminada mexeu', `${era.map(rs).join(' | ')} => ${a.map(rs).join(' | ')}`); era = a;
       const t = M.reduce((y, m) => y + m.t, 0), g = M.reduce((y, m) => y + m.g, 0), mp = L.monthPace(ctx(e), YM, hoje()); if (c(mp.free) !== c(S.renda) - t || c(mp.left) !== c(S.renda) - t - g) erra('conta que mudou: Mês', `livre ${mp.free}, resta ${mp.left}; o certo é ${rs(c(S.renda) - t)} e ${rs(c(S.renda) - t - g)}`);
