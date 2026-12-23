@@ -133,10 +133,10 @@ test('listas de "é outro" tortas são recusadas; "Apagar o que veio do banco" n
   for (const x of [{ gem: 'x' }, { nbu: 'x' }]) assert.equal(conferirDoc('m-2027-01', { entries: [mao(1, x)] }).fora.length, 1); for (const x of [{ fe: 'x' }, { se: {} }, { nbu: -1 }]) assert.equal(conferirDoc('plan', { items: [livre('p', 1, x)] }).fora.length, 1);
   const a = apagarDoBanco(resp(lanca(chega(base(), linha(1, 23.7)), mao(23.7)), 'outro')); assert.deepEqual(a.entries, [mao(23.7)]);
 });
-test('pergunta que já não vale não grava nada; com o banco desligado não há pergunta', () => {
+test('pergunta que já não vale não grava nada; com o banco desligado a pergunta é a mesma (KK-1)', () => {
   const m = lanca(chega(base(), linha(1, 23.7)), mao(23.7)), c = conta(chega(base(3100), linha(1, 240, LUZ)));
   for (const [e, x] of [[m, { entries: m.entries.slice(0, 1) }], [m, { entries: m.entries.slice(1) }], [c, { fixed: [] }], [c, { entries: [] }]]) for (const r of ['mesmo', 'outro']) assert.equal(responderJaEntrou({ ...e, ...x }, jaEntrou(e)[0], r, R), null);
-  for (const e of [m, c]) { assert.equal(resp(e, 'xx'), null); assert.deepEqual(jaEntrou({ ...e, of: { ...e.of, ini: '' } }), []); }
+  for (const e of [m, c]) { assert.equal(resp(e, 'xx'), null); assert.deepEqual(jaEntrou({ ...e, of: { ...e.of, ini: '' } }), jaEntrou(e)); }
 });
 
 test('sorteio com valores repetidos: cada gasto do banco pesa ao menos uma vez, responder "É o mesmo" não muda a semana, e a ordem das listas também não', () => {
@@ -146,6 +146,8 @@ test('sorteio com valores repetidos: cada gasto do banco pesa ao menos uma vez, 
     for (let i = 0; i < passos; i++) { const v = val(), q = rnd(6), d = `2027-01-1${1 + rnd(3)}`; n++;
       if (q < 3) { const x = [{}, LOJA, PIX, LUZ][rnd(4)]; gastos.push([n, v, x]); e = rev(chega(e, linha(n, v, { ...x, d }))); } else if (q === 3) e = com(e, livre(`p${n}`, v, { d, g: ['comida', 'lazer', undefined][rnd(3)] })); else if (q === 4) e = lanca(e, mao(v, { id: `m${n}`, d })); else e = conta(e); }
     const cents = (x) => Math.round(x * 100), W = weekInfo(ctx(e), H, H), a = cents(W.sobra), noConta = new Set([...jaEntrou(e).filter((q) => q.conta).map((q) => q.id), ...e.of.fila.filter((f) => f.fi).map((f) => f.id)]); inteiro(e);
+    // KK-1: o do banco que repete um lançamento à mão que parece a conta: é o mesmo dinheiro visto três vezes, e pesa na conta.
+    const naConta = new Set(jaEntrou(e).filter((q) => q.meu && q.conta).map((q) => q.entry)); for (const q of jaEntrou(e)) if (naConta.has(q.mao)) noConta.add(q.id); for (const f of e.of.fila) if (f.m === 'dup' && pergunta(e, f.id, R).sug.entries.some((x) => naConta.has(x))) noConta.add(f.id);
     const minimo = gastos.filter(([i]) => !noConta.has(tx(i)) && e.of.visto[tx(i)]?.k !== 'fx').reduce((t, [, v]) => t + cents(v), 0) ; assert.ok(cents(W.allow) - a >= minimo, `sorteio ${k}: some dinheiro (${cents(W.allow) - a} < ${minimo})`);
     assert.equal(cents(sobra({ ...e, entries: [...e.entries].reverse(), plan: [...e.plan].reverse(), of: { ...e.of, fila: [...e.of.fila].reverse() } })), a, `sorteio ${k}: ordem`);
     for (let g = 0; g < 20; g++) { const q = jaEntrou(e).find((x) => !x.dif && !x.conta); if (!q) break; perguntas++; const y = resp(e, 'mesmo', q); assert.ok(y, `sorteio ${k}: recusada`); e = y; assert.equal(cents(sobra(e)), a, `sorteio ${k}: "É o mesmo" mudou o número`); }

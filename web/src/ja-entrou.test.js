@@ -65,11 +65,11 @@ test('item 1: o que o dono já respondeu na fila, ou desfez, não vira pergunta 
   const l = chega({ ...base(), plan: [livre(23.7)] }, linha(1, 23.7)); assert.equal(l.plan[0].entry, l.entries[0].id, 'mesmo grupo: fechou sozinho'); const d = responder(desfazer(l, tx(1)), tx(1), { tipo: 'grupo', g: 'casa' }, R).estado;
   assert.deepEqual([jaEntrou(d), sobra(d)], [[], 932.6], 'desfez a ligação e disse que é outro gasto');
 });
-test('item 1: pergunta que já não vale não grava nada; sem banco ligado, não há pergunta', () => {
+test('item 1: pergunta que já não vale não grava nada; sem banco ligado, a pergunta é a mesma', () => {
   const e = com(chega(base(), linha(1, 23.7)), tarefa(23.7)), q = jaEntrou(e)[0];
   for (const x of [{ ...e, plan: [] }, { ...e, entries: [] }, { ...e, plan: [tarefa(23.7, { skip: true })] }, resp(e, 'mesmo')]) for (const r of ['mesmo', 'outro']) assert.equal(responderJaEntrou(x, q, r), null);
-  assert.equal(responderJaEntrou(e, q, 'xx'), null); assert.equal(responderJaEntrou(e, null, 'mesmo'), null); assert.deepEqual(jaEntrou({ ...e, of: { ...e.of, ini: '' } }), []); assert.deepEqual(jaEntrou({}), []);
-  assert.deepEqual(jaEntrou({ ...e, entries: [{ ...e.entries[0], ofm: 1 }] }), [], 'lançamento do dono, ligado ao banco: não entrou sozinho');
+  assert.equal(responderJaEntrou(e, q, 'xx'), null); assert.equal(responderJaEntrou(e, null, 'mesmo'), null); assert.deepEqual(jaEntrou({ ...e, of: { ...e.of, ini: '' } }), [q], 'KK-1: com o banco desligado a pergunta continua'); assert.deepEqual(jaEntrou({}), []);
+  assert.deepEqual(jaEntrou({ ...e, entries: [{ ...e.entries[0], ofm: 1 }] }), [{ ...q, meu: 1 }], 'KK-1: o que o dono lançou também pergunta pelo plano');
   assert.equal(apagarDoBanco(resp(e, 'outro')).plan[0].nb, undefined, 'apagar o que veio do banco leva os ids');
 });
 test('item 1: `nb` torto é recusado, e guarda no máximo 50', () => {
@@ -84,8 +84,8 @@ test('item 1: ida ao mercado do Manga que aparece depois do gasto: mesma pergunt
   // Estimativa longe do gasto: não combina pela regra de valor. Quando o Manga diz o valor pago, combina.
   assert.deepEqual([jaEntrou(com(e0, ...ida(150))).length, sobra(com(e0, ...ida(150)))], [0, 642.7]); const pago = com(e0, ...ida(150, { spent: 187.3 })); assert.deepEqual([jaEntrou(pago).length, sobra(pago)], [1, 792.7]);
 });
-test('item 1: na tela, toda conta de semana usa bancoNaSemana', () => {
-  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8'); assert.match(app, /conferir: \(ini, fim\) => \(ofOn\(\) \? bancoNaSemana\(e, ini, fim\) : 0\)/);
+test('item 1: na tela, toda conta de semana usa bancoNaSemana, também com o banco desligado (KK-1)', () => {
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8'); assert.match(app, /conferir: \(ini, fim\) => bancoNaSemana\(e, ini, fim\), conferirMes: \(ym\) => bancoNoMes\(e, ym\)/);
 });
 
 // Mesma causa, corrigida nas BIA-1 e BIA-2 (casos completos em uma-vez-so.test.js).
