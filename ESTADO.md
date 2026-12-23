@@ -361,31 +361,63 @@ Clones e builds meus, de Real `8c3f550`, Aranda `750d6dc` e Manga `4fb8522`, com
 
 ### Ordem para publicar os três
 
-**Só com a autorização do dono, e só depois do PUB-5 e do PUB-6.** Nada disto foi executado nos repositórios. Quem envia é o orquestrador; cada envio a `main` publica sozinho.
+Substituída pela ordem da etapa final, logo abaixo. A antiga: `git show 3a7db6b:ESTADO.md`.
+
+## Etapa final (Kaká, 23/12/2026)
+
+O dono aprovou o visual e a construção. **Tudo o que a ordem da Claudia pedia está feito e nada segura o app, mas ainda não dá para publicar:** a conferência dos três apps juntos não passa (roteiro desatualizado) e faltam os passos do dono.
+
+### Provas
+
+Clones e builds meus: Real `3a7db6b`, Aranda `ed58914`, Manga `6c8eb70`.
+
+| Conferência | Resultado |
+| --- | --- |
+| `npm test` | 609, 203 e 86; 0 falhas |
+| `npm run build` | 0 nos três |
+| `git ls-remote origin` | `main` do Aranda em `5a0417f` e do Manga em `6299acd`, os mesmos da junção e já contidos nos ramos. O Real não tem `main` |
+| `tres-apps.cjs` inteiro (Bia e Léo; li o registro da Bia) | **saída 1, 5 de 10.** Em cópia ajustada da Bia: 60 linhas ok, 2 falhas |
+| Envio e volta atrás do Aranda e do Manga, contra uma cópia local do GitHub | o envio entra sem forçar; depois da volta, os arquivos ficam iguais aos de `5a0417f` e `6299acd` |
+
+| Item | Veredito | Commit |
+| --- | --- | --- |
+| PUB-5 | Bia e Léo: aprovado, com o Manga no ar e o novo na mesma conta; nada se perdeu nos dois sentidos | Manga `2844aa2`, `6c8eb70` |
+| PUB-6 | Bia: aprovado | Aranda `ed58914` |
+| MARCAR-VALOR | Bia: aprovado, 22 de 22; o caso da ordem deu 6.114. Não refiz a conta | `87512e1` |
+| LEO-20 | Léo: resolvido | `bdd9aa5` |
+| Conselheiro | Bia (números), Léo (guarda só marcas) e Theus (telas): aprovado | `392a199`, `74ca51c` |
+| Tutorial | Bia (29 de 29), Léo (textos, com a ressalva LEO-24) e Theus: aprovado | `3a7db6b` |
+| 10, 12, 13 | Encerrados por decisão da Claudia: o visual calmo os substituiu | |
+
+### Ordem para publicar os três
+
+**Só com a autorização do dono.** Quem envia é o orquestrador. Cada envio a `main` publica sozinho.
 
 | | Real | Aranda | Manga |
 | --- | --- | --- | --- |
+| Pasta | `/home/user/real-calmo` | `/home/user/gutoaranda/treinos-custo` | `/home/user/gutoaranda/manga` |
 | Sai de | `calmo` | `custo-na-rotina` | `integracao-real` |
-| No ar hoje | nada (endereço dá 404) | `5a0417f` | `6299acd` |
-| Commit a enviar | `8c3f550` ou o seguinte, só de documentos | **ainda não existe:** a junção de `750d6dc` com `5a0417f` | **ainda não existe:** a junção de `4fb8522` com `6299acd` |
-| Conflitos previstos | nenhum: `main` não existe e nasce de `calmo` | `util.js`, `util.test.js`, `Workout.jsx` (5 trechos): ficam `safeUrl` e `videoSearch` | `web/src/app.js` (16 trechos), mais os campos novos em `docs.js` |
+| No ar hoje | nada | `5a0417f` | `6299acd` |
+| Commit a enviar | `3a7db6b` mais os seguintes de documentos e roteiro | `ed58914` | `6c8eb70` |
 
-`origin/open-finance` já está dentro de `calmo`. `origin/inicio` tem um commit fora (`dba8772`, gênero do Kaká em textos): não precisa entrar.
+Se algum conserto mudar um dos apps, os commits mudam e os passos 1 e 2 valem para os novos.
 
-1. **Equipe, antes:** juntar o que está no ar. No Aranda: `git fetch --unshallow origin && git merge origin/main`. No Manga: `git fetch --unshallow origin`, `git fetch origin main:refs/remotes/origin/main`, `git merge origin/main`. Resolver, `npm test`, build, commit. O clone raso atrapalha a busca, daí o `--unshallow` (testei no Aranda).
-2. **Equipe:** `ARANDA_DIR=<Aranda> MANGA_DIR=<Manga> node scripts/tres-apps.cjs` inteiro nos três commits finais, com saída 0. Bia e Léo conferem o Manga novo. Anotar aqui os commits. Conferir de novo com `git ls-remote origin main` que ninguém publicou nada no meio.
-3. **Dono, antes do primeiro envio:** PUB-1, PUB-2 e PUB-3 do quadro. No repositório do Real: Settings, Pages, fonte "GitHub Actions". Baixar uma cópia dos dados do Manga e do Aranda e enviar o que estiver pendente nos aparelhos.
-4. **Real primeiro**, senão os atalhos dos outros dois abrem página inexistente: `git push origin calmo:main`. Se o GitHub recusar a publicação por causa do branch, tornar `main` o branch padrão e rodar de novo em Actions.
-5. **Aranda:** `git push origin custo-na-rotina:main`. **Manga**, em seguida: `git push origin integracao-real:main`. São avanços simples: se o GitHub recusar, alguém publicou no meio; parar, nunca forçar.
-6. Esperar as três publicações ficarem verdes. Até lá, não usar nem sair de nenhum app. Depois, fechar e abrir cada um: entrar, ir e voltar pelos atalhos, conferir se o plano e as refeições do Manga continuam lá, pôr um custo no Aranda e ver no Real, sair por um e ver os três fora.
-7. **Banco, por último:** corrigir o LEO-20, criar os segredos (`OPEN-FINANCE.md`, passos 3 a 5), publicar a função a partir de `calmo`, "Conferir a ligação" e só então "Começar".
+1. **Equipe:** acertar o roteiro e rodar `ARANDA_DIR=<Aranda> MANGA_DIR=<Manga> node scripts/tres-apps.cjs` inteiro, com saída 0. Anotar aqui os commits.
+2. **Equipe, na hora de publicar:** `git ls-remote origin main` no Aranda e no Manga. Tem de dar `5a0417f` e `6299acd`. Se mudou, parar e juntar de novo. Nas duas pastas, `git fetch --unshallow origin` (os clones têm histórico cortado).
+3. **Dono, antes do primeiro envio:** PUB-1, PUB-2 e PUB-3 do quadro. No repositório do Real: Settings, Pages, fonte "GitHub Actions". Abrir o Manga e o Aranda em cada aparelho, com rede, para enviar o que estiver pendente, e baixar uma cópia dos dados.
+4. **Real primeiro**, senão os atalhos dos outros dois abrem página inexistente: `git push origin calmo:main`. Esperar ficar verde em Actions. Se o GitHub recusar por causa do branch, tornar `main` o branch padrão e rodar de novo.
+5. **Aranda:** `git push origin custo-na-rotina:main`. **Manga**, em seguida: `git push origin integracao-real:main`. Se o GitHub recusar, alguém publicou no meio: parar, nunca forçar.
+6. Esperar os dois ficarem verdes. Até lá, não usar nem sair de nenhum app. Depois, fechar e abrir cada um: entrar, ir e voltar pelos atalhos, conferir plano, refeições, medidas e fotos no Manga, pôr um custo no Aranda e ver no Real, sair por um e ver os três fora.
+7. **Banco, por último:** `OPEN-FINANCE.md`, seção do passo a passo, passos 3 a 7: segredos direto no Supabase, publicar a função a partir de `main`, "Conferir a ligação", "Começar" e comparar 5 lançamentos com o app do banco.
 
-**Como voltar atrás**
+### Como voltar atrás
 
-- **Aranda ou Manga:** volta o conteúdo antigo por cima, sem apagar histórico: `git fetch origin && git checkout --detach origin/main && git read-tree -u --reset <antigo> && git commit -m "Volta ao <antigo>" && git push origin HEAD:main`, com `5a0417f` no Aranda e `6299acd` no Manga. Ensaiei no Aranda, sem enviar: os arquivos ficam iguais aos de `5a0417f`.
-- **Real:** não há versão anterior. Em Settings, Pages, despublicar.
-- **Voltar os três juntos.** A versão antiga de um vizinho não limpa a cópia dos outros na saída.
-- **Banco:** no Passport, revogar o acesso; o Real segue manual e com extrato. Os lançamentos já gravados ficam.
-- **Voltar o código não desfaz dado gravado.** Não testei as versões antigas lendo o que as novas gravaram; por isso a cópia do passo 3. A tabela `real_docs` pode ficar.
+1. **Aranda e Manga**, em clone novo de cada um, sem apagar histórico: `git checkout --detach origin/main && git read-tree -u --reset <antigo> && git commit -m "Volta ao <antigo>" && git push origin HEAD:main`, com `5a0417f` no Aranda e `6299acd` no Manga.
+2. **Real:** não há versão anterior. Em Settings, Pages, despublicar.
+3. **Voltar os três juntos:** a versão antiga de um vizinho não limpa a cópia dos outros na saída.
+4. **Banco, se já estiver ligado:** no Passport, revogar o acesso. Os lançamentos já gravados ficam.
+5. **Para publicar de novo depois:** desfazer o commit da volta com `git revert`, juntar no ramo e enviar. O envio direto do ramo seria recusado.
 
-**Não verifiquei:** Supabase, Pluggy e celular de verdade; as configurações do Pages (sem acesso); a junção do Manga, que só simulei; RAFA-11 e RAFA-12 com números meus.
+Voltar o código não desfaz dado gravado. A Bia viu o Manga antigo ler o que o novo gravou, com dados inventados; o Aranda antigo não foi testado. Por isso a cópia do passo 3. A tabela `real_docs` pode ficar.
+
+**Não verifiquei:** Supabase, Pluggy, Pages e celular de verdade; o envio ao GitHub real. Não abri as telas novas nem rodei de novo os roteiros da Bia, do Léo e do Theus.

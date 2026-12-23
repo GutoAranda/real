@@ -1,38 +1,42 @@
 # Pendências do Real
 
-Só o que está aberto em 23/12/2026, com o que cada item impede. Commits conferidos: Real `8c3f550` (`calmo`), Aranda `750d6dc` (`custo-na-rotina`), Manga `4fb8522` (`integracao-real`). Vereditos, contas e a ordem de publicar: fim do `ESTADO.md`. Quadro anterior: `git show 8c3f550:PENDENCIAS.md`.
+Só o que está aberto em 23/12/2026. Commits conferidos: Real `3a7db6b` (`calmo`), Aranda `ed58914` (`custo-na-rotina`), Manga `6c8eb70` (`integracao-real`). Provas, ordem de publicar e de voltar atrás: fim do `ESTADO.md`. Quadro anterior: `git show 3a7db6b:PENDENCIAS.md`.
 
-**Escopo fechado pelo dono:** o app sai completo, com o banco. Nada de melhoria nova; o que está em "Não impede" espera.
+**Escopo fechado pelo dono.** O visual foi aprovado em 23/12. Consertos, junção, conselheiro e tutorial estão feitos, e nenhuma conferência achou algo que segure o app. Melhoria nova espera.
 
 ## Impede publicar os três
 
 | Id | Aberto | Dono | Pronto quando |
 | --- | --- | --- | --- |
-| **PUB-5** | O Manga que está no ar (`main`, `6299acd`) tem 16 commits que o Manga conferido não tem: plano de várias semanas, refeições configuráveis, Corpo com fotos, telas de abertura. Publicar o conferido por cima **perde dado**: ao gravar a cozinha, ele joga fora o plano, as refeições, o Corpo e o período de compras. Juntar dá conflito em `web/src/app.js` (16 trechos), e `docs.js` precisa aceitar os campos novos | Rafa; Bia e Léo conferem | `origin/main` dentro de `integracao-real`; teste em que os campos novos vão e voltam, com dois aparelhos; `npm test`, build e `tres-apps.cjs` inteiro nos commits novos |
-| **PUB-6** | O Aranda no ar (`5a0417f`) tem 1 commit a mais (busca no TikTok). Conflito pequeno em 3 arquivos; ensaiei em cópia: 203 testes, 0 falhas, build com saída 0 | Rafa | Junção feita em `custo-na-rotina`, `npm test` e build |
-| **PUB-1** | Regras de acesso no Supabase: ninguém da equipe viu o banco de verdade | Dono | SQL `2026-12-21-real.sql` rodado; proteção por linha ligada em todas as tabelas; segunda conta de teste vê os três apps vazios |
+| **ROTEIRO-TRES-APPS** | A conferência dos três apps juntos (`scripts/tres-apps.cjs`) não passa: 5 de 10, saída 1. Quase tudo é o roteiro procurando botões do Manga em `#voce`; agora ficam em `#ajustes`. Falta também: esperar a folha do código no caso `barras`, aceitar que o Manga crie o banco local `treinos` e tratar LEO-21 e LEO-22, que ainda fazem falhar a `saida` | Rafa; Bia confere | O roteiro inteiro sai com 0 nos commits finais |
+| **PUB-1** | Regras de acesso no Supabase: ninguém da equipe viu o banco de verdade | Dono | SQL `2026-12-21-real.sql` rodado; proteção por linha ligada em todas as tabelas; área `fotos-corpo` privada; segunda conta de teste vê os três apps vazios |
 | **PUB-2** | Outro site no mesmo endereço leria os dados dos três | Dono | Só Real, Aranda e Manga com Pages ligado; a raiz do endereço dá 404 |
-| **PUB-3** | Cadastro de novos usuários aberto deixaria um estranho gravar no banco e gastar a chave de IA do Manga | Dono | Cadastro desligado em Authentication |
+| **PUB-3** | Cadastro aberto deixaria um estranho gravar no banco e gastar a chave de IA do Manga | Dono | Cadastro desligado em Authentication |
 | **PUB-7** | O Real não tem `main` nem Pages ligado no GitHub | Dono, com a equipe | Passos 3 e 4 da ordem de publicar |
-| **D3** | Aprovação do visual e autorização para publicar | Dono | Resposta dele sobre `shots/versao-completa/` (só nesta máquina) |
+| **D3** | Autorização para publicar (o visual já está aprovado) | Dono | Resposta dele, depois de ver as telas novas de `shots/etapa-final/` (só nesta máquina) |
 
 ## Impede ligar o banco (o resto do app funciona)
 
 | Id | Aberto | Dono | Pronto quando |
 | --- | --- | --- | --- |
-| LEO-20 | `OPEN-FINANCE.md`, linha 665, manda publicar a função pelo branch antigo `open-finance`, sem a máscara nova de CPF e CNPJ | Rafa | A linha aponta para a versão final |
 | 4, BANCO-1 | A função `pluggy` nunca rodou de verdade, e o comando de publicar nunca foi testado | Dono; Rafa | Publicada da versão final; caso fictício sai mascarado; sem login ela recusa |
 | BANCO-2 | Criar o acesso no Pluggy Passport e os segredos direto no Supabase, nunca em conversa | Dono | "Conferir a ligação" mostra cada banco "em dia"; 5 lançamentos batem com o app do banco, um deles de cartão |
 
 ## Decisões da Claudia
 
-| Id | Pergunta | O que impede |
-| --- | --- | --- |
-| **MARCAR-VALOR** | Sem banco: conta "Academia" de 109, a pessoa lança 113,60 e aceita "Marcar Academia como paga", o botão principal. O app guarda 109: o mês mostra 6.119, certo 6.114,40. Vale para diferença de até 5% (conta de 187, de 177,70 a 196,30). Já era assim em `a96d2db`. Contorno: "Lançar mesmo assim" e depois "É o mesmo" | É dinheiro errado, pouco, em situação comum. **Decidir se segura o app.** Recomendo corrigir junto do PUB-5: marcar com o valor digitado |
-| SB-3-FORA | Pôr custo no Aranda, ou lista no Manga, e abrir o Real sem o atalho: ele mostra o número sem o custo (1.400, certo 1.320) até o app de origem voltar ao foco, sem avisar | Nada, se aceito |
-| SB-2-NOME | Lançado à mão sem o nome da conta, a mais de 5 dias do vencimento: conta duas vezes sem perguntar. Contorno: marcar como paga em Contas | Nada, se aceito |
-| RAFA-11 | Confirmar os 20 dias de atraso | Nada |
-| REAL-APAGAR, BIA-S2, 17a | Regra da conta apagada já paga em "Contas"; confirmar 700 no caso 3 da C5; confirmar a frase da saída | Nada |
+| Id | Pergunta |
+| --- | --- |
+| ENVIO-MANGA | O `integracao-real` do Manga no GitHub passou de `2807c74` (22/12) para `4fb8522` (feito em 23/12). Não achei registro de quem enviou nem da autorização. Foi envio da equipe, autorizado? Não é o `main` e não publicou nada |
+| COPIA | `calmo` e `custo-na-rotina` não estão no GitHub, e o `integracao-real` do Manga está lá sem a junção: o trabalho final só existe nesta máquina. Pedir ao dono autorização para enviar os três ramos, sem tocar em `main`? Recomendo que sim |
+| LEO-21 (MANGA-APAGAR-PESO) | "Apagar todos os meus dados", no Manga, responde "Dados apagados", mas medidas e fotos do corpo ficam na conta e os pesos voltam. Já é assim no ar. Recomendo corrigir a frase do botão; apagar de verdade mexe no Aranda e é decisão do dono |
+| LEO-22 | Sair pelo Real ou pelo Aranda deixa no aparelho `manga:corpo:dono`, só com o código da conta. O aviso de saída do Real também não cita medida do corpo por enviar (ela não se perde). Consertar `vizinhos.js` nos três ou aceitar no roteiro? |
+
+## Aceito pela Claudia, segue conhecido
+
+| Id | Situação |
+| --- | --- |
+| SB-3-FORA | Custo posto no Aranda, ou lista no Manga, e Real aberto sem o atalho: mostra o número antigo até o app de origem voltar ao foco |
+| SB-2-NOME | Conta lançada à mão sem o nome, a mais de 5 dias do vencimento: conta duas vezes. Contorno: marcar em Contas |
 
 ## Não impede: casos raros
 
@@ -52,33 +56,24 @@ Só o que está aberto em 23/12/2026, com o que cada item impede. Commits confer
 | LEO-6b, LEO-12 | Número de 9 algarismos com mais dois ao lado é escondido como CPF; o id da transação apagada fica na lista de exclusões, sem valor nem nome |
 | LEO-13, LEO-15, LEO-18, ARANDA-AJUSTES | Rótulo "já está em Contas" de conta apagada; aviso não zerado na troca de conta; ganho do vizinho durante a saída sem aviso; Aranda avisa 1 alteração que a pessoa não fez |
 
-## Não impede: telas, textos, testes e revisões antigas
+## Não impede: telas, textos e privacidade
 
 | Id | Aberto |
 | --- | --- |
+| LEO-23 | Fotos do corpo já enviadas ficam no aparelho depois de Sair, sem aviso. Sugestão: tirar só as que a conta já tem |
+| LEO-24 | Desligar o banco só existe junto com "Apagar o que veio do banco". Sugestão: um botão que só pare a busca |
+| THEUS-F1 | Na Semana, "Sobram R$ 666 até domingo" e "Faltam R$ 120 para fechar as contas do mês" aparecem juntos. Números certos, um da semana e outro do mês; pode confundir |
+| AVISO-CONTAS-ESPERA | Se a semana estoura e o mês fica negativo juntos, o aviso das contas espera a resposta sobre a semana. É a regra de um pedido por vez |
+| THEUS-F2, THEUS-F3 | Compras do Manga no tablet e no computador: texto do carrinho desce de linha. Tutorial com o celular deitado: é preciso rolar até "Continuar" |
 | T-1 a T-6, TELA-1 | Textos do Theus (`ESTADO.md`) ainda fora da tela; nome quebra em 320 px; `textos.md` incompleto |
-| 8, 16a, 16b, TEXTO-PERGUNTA, REAL-BANCO, MANGA-BUSCANDO | Acertos de texto e botão já decididos ou pequenos (detalhe no quadro anterior) |
-| 7, THEUS-V1 | Folhas e montagens antigas; mostrar ao dono só `shots/versao-completa/` |
+| 8, 16a, 16b, TEXTO-PERGUNTA, REAL-BANCO, MANGA-BUSCANDO | Acertos pequenos de texto e botão (detalhe em `git show 8c3f550:PENDENCIAS.md`) |
 | 14, LEO-17-3ABAS | `tres-apps.cjs` cobre duas abas só no Real, e nenhum caso com três |
-| 10, 12, 13 | B3 da F6, OF-R4, OF-R6 e itens da rodada 5 sem revisão registrada. **Quarta vez:** proponho a Claudia encerrar os que o visual calmo substituiu |
-| 19 | Fila da Claudia para depois: edição do mesmo item, data ao concluir tarefa, valor da conta paga no Aranda, grupo apagado |
+| 19 | Fila para depois: edição do mesmo item, data ao concluir tarefa, valor da conta paga no Aranda, grupo apagado |
 
 ## Depende do dono, sem impedir
 
 D1: prazo de 30 dias da cópia à espera (a equipe recomenda manter). D2: no Aranda, a fila da primeira conta fica até 30 dias quando outra entra; manter ou descartar. D6: primeiro uso em celular de verdade, com o campo "O que é" acima de Salvar com o teclado aberto. D7: cartão de crédito e dívida com juros entram? Os envios antigos a `origin/inicio` foram a pedido dele?
 
+**Pedido do dono que fica para depois:** o conselheiro considerar humor (Aranda) e alimentação (Manga). São dados de saúde: só com ele ligando, calculado no aparelho, sem cópia no Real, sem afirmar causa, e depois da orientação do encarregado de privacidade.
+
 **Não verificado por ninguém:** Supabase, Pluggy e conta de verdade; endereço publicado; celular, Safari, app instalado e leitor de tela.
-
-## Diretrizes do dono para as próximas etapas (22/12/2026)
-
-1. **Open Finance é prioridade e serve à automação.** Palavras do dono: "a ideia é dar o máximo de automação no processo de lançamento, com o user agindo mais como um copiloto do que um preenchedor de dados o tempo todo". O detalhe está no roteiro `.claude/workflows/open-finance.js`.
-2. **O Real também é conselheiro.** Palavras do dono: "o app também precisa considerar feedbacks importantes para o user no processo de educação financeira, como um conselheiro, ele pode eventualmente considerar dados do aranda e do manga para isso, como variações de humor alimentação etc". Etapa posterior ao Open Finance (depende de lançamentos chegando sozinhos). A definir pela Claudia com a equipe, com estes limites desde já:
-   - observação com base no que o próprio dono registrou, dita com clareza e sem culpar; é educação financeira, não recomendação de investimento nem diagnóstico de saúde;
-   - humor e alimentação são dados sensíveis de saúde: o cruzamento é opcional, ligado pelo dono, calculado no aparelho, e o Real não guarda cópia desses dados (lê do Aranda e do Manga pelo contrato do INTEGRACAO.md);
-   - correlação não é causa: só afirmar padrão com volume de dados suficiente, e dizer quando não há;
-   - poucas observações e úteis: o lugar normal é o fechamento da semana. Ajuste do dono: "o aviso pode acontecer fora do bloco semanal, desde que haja uma razão considerável". Fora do fechamento, só com motivo forte e dito na hora (ex.: ritmo de gasto que estoura a semana antes de quinta, conta fixa sem saldo previsto, padrão que se repete e ainda dá tempo de agir). A equipe define os gatilhos e o limite de frequência.
-3. **Tutorial de primeiro acesso.** Palavras do dono: "vou precisar que esse app tenha um tutorial de primeiro acesso, ele é muito amplo e como usuário final vou precisar entender como funciona antes de começar, meu papel, etc". A definir pela Claudia com o Theus e a Duda, com estes pontos de partida:
-   - explica o método (a semana, o "livre"), o que o app faz sozinho e qual é o papel do dono como copiloto (conferir dúvidas, fechar a semana, decidir);
-   - curto, pulável e reabrível depois em "Mês e ajustes"; usa os dados fictícios do modo demonstração para mostrar o app cheio antes de a pessoa preencher o seu;
-   - termina na configuração inicial (renda, fixas, conectar banco), para o primeiro acesso já sair com o app funcionando;
-   - deve ser escrito depois do Open Finance e do conselheiro estarem definidos, para descrever o app como ele ficou, e vale para os três tamanhos e os dois temas.
