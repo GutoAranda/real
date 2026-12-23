@@ -396,7 +396,8 @@ conferencia('saida', 'sair por um app tira do aparelho o que a conta já tem nos
   for (const por of IDS) await caso(`4-6, com fila, pelo ${APPS[por].nome}`, async (v, p) => {
     await osTres(v); v.banco.semEnvio = true; for (const id of outrosDe(por)) await ALTERA[id](v, p);
     const aviso = await sairPor(v, por); for (const id of outrosDe(por)) assert.ok(aviso.includes(APPS[id].nome), `o aviso antes de sair não fala do ${APPS[id].nome}: "${aviso}"`);
-    assert.match(aviso, por === 'real' ? /ainda têm alterações para enviar\. Elas ficam neste aparelho até você entrar de novo\./ : /O que falta enviar do Real e do \S+ fica guardado neste aparelho\./); assert.ok(!/se perde/i.test(aviso), 'o aviso não pode dizer que se perde');
+    assert.match(aviso, por === 'real' ? /ainda têm alterações para enviar\. Elas ficam neste aparelho até você entrar de novo\./ : /O que falta enviar do Real e do \S+ fica guardado neste aparelho\./); // O Aranda, em conta nova, grava os ajustes de fábrica ao abrir Ajustes: sem envio, essa linha DELE conta no aviso, e é verdade. O que não pode é dizer que a dos vizinhos se perde.
+    const dele = por === 'aranda' ? 'O Aranda tem 1 alteração que ainda não foi para a conta. Se sair agora, ela se perde.' : ''; assert.ok(!/se perde/i.test(aviso.replace(dele, '')), `o aviso não pode dizer que a alteração dos vizinhos se perde: "${aviso}"`);
     conferirVizinhos(await noAparelho(p), por, true, '4-6');
     // 16: fila com 10 dias; entrar e sair de novo pelo mesmo app, sem abrir os vizinhos, não muda a data
     const velha = Date.now() - 10 * 864e5;

@@ -44,6 +44,7 @@ Só o que está aberto, depois da auditoria do Kaká de 23/12/2026 sobre Real `3
 | 14 | O roteiro dos três apps só cobre duas abas no Real | Rafa | `node scripts/tres-apps.cjs --so abas` cobre os três |
 | 16a | Toque duplo: 350 ms nas duas guardas (`app.js:1794` e `toqueRepetido`, em `of-tela.js:87`; hoje 500). **Decidido, se o teste passar** | Duda | Teste do toque duplo passa com 350; se falhar, fica 500 e volta à Claudia |
 | 16b | "Guardar" vira botão comum em meta alcançada (hoje é o principal, `app.js:715`). **Decidido** | Duda | Captura de meta alcançada, 3 tamanhos e 2 temas |
+| ARANDA-AJUSTES | Antigo: em conta nova, abrir Ajustes no Aranda grava os ajustes de fábrica. Sem internet, a saída diz que há 1 alteração por enviar, sem a pessoa ter mexido em nada; nada dela se perde | Duda | Ajustes de fábrica fora da conta do aviso |
 | LEO-18 | O aviso sobre os vizinhos é calculado uma vez, antes de sair. O que o vizinho ganhar durante a saída lenta fica guardado, mas sem aviso na hora | Rafa | Aviso na entrada, ou decisão de aceitar |
 | 19 | **Nada agora.** Ordem da Claudia: (1) duas edições do mesmo item; (2) data ao concluir tarefa e leitura de 45 dias; (3) valor da conta paga no Aranda (OF-R4-A3); (4) grupo apagado e "Outros" | Claudia abre, nessa ordem | Cada um vira ordem |
 | LEO-17-3ABAS | A Bia conferiu três abas do mesmo app (Real, Manga e Aranda com "Ficar"): passou. A conferência `saida` de `tres-apps.cjs` só usa duas | Rafa | O caso na conferência `saida`, nos três apps |
