@@ -56,6 +56,11 @@ celular (mudança visual, pede aprovação do dono); "Guardar" como botão princ
 | --- | --- | --- | --- |
 | 22/12/2026 02:54 | orquestrador | commit `406e56c` em `inicio`, com as mudanças de design do Theus (contorno no cartão do estouro, "Lançar" no meio da barra de baixo sem botão flutuante, tema escuro próprio) | ordem direta do dono; o `DESIGN.md` ainda descreve o desenho antigo |
 | 22/12/2026 (hora não registrada) | orquestrador | envios a `origin/inicio` (Real) e a `integracao-real` (Aranda e Manga) | cópia de segurança; o dono foi avisado |
+| 22/12/2026 09:08 | orquestrador | envio de `dba8772` a `origin/inicio` | cópia de segurança; autorização do dono em conversa ("pode"), segundo o orquestrador. Não foi para `main` |
+| 22/12/2026 09:08 | orquestrador | envio de `864c4e3` a `origin/open-finance` | cópia de segurança; autorização do dono em conversa ("pode"), segundo o orquestrador. Não foi para `main` |
+| 22/12/2026 10:15 | orquestrador | envio de `8da743d` a `origin/open-finance` | cópia de segurança; autorização do dono em conversa ("pode"), segundo o orquestrador. Não foi para `main` |
+
+Conferência do Kaká (23/12/2026): os três envios batem. `git branch -r --contains` dá só `origin/inicio` para `dba8772` e só `origin/open-finance` para `864c4e3` e `8da743d`. O histórico local de envios marca 09:08:05, 09:08:09 e 10:15:58 UTC. Li o registro local, sem consultar o GitHub; não vi a conversa da autorização.
 
 Conferência do Kaká no fecho (22/12/2026): o histórico local do Real mostra os envios a `origin/inicio` em 22/12 às 03:19:16 UTC (`406e56c`) e 03:29:58 UTC (`d074576`). No remoto, `integracao-real` está em `7159e5e` (Aranda) e `2807c74` (Manga); a hora desses dois envios não está registrada em lugar nenhum. Nenhum commit da rodada 5 foi enviado.
 
@@ -139,3 +144,78 @@ O commit `5500e2c` sozinho não passa nos testes, segundo o Rafa; só com o segu
 Conferi (2) com 88,15 na semana passada, 1.101,85 na semana e no fechamento; e (3) com outros valores, 987 e 1.070.
 
 **Falta o aval dela** para a mesma regra em conta, lançamento à mão e pix, e para o caso F, que muda de 302 para 482 (item 2 do quadro).
+
+Resposta dela: sim para os três, e o KK-1 vira ordem. Ver a seção seguinte.
+
+## Auditoria do KK-1 (Kaká, 23/12/2026)
+
+Build próprio, em clones: Real `c45ad5f` (`calmo`), Aranda `8d9fe30` (`custo-na-rotina`), Manga `47779a7`. `npm test`: Real 472 de 472, Aranda 180 de 180. Os dois builds saem com 0.
+
+**O KK-1 está pronto nos casos pedidos. A rodada não fecha: o RAFA-4 é dinheiro errado na tela.**
+
+**Conta minha.** Renda 5.425 / 31 x 7 = 1.225. Conta Gás de 231, dia 12, criada em 13/01: 231 / 21 x 7 = 77 por semana. Na tela, em 390, 820 e 1280 px, claro e escuro, com três lançamentos à mão (confirmado pelo banco sem nome, outro nome, banco desligado) e a conta criada antes e depois: 270 conferências, saída 0.
+
+| Entrada | Esperado | Obtido |
+| --- | --- | --- |
+| 231 à mão, sem resposta | 1.225 - 77 = 1.148, com a pergunta | 1.148,00, pergunta nos 36 casos |
+| "É o mesmo" | 1.148 | 1.148,00 |
+| "É outro" | 1.148 - 231 = 917 | 917,00 |
+| 237 à mão: "É o mesmo"; "É outro" | 1.148 - 6 / 3 = 1.146; 1.148 - 237 = 911 | 1.146,00; 911,00. Esperando: 1.142,00 (KAKA-1 no quadro) |
+| "Gás venceu" na Semana | some na pergunta, volta em "É outro" | assim nos 36 casos |
+| Mesmo roteiro na versão de antes, `19a7234` | tem de falhar | falha: 917,00 sem pergunta |
+| **Conta de 231 paga pelo banco na semana passada, pausada ou apagada nesta** | **semana 1.148; mês 5.194** | **1.263,50 e 5.425 (RAFA-4)** |
+
+Abri as 72 capturas minhas, em 3 folhas, e 1 das 3 montagens do Aranda (celular): sem tela quebrada. Meu roteiro ficou fora do repositório, porque a ordem era commitar só este arquivo e o quadro.
+
+| Comando | Saída |
+| --- | --- |
+| `G-fecho-conta-e-mao.cjs`, `kk1-respostas.cjs`, `kk1-tela.cjs`, `G-fecho-dois-aparelhos.cjs` | 0, `PASSOU` |
+| `kk1-semana-passada.cjs` | **1, `FALHOU: 24`** |
+| `sorteio-semanas.mjs --n 20000`, sementes 231237 (nova) e 91357 | 0, `PASSOU` |
+| `kk1-oraculo.mjs 20000 5425` | 0, 145.984 conferências |
+| Aranda, `texto-cinza-nos-campos.cjs` | 0, menor contraste no escuro 4,61:1 |
+| `tres-apps.cjs`, com os três commits acima | 0 |
+
+### Vereditos por id
+
+| Id | Veredito | Commit |
+| --- | --- | --- |
+| KK-1 | Pronto nos 4 casos e com o banco desligado (Bia e Kaká) | `08a9270` a `f5dc45d`, `4660dc3`, `aa52482` |
+| KK1-A, B, C, D | Bia: corrigidos | `4660dc3` |
+| LEO-8, LEO-9 | Bia: corrigidos, com dois navegadores. Falta o Léo reler | `4660dc3` |
+| BIA-R1, BIA-R2, RAFA-1 | Bia: corrigidos. `kk1-respostas.cjs` passou também comigo | `aa52482` |
+| Regra do sorteio para plano negado | Bia: concorda | `5264ce9` |
+| **RAFA-4** | **Bia e Kaká: bloqueia** | aberto |
+| LEO-7b, LEO-1b | Léo releu `758e5cd` a `f5dc45d` e não citou os dois. Vale a minha conferência em `19a7234` | `758e5cd` |
+| Telas e textos do KK-1 | Theus: aprovados em `f5dc45d`, com T-1 a T-6 abertos. Telas de `4660dc3` e `aa52482`: não viu (T-7) | `f5dc45d` |
+| "Luz venceu na terça" (item 9) | Fechado | `f5dc45d` |
+| V-1 (item 6) | Fechado: Theus aprovou, e medi de novo | Aranda `8d9fe30` |
+
+### Respostas da Claudia
+
+| Item | Resposta | Situação |
+| --- | --- | --- |
+| 1 (KK-1) | Pergunta "É o que já entrou?" com a tolerância de hoje, sem depender do nome, da ordem de criação ou do banco ligado. Pesa uma vez até a resposta | fechado |
+| 2 | Sim: a regra vale para conta, lançamento à mão e pix; o caso F muda de 302 para 482; "De qual plano é?" pesa como gasto do banco | fechado |
+| 8, hoje 11 | Limites do `INTEGRACAO.md` aceitos. Vira ordem só se acontecer no uso | sai do quadro |
+| 16, hoje 15 | Manga diz "Buscando seus dados". Próxima rodada, Duda | aberto |
+| 17, hoje 16 | Toque duplo em 350 ms nas duas guardas, se o teste passar | aberto; hoje 500 |
+| 17, hoje 16 | Meta nova com valor já guardado fica sem linha no histórico | vale como está |
+| 17, hoje 16 | CPF de 10 dígitos escondido só em transferência, com o limite no README | fechado: está no README, linhas 148 e 155 |
+| 17, hoje 16 | Guardar além do alvo é permitido | vale como está |
+| 17, hoje 16 | "Guardar" vira botão comum em meta alcançada | aberto; hoje é o principal |
+| 18, hoje 17 | Sair por um app enxuga a cópia dos outros dois. Rafa, com parecer do Léo antes. Obrigatório antes de publicar os três | aberto |
+| 21, hoje 19 | Nada agora. Ordem: duas edições do mesmo item; data ao concluir tarefa e leitura de 45 dias; valor da conta paga no Aranda; grupo apagado e "Outros" | aberto, sem ordem |
+| 21, hoje 19 | Tirar de meta para cobrir a semana | sai da lista |
+
+### Textos do Theus à espera da Duda (T-1 a T-3)
+
+Ainda não vistos na tela. Os textos já aprovados na tela entram em `textos.md` (T-6).
+
+- **Contas, frase do alto, com pergunta aberta.** Uma conta: "Parece que ela já foi paga. Falta a sua resposta." Várias, nenhuma paga: "{N} das {total} esperam a sua resposta." (uma: "1 das {total} espera a sua resposta."). Com paga: "{n} de {total} já estão pagas. {N} esperam a sua resposta." (singular: "já está paga", "1 espera").
+- **Contas, título da lista, com pergunta aberta:** "Falta pagar ou conferir", com o mesmo valor.
+- **Gasto sem anotação.** Cartão: "Um gasto em {grupo} parece a conta “{conta}”." ou "Um gasto em {grupo} parece o plano “{plano}”." Na lista: "Gasto em {grupo}". Resposta: "Gasto em {grupo}: era a conta “{conta}”." e "Gasto em {grupo}: é outro. Os dois contam." Em Planos: "Parece um gasto em {grupo} que você já lançou. O valor só fica separado se for outro gasto." Entrada extra: "Uma entrada extra" no cartão, "Entrada extra" na lista.
+- **Fechar a semana:** "Há 1 lançamento dessa semana para conferir, de R$ {v}. O valor pode mudar quando você responder." e "Há {n} lançamentos dessa semana para conferir, somando R$ {v}. O valor pode mudar quando você responder." Com banco: "lançamento do banco dessa semana", "lançamentos do banco dessa semana".
+- **Só se a DECISAO-1 for sim:** "É a mesma coisa? O plano “{plano}” e a conta “{conta}” têm valores parecidos." Botões "É a mesma" e "São duas". Nota: "Se for a mesma, conta uma vez só. Se forem duas, as duas contam."
+
+**Não verificado:** conta, banco e celular de verdade; Safari; leitor de tela; endereço publicado; GitHub consultado direto.
