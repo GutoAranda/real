@@ -157,6 +157,19 @@ Feitos, à espera da revisão. `npm test`: Real 527, Aranda 195, Manga 57, sem f
 | LEO-17 | Real `214725c` e `8844536`, Manga `50c42a3` e `0afa9ed`, Aranda `1498ba8` | os 5 casos de alteração durante a saída lenta falham nos commits de antes, nos três apps |
 | MANGA-1, MANGA-2 | Manga `50c42a3` | o mesmo roteiro dá 39 erros antes, 0 agora |
 
+## Conta paga à mão e o banco com outro valor ou outro nome (Rafa, 23/12/2026)
+
+RAFA-5b, RAFA-8, RAFA-9 e SORTEIO-4: Real `0720716`, à espera da revisão. Aranda e Manga não mudaram. A causa era uma só: cada estado da conta (em uso, pausada, encerrada, apagada) tinha a sua regra para reconhecer o pagamento. Agora é uma: conta já paga que segue tirando do mês, e que o banco não pagou, conta uma vez e pergunta.
+
+| Conferência | Antes (`2f78689`) | Agora |
+| --- | --- | --- |
+| 192 combinações (marcada ou lançada; mantida, pausada, encerrada, apagada; duas semanas; as duas ordens; 6 pagamentos) | 86 erradas (`c45ad5f`: 63) | 0 |
+| Tela, 390, 820 e 1280, claro e escuro, `conferir-conta-marcada-e-banco.cjs` | 4.214 e 4.199 | 4.324 nos 36 casos, esperando e em "É a conta" |
+| `sorteio-semanas.mjs --n 20000 --contas 40000 --pares 20000`, sementes 77, 5 e 231237 | sem o passo da conta pausada | 0 erros |
+| O mesmo, semente 4 | 2 erros em "Contas que mudam" e 1 de dois aparelhos | 0 e 1 (RAFA-3, antigo) |
+
+O sorteio mudou em três pontos: "depois" cobre a conta pausada, encerrada e com outro nome; ele conhece a pergunta nova e confere se ela cabia; e "fevereiro", "janeiro" e "fim" sem mudança nenhuma deixam de contar como passo.
+
 ## Auditoria do KK-1 (Kaká, 23/12/2026)
 
 Build próprio, em clones: Real `c45ad5f` (`calmo`), Aranda `8d9fe30` (`custo-na-rotina`), Manga `47779a7`. `npm test`: Real 472 de 472, Aranda 180 de 180. Os dois builds saem com 0.

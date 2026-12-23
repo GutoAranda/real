@@ -507,7 +507,10 @@ sozinho.**
   diante. Conta de R$ 1.200,00 trocada para R$ 1.260,00 em 20/01/2027, renda R$ 3.000,00: as semanas de 04/01 e 11/01
   seguem R$ 406,45, as de 18/01 e 25/01 passam a R$ 376,45, dezembro não muda, e o livre de janeiro é R$ 1.740,00.
 - O item guarda o que valia antes (`was`). Duas trocas na mesma semana contam como uma; voltar ao valor de antes apaga a
-  história. O que foi apagado fica na lista sem nome (`x`), e a tela que lista usa `alive`.
+  história. O que foi apagado fica na lista sem nome (`x`), e a tela que lista usa `alive`. Exceção (RAFA-9): a conta que o
+  dono marcou ou lançou à mão guarda o nome em `nm` até o banco trazer o pagamento ou, no máximo, até o fim do mês seguinte.
+- Conta já paga à mão, em uso, pausada, encerrada ou apagada: o gasto do banco com o nome dela (qualquer valor) ou com outro
+  nome (até 5% ou R$ 2, até 5 dias do vencimento) conta uma vez e pergunta (RAFA-5b, RAFA-8). Testes: `marcada-e-banco.test.js`.
 - Quem grava passa por `setFixed`, `removeFixed`, `setIncome`, `setGoal` e `removeGoal` (`web/src/logic.js`). As respostas
   "o valor passa a ser este" da fila já passam. **As folhas de editar em `web/src/app.js` ainda não** (ordem C5, Duda):
   até lá, editar pela folha segue refazendo as semanas passadas.
