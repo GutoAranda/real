@@ -568,7 +568,10 @@ leitor de tela; celular de verdade; conta de verdade. Contraste e sobreposição
 ## 9. Tom de voz e microtextos
 
 Direto, em segunda pessoa ("você"), frases curtas, verbo no início dos botões. O app descreve o que está
-acontecendo com o dinheiro e não julga nem aconselha. Erro diz o que houve e o que fazer, sem culpar. Valores
+acontecendo com o dinheiro e, poucas vezes, avisa algo que vale olhar (seção 16; aprovado pelo dono em 23/12/2026).
+**O aviso** compara o dono com ele mesmo, mostra os números usados e para aí: não julga, não culpa, não diz a causa, não
+faz diagnóstico e não indica investimento, banco ou produto. Quem decide é ele. Na tela o nome é "Aviso do Real"; nunca
+"conselho", "alerta", "dica" ou "análise". Sem "cuidado", "você deveria", "parabéns" nem ponto de exclamação. Erro diz o que houve e o que fazer, sem culpar. Valores
 sempre com "R$", espaço e duas casas (`R$ 57,93`); sem casas só no trio do cartão principal. Datas por
 extenso e curtas: "hoje", "amanhã", "quarta, 23 dez", "dezembro de 2026".
 
@@ -980,3 +983,182 @@ Do banco. O pedido Do banco continua contando na fila, porque ele inclui também
 - Folha de digitar: título, valor, data e "É entrada extra" à vista e o botão preso embaixo, acima do teclado.
   Valor e data ficam presos no alto enquanto o resto rola (F5). Com o teclado aberto, data e "É entrada extra" ficam menores e cabem na mesma linha desde 360 px.
 - Alvo de toque de 44 px. Anel de foco de 3 px, afastado 2 px, em `--accent-text`.
+
+## 16. Avisos do Real (o conselheiro)
+
+Fonte: ordem da Claudia, etapa 1, aprovada pelo dono em 23/12/2026. Quando avisar é regra do Rafa; aqui estão os textos e
+o desenho. Texto em `{chaves}` vem da conta. Dinheiro em reais inteiros: o que sobra e as médias para baixo, o que falta para
+cima, como no resto do app. "R$" nunca se separa do número (`\u00a0`). Nome de grupo, conta e meta entra como texto puro.
+
+### 16.1 Ao fechar a semana (no máximo 1, o primeiro que valer)
+
+{Semana} é "A semana passada" ou "A semana de {período}", como no título do cartão de fechar.
+
+| Aviso | Texto | Variações |
+| --- | --- | --- |
+| Semanas apertadas | "Três das últimas quatro semanas passaram do valor. Quer rever as contas e as metas do mês?" | as quatro: "As últimas quatro semanas passaram do valor. Quer rever as contas e as metas do mês?" |
+| Gasto acima do costume | "{Grupo}: R$ 210 na semana passada. Nas quatro anteriores, a média foi R$ 140." | semana mais antiga: "{Grupo}: R$ 210 na semana de {período}. …"; média zero: "Nas quatro anteriores, não houve gasto nesse grupo." Mais de um grupo: só o de maior diferença em reais |
+| Sobra seguida | "Terceira semana seguida com sobra. Se guardar estes R$ 87 na meta {meta}, faltam R$ 1.663." | da quarta em diante: "Já são {n} semanas seguidas com sobra. …"; se completa a meta: "Se guardar estes R$ 87 na meta {meta}, ela fica completa."; falta R$ 1: "falta R$ 1". Mais de uma meta aberta: a primeira da tela Metas |
+
+Duas palavras mudam em relação à ordem, porque o aviso aparece já na semana nova: "nesta semana" vira "na semana passada" e
+"desta" vira "estes". No Real, "esta semana" é sempre a de hoje. "na meta {meta}" serve para nome masculino e feminino.
+
+### 16.2 Durante a semana (no máximo 1 por semana; o primeiro tem prioridade)
+
+| Aviso | Texto | Variações |
+| --- | --- | --- |
+| Contas do mês | "Faltam R$ 120 para fechar as contas do mês. A próxima é {conta}, R$ 150, na terça." | R$ 1: "Falta R$ 1"; dia: "hoje", "amanhã", "na {dia}" ou "no {dia}" até 6 dias, depois "no dia 28"; já venceu: "A próxima é {conta}, R$ 150, que venceu ontem." (ou "que venceu no dia 12."); uma conta só: "Falta pagar {conta}, R$ 150, na terça." no lugar de "A próxima é…" |
+| Semana indo rápido | "Já foram R$ 640 dos R$ 786 da semana. Restam R$ 146 até domingo, uns R$ 29 por dia." | com plano separado: "Já foram R$ 640 dos R$ 786 da semana, e R$ 100 estão separados para planos. Restam R$ 46 até domingo, uns R$ 9 por dia."; resta R$ 1: "Resta R$ 1"; sem a dica no cartão de cima, a frase acaba em "até domingo." |
+
+- **Os números são os da tela.** "Restam" é o "Sobram" do cartão de cima, e "por dia" é a dica dele. O total da semana já
+  inclui o que veio da semana passada e a entrada extra. O gasto mostrado é total − separado − restam, para a soma fechar.
+- Se já não sobra nada, o cartão de cima diz isso e o aviso "Semana indo rápido" não aparece.
+
+### 16.3 Desenho
+
+Uma peça só, com o rótulo, a frase e dois botões:
+- Rótulo "Aviso do Real": 14 / 1.45, `--muted`. Diz de quem é a frase e é o mesmo nome que está em Ajustes.
+- Frase: 15 / 1.45, `--text`, 4 px abaixo. Sem ícone, sem cor de alerta, sem título grande.
+- Botões, 14 px abaixo, intervalo 8, 44 de altura: "Entendi" (`.btn.sm`, cinza) e "Não avisar mais sobre isso"
+  (`.btn.sm.ghost`, `--muted`). Nenhum é verde: o verde fica para o pedido. Em tela estreita o segundo desce de linha.
+
+**Durante a semana:** cartão próprio (`.card.pede.cons`), logo abaixo do cartão da resposta. `<section aria-label="Aviso do
+Real">`, sem mover o foco. **Um por vez também aqui:** o aviso espera enquanto houver cartão de pedido à vista ("Faltam as
+contas do mês", fechar, plano vencido, banco, semana estourada sem escolha). Enquanto espera, não conta como mostrado.
+
+**Ao fechar:** dentro do cartão de fechar (`#wk-close`), depois dos botões dele, separado por linha de 1 px `--border` (18 px
+antes, 16 depois). Fica no cartão e não na folha, porque "Levar" fecha a semana sem abrir a folha. Só nos cartões que fecham
+sem ressalva (sobrou, sem sobra, passou). O aviso nunca impede de fechar.
+
+```css
+.cons .lb { display: block; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.cons .d { color: var(--text); margin-top: 4px; }
+.pede .cons { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+.calmo .doneline .link { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; font-weight: 600; }
+.calmo .doneline .link::after { content: none; }
+```
+
+### 16.4 O que acontece depois
+
+| Ação | O que aparece |
+| --- | --- |
+| "Entendi" | O aviso some, sem mensagem. Não vem outro no lugar até a próxima semana (durante) ou o próximo fechamento. O foco vai para o que vem depois dele; no cartão de fechar, para o primeiro botão do cartão |
+| "Não avisar mais sobre isso" | No lugar do aviso, a linha `.doneline`: "O Real não avisa mais sobre {assunto}. Dá para religar em Ajustes." com "Desfazer", que recebe o foco (`role="status"` na frase). Some ao sair da tela |
+| "Desfazer" | O aviso volta como estava, com o foco em "Entendi" |
+| Fechou a semana sem tocar no aviso | O aviso sai junto com o cartão e conta como visto |
+| O motivo acabou (pagou, mudou um valor) | O aviso some sozinho, sem mensagem |
+| Visto ou desligado em outro aparelho | Some aqui também, sem mensagem |
+
+"Sobre isso" vale para o assunto inteiro, não só para aquele grupo, conta ou meta. {assunto}: "semanas apertadas", "gasto
+acima do costume", "sobra seguida", "contas do mês", "semana indo rápido".
+
+**Silêncio.** Sem motivo, com resposta do banco pendente, com banco atrasado ou com menos de 4 semanas fechadas (só as
+comparações), nada aparece: nem cartão vazio, nem "está tudo bem", nem linha avisando que não há aviso.
+
+### 16.5 Em Ajustes: "Avisos do Real"
+
+Linha que abre ali mesmo, no primeiro cartão, depois de "A semana começa na". Apoio: "todos ligados", "1 desligado", "{n}
+desligados" ou "todos desligados". Aberta, de cima para baixo:
+1. "No máximo um ao fechar a semana e um durante ela. Com resposta sua faltando ou banco atrasado, o Real espera." (14, `--muted`)
+2. Só com menos de 4 semanas fechadas: "Ainda faltam semanas para comparar." (14, `--muted`)
+3. Os cinco, sempre nesta ordem; nome 16 e apoio 14 `--muted`, linha com `padding: 10px 0` (`.set .pn .rows .ln`):
+
+| Nome | Apoio |
+| --- | --- |
+| Semanas apertadas | três das últimas quatro passaram |
+| Gasto acima do costume | um grupo acima da média |
+| Sobra seguida | três semanas seguidas com sobra |
+| Contas do mês | o que resta do mês não cobre as contas |
+| Semana indo rápido | quase tudo usado logo no começo |
+
+À direita: ligado, a palavra "ligado" (14, `--muted`), sem botão; desligado, o botão "Religar" (`.btn.sm`, `aria-label="Religar
+{nome}"`). Ao tocar, a linha passa a "ligado", o foco vai para o nome da linha (`tabindex="-1"`) e o leitor de tela ouve
+"{Nome}: ligado de novo." Desligar é só no próprio aviso.
+
+## 17. Tutorial e primeiro acesso
+
+Fonte: ordem da Claudia, etapa 2. Vale no lugar do que a seção 15 e `entregas/calmo/design/textos.md` dizem do primeiro uso, menos
+a tela "Quanto entra por mês?", que não muda.
+
+### 17.1 As quatro telas
+
+| | Exemplo desenhado | Título | Apoio | Botões |
+| --- | --- | --- | --- | --- |
+| 1 | Cartão da resposta: "Sobram R$ 414 até domingo", "Dá uns R$ 82 por dia." | "O Real mostra quanto você pode gastar nesta semana." | "As contas e as metas já foram descontadas." | "Continuar" |
+| 2 | "Mercado Exemplo", "entrou em Mercado", R$ 62,40; "Loja Exemplo", "**espera você**", R$ 38,90 | "O banco traz os gastos. Você confere as dúvidas." | "Sem banco, toque em Lançar." | "Voltar", "Continuar" |
+| 3 | "Responder as dúvidas", "quando aparecerem", "2 esperam"; "Fechar a semana", "uma vez por semana", "sobrou R$ 87"; "Decidir a sobra", "levar, guardar ou deixar no mês", "R$ 87" | "Seu papel: responder as dúvidas, fechar a semana e decidir o que fazer com a sobra." | "Às vezes o Real avisa algo que vale olhar." | "Voltar", "Continuar" |
+| 4 | "Data", 22 dez; "Valor", R$ 38,90; "Descrição", Loja Exemplo; "Código", exemplo-01 | "Seus dados são seus." | "O Real guarda data, valor, descrição e um código de cada lançamento. Dá para desligar o banco em Ajustes." | "Voltar", "Começar" |
+
+Em todas: "Pular" no alto à direita, "Exemplo, com valores inventados" (14, `--muted`) em cima do exemplo e "{n} de 4" (14, `--muted`,
+centro) em cima dos botões. Sem bolinhas de página, sem deslizar com o dedo, sem animação e sem barra de baixo ou lateral.
+
+### 17.2 Desenho
+
+- De cima para baixo: marca (a de `.first`) e "Pular" (`.btn.sm.ghost`, `--muted`, 44 de altura); exemplo; título; apoio; passo; botões.
+- Título Jost 500 28 / 1.15, `-0.02em`; apoio 17 / 1.45 `--muted`, 10 px abaixo. Exemplo a 24 px do título.
+- Botões de 54 de altura, lado a lado e de mesma largura, intervalo 10; na tela 1, "Continuar" ocupa a linha. O principal é o verde.
+- O exemplo usa as peças do app (`.answer`, `.card.linhas`), **sem seta e sem botão**, para não parecer que dá para tocar. No cartão da
+  resposta, número de 64 px e `padding: 24px 24px 22px`. É conteúdo de leitura, não imagem.
+- Até 759 px os botões ficam no pé da tela; a partir de 760 px o bloco inteiro fica centrado, com 32 px entre as partes.
+
+```css
+.tut { min-height: calc(100dvh - 40px); display: flex; flex-direction: column; gap: 20px; }
+.tut .cima { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.tut .cima .btn { min-height: 44px; padding: 0 12px; margin-right: -12px; color: var(--muted); font-weight: 500; }
+.tut .cima .btn::after { content: none; }
+.tut .meio { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 24px; }
+.tut .ex > .lb { display: block; margin: 0 6px 8px; font-size: 14px; color: var(--muted); }
+.tut .ex .answer { padding: 24px 24px 22px; }
+.tut .ex .answer .big { font-size: 64px; }
+.tut h1 { font-size: 28px; line-height: 1.15; letter-spacing: -.02em; }
+.tut h1 + p { margin-top: 10px; font-size: 17px; line-height: 1.45; color: var(--muted); }
+.tut .pe { display: flex; flex-direction: column; gap: 12px; }
+.tut .pe .btn { min-height: 54px; }
+.tut .pe .row .btn { flex: 1; }
+.tut .passo { text-align: center; font-size: 14px; color: var(--muted); }
+@media (min-width: 760px) { .tut { justify-content: center; gap: 32px; } .tut .meio { flex: none; } }
+@media (min-width: 900px) { .tut { min-height: calc(100dvh - 56px); } }
+```
+
+**Teclado e leitor de tela:** ao trocar de tela o foco vai para o título (`h1`, `tabindex="-1"`), que o leitor lê; Tab passa por "Pular",
+"Voltar" e "Continuar"; Esc faz o mesmo que "Pular".
+
+### 17.3 Depois das quatro telas
+
+"Começar" e "Pular" levam ao mesmo lugar: "Quanto entra por mês?". Essa tela não tem "Fazer depois", porque sem ela não há número
+da semana. Depois vêm duas perguntas, com a mesma moldura, sem "Pular", sem "{n} de 4" e sem exemplo:
+
+| Pergunta | Texto | Botões |
+| --- | --- | --- |
+| Contas, sem nenhuma | "Quais contas vencem todo mês?" / "Aluguel, luz, internet. Elas saem do mês antes do dinheiro da semana." | "Pôr uma conta" (abre a folha Nova conta), "Fazer depois" |
+| Contas, com alguma | Igual, com a lista embaixo (nome, "dia {n}", valor) e a linha "Nova conta" | "Continuar" |
+| Banco | "Quer ligar o banco?" / "Os gastos passam a entrar sozinhos, e você só confere as dúvidas. A preparação é feita uma vez, fora do Real." Embaixo, 14 `--muted`: "Quem faz a ponte é a Pluggy, uma empresa de fora. Ela recebe e guarda do lado dela o que o banco entrega, com saldo e dados da conta." | "Ver como ligar" (abre Ligar o banco), "Fazer depois" |
+
+- "Fazer depois" é `.btn.ghost.block`, embaixo do principal, e não pede confirmação nem mostra mensagem.
+- **Contas para depois:** a Semana mostra o cartão que já existe, "Faltam as contas do mês". **Banco para depois:** nada na Semana; fica em
+  Ajustes, "Ligar o banco". O app não volta a perguntar.
+- Fim: a Semana, com o número já certo e sem mensagem de boas-vindas. Saindo de Ligar o banco pelo botão de cima, também a Semana.
+
+### 17.4 Quando aparece, pular e reabrir
+
+| Situação | O que acontece |
+| --- | --- |
+| A conta ainda não respondeu | "Buscando os seus dados…", como hoje. Nunca o tutorial |
+| Conta vazia, tutorial não visto | Tela 1 |
+| "Pular" ou "Começar" | Fica visto, também nos outros aparelhos, e vem "Quanto entra por mês?" |
+| Fechou o app no meio das quatro telas | Na volta, tela 1 |
+| Fechou depois de pular ou começar, sem dizer quanto entra | Na volta, direto "Quanto entra por mês?" |
+| Fechou nas contas ou no banco | Na volta, a Semana. Vale como "Fazer depois" |
+| Conta com qualquer dado | O tutorial nunca abre sozinho |
+
+**Reabrir:** em Ajustes, no cartão de "Cópia de segurança", última linha: "Como o Real funciona", apoio "quatro telas curtas". Abre as
+mesmas quatro, com duas trocas: "Pular" vira "Fechar" e, na tela 4, "Começar" vira "Fechar" (só o de baixo é verde). Os dois voltam
+para Ajustes, com o foco na linha. Não passa pelas perguntas e não muda nada na conta.
+
+### 17.5 O que foi testado
+
+Desenho estático com o `styles.css` do app no commit `09ca3af`, em 23/12/2026: 11 telas (aviso na semana com plano separado, aviso no
+cartão de fechar, linha "não avisa mais", Ajustes, as quatro do tutorial, contas com e sem lista, banco) em 360, 390, 820 e 1280 px, claro e
+escuro. Menor contraste de texto 5,79:1; nenhuma rolagem lateral; nenhum botão com menos de 44 px. As telas do tutorial cabem sem
+rolar desde 360 x 640. **Falta conferir no app pronto:** nome de 60 letras, foco, teclado, leitor de tela, "Fechar" ao reabrir e as
+variações de texto das tabelas.
