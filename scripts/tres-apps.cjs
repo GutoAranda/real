@@ -33,6 +33,8 @@
 //  barras     Manga: a resposta do Open Food Facts (de mentira, com HTML no nome do produto) aparece como texto e nada roda
 //  abas       Real: duas abas da mesma conta com alteração por enviar numa delas (S10 e S2 do roteiro de abas); Manga e
 //             Aranda têm a mesma causa e ainda NÃO estão cobertos
+//  atalho     SB-3: custo posto no Aranda e lista mexida no Manga, com toque no atalho do Real logo em seguida: o Real já abre com
+//             eles; sem conseguir enviar, a tela pergunta antes, e com "Ficar" nada se perde
 //  politica   durante tudo isso: nenhuma violação da política de conteúdo, nenhum pedido a terceiros, script só do próprio site
 const { chromium } = require('playwright');
 const assert = require('assert'); const fs = require('fs'); const path = require('path'); const http = require('http'); const os = require('os');
@@ -360,7 +362,7 @@ async function tocarSair(id, p, prazo = 60000) {
   if (id === 'aranda') { await p.getByRole('button', { name: 'Sair da conta' }).click(); const c = p.locator('.confirm[role=alertdialog]'); await Promise.race([c.waitFor({ timeout: prazo }), fora.waitFor({ timeout: prazo })]).catch(() => {}); if (await c.count()) { aviso = await c.innerText(); await c.locator('button').last().click(); } } else {
     await p.click('[data-a=logout]'); await p.waitForTimeout(900);
     if (id === 'real' && await p.locator('[data-a=logoutgo]').count()) { aviso = await p.locator('#sheet').innerText(); await p.click('[data-a=logoutgo]'); }
-    if (id === 'manga' && await p.locator('[data-a=logout][data-sure]').count()) { aviso = await p.locator('#toast').innerText(); await p.click('[data-a=logout]'); } }
+    if (id === 'manga' && await p.locator('[data-a=logoutgo]').count()) { aviso = await p.locator('#sheet').innerText(); await p.click('[data-a=logoutgo]'); } }
   await fora.waitFor({ timeout: prazo }); await p.waitForTimeout(500); return aviso.replace(/\s+/g, ' ');
 }
 const sairPor = async (v, id, p = v.p) => { assert.strictEqual(await v.abrir(id, AJUSTES[id], p), 'dentro'); await p.waitForTimeout(500); return tocarSair(id, p); };
@@ -394,7 +396,7 @@ conferencia('saida', 'sair por um app tira do aparelho o que a conta já tem nos
   for (const por of IDS) await caso(`4-6, com fila, pelo ${APPS[por].nome}`, async (v, p) => {
     await osTres(v); v.banco.semEnvio = true; for (const id of outrosDe(por)) await ALTERA[id](v, p);
     const aviso = await sairPor(v, por); for (const id of outrosDe(por)) assert.ok(aviso.includes(APPS[id].nome), `o aviso antes de sair não fala do ${APPS[id].nome}: "${aviso}"`);
-    assert.match(aviso, /ainda têm alterações para enviar\. Elas ficam neste aparelho até você entrar de novo\./); assert.ok(!/se perde/i.test(aviso), 'o aviso não pode dizer que se perde');
+    assert.match(aviso, por === 'real' ? /ainda têm alterações para enviar\. Elas ficam neste aparelho até você entrar de novo\./ : /O que falta enviar do Real e do \S+ fica guardado neste aparelho\./); assert.ok(!/se perde/i.test(aviso), 'o aviso não pode dizer que se perde');
     conferirVizinhos(await noAparelho(p), por, true, '4-6');
     // 16: fila com 10 dias; entrar e sair de novo pelo mesmo app, sem abrir os vizinhos, não muda a data
     const velha = Date.now() - 10 * 864e5;
@@ -481,7 +483,7 @@ conferencia('saida', 'sair por um app tira do aparelho o que a conta já tem nos
     const a = await v.ctx.newPage(); await v.abrir(id, AJUSTES[id], a); await a.waitForTimeout(900); const cai = async () => { await venceAcesso(a); await semBanco(v); await v.ctx.setOffline(true); }; if (!visto) await cai(); // com aviso, a rede cai com ele aberto
     if (id === 'aranda') await a.getByRole('button', { name: 'Sair da conta' }).click(); else await a.click('[data-a=logout]');
     if (visto) { // o aviso fala do que já esperava; a pessoa aceita
-      const bt = id === 'aranda' ? a.locator('.confirm[role=alertdialog] button').last() : id === 'real' ? a.locator('[data-a=logoutgo]') : a.locator('[data-a=logout][data-sure]'); await bt.waitFor({ timeout: 90000 }); await a.waitForTimeout(600); await cai(); await bt.click(); await a.waitForTimeout(3000); } else await a.waitForTimeout(6000);
+      const bt = id === 'aranda' ? a.locator('.confirm[role=alertdialog] button').last() : a.locator('[data-a=logoutgo]'); await bt.waitFor({ timeout: 90000 }); await a.waitForTimeout(600); await cai(); await bt.click(); await a.waitForTimeout(3000); } else await a.waitForTimeout(6000);
     assert.strictEqual(await v.sessaoGuardada(a), 'u-a', 'preparo: a saída ainda está em andamento'); await escreve(id, p, PENDENTE[id]); assert.ok(doApp(await noAparelho(a), id).includes(PENDENTE[id]), 'preparo: a outra aba guardou');
     await a.locator(APPS[id].fora).first().waitFor({ timeout: 90000 }); await p.locator(APPS[id].fora).first().waitFor({ timeout: 30000 }); await a.waitForTimeout(1200);
     assert.strictEqual(await v.sessaoGuardada(a), null); const g = doApp(await noAparelho(a), id); assert.ok(g.includes(PENDENTE[id]), 'o que a outra aba guardou durante a saída sumiu do aparelho'); assert.ok(!g.includes(JA_TEM[id]), 'sobrou o que a conta já tem');
@@ -490,7 +492,7 @@ conferencia('saida', 'sair por um app tira do aparelho o que a conta já tem nos
     ok(`LEO-17: ${nome}${visto ? ', com o que já esperava aceito no aviso' : ''}: o que a outra aba guardou durante a saída lenta ficou no aparelho, a entrada avisou e a conta recebeu uma vez`); }))));
   // O contrário: visto no aviso e aceito, sem nada novo depois, some do aparelho, também com a outra aba aberta.
   await Promise.all(IDS.map((id) => caso(`LEO-17, visto e aceito, ${APPS[id].nome}`, async (v, p) => {
-    await osTres(v); v.banco.semEnvio = true; await v.abrir(id, LISTA[id], p); await p.waitForTimeout(800); await escreve(id, p, PENDENTE[id]); const a = await v.ctx.newPage(), aviso = await sairPor(v, id, a); assert.match(aviso, /se perde|PERDIDAS/);
+    await osTres(v); v.banco.semEnvio = true; await v.abrir(id, LISTA[id], p); await p.waitForTimeout(800); await escreve(id, p, PENDENTE[id]); const a = await v.ctx.newPage(), aviso = await sairPor(v, id, a); assert.match(aviso, /se perde|se perdem|apaga/);
     await p.locator(APPS[id].fora).first().waitFor({ timeout: 30000 }); await a.waitForTimeout(1200); assert.strictEqual(doApp(await noAparelho(a), id), '', 'o que a pessoa aceitou perder ficou no aparelho'); assert.doesNotMatch(await p.evaluate(() => document.body.innerText), NA_ENTRADA);
     ok(`LEO-17: ${APPS[id].nome}: visto no aviso e aceito, com a outra aba aberta: não fica nada`); })));
 
@@ -548,6 +550,29 @@ conferencia('abas', 'Real, com os três apps no mesmo endereço: aba fechada sem
     assert.strictEqual(await v.sessaoGuardada(A), 'u-a', 'S2: ninguém saiu'); assert.deepStrictEqual(v.erros, [], 'sem erro de página');
     ok('Real S2: com pendência em outra aba e a aba do botão de volta ao foco, Sair avisa; com "Ficar", o lançamento chegou à conta');
   } finally { v.banco.semEnvio = false; await v.fim(); }
+});
+
+/* ---------- 5d. atalho: o que acabou de mudar chega ao Real antes de a página mudar (SB-3) ---------- */
+conferencia('atalho', 'custo do Aranda e lista do Manga chegam ao Real mesmo abrindo o Real logo em seguida; sem envio, a tela pergunta', async (ok, falha) => {
+  const sobra = async (p) => { await p.waitForTimeout(1500); const t = (await p.locator('#main').innerText()).replace(/\s+/g, ' '), m = t.match(/Sobram R\$ ?([\d.]+)/); assert.ok(m, `a Semana não mostra quanto sobra: ${t.slice(0, 200)}`); return Number(m[1].replace(/\./g, '')); };
+  const naConta = (v) => (v.banco.tabelas['u-a'].real_docs || []).find((l) => l.id === 'plan')?.data.items?.filter((i) => i.name === 'Lavar o carro' && i.v === 80).length || 0;
+  const custo = async (v) => { const { p } = v; await p.fill('.todo-add input', 'Lavar o carro'); await p.click('.cost-open'); await p.fill('.cost-input', '80'); await p.click('.todo-add button[type=submit]'); };
+  const vai = (p) => p.locator('a.sib[href="/real/"]').locator('visible=true').first().click(), noReal = (p) => p.waitForURL((u) => u.pathname === '/real/', { timeout: 20000 });
+  const caso = async (nome, fn) => { const v = await visita({ guardiao: false }); try { await v.ctx.route('**/rest/v1/**', async (r) => { await new Promise((z) => setTimeout(z, 150)); return r.fallback(); }); await v.entrarPeloReal(); await fn(v, v.p); assert.strictEqual(v.erros.join(' | '), ''); } catch (e) { falha(`${nome}: ${curta(msgDe(e))}`); } finally { await v.fim(); } };
+  await Promise.all([
+    ...[['parado', null], ['com uma busca em andamento', 0], ['com a busca pela metade', 700]].map(([quando, busca]) => caso(`Aranda, ${quando}`, async (v, p) => {
+      const antes = await sobra(p); await v.abrir('aranda', '#/pendencias'); await p.waitForSelector('.todo-add'); await p.waitForTimeout(3500);
+      if (busca != null) { await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(busca); } // o envio desta volta já passou: o custo precisa da próxima
+      await custo(v); await vai(p); await noReal(p); assert.strictEqual(naConta(v), 1, 'o custo não estava na conta quando o Real abriu'); assert.strictEqual(await v.estado('real'), 'dentro'); const depois = await sobra(p); assert.strictEqual(depois, antes - 80, `o Real mostra ${depois}, certo ${antes - 80}`);
+      ok(`SB-3, Aranda, ${quando}: custo de 80 e atalho em seguida: o Real vai de ${antes} para ${depois}`); })),
+    caso('Aranda sem envio', async (v, p) => {
+      await v.abrir('aranda', '#/pendencias'); await p.waitForSelector('.todo-add'); await p.waitForTimeout(3500); v.banco.semEnvio = true; await custo(v); await vai(p); const d = p.locator('.confirm[role=alertdialog]'); await d.waitFor({ timeout: 15000 });
+      assert.match((await d.innerText()).replace(/\s+/g, ' '), /^Abrir o Real agora\? O custo que você pôs ainda não foi para a conta\. O Real pode abrir sem ele\./); await d.getByRole('button', { name: 'Ficar' }).click(); assert.ok(p.url().includes('/treinos/'), 'com "Ficar", saiu do Aranda'); v.banco.semEnvio = false;
+      await vai(p); await noReal(p); assert.strictEqual(naConta(v), 1); ok('SB-3, Aranda sem conseguir enviar: pergunta; com "Ficar" fica; com a rede de volta, o custo chega uma vez'); }),
+    caso('Manga', async (v, p) => {
+      await v.abrir('manga', '#compras'); await p.waitForTimeout(1500); await p.fill('#shop-new', 'Compra ficticia de agora'); await p.click('form[data-f=shopadd] button[type=submit]'); await p.evaluate(() => { location.hash = 'voce'; }); await vai(p); await noReal(p);
+      assert.ok(v.banco.tabelas['u-a'].manga_docs.find((l) => l.id === 'shop').data.items.some((i) => i.name === 'Compra ficticia de agora'), 'a lista não estava na conta quando o Real abriu'); ok('SB-3, Manga: item na lista e atalho em seguida: a lista já estava na conta quando o Real abriu'); }),
+  ]);
 });
 
 /* ---------- 6. política de conteúdo e terceiros: vale para tudo o que rodou acima ---------- */
