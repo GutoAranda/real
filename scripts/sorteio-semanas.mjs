@@ -112,7 +112,8 @@ function roda(S) {
     const na = (d) => sem(d) === w, ligados = new Set(e.plan.map((p) => p.entry).filter(Boolean)), abertos1 = e.plan.filter((p) => !p.entry && !p.skip && p.v > 0 && na(p.d)); let gasto = 0; const soltos = [];
     for (const x of e.entries) if (na(x.d)) { gasto += pesa(e, x); if (x.t !== 'in' && !x.plan && !x.cta && !ligados.has(x.id) && pesa(e, x) === c(x.v)) soltos.push({ of: x.of || x.id, v: x.v, nb: x.nb }); }
     for (const f of e.of.fila) if (na(f.d)) { gasto += pesaFila(e, f); if (f.t !== 'in' && !SEM_PESO.includes(f.m) && pesaFila(e, f) === c(f.v)) soltos.push({ of: f.id, v: f.v, m: f.m, p: f.p, nb: f.nb }); }
-    const fora = new Set(mostra.noBanco.map((p) => p.id)), D = abertos1.filter((p) => fora.has(p.id)), H = abertos1.filter((p) => !fora.has(p.id)), pode = (p, g) => !(p.nb || []).includes(g.of) && !(g.nb || []).includes(p.id) && (g.p === p.id || perto(g.v, p.v));
+    // `repetido`: o lançado à mão que repete um gasto do banco não é o plano que o dono já negou para o do banco (mesma causa da BIA-R2).
+    const fora = new Set(mostra.noBanco.map((p) => p.id)), D = abertos1.filter((p) => fora.has(p.id)), H = abertos1.filter((p) => !fora.has(p.id)), repetido = (g) => (String(g.of).startsWith('mao') && conhecidos(e).includes(tx(Number(g.of.slice(3)))) && maoDe(e, Number(g.of.slice(3))) ? tx(Number(g.of.slice(3))) : ''), pode = (p, g) => !(p.nb || []).includes(g.of) && !(p.nb || []).includes(repetido(g)) && !(g.nb || []).includes(p.id) && (g.p === p.id || perto(g.v, p.v));
     const feito = emparelha(D, soltos, pode), maior = emparelha(abertos1, soltos, pode);
     if (feito < D.length) erra('sumiu', `semana ${w}: ${D.length} planos fora da conta para ${feito} gastos do banco que combinam`);
     if (D.length < maior) erra('dobro na espera', `semana ${w}: ${maior} planos combinam com um gasto cada, e só ${D.length} saíram da conta: ${soltos.map((x) => `${rs(c(x.v))} (${x.m || 'lançado'})`).join(', ')}`);
