@@ -32,8 +32,8 @@ test('RAFA-5: o que já tinha entrado como gasto antes desta regra, ou veio do a
   const a = apaga(marca(base(conta)), S1), l = { id: 'of-1', d: S1, v: 189, g: 'casa', n: 'LUZ EXEMPLO', t: 'out' };
   for (const x of [{ ...l, of: TX, ofa: 1 }, l]) { const e = rev({ ...a, entries: [x] }, S1); assert.equal(resta(e, S1), 4461); const [q] = jaEntrou(e); assert.equal(q.conta, 'luz'); const s = rev(responderJaEntrou(e, q, 'mesmo', { today: S1, agora: 9 }), S1), o = rev(responderJaEntrou(e, q, 'outro', { today: S1, agora: 9 }), S1); assert.deepEqual([resta(s, S1), jaEntrou(s), resta(o, S1), jaEntrou(o)], [4461, [], 4272, []]); inteiro(s); inteiro(o); }
 });
-test('RAFA-5: outro valor, outro dia ou outro pagamento não é a conta apagada', () => {
-  const a = apaga(marca(base(conta)), S1); for (const [x, certo] of [[{ v: 230 }, 4231], [{ v: 198.45 }, 4451.55], [{ v: 198.46 }, 4262.54]]) assert.equal(resta(chega(a, S1, x), S1), certo, JSON.stringify(x));
+test('RAFA-5: outro valor sem o nome dela, outro dia ou outro pagamento não é a conta apagada', () => {
+  const a = apaga(marca(base(conta)), S1); for (const [x, certo] of [[{ v: 230, desc: 'LOJA EXEMPLO' }, 4231], [{ v: 198.45 }, 4451.55], [{ v: 198.46, desc: 'LOJA EXEMPLO' }, 4262.54]]) assert.equal(resta(chega(a, S1, x), S1), certo, JSON.stringify(x));
   const s = resp(chega(a, S1), FIXA, S1), dois = rev(aplicar(s, decidir(s, [linha({ of: TX.replace(/1$/, '2') })], { today: S1 }), { today: S1, agora: 9 }).estado, S1); assert.equal(resta(dois, S1), 4272, 'o segundo pagamento é outro gasto'); assert.equal(dois.of.fila[0].m, 'grupo');
   const p = apaga(marca(base(parcela)), S1), outra = chega(p, S1, { parc: { n: 1, de: 12 } }); assert.equal(resta(outra, S1), 4272, 'parcela 1 de 12 é de outra compra');
 });
