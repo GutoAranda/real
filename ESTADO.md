@@ -62,7 +62,9 @@ celular (mudança visual, pede aprovação do dono); "Guardar" como botão princ
 
 Conferência do Kaká (23/12/2026): os três envios batem. `git branch -r --contains` dá só `origin/inicio` para `dba8772` e só `origin/open-finance` para `864c4e3` e `8da743d`. O histórico local de envios marca 09:08:05, 09:08:09 e 10:15:58 UTC. Li o registro local, sem consultar o GitHub; não vi a conversa da autorização.
 
-Conferência do Kaká no fecho (22/12/2026): o histórico local do Real mostra os envios a `origin/inicio` em 22/12 às 03:19:16 UTC (`406e56c`) e 03:29:58 UTC (`d074576`). No remoto, `integracao-real` está em `7159e5e` (Aranda) e `2807c74` (Manga); a hora desses dois envios não está registrada em lugar nenhum. Nenhum commit da rodada 5 foi enviado.
+Conferência do Kaká no fecho (22/12/2026): o histórico local do Real mostra os envios a `origin/inicio` em 22/12 às 03:19:16 UTC (`406e56c`) e 03:29:58 UTC (`d074576`). No remoto, `integracao-real` está em `7159e5e` (Aranda) e `2807c74` (Manga); a hora desses dois envios não está registrada em lugar nenhum. (**Corrigido em 23/12/2026:** os clones não confirmam essa frase; ver a linha seguinte.) Nenhum commit da rodada 5 foi enviado.
+
+Item 18, resposta do orquestrador (23/12/2026): nos clones do Aranda e do Manga não existe branch remoto `integracao-real` nem `custo-na-rotina`; só `origin/main` (Aranda) e `origin/claude/manga-inicial` (Manga). Conferi com `git branch -a`: `7159e5e` e `2807c74` estão só em branches locais, e o registro local não mostra envio nem busca depois da clonagem de 21/12. Isso é o que os clones mostram; não prova o que há no GitHub, que não consultei. A linha da tabela acima sobre envios a `integracao-real` fica, portanto, sem confirmação.
 
 Correção do Theus (22/12/2026): as mudanças de design estão no commit `08d1f78`; o `406e56c` só altera `scripts/conferir-tela.cjs`. O `DESIGN.md` já descreve o desenho atual.
 
@@ -242,3 +244,66 @@ Ainda não vistos na tela. Os textos já aprovados na tela entram em `textos.md`
 - **Só se a DECISAO-1 for sim:** "É a mesma coisa? O plano “{plano}” e a conta “{conta}” têm valores parecidos." Botões "É a mesma" e "São duas". Nota: "Se for a mesma, conta uma vez só. Se forem duas, as duas contam."
 
 **Não verificado:** conta, banco e celular de verdade; Safari; leitor de tela; endereço publicado; GitHub consultado direto.
+
+## Auditoria dos bloqueios e das decisões (Kaká, 23/12/2026)
+
+Build próprio, em clones: Real `3c2b4c4`, Aranda `fe6a92f`, Manga `0afa9ed`. `npm test`: 545, 195 e 57, sem falha. Os três builds saem com 0.
+
+**A rodada não fecha.** RAFA-4, DECISAO-1, DECISAO-2 e a saída nos três estão certos. O RAFA-12, que a Bia achou, eu confirmei: é dinheiro errado, e em parte nasceu na última correção.
+
+**Contas minhas.** Janeiro: renda 7.440 / 31 x 7 = 1.680 por semana. Conta de 273 criada em 13/01: 273 / 3 = 91 por semana.
+
+| Entrada | Esperado | Obtido |
+| --- | --- | --- |
+| RAFA-4: 273 paga pelo banco, marcada ou lançada à mão; pausada, retomada ou apagada em 20/01 e em 27/01 (funções) | 1.680 - 91 = 1.589 nas três semanas; mês 7.440 - 273 = 7.167 | igual nos 21 casos |
+| RAFA-4 na tela: paga pelo banco, pausada ou apagada em 20/01; 3 tamanhos, 2 temas | 1.589,00 e 7.167 | igual |
+| DECISAO-1: conta de 273, plano ou custo do Aranda de 280 (funções nas duas ordens, e tela) | esperando 1.589; "É o mesmo" 1.589; "É outro" 1.589 - 280 = 1.309 | igual |
+| DECISAO-2: 87,60 do banco e 90 à mão, sem conta (o mesmo) | 1.592,40; 1.592,40; 1.502,40 | igual |
+| RAFA-5, 5b, 8, 9, em fevereiro: conta de 240 marcada; banco com 240 ou 262, outro nome, pausada ou apagada (funções) | 7.200 com 240; 7.178 com 262 | igual |
+| **RAFA-12**: "Curso violao" 240 marcada, "Curso ingles" 60 aberta, banco traz CURSO INGLES 66 (funções) | 7.440 - 240 - 66 = 7.134 | **7.074** mantida, pausada, encerrada e apagada. Em `2f78689`: 7.134 nas três últimas, 7.074 na mantida |
+| **RAFA-12 na tela**: renda 5.600, "Academia natação" 85 marcada, "Academia" 118 aberta, banco 124,90 e 30,90 | 5.359 | **5.241**, só com a pergunta do grupo; mantida, pausada e apagada, 390, 820 e 1280 |
+| **RAFA-11 na tela**: "Ginástica" 124,90 não marcada, banco ACADEMIA 124,90 e 30,90 | 5.444 | **5.319**; 390, 820 e 1280 |
+
+| Comando | Saída |
+| --- | --- |
+| `tres-apps.cjs`, com os três commits | 0, 9 de 9. Na saída: com e sem rede, acesso vencido, aba fechada no meio, saída que falha, e outra aba gravando durante a saída (LEO-17), nos três |
+| `kk1-semana-passada.cjs`, `kk1-conta-apagada.cjs`, `conferir-conta-marcada-e-banco.cjs`, `conferir-conta-paga-e-muda.cjs` | 0, `PASSOU` |
+| Manga, `conferir-hoje-e-saida.cjs` | 0, `PASSOU` |
+| `sorteio-semanas.mjs --n 20000`, semente 90417 | 1: 2 erros de dois aparelhos (RAFA-3) |
+| `sorteio-semanas.mjs --n 20000`, semente 6403 (nova) | 0, `PASSOU` |
+| `kk1-oraculo.mjs 20000 7440` | 0, 146.772 conferências |
+| `conferir-revisao-c5.cjs` | 1, só o caso 3 (BIA-S2) |
+
+Abri 2 das 6 montagens minhas (celular, DECISAO-1 e DECISAO-2) e 1 captura do RAFA-12. Não é aprovação visual. Meus roteiros ficaram fora do repositório, porque a ordem era commitar só este arquivo e o quadro.
+
+### Vereditos por id
+
+| Id | Veredito | Commit |
+| --- | --- | --- |
+| RAFA-4 | Bia e Kaká: aprovado | `4c56ef1` |
+| DECISAO-1, DECISAO-2 | Bia e Kaká: números certos. Theus: tela aprovada | `f9a3d6f`, `65d2c26` |
+| RAFA-5 | Bia e Kaká: aprovado no caso relatado | `0ab9531` |
+| RAFA-7 | Bia: aprovado; roteiro passou comigo. Texto novo sem o Theus | `0ab9531` |
+| RAFA-5b, RAFA-8, RAFA-9 | Bia e Kaká: corrigidos nos casos pedidos. RAFA-8 e RAFA-9 esperam a Claudia. **A mesma correção trouxe o RAFA-12** | `0720716` |
+| **RAFA-12, RAFA-11** | **Bia e Kaká: bloqueiam** | abertos |
+| SORTEIO-4 | Bia: corrigido (semente 4) | `0720716` |
+| SORTEIO-2 | Bia: cobre os casos novos, mas não sorteia nomes com palavra igual. Isso foi para o RAFA-12 | `4c56ef1`, `0720716` |
+| Item 17 (saída) | Léo: limpeza dos vizinhos aprovada (18 casos); reprovou pelo LEO-17. Bia e Kaká: passa nos três | `a38dc2b`; Aranda `d2c6c11`; Manga `f72e743` |
+| LEO-16 | Léo: fechado | o mesmo |
+| LEO-17 | Bia: aprovado, também com três abas. Kaká: passa. **Falta o Léo reler** | Real `214725c`, `8844536`; Manga `50c42a3`, `0afa9ed`; Aranda `1498ba8` |
+| MANGA-1, MANGA-2 | Bia: aprovados (12,25:1 no escuro). Roteiro passou comigo | Manga `50c42a3` |
+| Item 15 | Theus: textos aprovados. O que sobrou é o MANGA-BUSCANDO | Manga `f78cd24` |
+| V-1, T-7 | Theus: aprovados | Aranda `8d9fe30` |
+
+### Decisões da Claudia
+
+| Id | Decisão |
+| --- | --- |
+| RAFA-4 | A semana que terminou não muda; o que falta do gasto sai das semanas seguintes. 189 em 3 semanas: 987 em cada, mês 4.461 |
+| DECISAO-1 | Plano ou custo do Aranda parecido com uma conta do mês também pergunta: 987, 987 em "É o mesmo", 798 em "É outro" |
+| DECISAO-2 | Banco e lançamento à mão, sem conta, usam a tolerância da conta: 116,37 e 118 contam uma vez até a resposta |
+| SORTEIO-1 | Só medir, sem mudar a regra. Medida do Rafa, em 60.000 semanas inventadas: o app fechou o plano sozinho 314 vezes, 96 com o gasto errado; esperando a resposta, ficou com um só em 13.874 planos, 4.300 com o errado. O número da semana não muda. Não é a taxa do uso real |
+| RAFA-1, LEO-9, KK1-C, KAKA-1 | Aceitos como estão |
+| Saída | Sair por um app enxuga a cópia dos outros dois neste aparelho. Obrigatório antes de publicar os três. Nada não enviado se perde sem aviso |
+
+**Não verificado:** conta, banco e celular de verdade; Safari, Firefox e leitor de tela; endereço publicado; GitHub consultado direto; conta apagada com o nome guardado entre dois aparelhos; a semente 9311 (só a Bia rodou).
