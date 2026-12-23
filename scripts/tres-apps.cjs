@@ -310,10 +310,7 @@ const noAparelho = (p) => p.evaluate(async () => {
 });
 conferencia('copia', 'sessão encerrada por fora com alteração por enviar: no aparelho fica só o que falta enviar, com o dono', async (ok, falha) => {
   // Quem encerra a sessão é sempre OUTRO app, em outra aba do mesmo navegador: o dono da cópia só fica sabendo depois.
-  const SAIR = {
-    real: async (v, aba) => { assert.strictEqual(await v.abrir('real', '#ajustes', aba), 'dentro'); await aba.click('[data-a=logout]'); if (await aba.locator('[data-a=logoutgo]').count()) await aba.click('[data-a=logoutgo]'); await aba.waitForSelector('#lg-e'); },
-    manga: async (v, aba) => { assert.strictEqual(await v.abrir('manga', '#voce', aba), 'dentro'); await aba.click('[data-a=logout]'); await aba.waitForSelector('#lg-e'); },
-  };
+  const SAIR = { real: (v, aba) => sairPor(v, 'real', aba), manga: (v, aba) => sairPor(v, 'manga', aba) }; // confirma o aviso de que o vizinho tem algo por enviar
   const CASOS = {
     real: { saiPor: 'manga', pendente: 'Gasto pendente ficticio do Real', jaNaConta: 'Salário fictício', oQue: 'a renda',
       altera: async (p, v) => { await v.abrir('real', '#semana'); await p.waitForTimeout(600); await p.locator('[data-a="add"]:visible').first().click(); await p.fill('#e-v', '12,34'); await p.click('[data-a="enota"]'); await p.fill('#e-n', 'Gasto pendente ficticio do Real'); await p.click('#sheet button[type=submit]'); await p.waitForTimeout(1300); },
