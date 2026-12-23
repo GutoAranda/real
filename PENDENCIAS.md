@@ -2,23 +2,21 @@
 
 Só o que está aberto, depois da auditoria do Kaká de 23/12/2026 sobre Real `3c2b4c4` (`calmo`), Aranda `fe6a92f` (`custo-na-rotina`) e Manga `0afa9ed` (`integracao-real`). Vereditos, contas e decisões da Claudia: fim do `ESTADO.md`. O quadro anterior está em `git show 3c2b4c4:PENDENCIAS.md`; os números dos itens são os mesmos.
 
-**A rodada não fecha: RAFA-12 e RAFA-11 mostram dinheiro errado na tela.** Nada enviado ao GitHub de `calmo` nem de `custo-na-rotina`, pelo registro local; nada em `main`.
+**RAFA-12 e RAFA-11 corrigidos pelo Rafa, à espera de Bia e Kaká.** Tabela e contas em `OPEN-FINANCE.md` (CM-01 a CM-16). Nada enviado ao GitHub de `calmo` nem de `custo-na-rotina`, pelo registro local; nada em `main`.
 
 ## Bloqueia
 
 | Id | Aberto | Dono | Pronto quando | Evidência |
 | --- | --- | --- | --- | --- |
-| RAFA-12 | Duas contas com uma palavra igual no nome, uma já marcada à mão: o pagamento da outra, com valor diferente, pesa duas vezes e o app só pergunta o grupo. Tela: restam 5.241, certo 5.359. Com a primeira pausada, encerrada ou apagada, é regressão do `0720716` (`2f78689` acertava). Mantida, já errava em `2f78689` | Rafa; Bia revisa | Conta uma vez e pergunta, com teste para mantida, pausada, encerrada, apagada, recriada com o mesmo nome, virada do mês e as duas marcadas ("Seguro casa" e "Seguro carro"); o sorteio passa a sortear nomes com palavra igual | `fixaForaDoValor` e `contasDe`, em `web/src/of.js`; contas no `ESTADO.md` |
-| RAFA-11 | Antigo. (1) Conta **ainda não marcada** e outro nome no banco pesa duas vezes, sem pergunta. Tela: 5.319, certo 5.444. É o caso mais comum. (2) Paga com mais de 5 dias de atraso e com outro nome: o mesmo | Claudia decide; Rafa | O app pergunta também nesses casos, com teste, ou a Claudia aceita por escrito | O mesmo |
+| RAFA-12 | Corrigido, sem revisão. Duas contas com uma palavra igual: o pagamento conta uma vez e o app pergunta pela de nome mais parecido, ou qual | Bia; Kaká | Conferido por outra pessoa em clone próprio | CM-06 a CM-10; `scripts/sorteio-contas.mjs`; `scripts/conferir-conta-do-mes.cjs` |
+| RAFA-11 | Corrigido, sem revisão. Conta não marcada e outro nome no banco: conta uma vez e pergunta; "É uma conta do mês" para o valor muito diferente; atraso de até 20 dias com valor igual | Bia; Kaká. Claudia confirma os 20 dias | O mesmo | CM-01 a CM-05, CM-11, CM-12 |
 
 ## Decisões da Claudia que faltam
 
 | Id | Pergunta | Recomendação |
 | --- | --- | --- |
-| RAFA-8 | Conta já paga à mão e gasto do banco com OUTRO nome, valor até 5% ou R$ 2, até 5 dias do vencimento: conta uma vez e pergunta. Já está no app | Sim. Conferido por Bia e Kaká |
-| RAFA-10 | O custo do RAFA-8: uma compra comum parecida com a conta marcada pesa a menos até a resposta. Conta de 240 e mercado de 243: o mês mostra 7.197; se for outro gasto, o certo é 6.957 | Aceitar junto com o RAFA-8, ou tolerância menor para valor baixo |
 | RAFA-9 | A conta apagada guarda o nome até o banco trazer o pagamento, no máximo até o fim do mês seguinte. Já está no app. Apagada em versão antiga não tem nome e segue o limite antigo | Sim, depois de o Léo olhar a privacidade |
-| RAFA-6, REAL-APAGAR | Conta criada, marcada e apagada na mesma semana sai de vez: apagar leva a 1.050 e pausar mantém 987, sem aviso na folha. E conta apagada, mas já paga, entra em "Contas" no Mês sem linha na tela Contas | Escrever a regra e avisar na folha |
+| REAL-APAGAR | A folha já avisa que a conta paga à mão sai do mês ao apagar (RAFA-6). Falta: conta apagada, mas já paga, entra em "Contas" no Mês sem linha na tela Contas | Escrever a regra |
 | BIA-S2 | `conferir-revisao-c5.cjs` sai com 1 no caso 3: 50 do banco e 50 à mão, a 4 dias, mostra 700 e pergunta; o roteiro espera 650. É efeito da DECISAO-2 | Confirmar 700; a Bia atualiza o roteiro com o motivo |
 | 17a | Frase sobre os vizinhos na saída: Léo e Theus aprovaram | Confirmar; o diálogo do Real é o modelo |
 
@@ -28,7 +26,10 @@ Só o que está aberto, depois da auditoria do Kaká de 23/12/2026 sobre Real `3
 | --- | --- | --- | --- |
 | LEO-17, 17 | A Bia e o Kaká aprovaram a correção da saída. O Léo reprovou antes dela e ainda não releu. **Obrigatório antes de publicar os três** | Léo | Veredito sobre Real `8844536`, Manga `0afa9ed` e Aranda `1498ba8` no `ESTADO.md` |
 | RAFA-9 | Nome da conta apagada guardado (privacidade); passagem entre dois aparelhos não testada | Léo; Bia | Veredito e teste com dois aparelhos |
-| TEXTOS-NOVOS | "É a conta Ginástica, de R$ 124,90?", "É a conta que você apagou?" e a dica nova de pausar conta paga (RAFA-7) sem o olhar do Theus; barra e cartão do Manga (MANGA-1, MANGA-2) depois da correção, também | Theus | Veredito no `ESTADO.md` |
+| RAFA-13 | Antigo, igual em `a96d2db`: conta apagada **sem estar paga** num mês que já passou. O pagamento atrasado que chega depois conta como gasto, além do valor que o mês passado guarda | Rafa | Regra decidida, com teste |
+| RAFA-14 | Extrato em arquivo: a linha de outro nome não pergunta se é a conta (o dono revisa cada linha antes de gravar). Lido no código, sem medir | Rafa; Bia | Medido na tela |
+| RAFA-15 | "É uma conta do mês" num mês sem semana aberta não mostra antes o efeito na última semana, como a pergunta por nome mostra. Dá para desfazer | Rafa; Theus | A frase do efeito aparece ao escolher |
+| TEXTOS-NOVOS | "É uma conta do mês", "Qual conta é?", o texto sem contas cadastradas e o aviso ao apagar conta paga; "É a conta Ginástica, de R$ 124,90?", "É a conta que você apagou?" e a dica nova de pausar conta paga (RAFA-7) sem o olhar do Theus; barra e cartão do Manga (MANGA-1, MANGA-2) depois da correção, também | Theus | Veredito no `ESTADO.md` |
 | 3 | Falta reler `4660dc3` e `aa52482` | Léo (LEO-8, LEO-9, dois aparelhos, campos novos na cópia) | Veredito no `ESTADO.md` |
 | SORTEIO-5 | `sorteio-semanas.mjs --n 4000 --contas 40000 --semente 9311` sai com 1, e com 0 em `2f78689`: dois aparelhos, 1.217,88, certo 1.205,32. Achado da Bia, causa não investigada | Rafa | Causa escrita junto do RAFA-3; a semente passa |
 | 4 | **Antes de ligar o banco:** publicar de novo a função `pluggy`, para a máscara de CPF e CNPJ valer no servidor | Claudia pede ao dono; Rafa | Função publicada e um caso fictício mascarado |

@@ -510,13 +510,38 @@ sozinho.**
   história. O que foi apagado fica na lista sem nome (`x`), e a tela que lista usa `alive`. Exceção (RAFA-9): a conta que o
   dono marcou ou lançou à mão guarda o nome em `nm` até o banco trazer o pagamento ou, no máximo, até o fim do mês seguinte.
 - Conta já paga à mão, em uso, pausada, encerrada ou apagada: o gasto do banco com o nome dela (qualquer valor) ou com outro
-  nome (até 5% ou R$ 2, até 5 dias do vencimento) conta uma vez e pergunta (RAFA-5b, RAFA-8). Testes: `marcada-e-banco.test.js`.
+  nome (até 5% ou R$ 2, até 5 dias do vencimento) conta uma vez e pergunta (RAFA-5b, RAFA-8). Testes: `marcada-e-banco.test.js`. Ainda não marcada, o mesmo: tabela abaixo.
 - Quem grava passa por `setFixed`, `removeFixed`, `setIncome`, `setGoal` e `removeGoal` (`web/src/logic.js`). As respostas
   "o valor passa a ser este" da fila já passam. **As folhas de editar em `web/src/app.js` ainda não** (ordem C5, Duda):
   até lá, editar pela folha segue refazendo as semanas passadas.
 - Ida ao mercado ainda não lançada de semana que terminou fica com o valor que tinha (`applyMarket`); a desta semana em
   diante acompanha a estimativa.
 - Troca feita antes desta versão não tem história: o valor de hoje segue valendo para trás, como sempre valeu.
+
+### A conta do mês e o nome no banco (RAFA-11 e RAFA-12)
+
+Até a resposta, o mesmo dinheiro conta uma vez. Um teste por linha em `web/src/conta-do-mes.test.js`, com o mesmo código. "Restam" é o do mês. Sorteio: `scripts/sorteio-contas.mjs`. Tela: `scripts/conferir-conta-do-mes.cjs`.
+
+| Código | Caso | O app faz | Restam |
+|---|---|---|---|
+| CM-01 | Luz 187 não marcada, chega ENEL 187, com ou sem grupo ensinado. Renda 6.200 | "É a conta Luz?" | 6.013; "É a conta" 6.013; "Casa" 5.826 (não é a Luz) |
+| CM-02 | O mesmo nos dois meses seguintes, depois de "Casa" | pergunta de novo a cada mês | 6.013 |
+| CM-03 | O mesmo, depois de "É a conta" | entra sozinho, pelo nome ensinado | 6.013 |
+| CM-04 | Luz 187, marcada ou não, chega ENEL 230 | pergunta o grupo; "É uma conta do mês" deixa escolher a Luz e ensina o nome | 5.783 até a resposta; escolhida a Luz, 5.970; no mês seguinte já 5.970 |
+| CM-05 | O mesmo, já lançado sozinho pelo grupo ensinado | o mesmo botão em "Entrou sozinho" | 5.783; escolhida a Luz, 5.970 |
+| CM-06 | Plano saúde 187 e Plano celular 90, celular chega com 99: nenhuma, uma ou as duas marcadas. Seguro casa 200 e Seguro carro 300 marcadas, chega SEGURO CARRO 340 | pergunta pela conta de nome mais parecido | 5.914; 5.660 |
+| CM-07 | A primeira marcada e depois mantida, pausada, encerrada ou apagada; chega a segunda com outro valor (inclui Curso violão 240 e Curso inglês 60, chega 66, renda 7.440) | o mesmo | 5.914, 5.660 e 7.134 |
+| CM-08 | Academia natação 85 marcada, Academia 118 aberta, chegam ACADEMIA 124,90 e 30,90 (renda 5.600). Ginástica 124,90 aberta com os mesmos dois | "ACADEMIA" é o nome inteiro da Academia: a natação fica fora | 5.359; 5.444 |
+| CM-09 | Marcada, apagada e recriada com o mesmo nome; o pagamento seguinte chega com outro nome | pergunta pela nova | 6.013 nos dois meses |
+| CM-10 | O banco só diz a palavra em comum (SEGURO), com nenhuma, uma ou as duas marcadas | "Qual conta?" com as duas | uma vez; a certa, 5.796 |
+| CM-11 | Paga com atraso e outro nome | valor igual no centavo, até 20 dias depois do vencimento: pergunta. Valor diferente, ou mais tarde: só o grupo, com o botão | 6.013; 5.823 |
+| CM-12 | Virada: conta do dia 30, ENEL em 02/02 | pergunta pela de janeiro | 6.013 em cada mês |
+| CM-13 | Conta pausada sem estar paga | pergunta o grupo: ela não tira nada do mês | 6.013 |
+| CM-14 | Conta de 240 e mercado de 243, renda 7.440 (RAFA-10, aceito) | pergunta pela conta | 7.197; outro gasto, 6.957 |
+| CM-15 | Pagamento a uma pessoa, no valor do Aluguel | pergunta; o nome nunca fica guardado | 5.000 |
+| CM-16 | "Parcela 3 de 10" no valor da Luz | não é conta do mês: não pergunta por ela | 5.826 |
+
+Escolhas que vão além do texto da decisão e podem mudar: os 20 dias de atraso (`ATRASO_DIAS`), e a lista do botão, que mostra de cada conta só o mês mais perto do gasto (até 40 dias depois do vencimento, ou 10 antes) e não mostra a que o banco já pagou naquele mês.
 
 ### Medição em dois meses fictícios
 
@@ -526,12 +551,12 @@ ensinou). Resultado gravado em `entregas/open-finance/backend/`:
 
 | Mês | Recebidos | Entraram sozinhos | Pediram ação do dono | Respostas dadas |
 |---|---|---|---|---|
-| Janeiro/2027 (primeiro mês, nada ensinado) | 50 | 31 (62%) | 19 (38%) | 21 |
-| Fevereiro/2027 (com o que janeiro ensinou) | 53 | 43 (81%) | 10 (19%) | 10 |
+| Janeiro/2027 (primeiro mês, nada ensinado) | 50 | 30 (60%) | 20 (40%) | 22 |
+| Fevereiro/2027 (com o que janeiro ensinou) | 53 | 42 (79%) | 11 (21%) | 11 |
 
-Janeiro, por motivo da pergunta: grupo 11, entrada 2, pessoa 2, fatura 1, duplicado 1, conta minha 1, parcela 1.
-Fevereiro: pessoa 3, grupo 3, entrada 2, semana fechada 1, fixa com valor diferente 1. Em janeiro há 21 respostas
-para 19 perguntas porque duas transações pediram uma segunda resposta (um pendente que mudou de valor e um desfazer).
+Janeiro, por motivo da pergunta: grupo 10, entrada 2, qual conta 2, pessoa 2, fatura 1, duplicado 1, conta minha 1, parcela 1.
+Fevereiro: pessoa 3, grupo 3, entrada 2, semana fechada 1, qual conta 1, fixa com valor diferente 1 (uma pergunta a mais em cada mês com o RAFA-11). Em janeiro há 22 respostas
+para 20 perguntas porque duas transações pediram uma segunda resposta (um pendente que mudou de valor e um desfazer).
 **Estes números medem o conjunto inventado, não o banco do dono.** O conjunto foi escrito por quem escreveu a
 regra; os casos do Léo (OF-01) ainda não passaram por ela.
 

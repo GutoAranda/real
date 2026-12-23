@@ -172,6 +172,16 @@ RAFA-5b, RAFA-8, RAFA-9 e SORTEIO-4: Real `0720716`, à espera da revisão. Aran
 
 O sorteio mudou em três pontos: "depois" cobre a conta pausada, encerrada e com outro nome; ele conhece a pergunta nova e confere se ela cabia; e "fevereiro", "janeiro" e "fim" sem mudança nenhuma deixam de contar como passo.
 
+## Conta não marcada, nomes parecidos e "É uma conta do mês" (Rafa, 23/12/2026)
+
+- **RAFA-11 e RAFA-12:** o gasto do banco parecido com uma conta conta uma vez até a resposta, com a conta marcada ou não, com outro nome, ou com uma palavra igual à de outra conta. Tabela com os números e um teste por linha: `OPEN-FINANCE.md`, CM-01 a CM-16.
+- **Botão "É uma conta do mês"** em toda pergunta de grupo e em "Entrou sozinho". **RAFA-6:** a folha avisa que apagar a conta paga à mão tira o valor do mês.
+- **Causa:** a leitura do banco só procurava conta de outro nome entre as já marcadas, e parava na primeira conta com qualquer palavra igual, sem comparar os nomes.
+- **Testes antigos mudados, porque guardavam a regra de antes:** C7-B1 (conta editada), dois da RAFA-8, OF-R2-04, BIA-1 (valor diferente) e os números do OF-05 (uma pergunta a mais por mês inventado).
+- **Custo:** a compra comum parecida com uma conta aberta também pesa a menos até a resposta (RAFA-10, aceito), e o app pergunta um pouco mais.
+- **Já existia:** `sorteio-semanas.mjs --semente 11` sai com 1 aqui e em `a96d2db`, no mesmo sorteio (11002563, RAFA-3).
+- **Não verificado:** banco e celular de verdade, leitor de tela, Safari e Firefox, dois aparelhos na tela.
+
 ## Auditoria do KK-1 (Kaká, 23/12/2026)
 
 Build próprio, em clones: Real `c45ad5f` (`calmo`), Aranda `8d9fe30` (`custo-na-rotina`), Manga `47779a7`. `npm test`: Real 472 de 472, Aranda 180 de 180. Os dois builds saem com 0.
