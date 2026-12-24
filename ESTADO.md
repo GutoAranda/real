@@ -421,3 +421,7 @@ Se algum conserto mudar um dos apps, os commits mudam e os passos 1 e 2 valem pa
 Voltar o código não desfaz dado gravado. A Bia viu o Manga antigo ler o que o novo gravou, com dados inventados; o Aranda antigo não foi testado. Por isso a cópia do passo 3. A tabela `real_docs` pode ficar.
 
 **Não verifiquei:** Supabase, Pluggy, Pages e celular de verdade; o envio ao GitHub real. Não abri as telas novas nem rodei de novo os roteiros da Bia, do Léo e do Theus.
+
+### Publicação de 24/12/2026
+
+O dono autorizou publicar os três. O primeiro envio do Real a `main` (`bbdbd44`) montou, mas o GitHub recusou a publicação: o ambiente `github-pages` só aceitava o ramo `inicio`. O dono liberou o ambiente ("No restriction") e a publicação foi disparada de novo com este commit. Aranda e Manga só saem depois do Real no ar.
