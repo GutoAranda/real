@@ -663,10 +663,14 @@ issue ou arquivo do repositório.**
 
    Pelo painel, o valor não passa pelo histórico do terminal. Se preferir a linha de comando, use
    `supabase secrets set --env-file <arquivo fora do repositório>` e apague o arquivo depois.
-6. **Publicar a função.** Na pasta do Real: `supabase functions deploy pluggy`. Antes, confira que a pasta está na
-   versão final do Real: o branch `main`, depois de o app ser publicado (até lá, o branch `calmo`). **Não publique pelo
-   branch `open-finance`:** a função de lá é antiga e não esconde CPF e CNPJ em todos os casos. (Comando **não
-   verificado** aqui: ninguém da equipe tem a ferramenta nem o acesso.)
+6. **Publicar a função, pelo site do Supabase** (não precisa instalar nada). Edge Functions → "Deploy a new function" → "Via
+   Editor". Apague o exemplo, cole o conteúdo inteiro de `supabase/functions/pluggy.bundle.ts`, dê o nome `pluggy` (só minúsculas)
+   e toque em "Deploy function". "Verify JWT" pode ficar ligado: a verificação da plataforma aceita a sessão do app. **[doc]**
+   Mexeu em `supabase/functions/pluggy/`? Rode `npm run build:function` e cole de novo (um teste acusa se o arquivo ficou velho).
+   Quem tem a ferramenta pode usar `supabase functions deploy pluggy`. **Não publique pelo branch `open-finance`:** a função de lá
+   é antiga e não esconde CPF e CNPJ em todos os casos.
+   Em 24/12/2026 o arquivo rodou no Deno, com Supabase e Pluggy de mentira. No projeto de verdade, naquele dia, a função ainda
+   não existia (404): é o motivo de a tela dizer que a ligação não está pronta.
 7. **Conferir.** Abra o Real → Mês e ajustes → Ajustes → Ligar o banco → "Conferir a ligação". Cada conexão deve aparecer "em dia", com
    a hora da última atualização. Escolha a data de início e toque em "Começar": o que o Real reconhece entra
    sozinho e o resto espera em Do banco. Confira o dia de alguns lançamentos contra o app do banco (dúvida 1). (A tela existe e foi

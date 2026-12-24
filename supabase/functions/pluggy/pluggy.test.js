@@ -443,3 +443,15 @@ test('OF-S02: o texto bruto do banco nunca sai, nem com a descrição vazia ou t
   for (const description of [undefined, null, '', 42, {}, ['<b>'], true]) assert.equal(t({ description }), '', JSON.stringify(description));
   assert.equal(t({ description: 'PADARIA EXEMPLO' }), 'PADARIA EXEMPLO');
 });
+
+test('projeto sem SUPABASE_ANON_KEY (só chaves novas): vale a chave pública do pedido; sem nenhuma, fecha', async () => {
+  const w = mundo({ env: { SUPABASE_ANON_KEY: '' } }), com = (apikey) => w.atender(new Request(`${SB}/functions/v1/pluggy/estado`, { method: 'POST', headers: { Authorization: `Bearer ${T_DONO}`, 'Content-Type': 'application/json', ...(apikey ? { apikey } : {}) }, body: '{}' }));
+  assert.equal((await com('sb_publishable_ficticia_0000000000')).status, 200);
+  assert.deepEqual([(await com('')).status, w.chamadas.filter((c) => c.startsWith('GET SB')).length], [503, 1]);
+});
+
+test('o arquivo de colar no painel é o mesmo código da pasta (rode npm run build:function depois de mexer)', async () => {
+  const { buildSync } = await import('esbuild'), { readFileSync } = await import('node:fs'), aqui = (f) => new URL(f, import.meta.url).pathname;
+  const novo = buildSync({ entryPoints: [aqui('./index.ts')], bundle: true, format: 'esm', charset: 'utf8', write: false }).outputFiles[0].text, corpo = (t) => t.slice(t.indexOf('var '));
+  assert.equal(corpo(readFileSync(aqui('../pluggy.bundle.ts'), 'utf8')), corpo(novo));
+});

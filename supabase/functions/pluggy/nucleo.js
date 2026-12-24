@@ -295,14 +295,15 @@ export function criar({ env, fetch: buscar, agora = Date.now, log = console.log,
       // 1. Sessão: o token é conferido com o próprio Supabase (o servidor de contas responde quem é o usuário).
       const token = (req.headers.get('authorization') || '').match(/^Bearer ([A-Za-z0-9._~+/=-]{20,8192})$/)?.[1];
       if (!token) return erro(401, 'sem_sessao');
-      const [sbUrl, sbAnon] = [env('SUPABASE_URL').trim().replace(/\/+$/, ''), env('SUPABASE_ANON_KEY').trim()];
+      const doPedido = (req.headers.get('apikey') || '').trim();
+      // Projeto só com as chaves novas pode não ter SUPABASE_ANON_KEY: vale a chave pública que o app mandou.
+      const [sbUrl, sbAnon] = [env('SUPABASE_URL').trim().replace(/\/+$/, ''), env('SUPABASE_ANON_KEY').trim() || (CHAVE_PUBLICA.test(doPedido) ? doPedido : '')];
       if (!sbUrl || !sbAnon) return erro(503, 'nao_configurado'); // sem a lista de nomes: quem pergunta ainda não provou quem é
       // A chave pública que acompanha a conferência é a do ambiente (SUPABASE_ANON_KEY). Se o projeto do dono tiver as
       // chaves antigas desligadas, o Supabase recusa essa chave, e não o token: aí a conferência é refeita com a chave
       // pública que o próprio app mandou no pedido (é pública; quem decide se o token vale continua sendo o Supabase).
       // [hipótese da revisão de segurança; o formato da recusa de chave no Supabase não foi verificado contra um projeto real]
       const quem = (chave) => buscar(`${sbUrl}/auth/v1/user`, { headers: { Authorization: `Bearer ${token}`, apikey: chave }, signal: AbortSignal.timeout(ESPERA_MS) });
-      const doPedido = (req.headers.get('apikey') || '').trim();
       // Recusa que fala da chave do projeto, e não do token. O texto do Supabase só é lido para escolher o que fazer; nada
       // dele vai para a resposta nem para o registro. Só esse caso refaz a conferência (OF-S01): token recusado é 401 e
       // pronto, para um `apikey` inventado no pedido não virar "defeito de configuração" nem dobrar as conferências.
