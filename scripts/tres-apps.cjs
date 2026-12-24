@@ -33,6 +33,7 @@
 //  barras     Manga: a resposta do Open Food Facts (de mentira, com HTML no nome do produto) aparece como texto e nada roda
 //  abas       Real: duas abas da mesma conta com alteração por enviar numa delas (S10 e S2 do roteiro de abas); Manga e
 //             Aranda têm a mesma causa e ainda NÃO estão cobertos
+//  vivo       o que muda num app aparece nos outros sem tocar em nada: lado a lado, em dois aparelhos, saindo logo e com folha aberta
 //  atalho     SB-3: custo posto no Aranda e lista mexida no Manga, com toque no atalho do Real logo em seguida: o Real já abre com
 //             eles; sem conseguir enviar, a tela pergunta antes, e com "Ficar" nada se perde
 //  politica   durante tudo isso: nenhuma violação da política de conteúdo, nenhum pedido a terceiros, script só do próprio site
@@ -610,6 +611,42 @@ conferencia('atalho', 'custo do Aranda e lista do Manga chegam ao Real mesmo abr
     caso('Manga', async (v, p) => {
       await v.abrir('manga', '#compras'); await p.waitForTimeout(1500); await p.fill('#shop-new', 'Compra ficticia de agora'); await p.click('form[data-f=shopadd] button[type=submit]'); await p.evaluate(() => { location.hash = 'ajustes'; }); await vai(p); await noReal(p);
       assert.ok(v.banco.tabelas['u-a'].manga_docs.find((l) => l.id === 'shop').data.items.some((i) => i.name === 'Compra ficticia de agora'), 'a lista não estava na conta quando o Real abriu'); ok('SB-3, Manga: item na lista e atalho em seguida: a lista já estava na conta quando o Real abriu'); }),
+  ]);
+});
+
+/* ---------- 5e. ao vivo: o que muda num app aparece nos outros, sem tocar em nada (aovivo.js) ---------- */
+conferencia('vivo', 'custo, tarefa e compra passam de um app para o outro sozinhos, em segundos, sem atalho nem recarregar', async (ok, falha) => {
+  const sobra = async (p) => Number(((await p.locator('#main').innerText()).replace(/\s+/g, ' ').match(/Sobram R\$ ?([\d.]+)/) || [])[1]?.replace(/\./g, '') ?? NaN);
+  const custo = async (p, nome = 'Lavar o carro') => { await p.waitForSelector('.todo-add'); await p.fill('.todo-add input', nome); await p.click('.cost-open'); await p.fill('.cost-input', '80'); await p.click('.todo-add button[type=submit]'); };
+  const ate = async (fn, max = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < max) { if (await fn()) return ((Date.now() - t0) / 1000).toFixed(1); await new Promise((r) => setTimeout(r, 100)); } return null; };
+  // `aparelhos`: sem o canal entre abas, as duas páginas só se enxergam pela conta, como no celular e no computador.
+  const caso = async (nome, fn, aparelhos = false) => { const v = await visita({ guardiao: false }); try { if (aparelhos) await v.ctx.addInitScript(() => { delete window.BroadcastChannel; });
+    await v.ctx.route('**/rest/v1/**', async (r) => { await new Promise((z) => setTimeout(z, 150)); return r.fallback(); }); await v.entrarPeloReal(); await v.p.waitForTimeout(1500); await fn(v, v.p, await v.ctx.newPage()); assert.strictEqual(v.erros.join(' | '), ''); } catch (e) { falha(`${nome}: ${curta(msgDe(e))}`); } finally { await v.fim(); } };
+  const plano = (v) => (v.banco.tabelas['u-a'].real_docs || []).find((l) => l.id === 'plan')?.data.items || [];
+  await Promise.all([
+    ...[['lado a lado', false], ['em dois aparelhos', true]].map(([onde, ap]) => caso(`Aranda para o Real, ${onde}`, async (v, real, ar) => {
+      const antes = await sobra(real); await v.abrir('aranda', '#/pendencias', ar); await ar.waitForTimeout(3000); await custo(ar);
+      const s = await ate(async () => (await sobra(real)) === antes - 80); assert.ok(s, `o Real parado continuou em ${await sobra(real)}, certo ${antes - 80}`);
+      await v.p.waitForTimeout(7000); assert.strictEqual(plano(v).filter((i) => i.name === 'Lavar o carro').length, 1, 'custo contado mais de uma vez'); ok(`${onde}: custo de 80 no Aranda; o Real parado vai de ${antes} para ${antes - 80} em ${s} s`); }, ap)),
+    caso('Real para o Aranda', async (v, real, ar) => {
+      await v.abrir('aranda', '#/pendencias', ar); await ar.waitForTimeout(3000); await real.evaluate(() => { location.hash = 'planos'; }); await real.waitForSelector('[data-a=addplan], [data-a=newplan]'); await real.locator('[data-a=addplan], [data-a=newplan]').first().click();
+      await real.fill('#p-n', 'Cinema ficticio'); await real.fill('#p-v', '40'); await real.click('form[data-f=plan] button[type=submit]');
+      const s = await ate(async () => { const t = await ar.locator('#app-main, main').first().innerText(); return /Cinema ficticio/.test(t) && /40/.test(t); }); assert.ok(s, 'a tarefa criada no Real não apareceu no Aranda parado'); ok(`plano de 40 criado no Real: a tarefa e o custo aparecem no Aranda parado em ${s} s`); }, true),
+    caso('sair logo', async (v, real, ar) => {
+      const antes = await sobra(real); await v.abrir('aranda', '#/pendencias', ar); await ar.waitForTimeout(3000); await custo(ar); await ar.waitForTimeout(150); await ar.goto('about:blank').catch(() => {}); // sem atalho e sem aviso: 0,15 s depois do toque a página já não existe
+      const s = await ate(async () => plano(v).some((i) => i.v === 80), 4000), volta = s ? '' : ' (guardado no aparelho)'; if (!s) { await v.abrir('aranda', '', ar); assert.ok(await ate(async () => plano(v).some((i) => i.v === 80)), 'o custo se perdeu ao sair'); }
+      assert.ok(await ate(async () => (await sobra(real)) === antes - 80), 'o Real não acompanhou'); ok(`Aranda fechado logo depois de pôr o custo: nada se perde${volta}`); }),
+    caso('trocar de app', async (v, real, ar) => {
+      await v.abrir('aranda', '#/pendencias', ar); await ar.waitForTimeout(3000); await custo(ar); await ar.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+      const s = await ate(async () => plano(v).some((i) => i.v === 80), 5000); assert.ok(s, 'com o Aranda escondido, o custo não seguiu'); ok(`Aranda trocado por outro app logo depois do custo: o custo chega à conta em ${s} s, sem voltar a ele`); }),
+    caso('folha aberta no Real', async (v, real, ar) => {
+      const antes = await sobra(real); await real.click('#nav [data-a=add]'); await real.fill('#e-v', '12,34'); await v.abrir('aranda', '#/pendencias', ar); await ar.waitForTimeout(3000); await custo(ar); await real.waitForTimeout(9000);
+      assert.strictEqual(await real.inputValue('#e-v'), '12,34', 'a novidade apagou o que estava sendo digitado'); await real.keyboard.press('Escape'); const s = await ate(async () => (await sobra(real)) === antes - 80); assert.ok(s, 'fechada a folha, a novidade não apareceu'); ok('Real com a folha de lançar aberta: o que se digita fica; fechada a folha, o custo do Aranda aparece'); }),
+    caso('Manga para o Real', async (v, real, mg) => {
+      await v.abrir('manga', '#compras', mg); await mg.waitForTimeout(2500); const ida = () => plano(v).filter((i) => i.src === 'manga'); assert.deepStrictEqual(ida().map((i) => !!i.done), [false]);
+      await mg.click('[data-a=ck][data-id=s1]'); const s = await ate(async () => ida()[0].done === true); assert.ok(s, 'a compra marcada no Manga não chegou ao Real parado'); assert.strictEqual(ida().length, 1, 'ida em dobro'); await mg.click('[data-a=ck][data-id=s1]'); assert.ok(await ate(async () => ida()[0].done === false), 'desmarcar no Manga não chegou ao Real');
+      const l = v.banco.tabelas['u-a'].real_docs.find((x) => x.id === 'plan'); l.data = { ...l.data, items: l.data.items.map((i) => (i.src === 'manga' ? { ...i, v: 95, adj: 1, u: Date.now() } : i)) }; l.updated_at = new Date().toISOString().replace('Z', '+00:00');
+      const s2 = await ate(async () => /R\$\s?95/.test(await mg.locator('#scroll').innerText())); assert.ok(s2, 'o valor separado no Real não apareceu no Manga parado'); ok(`Manga e Real, em dois aparelhos: compra marcada chega ao Real em ${s} s; valor separado no Real aparece no Manga em ${s2} s`); }, true),
   ]);
 });
 

@@ -19,6 +19,7 @@ import { exportarTudo, restaurar, aplicarCopia, lancamentosCsv, conferirDoc, idT
 import { IRMAOS } from './irmaos.js';
 import { avisoDosVizinhos, enxugarVizinhos, filaNosVizinhos, sessaoGuardada } from './vizinhos.js';
 import { ligarAtalhos } from './atalho.js';
+import { aoSair, aoVivo } from './aovivo.js';
 import MARK from './assets/real-mark.svg?raw';
 import MARK_S from './assets/real-mark-small.svg?raw';
 
@@ -254,7 +255,7 @@ const netErr = (e) => (!navigator.onLine || !e.code || /fetch/i.test(e.message |
 /** Põe na memória o resultado de uma mescla, se for diferente do que já está. Devolve se mudou. */
 function adopt(id, merged) { const cur = body(id); if (cur && sameDoc(cur, merged)) return false; FEITO = null; put(id, clone(merged)); snap(id); return true; }
 async function flush() {
-  if (flushing || !col) return; flushing = true; let redraw = false; const ep = EPOCH; // trocou de conta no meio: para sem tocar em nada
+  if (flushing || !col) return; flushing = true; let redraw = false, gravou = false; const ep = EPOCH; // trocou de conta no meio: para sem tocar em nada
   while (dirty.size && col) {
     const id = dirty.values().next().value; dirty.delete(id); sending = id;
     try {
@@ -262,7 +263,7 @@ async function flush() {
       for (let tries = 0; body(id); tries++) {
         const c = col, r = await c.read(id); if (ep !== EPOCH) return;
         const there = r ? vet(id, r.data, 'conta') : null, merged = merge(id, clone(body(id)), there);
-        if (!(there && sameDoc(merged, there))) { const ok = await c.write(id, merged, r ? r.updated_at : null, tries >= 3); if (ep !== EPOCH) return; if (!ok) continue; }
+        if (!(there && sameDoc(merged, there))) { const ok = await c.write(id, merged, r ? r.updated_at : null, tries >= 3); if (ep !== EPOCH) return; if (!ok) continue; gravou = true; }
         // Enquanto a rede respondia, a pessoa pode ter mexido de novo: o que está na memória entra na conta seguinte.
         const fin = merge(id, clone(body(id)), merged);
         if (adopt(id, fin)) redraw = true;
@@ -277,7 +278,7 @@ async function flush() {
       break;
     }
   }
-  flushing = false; sending = null;
+  flushing = false; sending = null; if (gravou) VIVO?.avisar();
   cacheLocal(); // a lista do que falta enviar (pend) acompanha a fila
   if (redraw) ofRever(); // conta criada em outro aparelho e gasto do banco recebido neste
   if (redraw && !SH) render();
@@ -335,6 +336,26 @@ let irT = null;
 ligarAtalhos({ pastas: () => (DEMO ? [] : sibs().map((a) => a.href)), falta: () => started && !!col && porEnviar().size > 0,
   enviar: async () => { clearTimeout(ftimer); for (let i = 0; i < 2 && porEnviar().size; i++) { while (flushing) await new Promise((r) => setTimeout(r, 40)); await flush(); } },
   espera: (on) => { clearTimeout(irT); const t = $('#toast'); if (on) irT = setTimeout(() => toast('Enviando para a conta…'), 300); else if (t.textContent.startsWith('Enviando para a conta')) t.hidden = true; } });
+
+/* Sem tocar em nada: o que muda no Aranda, no Manga ou em outro aparelho aparece aqui, e o que mudou aqui segue ao sair (aovivo.js). */
+const enviaJa = () => { if (started && col && dirty.size) { clearTimeout(ftimer); flush(); } };
+const digitando = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
+const VIVO = DEMO || !supabase ? null : aoVivo({
+  livre: () => started && !!col && !SH && !flushing && !dirty.size && !digitando(),
+  sonda: async () => {
+    const u = USER; const [d, t, m] = await Promise.all([
+      supabase.from('real_docs').select('id,updated_at').eq('user_id', USER).order('id'),
+      supabase.from('todos').select('id,date,text,done').eq('user_id', USER).gte('date', addDays(today(), -45)).order('id'),
+      supabase.from('manga_docs').select('updated_at').eq('user_id', USER).eq('id', 'shop').maybeSingle(),
+    ]);
+    return d.error || t.error || m.error ? null : JSON.stringify([u, today(), d.data, t.data, m.data]);
+  },
+  buscar: async () => {
+    const ep = EPOCH, retrato = () => JSON.stringify([S.ext, S.plan]), antes = retrato(), mudou = await pull(col); if (ep !== EPOCH) return;
+    if (mudou) { tidyCfg(); ofRever(); } cacheLocal(); flush(); await loadExt(); if (ep !== EPOCH) return;
+    if ((mudou || retrato() !== antes) && !SH && !digitando()) render();
+  } });
+if (!DEMO) aoSair(enviaJa);
 
 /* ---------- cópia de segurança: as regras estão em backup.js; estas três funções são o que a tela chama ---------- */
 const allDocs = () => Object.fromEntries(localIds().map((id) => [id, body(id)]));

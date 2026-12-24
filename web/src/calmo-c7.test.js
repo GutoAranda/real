@@ -62,7 +62,7 @@ test('C7-B1: plano com grupo ensinado, criado e apagado depois do gasto: pesa s�
 test('C7-B1: na tela, gravar conta ou plano, e receber de outro aparelho, sempre revê a fila', () => {
   const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
   assert.match(app, /function save\(\.\.\.ids\) \{[^}]*ids\.includes\('fixed'\) \|\| ids\.includes\('plan'\)\) ofRever\(\)/);
-  assert.match(app, /if \(redraw\) ofRever\(\)/); assert.equal((app.match(/tidyCfg\(\); ofRever\(\);/g) || []).length, 3, 'ao abrir do aparelho, ao entrar na conta e ao voltar para o app');
+  assert.match(app, /if \(redraw\) ofRever\(\)/); assert.equal((app.match(/tidyCfg\(\); ofRever\(\);/g) || []).length, 4, 'ao abrir do aparelho, ao entrar na conta, ao voltar para o app e quando chega novidade com ele aberto');
 });
 
 // C7-01 (decisão da Claudia; contas refeitas à mão pelo Kaká em entregas/calmo/ORDENS-FECHO.md): quando o app sugere que o gasto do banco é um

@@ -35,7 +35,6 @@ Só o que está aberto em 23/12/2026. Commits conferidos: Real `3a7db6b` (`calmo
 
 | Id | Situação |
 | --- | --- |
-| SB-3-FORA | Custo posto no Aranda, ou lista no Manga, e Real aberto sem o atalho: mostra o número antigo até o app de origem voltar ao foco |
 | SB-2-NOME | Conta lançada à mão sem o nome, a mais de 5 dias do vencimento: conta duas vezes. Contorno: marcar em Contas |
 
 ## Não impede: casos raros

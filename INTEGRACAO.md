@@ -163,6 +163,19 @@ Sem SQL novo nesta rodada: nada aqui precisa de tabela, coluna ou regra de acess
 de R5 usa a regra de acesso que `real_docs` já tem (cada pessoa só acessa os próprios documentos), com o `user_id` na
 linha e na consulta.
 
+### Os três se atualizam sozinhos (24/12/2026, pedido do dono)
+
+Ninguém precisa tocar em atalho nem trocar de app para a informação passar. `web/src/aovivo.js` é igual nos três:
+
+- **Quem grava:** o Aranda envia o custo assim que a pessoa confirma, sem o 1,5 s de espera. Nos três, o que falta enviar segue também
+  quando o app sai da tela (`aoSair`). Depois de gravar, o app avisa os outros abertos no mesmo navegador (canal `casa:mudou`, sem dado).
+- **Quem recebe:** com o app na tela, a cada 6 segundos ele faz uma pergunta pequena à conta (só datas de gravação e as tarefas) e busca
+  os dados apenas se algo mudou. Escondido, não pergunta. Sem resposta, o intervalo dobra até 1 minuto.
+- **Tela ocupada:** com folha aberta ou campo em uso, no Real e no Manga, a novidade espera e entra depois.
+- **Limite:** sem internet, a alteração fica guardada e segue quando a rede volta. Aparelho que derruba o app no mesmo instante do toque
+  envia na próxima abertura do app de origem.
+- **Conferência:** `scripts/tres-apps.cjs --so vivo`.
+
 ## 3. O que cada app guarda no aparelho
 
 | App | Chave | O que tem | O que acontece ao sair | Onde está |

@@ -78,7 +78,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   log.blocked.add('B'); await add(B, 15); await sleep(900);
   await del(A, 10); await sleep(1200);
   await B.page.reload(); await B.page.waitForSelector('#nav button'); await sleep(500);
-  assert.deepEqual(await local(B), [10, 11, 12, 14, 15], 'B manteve o que lançou sem rede');
+  const semRede = await local(B); assert.deepEqual(semRede.filter((v) => v !== 13), [10, 11, 12, 14, 15], `B manteve o que lançou sem rede: ${semRede}`); // o 13, de A, pode já ter chegado sozinho (aovivo.js)
   log.blocked.delete('B'); await B.page.reload(); await B.page.waitForSelector('#nav button'); await sleep(2500);
   assert.deepEqual(server(), [11, 12, 13, 14, 15], 'lançamento feito sem rede subiu; o 10, apagado em A, não voltou');
   await wake(A); await sleep(1200);
